@@ -44,6 +44,7 @@ ${SCRIM}`
       : "";
     if (style.textContent !== css) style.textContent = css;
   };
+  paint();
   const unsubscribe = subscribe(paint);
   return watchDom({ settled: paint }, () => (unsubscribe(), style.remove()));
 }

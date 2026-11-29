@@ -2,7 +2,7 @@ import { Platform } from "react-native";
 import { renderDiagram } from "../../shared/polish/diagram";
 import { getIconSet } from "../../shared/polish/icons";
 import { POLISH_DEFAULTS, type Prefs } from "../../shared/polish/prefs";
-import { THEME_CATALOG_ID } from "../../shared/polish/theme";
+import { selectedSidebarColor } from "../../shared/polish/sidebar-color";
 import type { PolishPart } from "./context";
 import { languageFor } from "./i18n";
 import { currentPrefs, subscribePrefs } from "./prefs";
@@ -88,11 +88,11 @@ export const registerWeb: PolishPart = ({ client }) => {
   const removeSidebarRail = installSidebarRail();
   const removeScreenHeader = installScreenHeader();
 
-  // Only while the restyle is on and Morphise's theme is Paseo's app theme (Settings, Appearance).
+  // The explicit sidebar colour follows the selected Morphise theme independently of message restyling.
   const unpaintSidebar = paintSidebar(
     () => {
       const theme = currentTheme();
-      return theme && currentPrefs().nativeStyle === "design" && readHostAppearance().pluginThemeId === THEME_CATALOG_ID ? { sidebar: theme.sidebar } : undefined;
+      return selectedSidebarColor(theme, readHostAppearance().pluginThemeId);
     },
     (repaint) => {
       const unsubscribeTheme = subscribeTheme(repaint);

@@ -61,6 +61,7 @@ import { newTaskId } from "./board/card-editor";
 import { isDue, type Reminder } from "../shared/reminders";
 import { formatDue, formatElapsed } from "../shared/time-text";
 import { sidebarLook, type ViewState, viewStateSettings } from "../shared/view-state";
+import { recentActivity, recentRows } from "../shared/recent-activity";
 import { createValueStore, type ValueStore, useValue } from "./profile-store";
 import { refOn, registerShowNavigator } from "./show";
 import { useReminderClock } from "./reminder-clock";
@@ -2002,6 +2003,17 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     const groupsByLastUsed = groupOrder.status !== "ready" || groupOrder.values.lastUsedFirst;
     const projectsByLastUsed = groupOrder.status === "ready" && groupOrder.values.projectsLastUsedFirst;
     const source = useRows(filter, props, state.showBackground, infoOf, groupsDoc, attentionOf);
+    // Evaluate recency before the group's existing Show more boundary; never remove records from source/filter counts.
+    const recentAgentRefs = useAgents({ where: (agent) => recentActivity([agent.lastActivityAt, agent.updatedAt], +now, state.recentActivityHours) });
+    const recentWorkspacesFromAgents = useAgents({ where: (agent) => recentActivity([agent.lastActivityAt, agent.updatedAt], +now, state.recentActivityHours), groupBy: (agent) => ({ key: agent.workspace.key }) });
+    const recentWorkspaceRefs = useWorkspaces({ where: (workspace) => {
+      const info = infoOf(workspace.ref);
+      return recentActivity([workspace.lastPromptAt, workspace.createdAt, workspace.statusEnteredAt, info && info !== "loading" ? info.lastActive : null, info && info !== "loading" ? info.lastUsed : null], +now, state.recentActivityHours);
+    } });
+    const runningWorkspaceRefs = useWorkspaces({ where: (workspace) => workspace.indicator === "running" || workspace.pinnedAt !== null });
+    const runningAgentRefs = useAgents({ where: (agent) => agent.status === "running" || agent.status === "initializing" });
+    const recentKeys = new Set(config.list === "chats" ? recentAgentRefs.map((ref) => ref.key) : [...recentWorkspaceRefs.map((ref) => ref.key), ...recentWorkspacesFromAgents.map((group) => group.key)]);
+    const recentProtectedKeys = new Set([...source.protectedKeys, ...(config.list === "chats" ? runningAgentRefs : runningWorkspaceRefs).map((ref) => ref.key), ...(props.active.workspace ? [props.active.workspace.key] : []), ...(props.active.agent ? [props.active.agent.key] : [])]);
     const baseFilter = { ...filter, statuses: [] };
     const workspaceStates = useWorkspaces({ where: (item) => config.list === "workspaces" && isVisible(item, state.showBackground) && matchesFilter(withMark(item, infoOf), baseFilter), groupBy: (item) => ({ key: JSON.stringify([item.project.key, withMark(item, infoOf).indicator]) }) });
     const chatStates = useAgents({ where: (item) => {
@@ -2148,8 +2160,12 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
       const folded = section.title !== null && collapsed.has(section.key);
       // The Pinned section is never shortened: pins are few by choice.
       const limit = section.key === "pinned" ? { ...config.rowLimit, enabled: false } : config.rowLimit;
-      const { rows, hidden } = capRows(section.items, protectedKeys, limit, expanded.has(section.key));
-      const collapsible = expanded.has(section.key) && capRows(section.items, protectedKeys, limit, false).hidden > 0;
+       const recent = state.recentActivityOnly ? recentRows(section.items, recentKeys, recentProtectedKeys, expanded.has(section.key)) : { rows: [...section.items], hidden: 0 };
+       const capped = capRows(recent.rows, state.recentActivityOnly ? recentProtectedKeys : protectedKeys, limit, expanded.has(section.key));
+       const rows = capped.rows;
+       const hidden = recent.hidden + capped.hidden;
+       const collapsedRecent = state.recentActivityOnly ? recentRows(section.items, recentKeys, recentProtectedKeys, false) : { rows: [...section.items], hidden: 0 };
+       const collapsible = expanded.has(section.key) && (collapsedRecent.hidden > 0 || capRows(collapsedRecent.rows, state.recentActivityOnly ? recentProtectedKeys : protectedKeys, limit, false).hidden > 0);
       const kind = headingKind(section.key);
       const toggle = () => toggleCollapsed(section.key);
       const heading =

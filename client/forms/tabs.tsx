@@ -1008,6 +1008,8 @@ function SidebarLookSetting() {
   const [showProjectIcons, setShowProjectIcons, , showProjectIconsFailed] = useDeviceValue(stored, "showProjectIcons", true);
   const [showGitHubAvatars, setShowGitHubAvatars, , showGitHubAvatarsFailed] = useDeviceValue(stored, "showGitHubAvatars", false);
   const [muteInactive, setMuteInactive, , muteInactiveFailed] = useDeviceValue(stored, "muteInactive", false);
+  const [recentOnly, setRecentOnly, , recentOnlyFailed] = useDeviceValue(stored, "recentActivityOnly", false);
+  const [recentHours, setRecentHours, , recentHoursFailed] = useDeviceValue(stored, "recentActivityHours", 24);
   if (stored.status !== "ready") return <StoredSettingStatus title="Look on this device" label="Sidebar look on this device" stored={stored} />;
   return (
     <SettingsSection title="Look on this device" info="Kept on this device only, so each app can have its own.">
@@ -1063,6 +1065,8 @@ function SidebarLookSetting() {
           <SwitchField label="GitHub avatars" hint="For projects without a folder icon, show the GitHub owner's public avatar. The daemon asks github.com for each owner once a week." value={showGitHubAvatars} onChange={setShowGitHubAvatars} error={showGitHubAvatarsFailed} />
         ) : null}
         <SwitchField label="Mute inactive workspaces" hint="Active or open workspaces use the full text colour. Inactive rows fade their text and icons without changing icon colours; hover or focus restores them." value={muteInactive} onChange={setMuteInactive} error={muteInactiveFailed} />
+        <SwitchField label="Show recent activity first" hint="Fold older chats/workspaces under each group's Show more. Running, waiting, failed, pinned and currently open rows remain visible. Nothing is archived or deleted." value={recentOnly} onChange={setRecentOnly} error={recentOnlyFailed} />
+        {recentOnly ? <SelectField label="Recent activity window" value={String(recentHours)} options={[6, 12, 24, 48, 72, 168].map((hours) => ({ value: String(hours), label: hours === 168 ? "7 days" : `${hours} hours${hours === 24 ? " (default)" : ""}` }))} onChange={(value) => setRecentHours(Number(value) as 6 | 12 | 24 | 48 | 72 | 168)} error={recentHoursFailed} hint="Uses recorded activity, updates and workspace use. Show more reveals all older entries in that group." /> : null}
         <SwitchField label="Show background workspaces" hint="Workspaces an agent runs without a tab, as Paseo's Show background." value={showBackground} onChange={setShowBackground} error={showBackgroundFailed} />
       </SettingsCard>
     </SettingsSection>
@@ -1284,7 +1288,7 @@ export function LookTab(form: Form): ReactNode {
                 onChange={(value) => form.updateProfile((profile) => void (profile.theme && (profile.theme.appearance = value)))}
               />
               {colorFields(form, theme)}
-              <ColorSetting form={form} label="Sidebar (optional)" hint="Painted while Paseo's items are restyled and this theme is Paseo's theme." lengths={[3, 6, 8]} resetLabel="Follow Paseo" value={theme.sidebar ?? ""} onChange={(text) => form.updateProfile((profile) => void (profile.theme && (text.trim() ? (profile.theme.sidebar = text.trim()) : delete profile.theme.sidebar)))} error={form.profileError("theme.sidebar")} />
+              <ColorSetting form={form} label="Sidebar (optional)" hint="Applies on desktop and web while this Morphise theme is selected in Paseo Appearance. Independent of Restyle Paseo." lengths={[3, 6, 8]} resetLabel="Follow Paseo" value={theme.sidebar ?? ""} onChange={(text) => form.updateProfile((profile) => void (profile.theme && (text.trim() ? (profile.theme.sidebar = text.trim()) : delete profile.theme.sidebar)))} error={form.profileError("theme.sidebar")} />
               {contrastWarnings(theme.colors).map((warning) => (
                 <Text key={warning} style={{ paddingHorizontal: 16, paddingBottom: 8, fontSize: fontSize.sm, color: form.theme.colors.statusWarning }}>
                   {warning}

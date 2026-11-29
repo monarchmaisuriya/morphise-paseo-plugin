@@ -4,7 +4,7 @@
 
 Open **Tasks** from its own sidebar button or the Command Center. It is separate from Workbench, which keeps Activity, Calendar, Agents and Bookmarks. Existing Workbench Tasks, Today and Archived links still open the corresponding list in Tasks; reminder links retain their one-use editor behaviour. Workspace Tasks panels are unchanged.
 
-The header contains search, a Tasks/GitHub/Jira switcher and **New**. Local search filters task titles and descriptions. Filter, Display and Customise remain beneath the header; New → Task opens the existing full task form. Workspace panels retain quick-add.
+The header contains search, a Tasks/GitHub/Jira switcher and **New**. Remote lists use compact rows with an inline trailing action menu, service marks and aligned status columns on wide screens. Narrow screens wrap titles and supporting metadata instead of creating a second action strip. The header stacks search above source/New when available content width is narrow. Local search filters task titles and descriptions. Filter, Display and Customise remain beneath the header; New → Task opens the existing full task form. Workspace panels retain quick-add.
 
 ### GitHub
 
@@ -291,3 +291,17 @@ Quick Chat handoff destination search matches normalized words across workspace 
 Quick Chat can also prepare context for a **New workspace in a registered project**, including projects with no open workspaces. Git projects default to an isolated worktree with an editable base ref (HEAD by default) and a displayed generated branch. **Same project folder** is available for shared-file workspaces and is clearly labeled. Preparation creates nothing; confirmation creates the workspace and first agent together. The original Quick Chat and scratch files remain unchanged. Recovery uses preallocated identities and never blindly recreates a partially confirmed workspace.
 
 Quick Chat handoff uses separate **Existing workspace / New workspace** choices, one searchable compact destination list, and one **Review context** action. Selecting a row creates and sends nothing. Project creation settings appear once below the list. Search, refresh and destination-type changes clear selection so a hidden or stale choice cannot be reviewed accidentally.
+
+### Sidebar colour
+
+The optional sidebar colour in the Morphise theme applies on desktop/web while that theme is selected in Paseo Appearance. It does not require Restyle Paseo. Clearing the override or switching themes restores the host colour. The override paints on activation and updates with theme changes; no host Appearance settings are written by Morphise.
+
+### Recent sidebar activity
+
+Settings → Morphise → Sidebar → Look on this device → **Show recent activity first** is off by default. Turn it on and choose 6, 12, 24 (default), 48 or 72 hours, or 7 days. Chats use their recorded activity/update timestamps. Workspaces also consider creation, last prompt, status change and observed activity/use, plus activity in their agents. A missing/invalid timestamp is not treated as recent.
+
+Older entries fold under each group's **Show more**, which reveals the full group. **Show less** folds them again. Counts still include older entries; nothing is archived or deleted. Running/initialising entries, protected waiting/failed rows, pinned workspaces and the currently open row stay visible. Existing row limits still cap other recent rows. A group with only old entries retains its heading and Show more. The window is reevaluated with the sidebar's minute clock and live snapshots. This is a device preference in Morphise's replacement sidebar; it does not alter Paseo's native sidebar or another device.
+
+### Planned bottom status bar
+
+The requested configurable global bottom bar is planned in `docs/2026-11-30-0420_bottom-status-bar_plan.md`, not implemented in this release. The plan requires verifying a safe full-window layout insertion point and honest data sources first; unsupported memory/CLI-update metrics will not be fabricated.

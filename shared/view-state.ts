@@ -24,6 +24,8 @@ export const viewStateSettings = defineSettings({
     pinnedOnly: z.boolean().default(false),
     // Paseo's "Show background": background workspaces are hidden unless this is on.
     showBackground: z.boolean().default(false),
+    recentActivityOnly: z.boolean().default(false),
+    recentActivityHours: z.union([z.literal(6), z.literal(12), z.literal(24), z.literal(48), z.literal(72), z.literal(168)]).catch(24).default(24),
     // The look on this screen (from Project Groups' appearance settings). No text size means the row height's own.
     textSize: z.int().min(11).max(15).nullable().default(null),
     groupSpacing: z.enum(["none", "small", "medium", "large", "xlarge"]).default("medium"),
