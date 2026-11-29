@@ -32,6 +32,8 @@ export const viewStateSettings = defineSettings({
     showProjectIcons: z.boolean().default(true),
     // Public GitHub owner avatars for projects with no folder icon. Off by default: on, the daemon asks github.com.
     showGitHubAvatars: z.boolean().default(false),
+    // Done workspaces that are not open draw their title in the muted colour, so active ones stand out.
+    muteInactive: z.boolean().default(false),
     // The lines that hang chats and sub-agents off their workspace, and whether the last one's corner is rounded or square.
     branchLines: z.boolean().default(true),
     branchCorners: z.enum(["rounded", "square"]).default("rounded"),
@@ -62,6 +64,7 @@ export function sidebarLook(look: ViewState, density: "compact" | "comfortable" 
     boldGroups: look.boldGroupNames,
     projectIcons: look.showProjectIcons,
     githubAvatars: look.showProjectIcons && look.showGitHubAvatars,
+    muteInactive: look.muteInactive,
     branchLines: look.branchLines,
     branchRadius: look.branchCorners === "square" ? 0 : radius.md,
     branchMark: look.branchMark,

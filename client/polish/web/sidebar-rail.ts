@@ -23,6 +23,7 @@ const COUNT = /^\d{1,3}\+?$/;
 const RAIL = "data-morphise-rail";
 const STATIC = "data-morphise-rail-static";
 const FILL = "data-morphise-rail-fill";
+const STYLE = "data-morphise-rail-style";
 // Below this the sidebar is a phone or a narrow overlay: Paseo's own layout stays.
 const MIN_WIDTH = 240;
 // Paseo's footer measures its own width to decide how many buttons fit and moves the rest behind a menu
@@ -77,6 +78,7 @@ export const SIDEBAR_RAIL_CSS = `
 [${RAIL}="footer"] [role="button"]:hover { background-color: ${ROW_FILL} !important; }
 [${FILL}="filled"] :is([${RAIL}="row"], [${RAIL}="footer"] [role="button"]) { background-color: var(--colors-surface1, var(--colors-surface2)) !important; border: 1px solid var(--colors-border) !important; }
 [${FILL}="filled"] :is([${RAIL}="row"], [${RAIL}="footer"] [role="button"]):hover, [${FILL}="filled"] [${RAIL}="row"][aria-selected="true"] { background-color: var(--colors-surface2) !important; border-color: var(--colors-foreground-muted, var(--colors-border)) !important; }
+[${RAIL}="box"][${STYLE}="container"]::before { left: 4px; width: calc(${W} - 8px); top: calc(var(--morphise-rail-top, 0px) + 4px); bottom: 6px; z-index: 0; box-sizing: border-box; border: 1px solid var(--colors-border); border-radius: 10px; background: var(--colors-surface1, var(--colors-surface2)); }
 [data-morphise-rail-tip] { position: fixed; z-index: 2147483000; pointer-events: none; transform: translateY(-50%); padding: 4px 8px; border-radius: 6px; border: 1px solid var(--colors-border); background: var(--colors-popover, var(--colors-surface2)); color: var(--colors-popover-foreground, var(--colors-foreground)); font-size: 12px; line-height: 16px; white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3); }
 `;
 
@@ -154,6 +156,7 @@ export function installSidebarRail() {
     if (nav && box && navChild && footer && footerChild && docked && !hasBlock && box.getBoundingClientRect().width >= MIN_WIDTH) {
       put(nextAttributes, box, RAIL, "box");
       put(nextAttributes, box, FILL, prefs.sidebarRailFill);
+      put(nextAttributes, box, STYLE, prefs.sidebarRailStyle);
       put(nextStyles, box, "--morphise-rail-width", `${prefs.sidebarRailWidth}px`);
       put(nextAttributes, navChild, RAIL, "nav");
       const children = Array.from(box.children);

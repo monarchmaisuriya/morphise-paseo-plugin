@@ -203,6 +203,7 @@ export function PolishLookSettings({ form }: { form: Form }): ReactNode {
           <SwitchField label="App rail" value={prefs.sidebarRail} onChange={(value) => set("sidebarRail", value ? true : undefined)} hint="Show Search, New workspace and other navigation as an icon column on the left, so the workspace list uses the full height. Docked desktop sidebars only; phones and overlays keep Paseo's layout." />
           {prefs.sidebarRail ? <>
             <SelectField label="App rail width" value={String(prefs.sidebarRailWidth)} options={[44, 52, 60, 68].map((width) => ({ value: String(width), label: `${width} px${width === 52 ? " (default)" : ""}` }))} onChange={(value) => set("sidebarRailWidth", value === "52" ? undefined : Number(value) as 44 | 60 | 68)} hint="The icon column's width. Icons stay the same size and centred." />
+            <SelectField label="App rail style" value={prefs.sidebarRailStyle} options={[{ value: "line", label: "Divider line" }, { value: "container", label: "Filled container" }]} onChange={(value) => set("sidebarRailStyle", value === "line" ? undefined : "container")} hint="Divider line separates the rail from the list with a 1px rule. Filled container draws the rail as a rounded, filled panel like the workspace filter button." />
             <SelectField label="App rail buttons" value={prefs.sidebarRailFill} options={[{ value: "empty", label: "Empty" }, { value: "filled", label: "Filled" }]} onChange={(value) => set("sidebarRailFill", value === "empty" ? undefined : "filled")} hint="Filled gives every rail button, footer included, a solid background like the workspace toolbar." />
           </> : null}
           <SwitchField label="Outline navigation and remove divider" value={prefs.sidebarNavigation} onChange={(value) => set("sidebarNavigation", value ? undefined : false)} hint="Rounded button borders and no line below Schedules. Turn off to restore Paseo's original navigation styling, including the divider." />
@@ -216,6 +217,12 @@ export function PolishLookSettings({ form }: { form: Form }): ReactNode {
       </SettingsSection>
       <SettingsSection title="Workspace toolbar" info="The status dropdown and the action buttons beside it in Morphise's sidebar.">
         <SettingsCard><SelectField label="Workspace toolbar appearance" value={prefs.sidebarToolbarFill} options={[{ value: "empty", label: "Empty" }, { value: "filled", label: "Filled" }]} onChange={(value) => set("sidebarToolbarFill", value === "empty" ? undefined : "filled")} hint="One appearance for the dropdown and all toolbar buttons. Independent of upper navigation styling." /></SettingsCard>
+      </SettingsSection>
+      <SettingsSection title="Screen header" info="Desktop and web only. The bar at the top of a workspace, Settings and plugin screens.">
+        <SettingsCard>
+          <SwitchField label="Header divider" value={prefs.headerDivider} onChange={(value) => set("headerDivider", value ? undefined : false)} hint="The line under the header. Turn off for a seamless header." />
+          <SwitchField label="Header buttons" value={prefs.headerButtons} onChange={(value) => set("headerButtons", value ? undefined : false)} hint="Plugin buttons, scripts, Open in editor, workspace actions and the Explorer toggle on the right. Off hides them; their shortcuts and menus still work." />
+        </SettingsCard>
       </SettingsSection>
       <SettingsSection title="Restyle Paseo (experimental)" info="Chat Polish's design for Paseo's own message box, cards, menus, tool groups and replies, on desktop and web. It works through Paseo's page structure, so a Paseo update can break parts of it.">
         <SettingsCard>

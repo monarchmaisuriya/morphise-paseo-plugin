@@ -145,6 +145,7 @@ function viewStyles(theme: Theme, config: ViewConfig, look: ReturnType<typeof si
     // This device's "Folder icons": off skips folder images and shows the project's initial (its fold chevron still shows on hover).
     projectIcons: look.projectIcons,
     githubAvatars: look.githubAvatars,
+    muteInactive: look.muteInactive,
     tileText: { fontSize: fontSize.sm, fontWeight: "600" as const },
     projectText: { color: c.foregroundMuted, fontSize: fontSize.base, flexShrink: 1 },
     row: { minHeight: height, marginHorizontal: 8, paddingLeft: rowPad, paddingRight: 6, borderRadius: radius.lg, flexDirection: "row" as const, alignItems: "center" as const, gap: 2 },
@@ -1009,7 +1010,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   // Pinned rows in their own Pinned section need no icon; elsewhere the icon shows it.
   const pinIcon = workspace.pinned && !(config.pinnedFirst && config.groupBy !== "none") ? <Icon name="Pin" size={11} color={c.foregroundMuted} /> : null;
   const titleText = (
-    <Text style={[styles.label, indicator === "attention" ? { fontWeight: "600" } : null, workspaceDecor.color ? { color: workspaceDecor.color } : null]} numberOfLines={1}>
+    <Text style={[styles.label, indicator === "attention" ? { fontWeight: "600" } : null, styles.muteInactive && indicator === "done" && !isOpen ? { color: c.foregroundMuted } : null, workspaceDecor.color ? { color: workspaceDecor.color } : null]} numberOfLines={1}>
       {workspace.title}
     </Text>
   );
