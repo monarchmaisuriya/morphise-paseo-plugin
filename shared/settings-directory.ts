@@ -1,6 +1,7 @@
 export const SETTINGS_DIRECTORY = [
   { id: "layouts", title: "Layouts", scope: "Host: named profiles shared by connected apps", topics: "profile presets switch layouts" },
   { id: "general", title: "General", scope: "Mixed: profile features, host services and this-device Workbench choices", topics: "workbench activity tasks updates startup" },
+  { id: "connections", title: "Connections", scope: "Daemon: Jira credentials in a private file; GitHub uses gh login", topics: "tasks github jira api token account connect" },
   { id: "sidebar", title: "Sidebar", scope: "Mixed: profile layout; row appearance, focus tabs and filters on this device", topics: "sidebar groups sort filter nesting status rows branch lines tabs all active asking unread" },
   { id: "agents", title: "Agents", scope: "Host configuration with this-device list/display choices", topics: "agents board cards fields conversation search" },
   { id: "chat", title: "Chat", scope: "Mixed: profile chat presentation and host stats/tools", topics: "steps notes stats folding tools" },

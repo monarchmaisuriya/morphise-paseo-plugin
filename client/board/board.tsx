@@ -256,7 +256,7 @@ function activeFilterCount(filter: TaskFilter): number {
 }
 
 // Filter: what Tasks shows (its open cards, Today's list, or the archived cards), then, for open cards, which ones.
-function FilterPanel({ t, layout, setLayout, document, tab, setTab, todayCount, archivedCount }: { t: Tokens; layout: Layout; setLayout(layout: Layout): void; document: TaskDocument; tab: Tab; setTab(tab: Tab): void; todayCount: number; archivedCount: number }) {
+function FilterPanel({ t, layout, setLayout, document, tab, setTab, todayCount, archivedCount, hosted = false }: { t: Tokens; layout: Layout; setLayout(layout: Layout): void; document: TaskDocument; tab: Tab; setTab(tab: Tab): void; todayCount: number; archivedCount: number; hosted?: boolean }) {
   const filter = layout.filter;
   const setFilter = (patch: Partial<TaskFilter>) => setLayout({ ...layout, filter: { ...filter, ...patch } });
   const show = (
@@ -279,7 +279,7 @@ function FilterPanel({ t, layout, setLayout, document, tab, setTab, todayCount, 
   return (
     <PanelBox t={t}>
       {show}
-      <Field t={t} plain icon="Search" value={filter.text} onChangeText={(text) => setFilter({ text })} placeholder="Search titles and descriptions" accessibilityLabel="Search tasks" />
+      {hosted ? null : <Field t={t} plain icon="Search" value={filter.text} onChangeText={(text) => setFilter({ text })} placeholder="Search titles and descriptions" accessibilityLabel="Search tasks" />}
       <PanelRow t={t} label="Priority">
         {([1, 2, 3, 4] as const).map((priority) => (
           <Tag key={priority} t={t} label={PRIORITY[priority].name} color={priorityColor(t.c, priority)} on={filter.priorities.includes(priority)} onPress={() => setFilter({ priorities: toggle(filter.priorities, priority) })} />
@@ -729,11 +729,13 @@ interface BoardProps {
   openWorkspace: ((workspaceId: string) => void) | null;
   // A task whose editor opens with the board (a reminder row's link); null for none.
   initialTask?: string | null;
+  // Supplied by the standalone Tasks screen; workspace panels keep their quick-add input.
+  search?: string;
 }
 
 export type BoardTab = Tab;
 
-export function TasksBoard({ deps, theme, compact, workspaceId, initialTab, openChat, openWorkspace, initialTask = null }: BoardProps) {
+export function TasksBoard({ deps, theme, compact, workspaceId, initialTab, openChat, openWorkspace, initialTask = null, search }: BoardProps) {
   const { document, now, run, problem, state } = useBoardState(deps);
   const t = useTokens(theme, compact);
   const [tab, setTab] = useState<Tab>(initialTab);
@@ -752,12 +754,13 @@ export function TasksBoard({ deps, theme, compact, workspaceId, initialTab, open
   const [customising, setCustomising] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
   const togglePanel = (next: Panel) => setPanel(panel === next ? null : next);
-  const effective: Layout = workspaceId ? { ...layout, filter: { ...layout.filter, workspaceId } } : layout;
+  const effective: Layout = { ...layout, filter: { ...layout.filter, ...(workspaceId ? { workspaceId } : {}), ...(search !== undefined ? { text: search } : {}) } };
+  const matchesSearch = (task: Task) => !search || `${task.title} ${task.description}`.toLowerCase().includes(search.toLowerCase());
   const columns = boardColumns(document, effective, now);
   const today = todayGroups(document, now)
-    .map((group) => ({ ...group, tasks: workspaceId ? group.tasks.filter((task) => task.links.workspaceId === workspaceId) : group.tasks }))
+    .map((group) => ({ ...group, tasks: group.tasks.filter((task) => matchesSearch(task) && (!workspaceId || task.links.workspaceId === workspaceId)) }))
     .filter((group) => group.tasks.length);
-  const archived = document.tasks.filter((task) => task.archivedAt !== null && (!workspaceId || task.links.workspaceId === workspaceId));
+  const archived = document.tasks.filter((task) => task.archivedAt !== null && matchesSearch(task) && (!workspaceId || task.links.workspaceId === workspaceId));
   const todayCount = today.reduce((sum, group) => sum + group.tasks.length, 0);
   // List rows follow Display, Cards alone: a phone gets taller touch rows (GroupRow), not fewer details.
   const compactRows = layout.density === "compact";
@@ -789,7 +792,7 @@ export function TasksBoard({ deps, theme, compact, workspaceId, initialTab, open
         </View>
       ) : null}
       <View style={{ paddingHorizontal: pad, paddingTop: pad, paddingBottom: 12, gap: 12 }}>
-        <QuickAdd
+        {search === undefined ? <QuickAdd
           t={t}
           document={document}
           run={run}
@@ -806,8 +809,12 @@ export function TasksBoard({ deps, theme, compact, workspaceId, initialTab, open
             <PanelButton t={t} icon="Settings2" label="Customise board" iconOnly onPress={() => setCustomising(true)} />
             </>
           }
-        />
-        {panel === "filter" ? <FilterPanel t={t} layout={layout} setLayout={setLayout} document={document} tab={tab} setTab={setTab} todayCount={todayCount} archivedCount={archived.length} /> : null}
+        /> : <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
+          <PanelButton t={t} icon="ListFilter" label="Filter" count={filters} open={panel === "filter"} onPress={() => togglePanel("filter")} />
+          {tab === "board" ? <PanelButton t={t} icon="SlidersHorizontal" label="Display" open={panel === "display"} onPress={() => togglePanel("display")} /> : null}
+          <PanelButton t={t} icon="Settings2" label="Customise board" iconOnly onPress={() => setCustomising(true)} />
+        </View>}
+        {panel === "filter" ? <FilterPanel t={t} layout={layout} setLayout={setLayout} document={document} tab={tab} setTab={setTab} todayCount={todayCount} archivedCount={archived.length} hosted={search !== undefined} /> : null}
         {tab === "board" && panel === "display" ? <><Segmented t={t} label="Tasks layout" value={shape} onChange={setShape} options={[{ value: "list", label: "List", icon: "List" }, { value: "board", label: "Board", icon: "Columns3" }]} />{shapeError ? <Text style={t.text.danger}>{shapeError}</Text> : null}<DisplayPanel t={t} layout={layout} setLayout={setLayout} /></> : null}
         {tab === "board" && panel === "attach" && workspaceId ? <AttachPanel t={t} document={document} workspaceId={workspaceId} workspaces={deps.workspaces} run={run} /> : null}
         {panel !== "filter" ? <ActiveFilters t={t} layout={layout} setLayout={setLayout} document={document} tab={tab} setTab={setTab} /> : null}

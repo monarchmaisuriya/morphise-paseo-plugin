@@ -21,6 +21,7 @@ import { registerStats } from "./server/stats/register";
 import { registerActivity } from "./server/activity/register";
 import { registerQuickChat } from "./server/quick-chat/register";
 import { registerWork } from "./server/work.register";
+import { registerConnections } from "./server/connections/register";
 import { remindersKeeper } from "./shared/reminder-contracts";
 import { showChannel, showResult, showSettings, showUsed } from "./shared/show";
 import { bookmarkSettings } from "./shared/bookmarks";
@@ -29,6 +30,7 @@ import { taskSettings } from "./shared/tasks";
 import { bookmarksWatch, profileWatch, tasksWatch } from "./shared/watch";
 
 export default function contribute(server: PluginServerContext) {
+  registerConnections(server);
   const stopQuickChat = registerQuickChat(server);
   const stopWork = registerWork(server);
   const profile = server.registerSettings(profileSettings);

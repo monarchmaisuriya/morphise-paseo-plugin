@@ -10,7 +10,7 @@ import { ActivityView } from "./activity/view";
 import { WorkCalendar } from "./work-calendar";
 import { inboxSettings } from "../shared/inbox";
 import { AgentsBoardView } from "./agents-board/board";
-import { TasksBoard } from "./board/board";
+import { TASKS_SCREEN_ID, tasksRoute, workbenchLast } from "../shared/task-navigation";
 import { useDeviceChoice, workbenchSettings } from "./device-choices";
 import { Bookmarks, waitingItems } from "./inbox";
 import { useValue } from "./profile-store";
@@ -18,33 +18,26 @@ import { useReminderClock } from "./reminder-clock";
 import type { SurfaceDeps } from "./task-surfaces";
 import { tasksOf } from "./task-store";
 import { lendScreenOpener } from "./dispatch";
-import { claimTaskLink, LINK_INSTANCE } from "./task-link";
 import { Icon, type Tokens, useTokens } from "./ui/kit";
 import { StackViewerHost } from "./polish/media/views";
 import { FOCUS_SCOPE, useTooltip } from "./web";
 import { fontSize, radius } from "../shared/design/tokens";
 
-// Workbench: everything that needs the user, in one place. Chats waiting on them (raised by agents) and
-// their own tasks (Agents, Tasks, whose Filter shows Today and Archived too), plus bookmarked answers. Tabs along the top,
-// or a list at the side on wide screens when picked in Settings.
+// Workbench: Activity, Calendar, Agents and bookmarked answers. Tasks has its own screen; older links redirect there.
+// Tabs along the top, or a list at the side on wide screens when picked in Settings.
 
 export const WORKBENCH_SCREEN_ID = "workbench";
 // Earlier versions opened these two; they still open the Workbench, on the view that now holds what they showed.
 export const LEGACY_SCREENS = { tasks: "board", inbox: "waiting" } as const;
 
-// "board" is the Tasks view: its id from before 0.20, so links to it keep working.
-export type WorkbenchView = "agents" | "board" | "bookmarks" | "activity" | "calendar";
-const VIEWS: readonly WorkbenchView[] = ["agents", "board", "bookmarks", "activity", "calendar"];
-// What Tasks shows when it opens: its columns, or the Today or Archived list (views of their own before 0.20.2).
-type TasksStart = "board" | "today" | "archived";
+// Tasks is separate; old "board" links redirect to task-hub.
+export type WorkbenchView = "agents" | "bookmarks" | "activity" | "calendar";
+const VIEWS: readonly WorkbenchView[] = ["agents", "bookmarks", "activity", "calendar"];
 // Below this width the views sit in a row of tabs instead of a list.
 const RAIL_FROM = 720;
 const RAIL_WIDTH = 176;
 const RAIL_FOLDED = 52;
 
-
-// Task links this copy of the plugin has already opened (see task-link.ts).
-const usedTaskLinks = new Set<string>();
 
 const askedName = (params: PluginScreenProps["params"]) => (typeof params.view === "string" ? params.view : typeof params.tab === "string" ? params.tab : null);
 
@@ -54,7 +47,6 @@ const askedName = (params: PluginScreenProps["params"]) => (typeof params.view =
 function viewParam(params: PluginScreenProps["params"]): WorkbenchView | null {
   const asked = askedName(params);
   if (asked === "waiting" || asked === "inbox") return "agents";
-  if (asked === "tasks" || asked === "today" || asked === "archived") return "board";
   return VIEWS.find((item) => item === asked) ?? null;
 }
 
@@ -88,7 +80,6 @@ const ENTRIES: readonly { view: WorkbenchView; label: string; icon: string }[] =
   { view: "activity", label: "Activity", icon: "Activity" },
   { view: "calendar", label: "Calendar", icon: "CalendarDays" },
   { view: "agents", label: "Agents", icon: "Bot" },
-  { view: "board", label: "Tasks", icon: "SquareKanban" },
   { view: "bookmarks", label: "Bookmarks", icon: "Bookmark" },
 ];
 
@@ -167,22 +158,7 @@ export function createWorkbenchScreen(deps: SurfaceDeps, fallback: string | null
     const activitySetting = useSettings(activitySettings);
     const activityShown = activitySetting.status !== "ready" || activitySetting.values.enabled;
     const asked = viewParam(params);
-    // Which list Tasks starts on: the one a link asked for ("today", "archived"), the columns once the user picks Tasks;
-    // null until either happens.
-    const [tasksStartChosen, setTasksStart] = useState<TasksStart | null>(null);
-    const startOf = (name: string | null): TasksStart => (name === "today" || name === "archived" ? name : "board");
-    // Each opening asks again, even for the view it asked for last time; counting openings lets a link start Tasks on its
-    // list again after the user switched away from it.
-    const [openings, setOpenings] = useState(0);
-    // The task a reminder row's link asked to open, until the user picks another view.
-    const [taskToOpen, setTaskToOpen] = useState<string | null>(null);
-    useEffect(() => {
-      if (!asked) return;
-      setView(asked);
-      setTasksStart(startOf(askedName(params)));
-      setOpenings((count) => count + 1);
-      setTaskToOpen(claimTaskLink(params, LINK_INSTANCE, usedTaskLinks));
-    }, [asked, params]);
+    useEffect(() => { if (asked) setView(asked); }, [asked, params]);
     const [width, setWidth] = useState(0);
     const railSettings = useSettings(workbenchSettings);
     // Tabs along the top unless this device picked the side list (Settings, General), which needs a wide window.
@@ -193,7 +169,7 @@ export function createWorkbenchScreen(deps: SurfaceDeps, fallback: string | null
     const [lastBoard, saveLastBoard] = useDeviceChoice(railSettings, "boardTab");
     // Picked in Settings, General.
     const [agentsLayout, setAgentsLayout, , agentsLayoutError] = useDeviceChoice(railSettings, "agentsLayout");
-    const lastOpened: WorkbenchView = lastBoard === "calendar" ? "calendar" : lastBoard === "bookmarks" ? "bookmarks" : lastBoard === "activity" && activityShown ? "activity" : lastBoard === "agents" && agentsShown ? "agents" : "board";
+    const lastOpened: WorkbenchView = workbenchLast(lastBoard, activityShown, agentsShown);
     const countsReady = counts.waiting !== null && counts.tasksLoaded && railSettings.status !== "loading" && boardSettings.status !== "loading";
     const opening = useRef<WorkbenchView | null>(null);
     const [openOn] = useDeviceChoice(railSettings, "openOn");
@@ -202,7 +178,7 @@ export function createWorkbenchScreen(deps: SurfaceDeps, fallback: string | null
     if (opening.current === null && countsReady) {
       const waits = openOn === "needs" && (counts.waiting ?? 0) > 0;
       openedForDue.current = openOn === "needs" && !waits && counts.dueOrDueToday > 0;
-      opening.current = waits ? "agents" : openedForDue.current ? "board" : lastOpened;
+      opening.current = waits ? "agents" : lastOpened;
     }
     const view: WorkbenchView = picked ?? asked ?? fallbackView ?? opening.current ?? lastOpened;
     // No entry looks chosen until the view is known, so the selection does not jump once the counts load.
@@ -210,13 +186,11 @@ export function createWorkbenchScreen(deps: SurfaceDeps, fallback: string | null
     const entries = ENTRIES.filter((entry) => (entry.view === "agents" ? agentsShown || (counts.waiting ?? 0) > 0 || view === "agents" : entry.view === "activity" ? activityShown || view === "activity" : true));
     const pick = (next: WorkbenchView) => {
       setView(next);
-      if (next === "board") setTasksStart("board");
-      setTaskToOpen(null);
     };
     // A view the user reached (a press, a link, an old screen's address) is the one the next opening returns to. One the
     // opening chose for what needs the user is not, so it does not replace the view used last.
     const chosen = picked ?? asked ?? fallbackView;
-    const shown = chosen === "board" ? "tasks" : chosen;
+    const shown = chosen;
     useEffect(() => {
       if (shown) saveLastBoard(shown);
       // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -226,10 +200,6 @@ export function createWorkbenchScreen(deps: SurfaceDeps, fallback: string | null
     const calendarChats = useValue(deps.chats);
     // Agents and Tasks wait for the settings and counts, so neither shows for a moment before the opening view is known.
     const ready = countsReady;
-    // Tasks starts with no filter (its open cards) unless a link asked for Today or Archived, or it opened for what is due
-    // and this device chose Today for that.
-    const tasksStart: TasksStart = tasksStartChosen ?? (asked ? startOf(askedName(params)) : openedForDue.current && dueOpensOn === "today" ? "today" : "board");
-
     const content =
       view === "calendar" ? (
         <WorkCalendar client={deps.client} theme={theme} compact={layout.compact} workspaces={workspaces} chats={calendarChats} openChat={openChat} />
@@ -237,13 +207,18 @@ export function createWorkbenchScreen(deps: SurfaceDeps, fallback: string | null
         <Bookmarks t={t} deps={deps} workspaces={workspaces} open={openChat} />
       ) : view === "activity" ? (
         <ActivityView client={deps.client} theme={theme} compact={layout.compact} workspaces={deps.workspaces} />
-      ) : (view === "agents" || view === "board") && !ready ? null : view === "agents" ? (
+      ) : view === "agents" && !ready ? null : view === "agents" ? (
         <AgentsBoardView client={deps.client} workspaces={deps.workspaces} theme={theme} compact={layout.compact} navigation={navigation} layout={agentsLayout} onLayoutChange={setAgentsLayout} layoutError={agentsLayoutError} bookmarkLastAnswer={deps.bookmarkLastAnswer} />
-      ) : view === "board" ? (
-        // Today or Archived shows when a link asked for it, or Today when the Workbench opened for what is due; Filter
-        // changes it after.
-        <TasksBoard key={`board:${tasksStart}:${openings}`} deps={deps} theme={theme} compact={layout.compact} workspaceId={null} initialTab={tasksStart} openChat={openChat} openWorkspace={navigation ? (workspaceId) => navigation.openWorkspace({ workspaceId }) : null} initialTask={taskToOpen} />
       ) : null;
+    const redirect = tasksRoute(params, fallback);
+    const redirected = useRef<string | null>(null);
+    useEffect(() => {
+      if (!redirect && !(decided && openedForDue.current && picked === null && asked === null && fallbackView === null)) return;
+      const key = JSON.stringify([params, fallback, redirect, openedForDue.current]);
+      if (redirected.current === key) return;
+      redirected.current = key;
+      void deps.client.openScreen({ screenId: TASKS_SCREEN_ID, params: { ...params, view: redirect ?? dueOpensOn, ...(redirect ? {} : { due: "true" }) } });
+    }, [params, redirect, decided, picked, dueOpensOn]);
 
     return (
       <View {...FOCUS_SCOPE} style={{ flex: 1, flexDirection: rail ? "row" : "column", backgroundColor: theme.colors.surface0 }} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
@@ -276,8 +251,8 @@ export function createWorkbenchScreen(deps: SurfaceDeps, fallback: string | null
   };
 }
 
-// "Workbench" in Paseo's sidebar header: how many things wait on the user (amber while one needs
-// permission) and how many reminders are due. It also shows each due reminder as a toast.
+// Workbench keeps waiting-agent counts, reminder toasts, Dispatch navigation and the image-stack viewer.
+// The standalone Tasks row owns the due count.
 export function createWorkbenchSidebarItem(deps: SurfaceDeps) {
   return function WorkbenchSidebarItem({ currentScreen, openScreen, theme }: PluginSidebarItemProps) {
     const counts = useWorkbenchCounts(deps);
@@ -292,12 +267,12 @@ export function createWorkbenchSidebarItem(deps: SurfaceDeps) {
     }, [announcement.seq]);
     // Lend this row's screen opener to the sidebar view's Dispatch button (see screenOpener).
     useEffect(() => lendScreenOpener(openScreen), [openScreen]);
-    const active = currentScreen !== null && (currentScreen.screenId === WORKBENCH_SCREEN_ID || currentScreen.screenId in LEGACY_SCREENS);
+    const active = currentScreen !== null && (currentScreen.screenId === WORKBENCH_SCREEN_ID || currentScreen.screenId === "inbox");
     return (
       <>
         <SidebarRow
           icon="LayoutDashboard"
-          label={counts.due ? `Workbench · ${counts.due} due` : "Workbench"}
+          label="Workbench"
           active={active}
           onPress={() => openScreen({ screenId: WORKBENCH_SCREEN_ID })}
           trailing={counts.waiting ? <Text testID="workbench-state-count" style={{ fontSize: fontSize.sm, color: counts.permission ? theme.colors.statusWarning : theme.colors.foregroundMuted, paddingRight: 8 }}>{counts.waiting}</Text> : null}

@@ -2,10 +2,10 @@ import type { EditorTarget } from "./board/card-editor";
 import type { TaskStore } from "./task-store";
 import { tasksOf } from "./task-store";
 
-// A link that opens Workbench, Tasks with one task's editor (a reminder row in the sidebar makes one). Paseo keeps a
+// A link that opens the standalone Tasks screen with one task's editor (a reminder row in the sidebar makes one). Paseo keeps a
 // screen's params in its address, so a reload, a host switch or a step back in history shows the same params again;
 // the editor must open only on the tap that made the link. Each link carries a token from this copy of the plugin
-// (Paseo runs the plugin once per host and again on reload), and Workbench takes a token once.
+// (Paseo runs the plugin once per host and again on reload), and Tasks takes a token once.
 
 export const LINK_INSTANCE = Math.random().toString(36).slice(2, 10);
 let linkCount = 0;

@@ -1083,7 +1083,7 @@ function WorkbenchLayouts() {
   ];
   if (stored.status !== "ready") return <StoredSettingStatus title="Workbench" label="Workbench on this device" stored={stored} />;
   return (
-    <SettingsSection title="Workbench" info="How the Workbench shows its views and their items, on this device.">
+    <SettingsSection title="Workbench" info="Workbench navigation and the Agents and Tasks layouts on this device.">
       <SettingsCard>
         <SelectField<"tabs" | "rail">
           label="Views"
@@ -1102,7 +1102,7 @@ function WorkbenchLayouts() {
           value={openOn}
           options={[
             { value: "last", label: "The view used last" },
-            { value: "needs", label: "What needs you: Agents while one waits, Tasks when something is due" },
+            { value: "needs", label: "What needs you: Agents while one waits, otherwise open Tasks when due" },
           ]}
           onChange={setOpenOn}
           error={openOnFailed}
@@ -1110,7 +1110,7 @@ function WorkbenchLayouts() {
         {openOn === "needs" ? (
           <SelectField<"board" | "today">
             label="When something is due, open Tasks on"
-            hint="The Workbench opens on Tasks when a card or reminder is due and no agent waits on you."
+            hint="Opens the standalone Tasks screen when a card or reminder is due and no agent waits on you."
             value={dueOpensOn}
             options={[
               { value: "board", label: "Open tasks, no filter" },
