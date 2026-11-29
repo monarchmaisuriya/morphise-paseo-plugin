@@ -67,7 +67,8 @@ export const SIDEBAR_RAIL_CSS = `
 [${RAIL}="badge"] { position: absolute !important; top: 0 !important; right: 0 !important; left: auto !important; bottom: auto !important; width: auto !important; padding: 0 3px !important; min-width: 14px; height: 14px; display: flex !important; align-items: center; justify-content: center; border-radius: 7px; background: var(--colors-surface2); font-size: 10px !important; line-height: 14px !important; pointer-events: none; }
 [${RAIL}="badge"] * { font-size: 10px !important; line-height: 14px !important; padding: 0 !important; transform: none !important; }
 :is([${RAIL}="row"], [${RAIL}="footer"]) svg { width: 18px !important; height: 18px !important; }
-:is([${RAIL}="row"], [${RAIL}="footer"]) svg * { stroke: var(--colors-foreground) !important; stroke-width: 2.25px !important; }
+:is([${RAIL}="row"], [${RAIL}="footer"]) svg * { stroke: var(--colors-foreground-muted, var(--colors-foreground)) !important; stroke-width: 2.25px !important; }
+[${RAIL}="row"][aria-selected="true"] svg * { stroke: var(--colors-foreground) !important; }
 [${STATIC}] { position: static !important; }
 [${STATIC}="empty"] { border-top-width: 0 !important; }
 [${RAIL}="footer"] { position: absolute !important; left: 0; bottom: 0; width: ${FOOTER_MEASURE_WIDTH}px !important; min-height: 0 !important; display: grid !important; grid-template-columns: ${W} minmax(0, 1fr); justify-items: center; align-items: center; row-gap: 4px; padding: 6px 0 8px !important; box-sizing: border-box; pointer-events: none; z-index: 2; }
