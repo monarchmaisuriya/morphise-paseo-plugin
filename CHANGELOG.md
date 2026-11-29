@@ -2,6 +2,13 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.85.1 - 2026-11-30
+
+- Filled container mode always uses unfilled individual buttons. Hide the incompatible Filled buttons setting while the container is selected; older saved combinations are resolved consistently without changing the saved preference.
+- Filled buttons remove the rail divider and use more left inset, top/bottom padding and 8 px gaps between icons. Navigation and footer buttons stay aligned.
+- Add 14 px to the app rail icon-size choices.
+- Verified with failing-then-passing preference and browser regressions.
+
 ## 0.85.0 - 2026-11-30
 
 - Keep the app rail visible when another plugin adds a multi-row sidebar block, including Botwise. One existing icon button represents the block in the rail; switching the rail off restores the full block.

@@ -79,6 +79,10 @@ export const SIDEBAR_RAIL_CSS = `
 [${RAIL}="footer"] [role="button"]:hover { background-color: ${ROW_FILL} !important; }
 [${FILL}="filled"] :is([${RAIL}="row"], [${RAIL}="footer"] [role="button"]) { background-color: var(--colors-surface1, var(--colors-surface2)) !important; border: 1px solid var(--colors-border) !important; }
 [${FILL}="filled"] :is([${RAIL}="row"], [${RAIL}="footer"] [role="button"]):hover, [${FILL}="filled"] [${RAIL}="row"][aria-selected="true"] { background-color: var(--colors-surface2) !important; border-color: var(--colors-foreground-muted, var(--colors-border)) !important; }
+[${RAIL}="box"][${FILL}="filled"]::before { display: none; }
+[${RAIL}="box"][${FILL}="filled"] > [${RAIL}="nav"] { padding-left: 8px; padding-top: 12px; }
+[${FILL}="filled"] [${RAIL}="group"] { gap: 8px !important; }
+[${RAIL}="box"][${FILL}="filled"] [${RAIL}="footer"] { grid-template-columns: calc(${W} + 8px) minmax(0, 1fr); row-gap: 8px; padding-bottom: 12px !important; }
 /* Filled container: a panel 8px in from the window edge and 4px from the list, with the workspace toolbar's 6px corner
    (Morphise's control radius); the icons and footer buttons move 2px right to stay centred in it. */
 [${RAIL}="box"][${STYLE}="container"]::before { left: 8px; width: calc(${W} - 12px); top: calc(var(--morphise-rail-top, 0px) + 4px); bottom: 6px; z-index: 0; box-sizing: border-box; border: 1px solid var(--colors-border); border-radius: 6px; background: var(--colors-surface1, var(--colors-surface2)); }
