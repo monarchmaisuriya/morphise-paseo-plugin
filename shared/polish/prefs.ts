@@ -46,7 +46,7 @@ export const polishSchema = tolerant({
   // Paseo's header navigation as a narrow icon column beside the list (desktop and web).
   sidebarRail: z.boolean().optional(),
   sidebarRailWidth: z.union([z.literal(44), z.literal(52), z.literal(60), z.literal(68)]).optional(),
-  sidebarRailFill: z.enum(["empty", "filled"]).optional(),
+  sidebarRailFill: z.enum(["empty", "bordered", "filled"]).optional(),
   // The rail column as a 1px line beside the list, or a filled rounded container.
   sidebarRailStyle: z.enum(["line", "container"]).optional(),
   // The rail's icons: size in px and stroke weight.
@@ -148,7 +148,7 @@ export interface Prefs {
   sidebarNavigation: boolean;
   sidebarRail: boolean;
   sidebarRailWidth: 44 | 52 | 60 | 68;
-  sidebarRailFill: "empty" | "filled";
+  sidebarRailFill: "empty" | "bordered" | "filled";
   sidebarRailStyle: "line" | "container";
   sidebarRailIconSize: 14 | 16 | 18 | 20 | 22;
   sidebarRailIconWeight: 1.5 | 2 | 2.25 | 2.5;

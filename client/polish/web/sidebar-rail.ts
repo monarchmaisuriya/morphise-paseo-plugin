@@ -78,11 +78,12 @@ export const SIDEBAR_RAIL_CSS = `
 [${RAIL}="footer"] > * { grid-column: 1; pointer-events: auto; }
 [${RAIL}="footer"] [role="button"] { width: 36px !important; height: 36px !important; border-radius: 8px; box-sizing: border-box; }
 [${RAIL}="footer"] [role="button"]:hover { background-color: ${ROW_FILL} !important; }
-[${FILL}="filled"] :is([${RAIL}="row"], [${RAIL}="footer"] [role="button"]) { background-color: var(--colors-surface1, var(--colors-surface2)) !important; border: 1px solid var(--colors-border) !important; }
-[${FILL}="filled"] :is([${RAIL}="row"], [${RAIL}="footer"] [role="button"]):hover, [${FILL}="filled"] [${RAIL}="row"][aria-selected="true"] { background-color: var(--colors-surface2) !important; border-color: var(--colors-border) !important; }
-[${RAIL}="box"][${FILL}="filled"]::before { display: none; }
-[${FILL}="filled"] [${RAIL}="group"] { gap: 8px !important; }
-[${RAIL}="box"][${FILL}="filled"] [${RAIL}="footer"] { row-gap: 8px; }
+[${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"]) :is([${RAIL}="row"], [${RAIL}="footer"] [role="button"]) { background-color: var(--morphise-rail-button-bg, var(--colors-surface1, var(--colors-surface2))) !important; border: 1px solid var(--colors-border) !important; }
+[${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"]) :is([${RAIL}="row"], [${RAIL}="footer"] [role="button"]):hover, [${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"]) [${RAIL}="row"][aria-selected="true"] { background-color: var(--colors-surface2) !important; border-color: var(--colors-border) !important; }
+[${RAIL}="box"][${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"])::before { display: none; }
+[${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"]) [${RAIL}="group"] { gap: 8px !important; }
+[${RAIL}="box"][${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"]) [${RAIL}="footer"] { row-gap: 8px; }
+[${FILL}="bordered"] { --morphise-rail-button-bg: transparent; }
 /* Filled container: a panel 8px in from the window edge and 4px from the list, with the workspace toolbar's 6px corner
    (Morphise's control radius); the icons and footer buttons move 2px right to stay centred in it. */
 [${RAIL}="box"][${STYLE}="container"]::before { left: 8px; width: calc(${W} - 12px); top: calc(var(--morphise-rail-top, 0px) + 4px); bottom: 6px; z-index: 0; box-sizing: border-box; border: 1px solid var(--colors-border); border-radius: 6px; background: var(--colors-surface1, var(--colors-surface2)); }
@@ -174,7 +175,7 @@ export function installSidebarRail() {
       put(nextStyles, box, "--morphise-rail-icon", `${prefs.sidebarRailIconSize}px`);
       put(nextStyles, box, "--morphise-rail-stroke", `${prefs.sidebarRailIconWeight}px`);
       // Filled buttons need 36px + 8px on each side; the container needs the same minimum to contain its buttons.
-      const width = prefs.sidebarRailFill === "filled" || prefs.sidebarRailStyle === "container" ? Math.max(52, prefs.sidebarRailWidth) : prefs.sidebarRailWidth;
+      const width = prefs.sidebarRailFill !== "empty" || prefs.sidebarRailStyle === "container" ? Math.max(52, prefs.sidebarRailWidth) : prefs.sidebarRailWidth;
       put(nextStyles, box, "--morphise-rail-width", `${width}px`);
       put(nextAttributes, navChild, RAIL, "nav");
       const children = Array.from(box.children);
