@@ -2,6 +2,16 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.88.0 - 2026-11-30
+
+- Refine GitHub/Jira/Projects into shared compact work-list rows. Replace separate full-width action strips with a trailing ellipsis beside each item; keep existing remote workflows and confirmations.
+- Align checks, review and merge readiness or Jira priority/assignee into columns on wide lists. Fold supporting details below titles on narrow lists, with wrapping titles and dates moved out of their way.
+- Add GitHub/Jira marks to row metadata while retaining semantic issue/status icons. Group service controls, counts and refresh consistently; Projects no longer shows unrelated PR state/count controls.
+- Make the search/source/New header respond to available screen width, and retain quiet pointer focus with visible accent keyboard focus.
+- Fix explicit sidebar theme colour being incorrectly gated by Restyle Paseo. It now follows the selected Morphise theme independently, paints immediately, and restores host colour on theme change/cleanup.
+- Add opt-in Show recent activity first under Settings, Sidebar, Look on this device. Choose 6/12/24/48/72 hours or 7 days (24 hours by default); older workspaces/chats fold under each group's Show more instead of being archived/deleted. Running, waiting, failed, pinned workspace rows and the current row remain visible; existing row limits still apply to other recent rows.
+- Add a separate feasibility-first plan for the requested configurable bottom status bar; the global bar is not part of this release.
+
 ## 0.87.2 - 2026-11-30
 
 - Remove Saved views & favourites from Tasks, including saved-filter controls and remote-item favourite actions. Search, source tabs, Projects, workspace creation, merging and Jira actions remain available. Existing device records are not deleted and the Tasks screen no longer reads or writes them.
