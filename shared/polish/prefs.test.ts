@@ -56,6 +56,9 @@ describe("Chat Polish preferences from Morphise's profile", () => {
     expect(polishPrefs(undefined)).toMatchObject({ sidebarRailStyle: "line", headerDivider: true, headerButtons: true });
     expect(polishPrefs(profileSchema.parse({ chat: { polish: { sidebarRailStyle: "container", headerDivider: false, headerButtons: false } } }).chat)).toMatchObject({ sidebarRailStyle: "container", headerDivider: false, headerButtons: false });
     expect(polishPrefs(profileSchema.parse({ chat: { polish: { sidebarRailStyle: "boxed" } } }).chat)).toMatchObject({ sidebarRailStyle: "line" });
+    expect(polishPrefs(undefined)).toMatchObject({ sidebarRailIconSize: 18, sidebarRailIconWeight: 2.25, headerHidden: [], headerButtonsTop: 2 });
+    expect(polishPrefs(profileSchema.parse({ chat: { polish: { sidebarRailIconSize: 22, sidebarRailIconWeight: 1.5, headerHidden: ["git", "plugin:Session stats"], headerButtonsTop: 4 } } }).chat)).toMatchObject({ sidebarRailIconSize: 22, sidebarRailIconWeight: 1.5, headerHidden: ["git", "plugin:Session stats"], headerButtonsTop: 4 });
+    expect(polishPrefs(profileSchema.parse({ chat: { polish: { sidebarRailIconSize: 30, headerButtonsTop: 9 } } }).chat)).toMatchObject({ sidebarRailIconSize: 18, headerButtonsTop: 2 });
   });
 
   it("keeps upper navigation styling on by default and preserves an explicit off choice", () => {

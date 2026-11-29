@@ -49,9 +49,16 @@ export const polishSchema = tolerant({
   sidebarRailFill: z.enum(["empty", "filled"]).optional(),
   // The rail column as a 1px line beside the list, or a filled rounded container.
   sidebarRailStyle: z.enum(["line", "container"]).optional(),
+  // The rail's icons: size in px and stroke weight.
+  sidebarRailIconSize: z.union([z.literal(16), z.literal(18), z.literal(20), z.literal(22)]).optional(),
+  sidebarRailIconWeight: z.union([z.literal(1.5), z.literal(2), z.literal(2.25), z.literal(2.5)]).optional(),
   // Paseo's screen header: the rule under it and its buttons on the right (unset shows both).
   headerDivider: z.boolean().optional(),
   headerButtons: z.boolean().optional(),
+  // Single header buttons hidden: built-in ones by id (scripts, editor, git, explorer), plugin ones as "plugin:<title>".
+  headerHidden: z.array(z.string().min(1).max(120)).max(40).optional(),
+  // Extra space above the header's buttons, in px.
+  headerButtonsTop: z.union([z.literal(0), z.literal(2), z.literal(4), z.literal(6)]).optional(),
   sidebarNavigationAlignment: z.enum(["left", "center", "right"]).optional(),
   sidebarNavigationFill: z.enum(["empty", "filled"]).optional(),
   sidebarToolbarFill: z.enum(["empty", "filled"]).optional(),
@@ -143,8 +150,12 @@ export interface Prefs {
   sidebarRailWidth: 44 | 52 | 60 | 68;
   sidebarRailFill: "empty" | "filled";
   sidebarRailStyle: "line" | "container";
+  sidebarRailIconSize: 16 | 18 | 20 | 22;
+  sidebarRailIconWeight: 1.5 | 2 | 2.25 | 2.5;
   headerDivider: boolean;
   headerButtons: boolean;
+  headerHidden: string[];
+  headerButtonsTop: 0 | 2 | 4 | 6;
   sidebarNavigationAlignment: "left" | "center" | "right";
   sidebarNavigationFill: "empty" | "filled";
   sidebarToolbarFill: "empty" | "filled";
@@ -220,8 +231,12 @@ export function polishPrefs(chat: ChatSettings | undefined): Prefs {
     sidebarRailWidth: polish.sidebarRailWidth ?? 52,
     sidebarRailFill: polish.sidebarRailFill ?? "empty",
     sidebarRailStyle: polish.sidebarRailStyle ?? "line",
+    sidebarRailIconSize: polish.sidebarRailIconSize ?? 18,
+    sidebarRailIconWeight: polish.sidebarRailIconWeight ?? 2.25,
     headerDivider: polish.headerDivider !== false,
     headerButtons: polish.headerButtons !== false,
+    headerHidden: polish.headerHidden ? [...polish.headerHidden] : [],
+    headerButtonsTop: polish.headerButtonsTop ?? 2,
     sidebarNavigationAlignment: polish.sidebarNavigationAlignment ?? "left",
     sidebarNavigationFill: polish.sidebarNavigationFill ?? "empty",
     sidebarToolbarFill: polish.sidebarToolbarFill ?? "empty",

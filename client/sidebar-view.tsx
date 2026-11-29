@@ -201,6 +201,8 @@ interface Shared {
   props: PluginSidebarViewProps;
   styles: Styles;
   t: Tokens;
+  // An active workspace's text colour while inactive workspace muting is enabled; icons keep their semantic colours.
+  workspaceText?: string;
   config: ViewConfig;
   now: Date;
   runtime: SidebarRuntime;
@@ -287,7 +289,7 @@ function useRemindToggle() {
 // `stem`: the x of the line its children hang on (`branch.chat.x` or `branch.sub.x`), when it has children listed; the
 // line then starts under this row's dot (`parentStem`).
 // `checked`: set in selection mode, where the row is a checkbox instead of a button.
-export function RowShell({ selected, checked, child, grandchild, twoLine, actionRows = 1, label, onPress, onLongPress, main, trailing, keepTrailing = false, actions, showActions, disabled, rowRef, onHover, stem, shared }: { selected: boolean; checked?: boolean; child?: boolean; twoLine?: boolean; actionRows?: number; label: string; onPress(): void; onLongPress?(): void; main: ReactNode; trailing?: ReactNode; keepTrailing?: boolean; actions?: ReactNode; showActions?: boolean; disabled?: boolean; rowRef?: RefObject<View | null>; onHover?(on: boolean): void; grandchild?: boolean; stem?: number; shared: Shared }) {
+export function RowShell({ selected, checked, child, grandchild, twoLine, actionRows = 1, label, onPress, onLongPress, main, trailing, keepTrailing = false, actions, showActions, disabled, rowRef, onHover, stem, dim = false, shared }: { selected: boolean; checked?: boolean; child?: boolean; twoLine?: boolean; actionRows?: number; label: string; onPress(): void; onLongPress?(): void; main: ReactNode; trailing?: ReactNode; keepTrailing?: boolean; actions?: ReactNode; showActions?: boolean; disabled?: boolean; rowRef?: RefObject<View | null>; onHover?(on: boolean): void; grandchild?: boolean; stem?: number; dim?: boolean; shared: Shared }) {
   const { styles } = shared;
   const key = useId();
   const hovered = useHovered(shared.hover, key);
@@ -308,7 +310,7 @@ export function RowShell({ selected, checked, child, grandchild, twoLine, action
   return (
     // A plain View, not a Pressable: on web a Pressable becomes a Tab stop even when told not to.
     <View ref={root} onPointerMove={() => shared.hover.mark(key)} style={[styles.row, child ? styles.child : null, grandchild ? styles.grandchild : null, stableHeight ? { minHeight: stableHeight } : null, selected ? styles.selected : hovered ? styles.hovered : null]}>
-      <Pressable accessibilityRole={disabled ? "text" : checked !== undefined ? "checkbox" : "button"} accessibilityState={checked !== undefined ? { checked } : { selected }} accessibilityLabel={label} disabled={disabled} onPress={onPress} onLongPress={onLongPress} style={[styles.rowMain, child || grandchild ? styles.childMain : null, twoLine ? styles.twoLine : null, stableHeight ? { minHeight: stableHeight } : null]} {...contextMenu}>
+      <Pressable accessibilityRole={disabled ? "text" : checked !== undefined ? "checkbox" : "button"} accessibilityState={checked !== undefined ? { checked } : { selected }} accessibilityLabel={label} disabled={disabled} onPress={onPress} onLongPress={onLongPress} style={[styles.rowMain, child || grandchild ? styles.childMain : null, twoLine ? styles.twoLine : null, stableHeight ? { minHeight: stableHeight } : null, dim && !hovered && !focused ? { opacity: MUTED_ROW } : null]} {...contextMenu}>
         {main}
         {actionsShown && !keepTrailing ? null : trailing}
       </Pressable>
@@ -318,6 +320,9 @@ export function RowShell({ selected, checked, child, grandchild, twoLine, action
   );
 }
 
+
+// "Mute inactive workspaces": an inactive row's text and icons keep their colours at this opacity.
+const MUTED_ROW = 0.5;
 
 // The height of the line the status mark sits on (a two-line row's title line).
 const STATUS_LINE = 20;
@@ -678,11 +683,11 @@ function ReminderRow({ entry, chat, shared }: { entry: AlertEntry; chat: AgentRe
 
 // A small icon and text on a row's second line or in the hover card.
 function Meta({ icon, text, color, shared }: { icon?: string; text: string; color?: string; shared: Shared }) {
-  const muted = shared.props.theme.colors.foregroundMuted;
+  const muted = (shared.styles.meta as { color?: string }).color ?? shared.props.theme.colors.foregroundMuted;
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 3, flexShrink: 1, minWidth: 0 }}>
       {icon ? <Icon name={icon} size={11} color={color ?? muted} /> : null}
-      <Text style={[shared.styles.meta, color ? { color } : null]} numberOfLines={1}>
+      <Text style={[shared.styles.meta, shared.workspaceText ? { color: shared.workspaceText } : color ? { color } : null]} numberOfLines={1}>
         {text}
       </Text>
     </View>
@@ -694,9 +699,9 @@ function AheadBehind({ ahead, behind, shared }: { ahead: number; behind: number;
   const c = shared.props.theme.colors;
   return (
     <Text style={{ fontSize: fontSize.sm }} accessibilityLabel={`${ahead} commits to push, ${behind} to pull`}>
-      {ahead ? <Text style={{ color: statusColor(c, "running") }}>↑{ahead}</Text> : null}
+      {ahead ? <Text style={{ color: shared.workspaceText ?? statusColor(c, "running") }}>↑{ahead}</Text> : null}
       {ahead && behind ? " " : null}
-      {behind ? <Text style={{ color: c.statusWarning }}>↓{behind}</Text> : null}
+      {behind ? <Text style={{ color: shared.workspaceText ?? c.statusWarning }}>↓{behind}</Text> : null}
     </Text>
   );
 }
@@ -808,7 +813,8 @@ function WorkspaceCard({ title, workspace, info, host, shared }: { title: string
 }
 
 function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: Shared }) {
-  const { props, styles, config, now, t, shows } = shared;
+  const { props, config, now, t, shows } = shared;
+  let { styles } = shared;
   const c = props.theme.colors;
   const paseo = usePaseo();
   const toast = useToast();
@@ -889,6 +895,13 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   const mark = info?.mark ?? null;
   if (!workspace) return null;
   const indicator = effectiveIndicator(workspace.indicator, workspace.since, mark);
+  // "Mute inactive workspaces": a workspace that is open, running, waiting on the user, failed or unread is active and
+  // draws its text in the full text colour; the rest fade (see RowShell's `dim`). Icons keep their own colours in both.
+  const muting = styles.muteInactive && !selecting;
+  const active = isOpen || indicator !== "done";
+  const workspaceText = muting && active ? c.foreground : undefined;
+  if (workspaceText) styles = { ...styles, label: { ...styles.label, color: workspaceText }, meta: { ...styles.meta, color: workspaceText }, time: { ...styles.time, color: workspaceText, opacity: 1 }, added: { ...styles.added, color: workspaceText }, removed: { ...styles.removed, color: workspaceText } };
+  const rowShared = workspaceText ? { ...shared, styles, workspaceText } : shared;
   // Marks only offered where they change what the row shows: never on a row that needs the user,
   // no "Mark as done" on a done row, and undoing only a mark that is in force and visible.
   const applies = markApplies(workspace.indicator, workspace.since, mark);
@@ -989,28 +1002,28 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   const branchShown = shows.branch && workspace.branch && config.titleSource !== "branch";
   // The branch turns amber while it has uncommitted changes.
   const branchColor = info?.dirty ? c.statusWarning : undefined;
-  if (branchShown) details.push(<Meta key="branch" icon="GitBranch" color={branchColor} text={workspace.branch ?? ""} shared={shared} />);
-  if (shows.branch && info && (info.ahead || info.behind)) details.push(<AheadBehind key="sync" ahead={info.ahead ?? 0} behind={info.behind ?? 0} shared={shared} />);
+  if (branchShown) details.push(<Meta key="branch" icon="GitBranch" color={branchColor} text={workspace.branch ?? ""} shared={rowShared} />);
+  if (shows.branch && info && (info.ahead || info.behind)) details.push(<AheadBehind key="sync" ahead={info.ahead ?? 0} behind={info.behind ?? 0} shared={rowShared} />);
   // The project tag's icon and text take the project's chosen colour, or its automatic one.
   const projectColor = shared.groups.doc.decorations.projects[workspace.projectKey]?.color ?? tileColor(workspace.project);
-  if (shows.project && !underOwnProject(config, workspace.pinned)) details.push(<Meta key="project" icon="Folder" color={projectColor} text={workspace.project} shared={shared} />);
-  if (shows.host && host && shared.hosts.length > 1) details.push(<Meta key="host" icon="Server" text={host} shared={shared} />);
-  if (shows.diff && changes) details.push(<DiffText key="diff" diff={changes} shared={shared} />);
-  if (shows.services && info?.services.length) details.push(<ServicesMeta key="services" services={info.services} shared={shared} />);
-  if (shows.labels && workspace.labels.length) details.push(<LabelsMeta key="labels" labels={workspace.labels} shared={shared} />);
-  if (reminder) details.push(<Meta key="reminder" icon="AlarmClock" color={isDue(reminder, now) ? c.statusWarning : undefined} text={formatDue(reminder, now)} shared={shared} />);
+  if (shows.project && !underOwnProject(config, workspace.pinned)) details.push(<Meta key="project" icon="Folder" color={projectColor} text={workspace.project} shared={rowShared} />);
+  if (shows.host && host && shared.hosts.length > 1) details.push(<Meta key="host" icon="Server" text={host} shared={rowShared} />);
+  if (shows.diff && changes) details.push(<DiffText key="diff" diff={changes} shared={rowShared} />);
+  if (shows.services && info?.services.length) details.push(<ServicesMeta key="services" services={info.services} shared={rowShared} />);
+  if (shows.labels && workspace.labels.length) details.push(<LabelsMeta key="labels" labels={workspace.labels} shared={rowShared} />);
+  if (reminder) details.push(<Meta key="reminder" icon="AlarmClock" color={isDue(reminder, now) ? c.statusWarning : undefined} text={formatDue(reminder, now)} shared={rowShared} />);
   const fallback = twoLine && !line && details.length === 0 ? (workspace.branch && config.titleSource !== "branch" ? workspace.branch : !underOwnProject(config, workspace.pinned) ? workspace.project : null) : null;
   const lead = line ? (
     <Text key="message" style={styles.meta} numberOfLines={1}>
       {line.text}
     </Text>
   ) : fallback ? (
-    <Meta key="fallback" icon={workspace.branch && config.titleSource !== "branch" ? "GitBranch" : "Folder"} color={workspace.branch && config.titleSource !== "branch" ? branchColor : undefined} text={fallback} shared={shared} />
+    <Meta key="fallback" icon={workspace.branch && config.titleSource !== "branch" ? "GitBranch" : "Folder"} color={workspace.branch && config.titleSource !== "branch" ? branchColor : undefined} text={fallback} shared={rowShared} />
   ) : null;
   // Pinned rows in their own Pinned section need no icon; elsewhere the icon shows it.
   const pinIcon = workspace.pinned && !(config.pinnedFirst && config.groupBy !== "none") ? <Icon name="Pin" size={11} color={c.foregroundMuted} /> : null;
   const titleText = (
-    <Text style={[styles.label, indicator === "attention" ? { fontWeight: "600" } : null, styles.muteInactive && indicator === "done" && !isOpen ? { color: c.foregroundMuted } : null, workspaceDecor.color ? { color: workspaceDecor.color } : null]} numberOfLines={1}>
+    <Text style={[styles.label, indicator === "attention" ? { fontWeight: "600" } : null, !workspaceText && workspaceDecor.color ? { color: workspaceDecor.color } : null]} numberOfLines={1}>
       {workspace.title}
     </Text>
   );
@@ -1022,15 +1035,15 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
     <StatusMark indicator={indicator} shared={shared} reason={applies ? "User-marked workspace state" : reason} enteredAt={applies ? null : workspace.since} />
   );
   const providerSvg = latestProvider ? providerIconSvg(latestProvider) : undefined;
-  const mark0 = <View style={{ alignItems: "center", width: 16, gap: 2 }}>{stateMark}{twoLine && latestProvider && !selecting ? <View accessibilityLabel={`Latest agent provider: ${latestProvider}`} testID={`workspace-provider-${reference.key}`} style={{ height: 16, justifyContent: "center" }}>{providerSvg ? <Icon icon={{ svg: providerSvg }} size={12} color={c.foregroundMuted} /> : <Icon name="Cpu" size={12} color={c.foregroundMuted} />}</View> : null}</View>;
+  const mark0 = <View style={{ alignItems: "center", width: 16, gap: 2 }}>{stateMark}{twoLine && latestProvider && !selecting ? <View accessibilityLabel={`Latest agent provider: ${latestProvider}`} testID={`workspace-provider-${reference.key}`} style={{ height: 16, justifyContent: "center" }}>{providerSvg ? <Icon icon={{ svg: providerSvg }} size={12} color={muting && active ? c.foreground : c.foregroundMuted} /> : <Icon name="Cpu" size={12} color={muting && active ? c.foreground : c.foregroundMuted} />}</View> : null}</View>;
   const main = twoLine ? (
     <>
       {mark0}
       <View style={styles.lines}>
         <View style={styles.line}>
           {titleText}
-          {pr ? <PullRequestBadge pr={pr} checks={shows.checks} shared={shared} /> : null}
-          {indicator === "attention" ? <Text accessibilityLabel="New unread result" style={{ color: c.accent, fontSize: 11, fontWeight: "600", flexShrink: 0 }}>New</Text> : null}
+          {pr ? <PullRequestBadge pr={pr} checks={shows.checks} shared={rowShared} /> : null}
+          {indicator === "attention" ? <Text accessibilityLabel="New unread result" style={{ color: workspaceText ?? c.accent, fontSize: 11, fontWeight: "600", flexShrink: 0 }}>New</Text> : null}
           {pinIcon}
         </View>
         {lead || details.length ? (
@@ -1045,8 +1058,8 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
     <>
       {mark0}
       {titleText}
-      {indicator === "attention" ? <Text accessibilityLabel="New unread result" style={{ color: c.accent, fontSize: 11, fontWeight: "600", flexShrink: 0 }}>New</Text> : null}
-      {pr ? <PullRequestBadge pr={pr} checks={shows.checks} shared={shared} /> : null}
+      {indicator === "attention" ? <Text accessibilityLabel="New unread result" style={{ color: workspaceText ?? c.accent, fontSize: 11, fontWeight: "600", flexShrink: 0 }}>New</Text> : null}
+      {pr ? <PullRequestBadge pr={pr} checks={shows.checks} shared={rowShared} /> : null}
       {details}
       {pinIcon}
     </>
@@ -1062,7 +1075,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   const time = elapsed || twoLine ? (
     <View style={{ marginLeft: "auto", alignItems: "flex-end", flexShrink: 0 }}>
       {elapsed ? <Text style={[styles.time, { marginLeft: 0, height: 20 }]}>{elapsed}</Text> : null}
-      {twoLine ? <RuntimeStrip value={shared.runtime} hostId={reference.hostId} workspaceId={reference.id} t={t} /> : null}
+      {twoLine ? <RuntimeStrip value={shared.runtime} hostId={reference.hostId} workspaceId={reference.id} t={workspaceText ? { ...t, text: { ...t.text, meta: { ...t.text.meta, color: workspaceText } } } : t} /> : null}
     </View>
   ) : null;
 
@@ -1080,6 +1093,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
           onLongPress={() => (selecting ? toggleSelected(reference.key) : setMenu("actions"))}
           onHover={hover}
           stem={chatsShown && !reminding ? styles.branch.chat.x : undefined}
+          dim={muting && !active}
           showActions={confirmArchive || menu !== null}
           main={main}
           trailing={time}
@@ -1100,7 +1114,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
               </View>
             </View>
           )}
-          shared={shared}
+          shared={rowShared}
         />
       )}
       <Dropdown t={t} open={(detailsOpen || card) && menu === null && renaming === null} onClose={() => { setCard(false); setDetailsOpen(false); }} anchor={rowRef} passive={!detailsOpen} width={360} maxHeight={detailsOpen ? 520 : 180} header={<View testID="workspace-details-header" style={{ padding: 10, gap: 6, borderBottomWidth: 1, borderColor: c.border }}><View style={{ flexDirection: "row", gap: 6, alignItems: "flex-start" }}><Text selectable style={[t.text.heading, { flex: 1 }]}>{workspace.title}</Text>{detailsOpen ? <><IconButton t={t} size="sm" icon="RefreshCw" label="Refresh checkpoint details" disabled={reference.hostId !== shared.taskHost} onPress={() => refreshCheckpoint((value) => value + 1)} /><IconButton t={t} size="sm" icon="X" label="Close workspace details" onPress={() => { setDetailsOpen(false); setCard(false); }} /></> : null}</View><Text style={t.text.meta}>Current state: {STATUS_TITLES[indicator]}</Text></View>}>

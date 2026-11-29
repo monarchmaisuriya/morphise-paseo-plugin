@@ -7,16 +7,29 @@ declare const document: WebDocument;
 declare function getComputedStyle(element: DomElement): { borderBottomWidth: string };
 
 // Paseo 0.18.1's ScreenHeader (packages/app/src/components/headers/screen-header.tsx): composer-dock-header holds an inner
-// view, then the row with the bottom rule; the row's last child is the right-hand group (plugin header buttons, scripts,
-// Open in editor, workspace actions, the Explorer toggle). Workspaces, Settings and plugin screens all draw it.
+// view, then the row with the bottom rule; the row's last child is the right-hand group (workspace-screen.tsx headerRight:
+// plugin header buttons, scripts, Open in editor, git actions, the Explorer toggle). Workspaces, Settings and plugin
+// screens all draw it.
 const FRAME = '[data-testid="composer-dock-header"]';
 const ROW = "data-morphise-header";
 const RIGHT = "data-morphise-header-right";
 const DIVIDER = "data-morphise-header-divider";
+const HIDDEN = "data-morphise-header-hidden";
+const seen = new Set<string>();
+
+/** Paseo's own header buttons, by the testID inside each (Paseo 0.18.1). Plugin buttons are matched by their title. */
+export const HEADER_BUILTINS = [
+  { id: "scripts", label: "Scripts", selector: '[data-testid="workspace-scripts-button"]' },
+  { id: "editor", label: "Open in editor", selector: '[data-testid="workspace-open-in-editor-primary"]' },
+  { id: "git", label: "Git actions (commit, push, Archive workspace)", selector: '[data-testid="changes-primary-cta"], [data-testid="changes-overflow-menu"], [data-testid="changes-actions-menu-trigger"]' },
+  { id: "explorer", label: "Explorer toggle", selector: '[data-testid="workspace-explorer-toggle"]' },
+] as const;
+export const PLUGIN_BUTTON = "plugin:";
 
 export const SCREEN_HEADER_CSS = `
 [${ROW}][${DIVIDER}="off"] { border-bottom-color: transparent !important; }
-[${RIGHT}] { display: none !important; }
+[${RIGHT}="hidden"], [${HIDDEN}] { display: none !important; }
+[${RIGHT}] { padding-top: var(--morphise-header-top, 0px); }
 `;
 
 // The header row: the first descendant with a bottom rule, as window.ts finds it.
@@ -27,16 +40,28 @@ function headerRow(frame: DomElement): DomElement | null {
   return null;
 }
 
+// The button's own slot in the right group: the child of the group (or of the plugin toolbar inside it) that holds it.
+function slotOf(group: DomElement, element: DomElement): DomElement | null {
+  let slot: DomElement | null = element;
+  while (slot && slot.parentElement && slot.parentElement !== group && slot.parentElement.getAttribute("role") !== "toolbar") slot = slot.parentElement;
+  return slot && slot !== group ? slot : null;
+}
+
 export function installScreenHeader() {
   if (Platform.OS !== "web" || typeof document === "undefined") return () => {};
   let tagged = new Map<DomElement, Map<string, string>>();
+  let styled = new Map<DomElement, string>();
   let clearStyle: (() => void) | null = null;
 
   const sync = () => {
     const prefs = currentPrefs();
     const next = new Map<DomElement, Map<string, string>>();
+    const nextStyled = new Map<DomElement, string>();
     const put = (element: DomElement, name: string, value: string) => next.set(element, (next.get(element) ?? new Map()).set(name, value));
-    if (!prefs.headerDivider || !prefs.headerButtons) {
+    const hidden = new Set(prefs.headerHidden);
+    for (const button of Array.from(document.querySelectorAll(`${FRAME} [role="toolbar"] [role="button"][aria-label]`))) seen.add(button.getAttribute("aria-label")!);
+    const active = !prefs.headerDivider || !prefs.headerButtons || hidden.size > 0 || prefs.headerButtonsTop > 0;
+    if (active) {
       for (const frame of Array.from(document.querySelectorAll(FRAME))) {
         const row = headerRow(frame);
         if (!row) continue;
@@ -44,12 +69,34 @@ export function installScreenHeader() {
         if (!prefs.headerDivider) put(row, DIVIDER, "off");
         // The right group is the row's last child, only when a left group sits before it.
         const right = row.children.length >= 2 ? row.lastElementChild : null;
-        if (!prefs.headerButtons && right) put(right, RIGHT, "");
+        if (!right) continue;
+        put(right, RIGHT, prefs.headerButtons ? "" : "hidden");
+        if (prefs.headerButtonsTop > 0) nextStyled.set(right, `${prefs.headerButtonsTop}px`);
+        // ScreenHeader wraps workspace-screen's headerRight in its own right group. Find the group of action slots,
+        // not the single wrapper around all of them, so hiding Git cannot hide every neighbouring button too.
+        const actions = right.children.length === 1 && right.firstElementChild && !right.firstElementChild.matches('[role="button"], [role="toolbar"]') ? right.firstElementChild : right;
+        for (const builtin of HEADER_BUILTINS) {
+          if (!hidden.has(builtin.id)) continue;
+          for (const element of Array.from(right.querySelectorAll(builtin.selector))) {
+            const slot = slotOf(actions, element);
+            if (slot) put(slot, HIDDEN, builtin.id);
+          }
+        }
+        // Plugin buttons sit in Paseo's toolbar, each a button named by its title.
+        for (const button of Array.from(right.querySelectorAll('[role="toolbar"] [role="button"][aria-label]'))) {
+          const title = button.getAttribute("aria-label") ?? "";
+          if (!hidden.has(PLUGIN_BUTTON + title)) continue;
+          const slot = slotOf(right, button);
+          if (slot) put(slot, HIDDEN, PLUGIN_BUTTON + title);
+        }
       }
     }
     for (const [element, names] of tagged) for (const name of names.keys()) if (!next.get(element)?.has(name)) element.removeAttribute(name);
     for (const [element, names] of next) for (const [name, value] of names) if (element.getAttribute(name) !== value) element.setAttribute(name, value);
+    for (const element of styled.keys()) if (!nextStyled.has(element)) element.style.removeProperty("--morphise-header-top");
+    for (const [element, value] of nextStyled) if (element.style.getPropertyValue("--morphise-header-top") !== value) element.style.setProperty("--morphise-header-top", value);
     tagged = next;
+    styled = nextStyled;
     if (next.size && !clearStyle) clearStyle = applyStyleSheet(SCREEN_HEADER_CSS);
     if (!next.size && clearStyle) { clearStyle(); clearStyle = null; }
   };
@@ -59,7 +106,12 @@ export function installScreenHeader() {
   return watchDom({ settled: sync }, () => {
     unsubscribe();
     for (const [element, names] of tagged) for (const name of names.keys()) element.removeAttribute(name);
+    for (const element of styled.keys()) element.style.removeProperty("--morphise-header-top");
     tagged = new Map();
+    styled = new Map();
     clearStyle?.(); clearStyle = null;
   });
 }
+
+/** Plugin header buttons seen in this window since it opened, by title, so Settings can offer each one. */
+export const seenPluginHeaderButtons = () => [...seen];
