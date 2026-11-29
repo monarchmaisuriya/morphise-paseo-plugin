@@ -22,6 +22,8 @@ import {
 import type { PluginAgentSnapshot, PluginWorkspaceSnapshot } from "@getpaseo/plugin";
 import { copyText, useToast } from "@getpaseo/plugin/client/ui";
 import { type ReactNode, type RefObject, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { ProjectFolderIcon } from "./project-folder-icon";
+import { projectIconSource } from "../shared/project-icons";
 import { Animated, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import {
   capRows,
@@ -130,7 +132,7 @@ function viewStyles(theme: Theme, config: ViewConfig, look: ReturnType<typeof si
   const shift = rowPad - 8;
   return {
     scroll: { flex: 1 },
-    header: { flexDirection: "row" as const, alignItems: "center" as const, minHeight: 36, paddingHorizontal: 8, paddingTop: 8, paddingBottom: 8, gap: 6 },
+    header: { flexDirection: "row" as const, alignItems: "center" as const, minHeight: 36, paddingHorizontal: 8, paddingTop: 8, paddingBottom: 8, gap: 8 },
     tools: { paddingHorizontal: 8, paddingBottom: 6, gap: 6 },
     // More space above a heading than below it: the heading belongs to the rows that follow.
     heading: { flexDirection: "row" as const, alignItems: "center" as const, gap: 6, minHeight: TOUCH ? 40 : 28, paddingLeft: 16, paddingRight: 12, marginTop: groupGap },
@@ -140,7 +142,7 @@ function viewStyles(theme: Theme, config: ViewConfig, look: ReturnType<typeof si
     project: { flexDirection: "row" as const, alignItems: "center" as const, minHeight: TOUCH ? 44 : 40, marginHorizontal: 8, marginTop: 10, paddingLeft: rowPad, paddingRight: 4, borderRadius: radius.lg, gap: 2 },
     projectMain: { flex: 1, minWidth: 0, flexDirection: "row" as const, alignItems: "center" as const, gap: 8, minHeight: TOUCH ? 44 : 40 },
     tile: { width: 16, height: 16, borderRadius: radius.base, alignItems: "center" as const, justifyContent: "center" as const },
-    // This device's "Folder icons": off leaves a project's tile slot empty (its fold chevron still shows on hover).
+    // This device's "Folder icons": off skips folder images and shows the project's initial (its fold chevron still shows on hover).
     projectIcons: look.projectIcons,
     tileText: { fontSize: fontSize.sm, fontWeight: "600" as const },
     projectText: { color: c.foregroundMuted, fontSize: fontSize.base, flexShrink: 1 },
@@ -1458,6 +1460,10 @@ function ProjectHeading({ title, first, projectRef = null, count, collapsed, onT
   // project up to drag while grouped by your groups on a touch screen). Right-click is passed untyped, as in RowShell.
   const openMenu = project ? () => setMenu("actions") : undefined;
   const contextMenu = openMenu && Platform.OS === "web" ? { onContextMenu: (event: { preventDefault(): void }) => (event.preventDefault(), openMenu()) } : {};
+  const letterTile = <View style={[styles.tile, { backgroundColor: decor.color ?? tileColor(title) }]}>
+    <Text style={[styles.tileText, { color: isDarkSurface(decor.color ?? tileColor(title)) ? "#ffffff" : "#18181b" }]}>{title.trim().charAt(0).toUpperCase() || "?"}</Text>
+  </View>;
+  const iconSource = projectIconSource({ custom: Boolean(decor.icon), folderIcons: styles.projectIcons, sameHost: project?.hostId === shared.taskHost });
   return (
     <View ref={anchor} onPointerMove={() => shared.hover.mark(key)} style={[styles.project, hovered ? styles.hovered : null]} {...dragHandlers}>
       <Pressable
@@ -1475,17 +1481,13 @@ function ProjectHeading({ title, first, projectRef = null, count, collapsed, onT
             <Icon name={collapsed ? "ChevronRight" : "ChevronDown"} size={13} color={props.theme.colors.foregroundMuted} />
           </View>
         ) : (
-          !styles.projectIcons ? (
-            <View style={styles.tile} />
-          ) : decor.icon ? (
+          iconSource === "custom" && decor.icon ? (
             <View style={styles.tile}>
               <DecorIcon icon={decor.icon} color={decor.color ?? props.theme.colors.foreground} size={14} />
             </View>
-          ) : (
-            <View style={[styles.tile, { backgroundColor: decor.color ?? tileColor(title) }]}>
-              <Text style={[styles.tileText, { color: isDarkSurface(decor.color ?? tileColor(title)) ? "#ffffff" : "#18181b" }]}>{title.trim().charAt(0).toUpperCase() || "?"}</Text>
-            </View>
-          )
+          ) : iconSource === "folder" && project ? (
+            <View style={styles.tile}><ProjectFolderIcon project={project} fallback={letterTile} /></View>
+          ) : letterTile
         )}
         <Text style={styles.projectText} numberOfLines={1}>
           {title}

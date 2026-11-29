@@ -2,6 +2,23 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.80.0 - 2026-11-29
+
+- Show project-folder icons in sidebar project headings. Morphise checks conventional favicon, icon and logo files inside the registered project folder, including bounded `packages/*` and `apps/*` folders, and displays them in the existing 16px slot.
+- Keep custom Morphise icons first. Missing, unsupported, unsafe or remote-host icons show the project's initial. Turning off Folder icons now shows initials instead of an empty slot.
+- Read icons only inside registered project roots, reject linked escapes and active SVG content, cap input size and decoding, and send rasterized PNG data only. Verified with filesystem, browser and full regression tests.
+
+## 0.79.0 - 2026-11-26
+
+- Use consistent8px upper-navigation gaps and workspace-toolbar control gaps. Remove duplicate navigation bottom padding so the toolbar owns the boundary spacing. Preserve selected tile/row heights, appearance and actions.
+- Navigation spacing checked on shipped client with isolated temporary daemon; full regression suite passed.
+
+## 0.78.0 - 2026-11-26
+
+- Simplify Quick Chat handoff into separate Existing workspace/New workspace choices, one searchable bounded list of compact destination rows, one configuration area and one Review context action. Remove oversized per-project cards and repeated nested buttons/headings.
+- Clear selected destinations on search, refresh and destination-type changes; reset project mode/base defaults on project selection and prevent selection changes during preparation. Server creation/readiness/recovery behavior unchanged.
+- Verify compact row height, hidden-selection clearing, zero preparation on selection, both destination modes and existing handoff regressions. Rendered browser fixture inspected; installed-client visual verification not performed.
+
 ## 0.77.0 - 2026-11-26
 
 - Create a new project workspace from Quick Chat, including registered projects without open workspaces. Choose an isolated Git worktree (default for Git, editable base ref) or the same project folder (clearly shared files). Existing destinations remain available.
