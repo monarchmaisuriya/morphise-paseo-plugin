@@ -41,6 +41,8 @@ import { createTaskStore, createTaskWriter, tasksOf } from "./client/task-store"
 import type { Announcement, SurfaceDeps } from "./client/task-surfaces";
 import { nextLinkToken, taskLinkParams } from "./client/task-link";
 import { WORKBENCH_SCREEN_ID } from "./client/workbench";
+import { TASKS_SCREEN_ID } from "./shared/task-navigation";
+import { ConnectionsSettings } from "./client/forms/connections";
 import { isWindowVisible, showNotification } from "./client/web";
 import { type ProfileDocument, profileSettings } from "./shared/document";
 import type { Profile } from "./shared/profile";
@@ -204,7 +206,7 @@ export default function contribute(client: PluginClientContext) {
     removeProject: (projectId) => client.rpc(removeProjectRpc, { projectId }),
     updateChat,
     openSidebarSettings: () => openSettings(EDITOR_SCREEN_ID),
-    openTask: (taskId) => client.openScreen({ screenId: WORKBENCH_SCREEN_ID, params: taskLinkParams(taskId, nextLinkToken()) }),
+    openTask: (taskId) => client.openScreen({ screenId: TASKS_SCREEN_ID, params: taskLinkParams(taskId, nextLinkToken()) }),
     reminderSettings: () => profileOf(store.get()).reminders,
   };
   // Row renderers first and synchronously, before any setting arrives (client/renderers.ts says why).
@@ -317,6 +319,7 @@ export default function contribute(client: PluginClientContext) {
   const tabs = [
     { id: "layouts", title: "Layouts", icon: "Layers", Component: createFormScreen(drafts, LayoutsTab, { editsProfile: false }) },
     { id: "general", title: "General", icon: "SlidersHorizontal", Component: createFormScreen(drafts, GeneralTab, { editsProfile: true }) },
+    { id: "connections", title: "Connections", icon: "Plug", Component: createSeparateScreen(ConnectionsSettings) },
     { id: EDITOR_SCREEN_ID, title: "Sidebar", icon: "PanelLeft", Component: createFormScreen(drafts, SidebarTab, { editsProfile: true }) },
     { id: AGENTS_SETTINGS_TAB, title: "Agents", icon: "SquareKanban", Component: createSeparateScreen(AgentsBoardTab) },
     { id: "chat", title: "Chat", icon: "MessageSquare", Component: createFormScreen(drafts, ChatTab, { editsProfile: true }) },

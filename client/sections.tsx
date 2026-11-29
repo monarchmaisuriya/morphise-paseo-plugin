@@ -21,6 +21,8 @@ import { createPromptPicker } from "./prompt-picker";
 import { createChecksPanel } from "./checks-panel";
 import { createDispatchScreen, DISPATCH_ICON, DISPATCH_SCREEN_ID } from "./dispatch";
 import { createWorkbenchScreen, createWorkbenchSidebarItem, WORKBENCH_SCREEN_ID, LEGACY_SCREENS } from "./workbench";
+import { createTasksScreen, createTasksSidebarItem } from "./task-hub";
+import { TASKS_SCREEN_ID } from "../shared/task-navigation";
 import { createSidebarView } from "./sidebar-view";
 import type { RowActions } from "./chat-rows";
 import { registerChatRows } from "./polish/rows/register";
@@ -262,8 +264,9 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
       key: () => "always",
       register(_input, track) {
         track(client.addScreen({ id: WORKBENCH_SCREEN_ID, title: "Workbench", Component: createWorkbenchScreen(tasks) }));
+        track(client.addScreen({ id: TASKS_SCREEN_ID, title: "Tasks", Component: createTasksScreen(tasks) }));
         // Earlier versions' Tasks and Inbox screens, so links and open tabs from them still work.
-        for (const [id, view] of Object.entries(LEGACY_SCREENS)) track(client.addScreen({ id, title: "Workbench", Component: createWorkbenchScreen(tasks, view) }));
+        for (const [id, view] of Object.entries(LEGACY_SCREENS)) track(client.addScreen({ id, title: id === "tasks" ? "Tasks" : "Workbench", Component: id === "tasks" ? createTasksScreen(tasks, view) : createWorkbenchScreen(tasks, view) }));
         track(client.addWorkspacePanel({ id: "tasks", title: "Tasks", icon: "ListTodo", context: "workspace", Component: createWorkspaceTasksPanel(tasks) }));
         track(client.addWorkspacePanel({ id: DETAILS_PANEL_ID, title: "Details", icon: "PanelRight", context: "workspace", Component: createDetailsPanel(client) }));
         track(client.addWorkspacePanel({ id: "checks", title: "Checks", icon: "GitPullRequest", context: "workspace", Component: createChecksPanel(tasks) }));
@@ -279,6 +282,7 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
           }),
         );
         track(client.addSidebarHeaderItem({ id: "workbench", title: "Workbench", Component: createWorkbenchSidebarItem(tasks) }));
+        track(client.addSidebarHeaderItem({ id: "tasks", title: "Tasks", Component: createTasksSidebarItem(tasks) }));
         track(
           client.addCommandCenterItem({
             id: "morphise-inbox",
@@ -301,8 +305,8 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
           }),
         );
         const global = [
-          { id: "morphise-tasks", title: "Open Workbench: tasks", tab: "board" },
-          { id: "morphise-tasks-today", title: "Open Workbench: today's tasks and reminders", tab: "today" },
+          { id: "morphise-tasks", title: "Open Tasks", tab: "board" },
+          { id: "morphise-tasks-today", title: "Open today's tasks and reminders", tab: "today" },
         ];
         for (const item of global) {
           track(
@@ -312,7 +316,7 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
               icon: "ListTodo",
               keywords: ["workbench", "tasks", "board", "kanban", "todo", "reminders"],
               context: "global",
-              onSelect: ({ openScreen }) => openScreen({ screenId: WORKBENCH_SCREEN_ID, params: { view: item.tab } }),
+              onSelect: ({ openScreen }) => openScreen({ screenId: TASKS_SCREEN_ID, params: { view: item.tab } }),
             }),
           );
         }

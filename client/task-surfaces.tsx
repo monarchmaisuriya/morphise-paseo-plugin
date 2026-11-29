@@ -52,7 +52,7 @@ export interface SurfaceDeps extends BoardDeps {
   bookmarkLastAnswer(agentId: string, workspaceId: string | null, note: string): Promise<void>;
   // Opens Settings, Sidebar, editing the layout in use (the one the sidebar shows).
   openSidebarSettings(): void;
-  // Opens Workbench, Tasks with this task's editor.
+  // Opens the standalone Tasks screen with this task's editor.
   openTask(taskId: string): void;
 }
 

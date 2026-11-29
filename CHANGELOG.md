@@ -2,6 +2,15 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.86.0 - 2026-11-30
+
+- Move Tasks into its own screen and sidebar item. Add search, a Tasks/GitHub/Jira switcher and a New popup for tasks, GitHub issues and Jira tickets. Keep Filter, Display and Customise; workspace task panels keep quick-add.
+- Add GitHub PR/issue views through the daemon's existing gh login, with Open/Closed tabs, checks, mergeability, reviews, requested reviewers and pagination.
+- Add Jira Cloud Assigned/Reported/All open/Done views, status grouping, current-sprint filtering and pagination. Add a Connections settings page with masked write-only token entry and private daemon-side storage.
+- Preserve old Tasks/Workbench routes, Today/Archived links and reminder editor links. Workbench retains Activity, Calendar, Agents and Bookmarks, reminder toasts, Dispatch navigation and the image viewer. Tasks owns the due count.
+- Remote forms submit only on Create, retain drafts on errors, and do not automatically retry writes. Jira errors redact credentials; saved tokens are reused only for the same site/account.
+- Checked on Paseo 0.18.1 with live read-only GitHub data, synthetic remote creation, real isolated local task creation/search, legacy redirects and compact layout. Live Jira verification requires credentials entered in Connections.
+
 ## 0.85.2 - 2026-11-30
 
 - Align the first filled rail button with Morphise's workspace toolbar. Use consistent 8 px top/bottom padding and icon gaps instead of independent offsets for navigation and footer.
