@@ -63,7 +63,8 @@ export const SIDEBAR_RAIL_CSS = `
 [${RAIL}="nav"] [${RAIL}="wrap"] { display: flex !important; justify-content: center !important; align-items: center !important; }
 [${RAIL}="row"] { width: 36px !important; min-width: 36px !important; max-width: 36px !important; height: 36px !important; min-height: 36px !important; padding: 0 !important; justify-content: center !important; align-items: center !important; gap: 0 !important; flex: 0 0 auto !important; border-radius: 8px; margin: 0 auto !important; box-sizing: border-box; }
 [${RAIL}="row"]:hover, [${RAIL}="row"][aria-selected="true"] { background-color: ${ROW_FILL} !important; }
-[${RAIL}="row"]:focus-visible { outline: 2px solid var(--colors-foreground); outline-offset: -2px; }
+[${RAIL}="row"]:focus-visible { outline: 2px solid var(--colors-accent); outline-offset: -2px; }
+[${RAIL}="row"]:focus:not(:focus-visible) { outline: none !important; box-shadow: none !important; }
 [${RAIL}="row"] > :not(svg):not(:first-child) { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important; overflow: hidden !important; clip: rect(0, 0, 0, 0) !important; white-space: nowrap !important; border: 0 !important; }
 [${RAIL}="row"] ~ :not([${RAIL}="badge"]) { display: none !important; }
 [${RAIL}="badge"] { position: absolute !important; top: 0 !important; right: 0 !important; left: auto !important; bottom: auto !important; width: auto !important; padding: 0 3px !important; min-width: 14px; height: 14px; display: flex !important; align-items: center; justify-content: center; border-radius: 7px; background: var(--colors-surface2); font-size: 10px !important; line-height: 14px !important; pointer-events: none; }
@@ -78,7 +79,7 @@ export const SIDEBAR_RAIL_CSS = `
 [${RAIL}="footer"] [role="button"] { width: 36px !important; height: 36px !important; border-radius: 8px; box-sizing: border-box; }
 [${RAIL}="footer"] [role="button"]:hover { background-color: ${ROW_FILL} !important; }
 [${FILL}="filled"] :is([${RAIL}="row"], [${RAIL}="footer"] [role="button"]) { background-color: var(--colors-surface1, var(--colors-surface2)) !important; border: 1px solid var(--colors-border) !important; }
-[${FILL}="filled"] :is([${RAIL}="row"], [${RAIL}="footer"] [role="button"]):hover, [${FILL}="filled"] [${RAIL}="row"][aria-selected="true"] { background-color: var(--colors-surface2) !important; border-color: var(--colors-foreground-muted, var(--colors-border)) !important; }
+[${FILL}="filled"] :is([${RAIL}="row"], [${RAIL}="footer"] [role="button"]):hover, [${FILL}="filled"] [${RAIL}="row"][aria-selected="true"] { background-color: var(--colors-surface2) !important; border-color: var(--colors-border) !important; }
 [${RAIL}="box"][${FILL}="filled"]::before { display: none; }
 [${FILL}="filled"] [${RAIL}="group"] { gap: 8px !important; }
 [${RAIL}="box"][${FILL}="filled"] [${RAIL}="footer"] { row-gap: 8px; }

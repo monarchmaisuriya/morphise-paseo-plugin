@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
+import { createHash } from "node:crypto";
 import { JIRA_SITE, type JiraItem, type JiraTab, SEARCH_MAX } from "../../shared/connections";
 
 // Jira Cloud for the Tasks screen. The site, email and API token live in a file only the daemon's user can read
@@ -65,13 +66,13 @@ export function createJira({ dir, fetch }: { dir: string; fetch: typeof globalTh
   }
 
   // One request to the saved site. Redirects are refused, so the Authorization header never reaches another host.
-  async function call(credentials: Credentials, path: string, init: { method?: string; body?: unknown } = {}) {
+  async function call(credentials: Credentials, path: string, init: { method?: string; body?: unknown; timeoutMs?: number } = {}) {
     const redact = (text: string) => text.split(credentials.token).join("[redacted]").split(Buffer.from(`${credentials.email}:${credentials.token}`).toString("base64")).join("[redacted]");
     try {
     const response = await fetch(`${credentials.site}${path}`, {
       method: init.method ?? "GET",
       redirect: "error",
-      signal: AbortSignal.timeout(TIMEOUT_MS) as RequestInit["signal"],
+      signal: AbortSignal.timeout(init.timeoutMs ?? TIMEOUT_MS) as RequestInit["signal"],
       headers: { authorization: `Basic ${Buffer.from(`${credentials.email}:${credentials.token}`).toString("base64")}`, accept: "application/json", ...(init.body ? { "content-type": "application/json" } : {}) },
       body: init.body ? JSON.stringify(init.body) : undefined,
     });
@@ -95,8 +96,59 @@ export function createJira({ dir, fetch }: { dir: string; fetch: typeof globalTh
     console.warn("[morphise] Jira request failed");
     return { ok: false as const, error: message };
   };
+  const identity = (saved: Credentials) => createHash("sha256").update(`${saved.site}\n${saved.email}`).digest("hex");
+  async function connection(expected: string) {
+    const saved = await read();
+    if (!saved) throw new Error(NOT_CONNECTED);
+    if (identity(saved) !== expected) throw new Error("Jira connection changed. Reload the ticket before submitting.");
+    return saved;
+  }
+  async function detail(saved: Credentials, key: string) {
+    const [rawIssue, rawTransitions] = await Promise.all([
+      call(saved, `/rest/api/3/issue/${encodeURIComponent(key)}?fields=summary,description,updated,status`, { timeoutMs: 7000 }),
+      call(saved, `/rest/api/3/issue/${encodeURIComponent(key)}/transitions?expand=transitions.fields`, { timeoutMs: 7000 }),
+    ]);
+    const issue = z.object({ fields: z.object({ summary: z.string(), updated: z.string(), status: z.object({ id: z.string() }), description: z.unknown().nullable().optional() }) }).parse(rawIssue);
+    const transitions = z.object({ transitions: z.array(z.object({ id: z.string(), name: z.string(), fields: z.record(z.string(), z.object({ required: z.boolean().optional(), name: z.string().optional() })).optional() })) }).parse(rawTransitions);
+    const text = (value: unknown): string => {
+      if (!value || typeof value !== "object") return "";
+      const node = value as { text?: unknown; content?: unknown[]; type?: string };
+      return typeof node.text === "string" ? node.text : (node.content ?? []).map(text).join(node.type === "doc" ? "\n" : "");
+    };
+    return { connection: identity(saved), summary: issue.fields.summary, updated: issue.fields.updated, statusId: issue.fields.status.id, description: typeof issue.fields.description === "string" ? issue.fields.description : text(issue.fields.description), richDescription: !!issue.fields.description && typeof issue.fields.description !== "string", transitions: transitions.transitions.map((transition) => ({ id: transition.id, name: transition.name, blocked: Object.values(transition.fields ?? {}).some((field) => field.required) ? "This transition requires additional Jira fields. Use Jira to complete it." : null })) };
+  }
 
   return {
+    async identity() { const saved = await read(); return { identity: saved ? identity(saved) : null }; },
+    async detail(input: { key: string; connection: string }) {
+      try { const saved = await connection(input.connection); return { ok: true as const, ...await detail(saved, input.key) }; }
+      catch (error) { return fail(error); }
+    },
+    async edit(input: { key: string; connection: string; updated: string; summary: string; description?: string; confirmed: true }) {
+      try {
+        if (input.confirmed !== true) throw new Error("Confirm the ticket edits before submitting");
+        const saved = await connection(input.connection);
+        const current = z.object({ fields: z.object({ updated: z.string() }) }).parse(await call(saved, `/rest/api/3/issue/${encodeURIComponent(input.key)}?fields=updated`, { timeoutMs: 7000 }));
+        if (current.fields.updated !== input.updated) throw new Error("This ticket changed after you opened it. Reload before saving.");
+        const fields: Record<string, unknown> = { summary: input.summary };
+        if (input.description !== undefined) fields.description = input.description.trim() ? adf(input.description) : null;
+        await call(saved, `/rest/api/3/issue/${encodeURIComponent(input.key)}`, { method: "PUT", body: { fields }, timeoutMs: 7000 });
+        return { ok: true as const };
+      } catch (error) { return fail(error); }
+    },
+    async transition(input: { key: string; connection: string; statusId: string; transitionId: string; confirmed: true }) {
+      try {
+        if (input.confirmed !== true) throw new Error("Confirm the status change before submitting");
+        const saved = await connection(input.connection);
+        const current = await detail(saved, input.key);
+        if (current.statusId !== input.statusId) throw new Error("Ticket status changed. Reload before choosing a transition.");
+        const transition = current.transitions.find((item) => item.id === input.transitionId);
+        if (!transition) throw new Error("This transition is no longer available");
+        if (transition.blocked) throw new Error(transition.blocked);
+        await call(saved, `/rest/api/3/issue/${encodeURIComponent(input.key)}/transitions`, { method: "POST", body: { transition: { id: transition.id } }, timeoutMs: 7000 });
+        return { ok: true as const };
+      } catch (error) { return fail(error); }
+    },
     async status() {
       const saved = await read();
       return { site: saved?.site ?? null, email: saved?.email ?? null, tokenSet: Boolean(saved?.token) };
@@ -124,9 +176,10 @@ export function createJira({ dir, fetch }: { dir: string; fetch: typeof globalTh
       }
     },
 
-    async list(input: { tab: JiraTab; sprint: boolean; text: string; next: string | null }) {
+    async list(input: { tab: JiraTab; sprint: boolean; text: string; next: string | null; connection?: string }) {
       const saved = await read();
       if (!saved) return { ok: false as const, error: NOT_CONNECTED };
+      if (input.connection && identity(saved) !== input.connection) return { ok: false as const, error: "Jira connection changed. Refresh the connection before loading tickets." };
       try {
         const data = z.object({ issues: z.array(issueSchema), nextPageToken: z.string().optional(), isLast: z.boolean().optional() }).parse(await call(saved, "/rest/api/3/search/jql", { method: "POST", body: { jql: jiraJql(input.tab, input.sprint, input.text), maxResults: PAGE, fields: ["summary", "status", "priority", "assignee", "updated", "issuetype"], ...(input.next ? { nextPageToken: input.next } : {}) } }));
         const items: JiraItem[] = data.issues.map((issue) => {

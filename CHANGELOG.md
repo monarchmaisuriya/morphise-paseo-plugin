@@ -2,6 +2,16 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.87.0 - 2026-11-30
+
+- Add GitHub Projects browsing by owner with status-labelled project items and explicit permission/limit messages. Existing gh login needs read:project; authentication is never changed automatically.
+- Add device-local saved filters and favourites, scoped by daemon and service account, with explicit removal and bounded storage.
+- Add remote-item workspace creation: destination review, isolated worktrees, verified matching GitHub repository for PR checkout, and a local source-link task. No agent starts automatically; link-save recovery never repeats workspace creation.
+- Add reviewed PR merging with allowed methods and exact head-SHA matching, no admin bypass/branch deletion/automatic retries, and a current-result check after errors.
+- Add Jira summary/optional description editing and currently available status transitions, with explicit review, stale-state checks, connection-identity binding and rich-description preservation. Required-field transitions stay blocked instead of guessing values.
+- Use real GitHub and Jira marks in the source switcher. Remove the bright border from pointer-selected rail buttons; retain an accent keyboard-focus indicator.
+- Verified with synthetic remote writes, browser workflows, real read-only GitHub merge previews and compact rendering. Live Projects permission and live Jira credentials remain user-provided prerequisites; no live PR merge or Jira edit was performed during development.
+
 ## 0.86.0 - 2026-11-30
 
 - Move Tasks into its own screen and sidebar item. Add search, a Tasks/GitHub/Jira switcher and a New popup for tasks, GitHub issues and Jira tickets. Keep Filter, Display and Customise; workspace task panels keep quick-add.

@@ -84,7 +84,7 @@ export const jiraSave = defineRpc({
 
 export const jiraList = defineRpc({
   name: "morphise.jira.list",
-  input: z.object({ tab: jiraTab, sprint: z.boolean(), text: z.string().max(SEARCH_MAX), next: z.string().max(2000).nullable() }),
+  input: z.object({ tab: jiraTab, sprint: z.boolean(), text: z.string().max(SEARCH_MAX), next: z.string().max(2000).nullable(), connection: z.string().max(500).optional() }),
   output: z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), items: z.array(jiraItemSchema), next: z.string().nullable() }), failure]),
 });
 
@@ -105,3 +105,16 @@ export const jiraCreate = defineRpc({
   input: z.object({ project: z.string().regex(/^[A-Z][A-Z0-9_]{0,19}$/), typeId: z.string().regex(/^\d{1,20}$/), summary: z.string().trim().min(1).max(255), description: z.string().max(20000) }),
   output: z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), key: z.string(), url: z.string() }), failure]),
 });
+
+const githubRef = z.object({ repo: z.string().regex(REPO), number: z.number().int().positive() });
+export const githubIdentity = defineRpc({ name: "morphise.github.identity", input: z.object({}), output: z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), login: z.string() }), failure]) });
+export const githubProjects = defineRpc({ name: "morphise.github.projects", input: z.object({ owner: z.string().regex(/^@me$|^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/) }), output: z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), projects: z.array(z.object({ number: z.number(), title: z.string(), url: z.string(), owner: z.string() })), total: z.number() }), failure]) });
+export const githubProjectItems = defineRpc({ name: "morphise.github.project-items", input: z.object({ owner: z.string().regex(/^@me$|^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/), number: z.number().int().positive() }), output: z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), items: z.array(z.object({ id: z.string(), title: z.string(), url: z.string().nullable(), status: z.string(), repo: z.string(), number: z.number(), kind: z.enum(["pr", "issue", "draft"]) })), total: z.number() }), failure]) });
+export const githubMergePreview = defineRpc({ name: "morphise.github.merge-preview", input: githubRef, output: z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), title: z.string(), sha: z.string(), base: z.string(), state: z.string(), draft: z.boolean(), mergeable: z.boolean().nullable(), methods: z.array(z.enum(["merge", "squash", "rebase"])), merged: z.boolean() }), failure]) });
+export const githubMerge = defineRpc({ name: "morphise.github.merge", input: githubRef.extend({ sha: z.string().regex(/^[a-f0-9]{40,64}$/), method: z.enum(["merge", "squash", "rebase"]), confirmed: z.literal(true) }), output: z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), sha: z.string(), message: z.string() }), failure]) });
+export const projectRepository = defineRpc({ name: "morphise.tasks.project-repository", input: z.object({ projectId: z.string().min(1).max(200) }), output: z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), repo: z.string().nullable() }), failure]) });
+const jiraRef = z.object({ key: z.string().regex(/^[A-Z][A-Z0-9_]*-\d+$/), connection: z.string().min(1).max(500) });
+export const jiraConnectionIdentity = defineRpc({ name: "morphise.jira.identity", input: z.object({}), output: z.object({ identity: z.string().nullable() }) });
+export const jiraDetail = defineRpc({ name: "morphise.jira.detail", input: jiraRef, output: z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), connection: z.string(), summary: z.string(), updated: z.string(), statusId: z.string(), description: z.string(), richDescription: z.boolean(), transitions: z.array(z.object({ id: z.string(), name: z.string(), blocked: z.string().nullable() })) }), failure]) });
+export const jiraEdit = defineRpc({ name: "morphise.jira.edit", input: jiraRef.extend({ updated: z.string(), summary: z.string().trim().min(1).max(255), description: z.string().max(20000).optional(), confirmed: z.literal(true) }), output: z.discriminatedUnion("ok", [z.object({ ok: z.literal(true) }), failure]) });
+export const jiraTransition = defineRpc({ name: "morphise.jira.transition", input: jiraRef.extend({ statusId: z.string(), transitionId: z.string().regex(/^\d+$/), confirmed: z.literal(true) }), output: z.discriminatedUnion("ok", [z.object({ ok: z.literal(true) }), failure]) });
