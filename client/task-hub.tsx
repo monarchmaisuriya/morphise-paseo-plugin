@@ -21,8 +21,7 @@ import { ServiceIcon } from "./task-icons";
 import { TaskProjects } from "./task-projects";
 import { RemoteAction } from "./task-remote-actions";
 import { TaskWorkspace } from "./task-workspace";
-import { SavedViews, useTaskViews } from "./task-saved-views";
-import { taskCriteriaSchema, taskViewScope, type TaskCriteria, type RemoteItem } from "../shared/task-views";
+import { taskCriteriaSchema, type TaskCriteria, type RemoteItem } from "../shared/task-views";
 
 type Source = "tasks" | "github" | "jira";
 const usedLinks = new Set<string>();
@@ -158,7 +157,6 @@ export function createTasksScreen(deps: SurfaceDeps, fallback: string | null = n
     const githubAccount = useQuery({ queryKey: ["morphise", "github-identity", host], queryFn: () => getGithubIdentity({}), retry: false });
     const identity = useQuery({ queryKey: ["morphise", "jira-identity", host], queryFn: () => getIdentity({}), retry: false });
     const connection = identity.data?.identity ?? "disconnected";
-    const views = useTaskViews(taskViewScope(host ?? "loading", source === "jira" ? connection : source === "github" ? githubAccount.data?.ok ? `github:${githubAccount.data.login}` : "github:unavailable" : "tasks"));
     const [item, setItem] = useState<RemoteItem | null>(null);
     const [itemConnection, setItemConnection] = useState("");
     const [operation, setOperation] = useState<"choose" | "workspace" | "remote">("choose");
@@ -182,9 +180,8 @@ export function createTasksScreen(deps: SurfaceDeps, fallback: string | null = n
         <Segmented<Source> t={t} label="Task source" value={source} onChange={setSource} options={SOURCES.map((option) => ({ ...option, ...(option.value !== "tasks" ? { leading: <ServiceIcon service={option.value} color={source === option.value ? t.c.foreground : t.c.foregroundMuted} /> } : {}) }))} />
         <Button t={t} variant="primary" icon="Plus" label="New" onPress={() => setCreating("choose")} />
       </View>
-      <SavedViews t={t} criteria={{ ...criteria, text }} views={views} apply={(value) => { setCriteria(value); setText(value.text); }} open={chooseItem} />
       {source === "tasks" ? taskLink.params !== params || (taskLink.task && state.event === null) ? <Notice t={t}>Loading task…</Notice> : <TasksBoard key={`${start}:${params.opened ?? ""}`} deps={deps} theme={theme} compact={layout.compact} workspaceId={null} initialTab={start} initialTask={taskLink.task} search={query} openChat={navigation ? (agentId) => navigation.openAgent({ agentId }) : null} openWorkspace={openWorkspace} /> : source === "github" ? <GithubView account={githubAccount.data?.ok ? githubAccount.data.login : "unavailable"} t={t} text={query} refresh={refresh} criteria={criteria} update={update} action={chooseItem} /> : <JiraView key={connection} connectionIdentity={connection} t={t} text={query} refresh={refresh} settings={() => deps.client.openSettings("connections")} criteria={criteria} update={update} action={chooseItem} />}
-      {item && operation === "choose" ? <Modal open title="Remote item actions" icon="Ellipsis" onOpenChange={(value) => { if (!value) setItem(null); }}><Modal.Content><View style={{ gap: 10 }}><Text style={t.text.heading}>{item.title}</Text><Text style={t.text.meta}>{item.url}</Text><Button t={t} icon="ArrowUpRight" label="Open original" onPress={() => void openExternalUrl(item.url)} /><Button t={t} icon="Star" label={views.favourites.some((value) => value.url === item.url) ? "Remove favourite" : "Add favourite"} onPress={() => void views.toggle(item)} /><Button t={t} icon="FolderPlus" label="Create workspace" onPress={() => setOperation("workspace")} />{item.kind === "pr" || item.service === "jira" ? <Button t={t} icon={item.kind === "pr" ? "GitMerge" : "Pencil"} label={item.kind === "pr" ? "Review merge" : "Edit ticket / change status"} disabled={item.service === "jira" && connection === "disconnected"} onPress={() => setOperation("remote")} /> : null}</View></Modal.Content></Modal> : null}
+      {item && operation === "choose" ? <Modal open title="Remote item actions" icon="Ellipsis" onOpenChange={(value) => { if (!value) setItem(null); }}><Modal.Content><View style={{ gap: 10 }}><Text style={t.text.heading}>{item.title}</Text><Text style={t.text.meta}>{item.url}</Text><Button t={t} icon="ArrowUpRight" label="Open original" onPress={() => void openExternalUrl(item.url)} /><Button t={t} icon="FolderPlus" label="Create workspace" onPress={() => setOperation("workspace")} />{item.kind === "pr" || item.service === "jira" ? <Button t={t} icon={item.kind === "pr" ? "GitMerge" : "Pencil"} label={item.kind === "pr" ? "Review merge" : "Edit ticket / change status"} disabled={item.service === "jira" && connection === "disconnected"} onPress={() => setOperation("remote")} /> : null}</View></Modal.Content></Modal> : null}
       {item && operation === "workspace" ? <TaskWorkspace item={item} deps={deps} t={t} close={() => setItem(null)} open={(workspaceId) => { setItem(null); openWorkspace?.(workspaceId); }} /> : null}
       {item && operation === "remote" ? <RemoteAction item={item} connection={itemConnection} t={t} close={() => setItem(null)} changed={() => setRefresh((value) => value + 1)} /> : null}
       {creating === "choose" ? <Modal open title="Create new" icon="Plus" onOpenChange={(open) => { if (!open) setCreating(null); }}><Modal.Content><View style={{ gap: 10 }}><Text style={t.text.meta}>Choose where to create the item.</Text>{SOURCES.map((option) => <Button key={option.value} t={t} icon={option.icon} label={option.value === "tasks" ? "Task" : option.value === "github" ? "GitHub issue" : "Jira ticket"} onPress={() => setCreating(option.value)} />)}</View></Modal.Content></Modal> : null}

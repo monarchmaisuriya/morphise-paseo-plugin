@@ -2,6 +2,11 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.87.2 - 2026-11-30
+
+- Remove Saved views & favourites from Tasks, including saved-filter controls and remote-item favourite actions. Search, source tabs, Projects, workspace creation, merging and Jira actions remain available. Existing device records are not deleted and the Tasks screen no longer reads or writes them.
+- Verified with a browser regression that rejects the removed toolbar and favourite action.
+
 ## 0.87.1 - 2026-11-30
 
 - Add Bordered to Settings, Look, Sidebar navigation, App rail buttons. It shares Filled's border, spacing, minimum width and divider removal, but has a transparent resting background. Hover, selection and keyboard-focus feedback remain available. Filled container continues to force unfilled individual buttons.
