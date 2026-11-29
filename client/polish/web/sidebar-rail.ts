@@ -4,6 +4,7 @@ import { watchDom, type DomElement, type WebDocument } from "./dom";
 import { currentPrefs, subscribePrefs } from "../prefs";
 
 declare const document: WebDocument;
+declare function getComputedStyle(element: DomElement): { fontFamily: string };
 
 // Paseo 0.18.1's desktop sidebar (packages/app/src/components/left-sidebar.tsx): a border box holding the chrome row, the
 // nav scroll with its header rows, a separator, the sidebar view slot, the callout, the footer and the resize handle.
@@ -108,6 +109,8 @@ export function installSidebarRail() {
     }
     const rect = row.getBoundingClientRect();
     tip.textContent = label;
+    // The tooltip sits on <body>, which Paseo leaves without a font (it sets one on the app root); take the icon's own.
+    tip.style.setProperty("font-family", getComputedStyle(row).fontFamily);
     tip.style.setProperty("left", `${Math.round(rect.right + 8)}px`);
     tip.style.setProperty("top", `${Math.round(rect.top + rect.height / 2)}px`);
   };
