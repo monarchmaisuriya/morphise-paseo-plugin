@@ -14,8 +14,8 @@ const FOOTER_LINE = '[data-testid="sidebar-footer-bottom-line"]';
 const SEPARATOR = '[data-testid="sidebar-nav-separator"]';
 const ROW = '[data-testid][role="button"]';
 const RESIZE_HANDLE = '[data-testid="left-sidebar-resize-handle"]';
-// A plugin's multi-row block (Botwise's Bots list) is not navigation and cannot shrink to an icon, so the rail stays off
-// while one is in the navigation and Paseo's own layout (with Morphise's Split or Tiles) shows it at full width.
+// A plugin's multi-row block (Botwise's Bots list). In the rail it shows as one icon: its first button with an icon and
+// a label (else its first button with an icon); the rest of the block is hidden until the rail is off.
 const BLOCK = "[data-morphise-nav-block]";
 // A row's trailing part shown in the rail: only a count (Quick Chat, Workbench). Paseo also puts the shortcut chip there on
 // hover (Search's ⌘K, New workspace's ⌘N), which is hidden.
@@ -24,6 +24,7 @@ const RAIL = "data-morphise-rail";
 const STATIC = "data-morphise-rail-static";
 const FILL = "data-morphise-rail-fill";
 const STYLE = "data-morphise-rail-style";
+const HIDE = "data-morphise-rail-hide";
 // Below this the sidebar is a phone or a narrow overlay: Paseo's own layout stays.
 const MIN_WIDTH = 240;
 // Paseo's footer measures its own width to decide how many buttons fit and moves the rest behind a menu
@@ -67,8 +68,8 @@ export const SIDEBAR_RAIL_CSS = `
 [${RAIL}="row"] ~ :not([${RAIL}="badge"]) { display: none !important; }
 [${RAIL}="badge"] { position: absolute !important; top: 0 !important; right: 0 !important; left: auto !important; bottom: auto !important; width: auto !important; padding: 0 3px !important; min-width: 14px; height: 14px; display: flex !important; align-items: center; justify-content: center; border-radius: 7px; background: var(--colors-surface2); font-size: 10px !important; line-height: 14px !important; pointer-events: none; }
 [${RAIL}="badge"] * { font-size: 10px !important; line-height: 14px !important; padding: 0 !important; transform: none !important; }
-:is([${RAIL}="row"], [${RAIL}="footer"]) svg { width: 18px !important; height: 18px !important; }
-:is([${RAIL}="row"], [${RAIL}="footer"]) svg * { stroke: var(--colors-foreground-muted, var(--colors-foreground)) !important; stroke-width: 2.25px !important; }
+:is([${RAIL}="row"], [${RAIL}="footer"]) svg { width: var(--morphise-rail-icon, 18px) !important; height: var(--morphise-rail-icon, 18px) !important; }
+:is([${RAIL}="row"], [${RAIL}="footer"]) svg * { stroke: var(--colors-foreground-muted, var(--colors-foreground)) !important; stroke-width: var(--morphise-rail-stroke, 2.25px) !important; }
 [${RAIL}="row"][aria-selected="true"] svg * { stroke: var(--colors-foreground) !important; }
 [${STATIC}] { position: static !important; }
 [${STATIC}="empty"] { border-top-width: 0 !important; }
@@ -78,9 +79,19 @@ export const SIDEBAR_RAIL_CSS = `
 [${RAIL}="footer"] [role="button"]:hover { background-color: ${ROW_FILL} !important; }
 [${FILL}="filled"] :is([${RAIL}="row"], [${RAIL}="footer"] [role="button"]) { background-color: var(--colors-surface1, var(--colors-surface2)) !important; border: 1px solid var(--colors-border) !important; }
 [${FILL}="filled"] :is([${RAIL}="row"], [${RAIL}="footer"] [role="button"]):hover, [${FILL}="filled"] [${RAIL}="row"][aria-selected="true"] { background-color: var(--colors-surface2) !important; border-color: var(--colors-foreground-muted, var(--colors-border)) !important; }
-[${RAIL}="box"][${STYLE}="container"]::before { left: 4px; width: calc(${W} - 8px); top: calc(var(--morphise-rail-top, 0px) + 4px); bottom: 6px; z-index: 0; box-sizing: border-box; border: 1px solid var(--colors-border); border-radius: 10px; background: var(--colors-surface1, var(--colors-surface2)); }
+/* Filled container: a panel 8px in from the window edge and 4px from the list, with the workspace toolbar's 6px corner
+   (Morphise's control radius); the icons and footer buttons move 2px right to stay centred in it. */
+[${RAIL}="box"][${STYLE}="container"]::before { left: 8px; width: calc(${W} - 12px); top: calc(var(--morphise-rail-top, 0px) + 4px); bottom: 6px; z-index: 0; box-sizing: border-box; border: 1px solid var(--colors-border); border-radius: 6px; background: var(--colors-surface1, var(--colors-surface2)); }
+[${RAIL}="box"][${STYLE}="container"] > [${RAIL}="nav"] { padding-left: 4px; }
+[${RAIL}="box"][${STYLE}="container"] [${RAIL}="footer"] { grid-template-columns: calc(${W} + 4px) minmax(0, 1fr); }
+[${HIDE}] { display: none !important; }
 [data-morphise-rail-tip] { position: fixed; z-index: 2147483000; pointer-events: none; transform: translateY(-50%); padding: 4px 8px; border-radius: 6px; border: 1px solid var(--colors-border); background: var(--colors-popover, var(--colors-surface2)); color: var(--colors-popover-foreground, var(--colors-foreground)); font-size: 12px; line-height: 16px; white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3); }
 `;
+
+const isInside = (ancestor: DomElement, element: DomElement) => {
+  for (let step: DomElement | null = element; step; step = step.parentElement) if (step === ancestor) return true;
+  return false;
+};
 
 type Tags = Map<DomElement, Map<string, string>>;
 const put = (tags: Tags, element: DomElement, name: string, value: string) => {
@@ -152,11 +163,12 @@ export function installSidebarRail() {
     const footerChild = box && footer ? childOf(box, footer) : null;
     // Only the docked desktop sidebar has Paseo's resize handle; overlays and phones do not (left-sidebar.tsx:953-960).
     const docked = box?.querySelector(RESIZE_HANDLE) ?? null;
-    const hasBlock = Boolean(nav?.querySelector(BLOCK));
-    if (nav && box && navChild && footer && footerChild && docked && !hasBlock && box.getBoundingClientRect().width >= MIN_WIDTH) {
+    if (nav && box && navChild && footer && footerChild && docked && box.getBoundingClientRect().width >= MIN_WIDTH) {
       put(nextAttributes, box, RAIL, "box");
       put(nextAttributes, box, FILL, prefs.sidebarRailFill);
       put(nextAttributes, box, STYLE, prefs.sidebarRailStyle);
+      put(nextStyles, box, "--morphise-rail-icon", `${prefs.sidebarRailIconSize}px`);
+      put(nextStyles, box, "--morphise-rail-stroke", `${prefs.sidebarRailIconWeight}px`);
       put(nextStyles, box, "--morphise-rail-width", `${prefs.sidebarRailWidth}px`);
       put(nextAttributes, navChild, RAIL, "nav");
       const children = Array.from(box.children);
@@ -175,11 +187,22 @@ export function installSidebarRail() {
         put(nextAttributes, child, RAIL, contentPlaced ? "after" : "content");
         contentPlaced = true;
       });
-      const rows = Array.from(nav.querySelectorAll(ROW));
+      const rows = Array.from(nav.querySelectorAll(ROW)).filter((row) => !row.closest(BLOCK));
+      for (const block of Array.from(nav.querySelectorAll(BLOCK))) {
+        // The block's icon: its first button that starts with an icon and has a label (Botwise's Bots row, or its first
+        // bot), so a bare arrow or chevron button is never the one shown; else its first button that starts with an icon.
+        const leads = Array.from(block.querySelectorAll('[role="button"]')).filter((button) => button.firstElementChild?.matches("svg") || button.firstElementChild?.firstElementChild?.matches("svg"));
+        const icon = leads.find((button) => (button.textContent ?? "").trim() !== "") ?? leads[0];
+        if (!icon) continue;
+        // Everything in the block beside the path down to that button is hidden while the rail shows.
+        for (let element: DomElement = icon; element !== block && element.parentElement; element = element.parentElement)
+          for (const sibling of Array.from(element.parentElement.children)) if (sibling !== element) put(nextAttributes, sibling, HIDE, "");
+        rows.push(icon);
+      }
       const group = rows[0]?.parentElement ? (() => {
         // The group is the nearest ancestor that holds every row.
         let candidate: DomElement | null = rows[0]!.parentElement;
-        while (candidate && candidate !== nav && rows.some((row) => !candidate!.querySelector(`[data-testid="${row.getAttribute("data-testid")}"]`))) candidate = candidate.parentElement;
+        while (candidate && candidate !== nav && rows.some((row) => !isInside(candidate!, row))) candidate = candidate.parentElement;
         return candidate;
       })() : null;
       if (group && group !== nav) put(nextAttributes, group, RAIL, "group");

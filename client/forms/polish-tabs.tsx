@@ -13,6 +13,7 @@ import { LookPreview, MessagesPreview, PagesPreview, PreviewWidth } from "./prev
 import { ChipRow, type Form, SelectField, SwitchField, TextField } from "./fields";
 import { fontSize } from "../../shared/design/tokens";
 import { SidebarStatusSettings } from "./sidebar-status";
+import { HEADER_BUILTINS, PLUGIN_BUTTON, seenPluginHeaderButtons } from "../polish/web/screen-header";
 
 // Settings for the features ported from Chat Polish and Quote (see NOTICE.md). They live in the
 // profile's `chat.polish`; a value equal to its default is removed, so older Morphise versions
@@ -204,6 +205,8 @@ export function PolishLookSettings({ form }: { form: Form }): ReactNode {
           {prefs.sidebarRail ? <>
             <SelectField label="App rail width" value={String(prefs.sidebarRailWidth)} options={[44, 52, 60, 68].map((width) => ({ value: String(width), label: `${width} px${width === 52 ? " (default)" : ""}` }))} onChange={(value) => set("sidebarRailWidth", value === "52" ? undefined : Number(value) as 44 | 60 | 68)} hint="The icon column's width. Icons stay the same size and centred." />
             <SelectField label="App rail style" value={prefs.sidebarRailStyle} options={[{ value: "line", label: "Divider line" }, { value: "container", label: "Filled container" }]} onChange={(value) => set("sidebarRailStyle", value === "line" ? undefined : "container")} hint="Divider line separates the rail from the list with a 1px rule. Filled container draws the rail as a rounded, filled panel like the workspace filter button." />
+            <SelectField label="App rail icon size" value={String(prefs.sidebarRailIconSize)} options={[16, 18, 20, 22].map((px) => ({ value: String(px), label: `${px} px${px === 18 ? " (default)" : ""}` }))} onChange={(value) => set("sidebarRailIconSize", value === "18" ? undefined : Number(value) as 16 | 20 | 22)} />
+            <SelectField label="App rail icon weight" value={String(prefs.sidebarRailIconWeight)} options={[{ value: "1.5", label: "Light (Paseo's)" }, { value: "2", label: "Regular" }, { value: "2.25", label: "Bold (default)" }, { value: "2.5", label: "Heavy" }]} onChange={(value) => set("sidebarRailIconWeight", value === "2.25" ? undefined : Number(value) as 1.5 | 2 | 2.5)} hint="The stroke width of the rail's icons." />
             <SelectField label="App rail buttons" value={prefs.sidebarRailFill} options={[{ value: "empty", label: "Empty" }, { value: "filled", label: "Filled" }]} onChange={(value) => set("sidebarRailFill", value === "empty" ? undefined : "filled")} hint="Filled gives every rail button, footer included, a solid background like the workspace toolbar." />
           </> : null}
           <SwitchField label="Outline navigation and remove divider" value={prefs.sidebarNavigation} onChange={(value) => set("sidebarNavigation", value ? undefined : false)} hint="Rounded button borders and no line below Schedules. Turn off to restore Paseo's original navigation styling, including the divider." />
@@ -221,7 +224,23 @@ export function PolishLookSettings({ form }: { form: Form }): ReactNode {
       <SettingsSection title="Screen header" info="Desktop and web only. The bar at the top of a workspace, Settings and plugin screens.">
         <SettingsCard>
           <SwitchField label="Header divider" value={prefs.headerDivider} onChange={(value) => set("headerDivider", value ? undefined : false)} hint="The line under the header. Turn off for a seamless header." />
-          <SwitchField label="Header buttons" value={prefs.headerButtons} onChange={(value) => set("headerButtons", value ? undefined : false)} hint="Plugin buttons, scripts, Open in editor, workspace actions and the Explorer toggle on the right. Off hides them; their shortcuts and menus still work." />
+          <SwitchField label="Header buttons" value={prefs.headerButtons} onChange={(value) => set("headerButtons", value ? undefined : false)} hint="All buttons on the header's right. Off hides them; their shortcuts and menus still work." />
+          {prefs.headerButtons ? (
+            <ChipRow
+              form={form}
+              label="Show in the header"
+              hint="Turn off single buttons. Plugin buttons are listed once a workspace has shown them in this window."
+              chips={[...HEADER_BUILTINS.map((button) => ({ key: button.id, label: button.label })), ...[...new Set([...seenPluginHeaderButtons(), ...prefs.headerHidden.filter((id) => id.startsWith(PLUGIN_BUTTON)).map((id) => id.slice(PLUGIN_BUTTON.length))])].sort().map((title) => ({ key: PLUGIN_BUTTON + title, label: title }))].map((chip) => ({
+                ...chip,
+                on: !prefs.headerHidden.includes(chip.key),
+                toggle: () => {
+                  const next = prefs.headerHidden.includes(chip.key) ? prefs.headerHidden.filter((id) => id !== chip.key) : [...prefs.headerHidden, chip.key];
+                  set("headerHidden", next.length ? next : undefined);
+                },
+              }))}
+            />
+          ) : null}
+          {prefs.headerButtons ? <SelectField label="Space above the buttons" value={String(prefs.headerButtonsTop)} options={[0, 2, 4, 6].map((px) => ({ value: String(px), label: px === 0 ? "None" : `${px} px${px === 2 ? " (default)" : ""}` }))} onChange={(value) => set("headerButtonsTop", value === "2" ? undefined : Number(value) as 0 | 4 | 6)} hint="Moves the header's buttons down a little, away from the window's top edge." /> : null}
         </SettingsCard>
       </SettingsSection>
       <SettingsSection title="Restyle Paseo (experimental)" info="Chat Polish's design for Paseo's own message box, cards, menus, tool groups and replies, on desktop and web. It works through Paseo's page structure, so a Paseo update can break parts of it.">

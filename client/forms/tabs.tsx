@@ -1062,7 +1062,7 @@ function SidebarLookSetting() {
         {showProjectIcons ? (
           <SwitchField label="GitHub avatars" hint="For projects without a folder icon, show the GitHub owner's public avatar. The daemon asks github.com for each owner once a week." value={showGitHubAvatars} onChange={setShowGitHubAvatars} error={showGitHubAvatarsFailed} />
         ) : null}
-        <SwitchField label="Mute inactive workspaces" hint="Workspaces with nothing running, waiting or unread show their title in the muted colour, unless open." value={muteInactive} onChange={setMuteInactive} error={muteInactiveFailed} />
+        <SwitchField label="Mute inactive workspaces" hint="Active or open workspaces use the full text colour. Inactive rows fade their text and icons without changing icon colours; hover or focus restores them." value={muteInactive} onChange={setMuteInactive} error={muteInactiveFailed} />
         <SwitchField label="Show background workspaces" hint="Workspaces an agent runs without a tab, as Paseo's Show background." value={showBackground} onChange={setShowBackground} error={showBackgroundFailed} />
       </SettingsCard>
     </SettingsSection>

@@ -2,6 +2,16 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.85.0 - 2026-11-30
+
+- Keep the app rail visible when another plugin adds a multi-row sidebar block, including Botwise. One existing icon button represents the block in the rail; switching the rail off restores the full block.
+- In Filled container mode, inset the rail 8 px from the left edge and match the workspace dropdown's 6 px corner radius. Keep the icons centred.
+- Add app rail icon size (16, 18, 20, 22 px) and weight (Light, Regular, Bold, Heavy) controls in Settings, Look, Sidebar navigation. Defaults remain 18 px and Bold.
+- Add individual header-button visibility controls in Settings, Look, Screen header. Built-in actions and plugin buttons can be hidden separately; the all-buttons switch remains available. Correctly handle the extra wrapper around Paseo's workspace actions so hiding one never hides the group.
+- Add 2 px of space above header buttons by default, with None, 2, 4 and 6 px choices.
+- Rework Mute inactive workspaces: active and open workspace text uses the full text colour, including previews, age and runtime. Inactive rows fade their text and icons to 50% opacity without losing icon colours. Hover or keyboard focus restores full opacity.
+- Verified with browser regressions, a real Paseo 0.18.1 workspace with the installed plugin set, and compact-layout fallback. Regression probes caught the old rail-disable rule, the title-only muting gap and the extra header wrapper.
+
 ## 0.84.0 - 2026-11-30
 
 - Add **App rail style** (Settings, Look, Sidebar navigation): Divider line (default) or Filled container, which draws the rail as a rounded, filled panel. Verified with the rail browser test and on Paseo 0.18.1's web UI.
