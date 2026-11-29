@@ -9,6 +9,9 @@ declare function getComputedStyle(element: DomElement): { visibility: string; di
 const BUILTIN = '[data-testid="sidebar-search"], [data-testid="sidebar-global-new-workspace"], [data-testid="sidebar-schedules"], [data-testid="sidebar-sessions"]';
 const PLUGIN = '[data-testid^="plugin-sidebar-"]:not([data-testid^="plugin-sidebar-footer-"]):not([data-testid$="-popover"])';
 const NAV = `${BUILTIN}, ${PLUGIN}`;
+// A plugin block marked with this attribute (several rows, a heading, a list) sits in the navigation group as one
+// full-width slot. Its buttons are not navigation rows, and it does not stop the split or tile layout.
+const BLOCK = "[data-morphise-nav-block]";
 const EXCLUDED = '[data-testid="sidebar-footer"], [data-testid="workspace-explorer-sidebar"], [data-testid^="sidebar-workspace-row-"], [data-testid="left-sidebar-resize-handle"]';
 
 export const SIDEBAR_NAVIGATION_CSS = `
@@ -75,7 +78,7 @@ export function installSidebarNavigation() {
       let group = anchor.parentElement?.parentElement ?? null;
       while (group && group !== document.documentElement) {
         if (group.matches(EXCLUDED) || group.querySelector(EXCLUDED)) break;
-        const rows = Array.from(group.querySelectorAll(NAV)).filter((element) => element.getAttribute("role") === "button");
+        const rows = Array.from(group.querySelectorAll(NAV)).filter((element) => element.getAttribute("role") === "button" && !element.closest(BLOCK));
         const scroll = group.closest('[data-testid="sidebar-nav-scroll"]');
         const namedBoundary = scroll?.nextElementSibling?.matches('[data-testid="sidebar-nav-separator"]');
         const knownGroup = group.matches('[data-cp-win="nav"]') || (namedBoundary && group === scroll?.firstElementChild);
@@ -91,12 +94,15 @@ export function installSidebarNavigation() {
             while (slot && slot.parentElement !== group) slot = slot.parentElement;
             return slot;
           });
+          // Blocks take a full-width slot of their own, outside the tile count.
+          const blocks = Array.from(group.children).filter((child) => child.matches(BLOCK) || child.querySelector(BLOCK) !== null);
           // Every displayed direct child participates in grid placement, even when its button is hidden.
-          const managedChildren = Array.from(group.children).every((child) => slots.includes(child) || getComputedStyle(child).display === "none");
+          const managedChildren = Array.from(group.children).every((child) => slots.includes(child) || blocks.includes(child) || getComputedStyle(child).display === "none");
           const simpleSlots = managedChildren && slots.every((slot) => slot && slot.querySelectorAll(NAV).length === 1) && new Set(slots).size === slots.length;
           if (simpleSlots) {
             const layout = currentPrefs().sidebarNavigationLayout;
             want(group, "data-morphise-nav-layout", layout);
+            if (layout !== "stacked") for (const block of blocks) want(block, "data-morphise-nav-slot", "full");
             slots.forEach((slot, index) => {
               if (!slot || layout === "stacked") return;
               const kind = layout === "split" && slots.length >= 2 && index < 2 ? "half" : layout === "tiles" && index > 0 && index < slots.length - 1 ? "tile" : "full";

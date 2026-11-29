@@ -2,6 +2,11 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.81.1 - 2026-11-29
+
+- Let another plugin place a block of several rows, such as a heading and a list, in the sidebar's upper navigation without turning off Split or Tiles. A block marked `data-morphise-nav-block` takes one full-width slot; its buttons keep their own look and are not restyled as navigation buttons. Botwise 1.1.0 uses this for its "Bots" list.
+- Unmarked multi-row items still fall back to the stacked layout, as before. Verified with the navigation browser test and a live check with Tiles on.
+
 ## 0.81.0 - 2026-11-29
 
 - Add an opt-in GitHub avatars setting (off by default, under Look on this device while Folder icons is on). Projects without a folder icon show the public avatar of their `origin` remote's GitHub owner; the order is custom icon, folder icon, GitHub avatar, initial.
