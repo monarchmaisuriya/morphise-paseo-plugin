@@ -2,6 +2,12 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.81.0 - 2026-11-29
+
+- Add an opt-in GitHub avatars setting (off by default, under Look on this device while Folder icons is on). Projects without a folder icon show the public avatar of their `origin` remote's GitHub owner; the order is custom icon, folder icon, GitHub avatar, initial.
+- The daemon contacts only `github.com` and `avatars.githubusercontent.com`, sends only the owner name, uses no token, checks redirects by host, caps size and time, caches each avatar for seven days and remembers failures for an hour. Avatar fetching runs outside the folder-icon slots, so it never delays folder lookups.
+- Switching the setting refreshes icons without a reload. Verified with unit, browser and live GitHub checks.
+
 ## 0.80.0 - 2026-11-29
 
 - Show project-folder icons in sidebar project headings. Morphise checks conventional favicon, icon and logo files inside the registered project folder, including bounded `packages/*` and `apps/*` folders, and displays them in the existing 16px slot.

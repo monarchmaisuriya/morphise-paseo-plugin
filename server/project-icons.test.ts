@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, writeFile, rm, symlink, link } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { projectIcon, registerProjectIcons } from "./project-icons";
+import { createProjectIcon, projectIcon, registerProjectIcons } from "./project-icons";
 import { readProjectIcon } from "../shared/project-icons";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 
@@ -95,4 +95,42 @@ it("registers the schema-validated project icon handler", () => {
   registerProjectIcons({ handle: (contract: unknown, fn: unknown) => { registered = contract; handler = fn; } } as PluginServerContext);
   expect(registered).toBe(readProjectIcon);
   expect(handler).toBe(projectIcon);
+});
+
+const AVATAR_PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAEUlEQVQImWP4z8DwH4QZYAwAR8oH+Xm0fdIAAAAASUVORK5CYII=", "base64");
+
+it("falls back to the GitHub owner avatar only when asked and no folder icon exists", async () => {
+  const root = await mkdtemp(join(tmpdir(), "morphise-icon-"));
+  try {
+    const owners: string[] = [];
+    const read = createProjectIcon({ remoteOf: async () => "https://github.com/pushowl/js-client.git", avatars: { read: async (owner) => (owners.push(owner), AVATAR_PNG) } });
+    expect(await read({ projectId: "project-a", rootPath: root }, context(root))).toEqual({ dataUri: null });
+    expect(owners).toEqual([]);
+    expect((await read({ projectId: "project-a", rootPath: root, githubAvatar: true }, context(root))).dataUri).toMatch(/^data:image\/png;base64,iVBOR/);
+    expect(owners).toEqual(["pushowl"]);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+it("prefers a folder icon over the GitHub avatar", async () => {
+  const root = await mkdtemp(join(tmpdir(), "morphise-icon-"));
+  try {
+    await writeFile(join(root, "favicon.svg"), SVG);
+    const owners: string[] = [];
+    const read = createProjectIcon({ remoteOf: async () => "https://github.com/pushowl/js-client.git", avatars: { read: async (owner) => (owners.push(owner), AVATAR_PNG) } });
+    expect((await read({ projectId: "project-a", rootPath: root, githubAvatar: true }, context(root))).dataUri).toMatch(/^data:image\/png/);
+    expect(owners).toEqual([]);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+it("never asks for an avatar for a non-GitHub remote or an unregistered project", async () => {
+  const root = await mkdtemp(join(tmpdir(), "morphise-icon-"));
+  try {
+    const owners: string[] = [];
+    const avatars = { read: async (owner: string) => (owners.push(owner), AVATAR_PNG) };
+    const gitlab = createProjectIcon({ remoteOf: async () => "https://gitlab.com/pushowl/js-client.git", avatars });
+    expect(await gitlab({ projectId: "project-a", rootPath: root, githubAvatar: true }, context(root))).toEqual({ dataUri: null });
+    const github = createProjectIcon({ remoteOf: async () => "https://github.com/pushowl/js-client.git", avatars });
+    expect(await github({ projectId: "unknown", rootPath: root, githubAvatar: true }, context(root))).toEqual({ dataUri: null });
+    expect(owners).toEqual([]);
+  } finally { await rm(root, { recursive: true, force: true }); }
 });

@@ -5,6 +5,7 @@ export const projectIconSource = ({ custom, folderIcons, sameHost }: { custom: b
 
 export const readProjectIcon = defineRpc({
   name: "project.icon.read",
-  input: z.object({ projectId: z.string().min(1).max(256), rootPath: z.string().min(1).max(4096) }),
+  // `githubAvatar`: fall back to the public avatar of the `origin` remote's GitHub owner (device setting, off by default).
+  input: z.object({ projectId: z.string().min(1).max(256), rootPath: z.string().min(1).max(4096), githubAvatar: z.boolean().optional() }),
   output: z.object({ dataUri: z.string().max(100000).nullable() }),
 });

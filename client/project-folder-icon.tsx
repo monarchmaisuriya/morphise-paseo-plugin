@@ -5,17 +5,18 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Image } from "react-native";
 import { readProjectIcon } from "../shared/project-icons";
 
-export function ProjectFolderIcon({ project, fallback }: { project: ProjectRef; fallback: ReactNode }) {
+export function ProjectFolderIcon({ project, githubAvatar = false, fallback }: { project: ProjectRef; githubAvatar?: boolean; fallback: ReactNode }) {
   const rootPath = useProject(project, (item) => item.rootPath);
   const revision = useProject(project, (item) => item.iconRevision);
-  return rootPath ? <LoadedFolderIcon key={`${project.key}:${rootPath}:${revision}`} project={project} rootPath={rootPath} revision={revision} fallback={fallback} /> : fallback;
+  return rootPath ? <LoadedFolderIcon key={`${project.key}:${rootPath}:${revision}:${githubAvatar}`} project={project} rootPath={rootPath} revision={revision} githubAvatar={githubAvatar} fallback={fallback} /> : fallback;
 }
 
-function LoadedFolderIcon({ project, rootPath, revision, fallback }: { project: ProjectRef; rootPath: string; revision: string | null; fallback: ReactNode }) {
+function LoadedFolderIcon({ project, rootPath, revision, githubAvatar, fallback }: { project: ProjectRef; rootPath: string; revision: string | null; githubAvatar: boolean; fallback: ReactNode }) {
   const read = useRpc(readProjectIcon);
+  // The avatar setting is part of the key, so switching it fetches again instead of reusing the other answer.
   const icon = useQuery({
-    queryKey: ["morphise-project-icon", project.hostId, project.id, rootPath, revision],
-    queryFn: () => read({ projectId: project.id, rootPath }),
+    queryKey: ["morphise-project-icon", project.hostId, project.id, rootPath, revision, githubAvatar],
+    queryFn: () => read(githubAvatar ? { projectId: project.id, rootPath, githubAvatar } : { projectId: project.id, rootPath }),
     retry: false,
     gcTime: 0,
     refetchOnWindowFocus: false,

@@ -144,6 +144,7 @@ function viewStyles(theme: Theme, config: ViewConfig, look: ReturnType<typeof si
     tile: { width: 16, height: 16, borderRadius: radius.base, alignItems: "center" as const, justifyContent: "center" as const },
     // This device's "Folder icons": off skips folder images and shows the project's initial (its fold chevron still shows on hover).
     projectIcons: look.projectIcons,
+    githubAvatars: look.githubAvatars,
     tileText: { fontSize: fontSize.sm, fontWeight: "600" as const },
     projectText: { color: c.foregroundMuted, fontSize: fontSize.base, flexShrink: 1 },
     row: { minHeight: height, marginHorizontal: 8, paddingLeft: rowPad, paddingRight: 6, borderRadius: radius.lg, flexDirection: "row" as const, alignItems: "center" as const, gap: 2 },
@@ -1486,7 +1487,7 @@ function ProjectHeading({ title, first, projectRef = null, count, collapsed, onT
               <DecorIcon icon={decor.icon} color={decor.color ?? props.theme.colors.foreground} size={14} />
             </View>
           ) : iconSource === "folder" && project ? (
-            <View style={styles.tile}><ProjectFolderIcon project={project} fallback={letterTile} /></View>
+            <View style={styles.tile}><ProjectFolderIcon project={project} githubAvatar={styles.githubAvatars} fallback={letterTile} /></View>
           ) : letterTile
         )}
         <Text style={styles.projectText} numberOfLines={1}>
