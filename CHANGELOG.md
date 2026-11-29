@@ -2,6 +2,13 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.85.2 - 2026-11-30
+
+- Align the first filled rail button with Morphise's workspace toolbar. Use consistent 8 px top/bottom padding and icon gaps instead of independent offsets for navigation and footer.
+- Reserve at least 52 px in filled-button and container modes so 36 px controls cannot run into the workspace list when 44 px was selected. Wider rail choices remain unchanged.
+- Remove Paseo's empty horizontal-footer spacer from the rail grid, eliminating the extra gap before Help.
+- Verified with browser geometry assertions for top alignment, side padding, centre lines and matching footer gaps.
+
 ## 0.85.1 - 2026-11-30
 
 - Filled container mode always uses unfilled individual buttons. Hide the incompatible Filled buttons setting while the container is selected; older saved combinations are resolved consistently without changing the saved preference.

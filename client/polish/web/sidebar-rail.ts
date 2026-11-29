@@ -73,16 +73,15 @@ export const SIDEBAR_RAIL_CSS = `
 [${RAIL}="row"][aria-selected="true"] svg * { stroke: var(--colors-foreground) !important; }
 [${STATIC}] { position: static !important; }
 [${STATIC}="empty"] { border-top-width: 0 !important; }
-[${RAIL}="footer"] { position: absolute !important; left: 0; bottom: 0; width: ${FOOTER_MEASURE_WIDTH}px !important; min-height: 0 !important; display: grid !important; grid-template-columns: ${W} minmax(0, 1fr); justify-items: center; align-items: center; row-gap: 4px; padding: 6px 0 8px !important; box-sizing: border-box; pointer-events: none; z-index: 2; }
+[${RAIL}="footer"] { position: absolute !important; left: 0; bottom: 0; width: ${FOOTER_MEASURE_WIDTH}px !important; min-height: 0 !important; display: grid !important; grid-template-columns: ${W} minmax(0, 1fr); justify-items: center; align-items: center; row-gap: 4px; padding: 8px 0 !important; box-sizing: border-box; pointer-events: none; z-index: 2; }
 [${RAIL}="footer"] > * { grid-column: 1; pointer-events: auto; }
 [${RAIL}="footer"] [role="button"] { width: 36px !important; height: 36px !important; border-radius: 8px; box-sizing: border-box; }
 [${RAIL}="footer"] [role="button"]:hover { background-color: ${ROW_FILL} !important; }
 [${FILL}="filled"] :is([${RAIL}="row"], [${RAIL}="footer"] [role="button"]) { background-color: var(--colors-surface1, var(--colors-surface2)) !important; border: 1px solid var(--colors-border) !important; }
 [${FILL}="filled"] :is([${RAIL}="row"], [${RAIL}="footer"] [role="button"]):hover, [${FILL}="filled"] [${RAIL}="row"][aria-selected="true"] { background-color: var(--colors-surface2) !important; border-color: var(--colors-foreground-muted, var(--colors-border)) !important; }
 [${RAIL}="box"][${FILL}="filled"]::before { display: none; }
-[${RAIL}="box"][${FILL}="filled"] > [${RAIL}="nav"] { padding-left: 8px; padding-top: 12px; }
 [${FILL}="filled"] [${RAIL}="group"] { gap: 8px !important; }
-[${RAIL}="box"][${FILL}="filled"] [${RAIL}="footer"] { grid-template-columns: calc(${W} + 8px) minmax(0, 1fr); row-gap: 8px; padding-bottom: 12px !important; }
+[${RAIL}="box"][${FILL}="filled"] [${RAIL}="footer"] { row-gap: 8px; }
 /* Filled container: a panel 8px in from the window edge and 4px from the list, with the workspace toolbar's 6px corner
    (Morphise's control radius); the icons and footer buttons move 2px right to stay centred in it. */
 [${RAIL}="box"][${STYLE}="container"]::before { left: 8px; width: calc(${W} - 12px); top: calc(var(--morphise-rail-top, 0px) + 4px); bottom: 6px; z-index: 0; box-sizing: border-box; border: 1px solid var(--colors-border); border-radius: 6px; background: var(--colors-surface1, var(--colors-surface2)); }
@@ -173,7 +172,9 @@ export function installSidebarRail() {
       put(nextAttributes, box, STYLE, prefs.sidebarRailStyle);
       put(nextStyles, box, "--morphise-rail-icon", `${prefs.sidebarRailIconSize}px`);
       put(nextStyles, box, "--morphise-rail-stroke", `${prefs.sidebarRailIconWeight}px`);
-      put(nextStyles, box, "--morphise-rail-width", `${prefs.sidebarRailWidth}px`);
+      // Filled buttons need 36px + 8px on each side; the container needs the same minimum to contain its buttons.
+      const width = prefs.sidebarRailFill === "filled" || prefs.sidebarRailStyle === "container" ? Math.max(52, prefs.sidebarRailWidth) : prefs.sidebarRailWidth;
+      put(nextStyles, box, "--morphise-rail-width", `${width}px`);
       put(nextAttributes, navChild, RAIL, "nav");
       const children = Array.from(box.children);
       const navIndex = children.indexOf(navChild);
@@ -226,6 +227,9 @@ export function installSidebarRail() {
       const line = footer.querySelector(FOOTER_LINE);
       if (line) {
         put(nextAttributes, line, RAIL, "footer");
+        // Paseo's horizontal footer has an empty flex spacer before Help. It must not become a blank grid row.
+        for (const child of Array.from(line.children))
+          if (!child.matches('[role="button"]') && !child.querySelector('[role="button"]') && !(child.textContent ?? "").trim()) put(nextAttributes, child, HIDE, "");
         for (let element = line.parentElement; element && element !== box; element = element.parentElement) put(nextAttributes, element, STATIC, "");
         // With no usage or plugin rows above it, the footer is now empty: its top border would draw a stray line.
         const others = Array.from(footer.children).filter((child) => child !== line && child.getBoundingClientRect().height > 0);
