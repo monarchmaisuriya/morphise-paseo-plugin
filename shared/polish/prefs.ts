@@ -45,6 +45,8 @@ export const polishSchema = tolerant({
   sidebarNavigation: z.boolean().optional(),
   // Paseo's header navigation as a narrow icon column beside the list (desktop and web).
   sidebarRail: z.boolean().optional(),
+  sidebarRailWidth: z.union([z.literal(44), z.literal(52), z.literal(60), z.literal(68)]).optional(),
+  sidebarRailFill: z.enum(["empty", "filled"]).optional(),
   sidebarNavigationAlignment: z.enum(["left", "center", "right"]).optional(),
   sidebarNavigationFill: z.enum(["empty", "filled"]).optional(),
   sidebarToolbarFill: z.enum(["empty", "filled"]).optional(),
@@ -133,6 +135,8 @@ export interface Prefs {
   sidebarIndicatorLayout?: SidebarIndicatorLayout;
   sidebarNavigation: boolean;
   sidebarRail: boolean;
+  sidebarRailWidth: 44 | 52 | 60 | 68;
+  sidebarRailFill: "empty" | "filled";
   sidebarNavigationAlignment: "left" | "center" | "right";
   sidebarNavigationFill: "empty" | "filled";
   sidebarToolbarFill: "empty" | "filled";
@@ -205,6 +209,8 @@ export function polishPrefs(chat: ChatSettings | undefined): Prefs {
     sidebarIndicatorLayout: polish.sidebarIndicatorLayout,
     sidebarNavigation: polish.sidebarNavigation !== false,
     sidebarRail: polish.sidebarRail === true,
+    sidebarRailWidth: polish.sidebarRailWidth ?? 52,
+    sidebarRailFill: polish.sidebarRailFill ?? "empty",
     sidebarNavigationAlignment: polish.sidebarNavigationAlignment ?? "left",
     sidebarNavigationFill: polish.sidebarNavigationFill ?? "empty",
     sidebarToolbarFill: polish.sidebarToolbarFill ?? "empty",
