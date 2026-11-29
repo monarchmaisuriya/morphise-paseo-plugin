@@ -2,6 +2,14 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.83.0 - 2026-11-30
+
+- Fix Search and New workspace shifting in the app rail on hover: Paseo's shortcut hint (⌘K, ⌘N) is now hidden in the rail at once, instead of after the next layout pass.
+- Move the footer's buttons (Add project, Usage, Hosts, Help, Settings) into the bottom of the app rail; the usage summary stays under the list.
+- Show a tooltip with each rail icon's name immediately on hover.
+- Add App rail width (44, 52, 60, 68 px) and App rail buttons (Empty or Filled, footer included). Rail icons draw bolder.
+- Verified with the rail browser test (seen failing on the hover chip before the fix) and on Paseo 0.18.1's real web UI: icons stay put on hover, all five footer buttons in the rail with no overflow menu, Settings opens from the rail, width and Filled apply.
+
 ## 0.82.0 - 2026-11-30
 
 - Add an opt-in App rail (Settings, Look, Sidebar navigation; off by default): Paseo's upper navigation becomes a 52px icon column on the left and the workspace list uses the full height. Buttons keep Paseo's behavior, focus and selection; labels stay available to screen readers and as tooltips; counts show as badges. Desktop and web docked sidebars only; it steps aside while a plugin block such as Botwise's Bots list is shown.

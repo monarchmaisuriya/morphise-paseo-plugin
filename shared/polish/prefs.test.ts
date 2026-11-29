@@ -49,6 +49,12 @@ describe("Chat Polish preferences from Morphise's profile", () => {
     expect(polishPrefs(profileSchema.parse({ chat: { polish: { sidebarRail: "yes" } } }).chat).sidebarRail).toBe(false);
   });
 
+  it("reads the app rail width and button appearance with safe defaults", () => {
+    expect(polishPrefs(undefined)).toMatchObject({ sidebarRailWidth: 52, sidebarRailFill: "empty" });
+    expect(polishPrefs(profileSchema.parse({ chat: { polish: { sidebarRailWidth: 68, sidebarRailFill: "filled" } } }).chat)).toMatchObject({ sidebarRailWidth: 68, sidebarRailFill: "filled" });
+    expect(polishPrefs(profileSchema.parse({ chat: { polish: { sidebarRailWidth: 500, sidebarRailFill: "solid" } } }).chat)).toMatchObject({ sidebarRailWidth: 52, sidebarRailFill: "empty" });
+  });
+
   it("keeps upper navigation styling on by default and preserves an explicit off choice", () => {
     expect(polishPrefs(undefined).sidebarNavigation).toBe(true);
     const chat = profileSchema.parse({ chat: { polish: { sidebarNavigation: false } } }).chat;
