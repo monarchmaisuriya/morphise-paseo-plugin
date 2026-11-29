@@ -2,6 +2,11 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.81.2 - 2026-11-30
+
+- Fix Split and Tiles falling back to stacked rows when a plugin's sidebar item renders nothing. Paseo leaves an empty wrapper for it (Botwise's Bots block with no bot waiting), which takes no space but made the layout think an unknown item was present. Empty wrappers are now ignored.
+- Verified with the navigation browser test (seen failing without the fix) and on Paseo 0.18.1 with Botwise and a copy of the real profile.
+
 ## 0.81.1 - 2026-11-29
 
 - Let another plugin place a block of several rows, such as a heading and a list, in the sidebar's upper navigation without turning off Split or Tiles. A block marked `data-morphise-nav-block` takes one full-width slot; its buttons keep their own look and are not restyled as navigation buttons. Botwise 1.1.0 uses this for its "Bots" list.

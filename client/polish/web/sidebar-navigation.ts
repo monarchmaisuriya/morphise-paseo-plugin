@@ -96,8 +96,11 @@ export function installSidebarNavigation() {
           });
           // Blocks take a full-width slot of their own, outside the tile count.
           const blocks = Array.from(group.children).filter((child) => child.matches(BLOCK) || child.querySelector(BLOCK) !== null);
-          // Every displayed direct child participates in grid placement, even when its button is hidden.
-          const managedChildren = Array.from(group.children).every((child) => slots.includes(child) || blocks.includes(child) || getComputedStyle(child).display === "none");
+          // Every displayed direct child participates in grid placement, even when its button is hidden. A plugin item that
+          // renders nothing (Botwise's Bots block with no bot waiting) leaves an empty display:contents wrapper; it takes no
+          // grid cell, so it must not turn the layout off.
+          const empty = (child: DomElement) => child.children.length === 0 && !child.textContent?.trim() && getComputedStyle(child).display === "contents";
+          const managedChildren = Array.from(group.children).every((child) => slots.includes(child) || blocks.includes(child) || empty(child) || getComputedStyle(child).display === "none");
           const simpleSlots = managedChildren && slots.every((slot) => slot && slot.querySelectorAll(NAV).length === 1) && new Set(slots).size === slots.length;
           if (simpleSlots) {
             const layout = currentPrefs().sidebarNavigationLayout;
