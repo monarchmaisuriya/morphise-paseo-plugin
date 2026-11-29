@@ -2,6 +2,11 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.87.1 - 2026-11-30
+
+- Add Bordered to Settings, Look, Sidebar navigation, App rail buttons. It shares Filled's border, spacing, minimum width and divider removal, but has a transparent resting background. Hover, selection and keyboard-focus feedback remain available. Filled container continues to force unfilled individual buttons.
+- Verified with failing-then-passing preference and browser geometry/style regressions.
+
 ## 0.87.0 - 2026-11-30
 
 - Add GitHub Projects browsing by owner with status-labelled project items and explicit permission/limit messages. Existing gh login needs read:project; authentication is never changed automatically.

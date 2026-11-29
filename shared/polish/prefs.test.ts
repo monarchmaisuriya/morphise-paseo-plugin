@@ -72,6 +72,8 @@ describe("Chat Polish preferences from Morphise's profile", () => {
   it("uses unfilled buttons inside a filled rail container and accepts 14px icons", () => {
     expect(polishPrefs(profileSchema.parse({ chat: { polish: { sidebarRailStyle: "container", sidebarRailFill: "filled", sidebarRailIconSize: 14 } } }).chat)).toMatchObject({ sidebarRailStyle: "container", sidebarRailFill: "empty", sidebarRailIconSize: 14 });
     expect(polishPrefs(profileSchema.parse({ chat: { polish: { sidebarRailStyle: "line", sidebarRailFill: "filled" } } }).chat)).toMatchObject({ sidebarRailFill: "filled" });
+    expect(polishPrefs(profileSchema.parse({ chat: { polish: { sidebarRailFill: "bordered" } } }).chat)).toMatchObject({ sidebarRailFill: "bordered" });
+    expect(polishPrefs(profileSchema.parse({ chat: { polish: { sidebarRailStyle: "container", sidebarRailFill: "bordered" } } }).chat)).toMatchObject({ sidebarRailFill: "empty" });
   });
 
   it("leaves Paseo's look by default", () => {
