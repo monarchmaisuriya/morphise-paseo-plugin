@@ -53,6 +53,9 @@ describe("Chat Polish preferences from Morphise's profile", () => {
     expect(polishPrefs(undefined)).toMatchObject({ sidebarRailWidth: 52, sidebarRailFill: "empty" });
     expect(polishPrefs(profileSchema.parse({ chat: { polish: { sidebarRailWidth: 68, sidebarRailFill: "filled" } } }).chat)).toMatchObject({ sidebarRailWidth: 68, sidebarRailFill: "filled" });
     expect(polishPrefs(profileSchema.parse({ chat: { polish: { sidebarRailWidth: 500, sidebarRailFill: "solid" } } }).chat)).toMatchObject({ sidebarRailWidth: 52, sidebarRailFill: "empty" });
+    expect(polishPrefs(undefined)).toMatchObject({ sidebarRailStyle: "line", headerDivider: true, headerButtons: true });
+    expect(polishPrefs(profileSchema.parse({ chat: { polish: { sidebarRailStyle: "container", headerDivider: false, headerButtons: false } } }).chat)).toMatchObject({ sidebarRailStyle: "container", headerDivider: false, headerButtons: false });
+    expect(polishPrefs(profileSchema.parse({ chat: { polish: { sidebarRailStyle: "boxed" } } }).chat)).toMatchObject({ sidebarRailStyle: "line" });
   });
 
   it("keeps upper navigation styling on by default and preserves an explicit off choice", () => {

@@ -2,6 +2,16 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.84.0 - 2026-11-30
+
+- Add **App rail style** (Settings, Look, Sidebar navigation): Divider line (default) or Filled container, which draws the rail as a rounded, filled panel. Verified with the rail browser test and on Paseo 0.18.1's web UI.
+- Add **Screen header** options (Settings, Look): turn off the line under the header, and hide the header's buttons on the right (plugin buttons, scripts, Open in editor, workspace actions, Explorer toggle). Both are on by default. Verified with a new browser test and on Paseo 0.18.1's web UI.
+- Add **Mute inactive workspaces** (Settings, Sidebar, Look on this device; off by default): done workspaces that are not open show their title in the muted colour, so running, waiting and unread ones stand out.
+
+## 0.83.2 - 2026-11-30
+
+- App rail icons are muted when inactive; only the active view's icon is drawn in the full text colour (white in dark themes). Hovered icons keep the hover background. Verified with the rail browser test (seen failing first).
+
 ## 0.83.1 - 2026-11-30
 
 - Fix the app rail tooltip drawing in a serif font. It sits on the page body, which Paseo leaves on the browser default (Times); it now uses the icon's own font. Verified with the rail browser test (seen failing first) and on Paseo 0.18.1's web UI.

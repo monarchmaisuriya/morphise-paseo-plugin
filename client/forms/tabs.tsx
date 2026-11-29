@@ -1007,6 +1007,7 @@ function SidebarLookSetting() {
   const [boldGroupNames, setBoldGroupNames, , boldGroupNamesFailed] = useDeviceValue(stored, "boldGroupNames", false);
   const [showProjectIcons, setShowProjectIcons, , showProjectIconsFailed] = useDeviceValue(stored, "showProjectIcons", true);
   const [showGitHubAvatars, setShowGitHubAvatars, , showGitHubAvatarsFailed] = useDeviceValue(stored, "showGitHubAvatars", false);
+  const [muteInactive, setMuteInactive, , muteInactiveFailed] = useDeviceValue(stored, "muteInactive", false);
   if (stored.status !== "ready") return <StoredSettingStatus title="Look on this device" label="Sidebar look on this device" stored={stored} />;
   return (
     <SettingsSection title="Look on this device" info="Kept on this device only, so each app can have its own.">
@@ -1061,6 +1062,7 @@ function SidebarLookSetting() {
         {showProjectIcons ? (
           <SwitchField label="GitHub avatars" hint="For projects without a folder icon, show the GitHub owner's public avatar. The daemon asks github.com for each owner once a week." value={showGitHubAvatars} onChange={setShowGitHubAvatars} error={showGitHubAvatarsFailed} />
         ) : null}
+        <SwitchField label="Mute inactive workspaces" hint="Workspaces with nothing running, waiting or unread show their title in the muted colour, unless open." value={muteInactive} onChange={setMuteInactive} error={muteInactiveFailed} />
         <SwitchField label="Show background workspaces" hint="Workspaces an agent runs without a tab, as Paseo's Show background." value={showBackground} onChange={setShowBackground} error={showBackgroundFailed} />
       </SettingsCard>
     </SettingsSection>

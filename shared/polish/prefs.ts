@@ -47,6 +47,11 @@ export const polishSchema = tolerant({
   sidebarRail: z.boolean().optional(),
   sidebarRailWidth: z.union([z.literal(44), z.literal(52), z.literal(60), z.literal(68)]).optional(),
   sidebarRailFill: z.enum(["empty", "filled"]).optional(),
+  // The rail column as a 1px line beside the list, or a filled rounded container.
+  sidebarRailStyle: z.enum(["line", "container"]).optional(),
+  // Paseo's screen header: the rule under it and its buttons on the right (unset shows both).
+  headerDivider: z.boolean().optional(),
+  headerButtons: z.boolean().optional(),
   sidebarNavigationAlignment: z.enum(["left", "center", "right"]).optional(),
   sidebarNavigationFill: z.enum(["empty", "filled"]).optional(),
   sidebarToolbarFill: z.enum(["empty", "filled"]).optional(),
@@ -137,6 +142,9 @@ export interface Prefs {
   sidebarRail: boolean;
   sidebarRailWidth: 44 | 52 | 60 | 68;
   sidebarRailFill: "empty" | "filled";
+  sidebarRailStyle: "line" | "container";
+  headerDivider: boolean;
+  headerButtons: boolean;
   sidebarNavigationAlignment: "left" | "center" | "right";
   sidebarNavigationFill: "empty" | "filled";
   sidebarToolbarFill: "empty" | "filled";
@@ -211,6 +219,9 @@ export function polishPrefs(chat: ChatSettings | undefined): Prefs {
     sidebarRail: polish.sidebarRail === true,
     sidebarRailWidth: polish.sidebarRailWidth ?? 52,
     sidebarRailFill: polish.sidebarRailFill ?? "empty",
+    sidebarRailStyle: polish.sidebarRailStyle ?? "line",
+    headerDivider: polish.headerDivider !== false,
+    headerButtons: polish.headerButtons !== false,
     sidebarNavigationAlignment: polish.sidebarNavigationAlignment ?? "left",
     sidebarNavigationFill: polish.sidebarNavigationFill ?? "empty",
     sidebarToolbarFill: polish.sidebarToolbarFill ?? "empty",
