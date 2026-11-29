@@ -2,6 +2,10 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.83.1 - 2026-11-30
+
+- Fix the app rail tooltip drawing in a serif font. It sits on the page body, which Paseo leaves on the browser default (Times); it now uses the icon's own font. Verified with the rail browser test (seen failing first) and on Paseo 0.18.1's web UI.
+
 ## 0.83.0 - 2026-11-30
 
 - Fix Search and New workspace shifting in the app rail on hover: Paseo's shortcut hint (⌘K, ⌘N) is now hidden in the rail at once, instead of after the next layout pass.
