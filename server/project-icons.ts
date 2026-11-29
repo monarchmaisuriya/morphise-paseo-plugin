@@ -3,7 +3,13 @@ import { readProjectIcon } from "../shared/project-icons";
 import { constants } from "node:fs";
 import { open, opendir, realpath, stat } from "node:fs/promises";
 import { isAbsolute, join, relative, sep } from "node:path";
+import { execFile } from "node:child_process";
+import { homedir } from "node:os";
 import { loadDependency } from "./polish/media/plugin-require";
+import { createGitHubAvatars, gitHubOwner } from "./github-avatars";
+
+type IconInput = { projectId: string; rootPath: string; githubAvatar?: boolean };
+type Avatars = { read(owner: string): Promise<Buffer | null> };
 
 const MAX_BYTES = 256 * 1024;
 let active = 0;
@@ -56,14 +62,23 @@ async function iconBytes(file: string, root: string): Promise<Buffer | null> {
   } catch (error) { if (absent(error)) return null; throw error; }
 }
 
-async function discover(input: { projectId: string; rootPath: string }, { paseo }: PluginHandlerContext): Promise<{ dataUri: string | null }> {
-  const deadline = Date.now() + 3000;
+// The registered project's real root, or null when this daemon does not list the project at that root.
+async function registeredRoot(input: IconInput, { paseo }: PluginHandlerContext): Promise<string | null> {
   const { projects } = await paseo.projects.list();
   const project = projects.find((item) => item.projectId === input.projectId && item.projectRootPath === input.rootPath);
-  if (!project || !isAbsolute(project.projectRootPath)) return { dataUri: null };
-  let root: string;
-  try { root = await realpath(project.projectRootPath); }
-  catch (error) { if (absent(error)) return { dataUri: null }; throw error; }
+  if (!project || !isAbsolute(project.projectRootPath)) return null;
+  try { return await realpath(project.projectRootPath); }
+  catch (error) { if (absent(error)) return null; throw error; }
+}
+
+async function rasterize(bytes: Buffer): Promise<string> {
+  const sharp = await loadDependency<Sharp>("sharp");
+  const png = await sharp(bytes, { limitInputPixels: 4_000_000, failOn: "warning" }).resize({ width: 64, height: 64, fit: "inside" }).png().timeout({ seconds: 1 }).toBuffer();
+  return `data:image/png;base64,${png.toString("base64")}`;
+}
+
+async function discover(input: IconInput, root: string): Promise<{ dataUri: string | null }> {
+  const deadline = Date.now() + 3000;
   const folders = FOLDERS.map((folder) => join(root, folder));
   for (const container of ["packages", "apps"]) {
     for (const entry of await entries(join(root, container), root)) {
@@ -73,7 +88,6 @@ async function discover(input: { projectId: string; rootPath: string }, { paseo 
     }
   }
   let attempts = 0;
-  let sharp: Sharp | undefined;
   for (const folder of folders) {
     if (Date.now() >= deadline) throw new Error("Project icon discovery exceeded 3 seconds");
     const candidates = (await entries(folder, root)).filter((entry) => NAMES.test(entry.name));
@@ -83,24 +97,56 @@ async function discover(input: { projectId: string; rootPath: string }, { paseo 
       if (Date.now() >= deadline) throw new Error("Project icon discovery exceeded 3 seconds");
       const bytes = await iconBytes(join(folder, entry.name), root);
       if (!bytes) continue;
-      sharp ??= await loadDependency<Sharp>("sharp");
       try {
-        const png = await sharp(bytes, { limitInputPixels: 4_000_000, failOn: "warning" }).resize({ width: 64, height: 64, fit: "inside" }).png().timeout({ seconds: 1 }).toBuffer();
-        return { dataUri: `data:image/png;base64,${png.toString("base64")}` };
+        return { dataUri: await rasterize(bytes) };
       } catch (error) { console.warn(`[morphise] project icon rejected for ${input.projectId}: ${error instanceof Error ? error.message : String(error)}`); }
     }
   }
   return { dataUri: null };
 }
 
-export async function projectIcon(input: { projectId: string; rootPath: string }, context: PluginHandlerContext): Promise<{ dataUri: string | null }> {
+async function inSlot<T>(work: () => Promise<T>): Promise<T> {
   if (active >= 4) {
     if (waiting.length >= 128) throw new Error("Project icon reader is busy (128 waiting requests)");
     await new Promise<void>((resolve) => waiting.push(resolve));
   } else active++;
-  try { return await discover(input, context); }
+  try { return await work(); }
   finally { const next = waiting.shift(); if (next) next(); else active--; }
 }
+
+// `remote.origin.url` as `git remote get-url` reports it (with insteadOf rewrites), run with an argument list, never a shell.
+export const gitRemote = (root: string) =>
+  new Promise<string | null>((resolve) => {
+    execFile("git", ["-C", root, "remote", "get-url", "origin"], { timeout: 2000 }, (error, stdout) => resolve(error ? null : stdout.trim()));
+  });
+
+const avatarCacheDir = () => join(process.env.PASEO_HOME || join(homedir(), ".paseo"), "plugin-cache", "morphise", "github-avatars");
+
+/**
+ * The icon for a project heading: a folder icon, else (when asked) the public avatar of the `origin` remote's GitHub
+ * owner. Folder discovery holds one of four slots; the avatar step runs after the slot is released, so waiting on
+ * GitHub never delays another project's folder lookup.
+ */
+export function createProjectIcon({ remoteOf, avatars }: { remoteOf: (root: string) => Promise<string | null>; avatars: Avatars }) {
+  return async (input: IconInput, context: PluginHandlerContext): Promise<{ dataUri: string | null }> => {
+    const found = await inSlot(async () => {
+      const root = await registeredRoot(input, context);
+      return root ? { root, icon: await discover(input, root) } : null;
+    });
+    if (!found) return { dataUri: null };
+    if (found.icon.dataUri || !input.githubAvatar) return found.icon;
+    const owner = gitHubOwner((await remoteOf(found.root)) ?? "");
+    const bytes = owner ? await avatars.read(owner) : null;
+    if (!bytes) return { dataUri: null };
+    try { return { dataUri: await rasterize(bytes) }; }
+    catch (error) {
+      console.warn(`[morphise] github avatar rejected for ${owner}: ${error instanceof Error ? error.message : String(error)}`);
+      return { dataUri: null };
+    }
+  };
+}
+
+export const projectIcon = createProjectIcon({ remoteOf: gitRemote, avatars: createGitHubAvatars({ cacheDir: avatarCacheDir, fetch: (...args) => globalThis.fetch(...args), now: Date.now }) });
 
 export function registerProjectIcons(server: PluginServerContext): void {
   server.handle(readProjectIcon, projectIcon);

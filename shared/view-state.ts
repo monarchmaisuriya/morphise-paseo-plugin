@@ -30,6 +30,8 @@ export const viewStateSettings = defineSettings({
     indent: z.enum(["narrow", "normal", "wide"]).default("normal"),
     boldGroupNames: z.boolean().default(false),
     showProjectIcons: z.boolean().default(true),
+    // Public GitHub owner avatars for projects with no folder icon. Off by default: on, the daemon asks github.com.
+    showGitHubAvatars: z.boolean().default(false),
     // The lines that hang chats and sub-agents off their workspace, and whether the last one's corner is rounded or square.
     branchLines: z.boolean().default(true),
     branchCorners: z.enum(["rounded", "square"]).default("rounded"),
@@ -59,6 +61,7 @@ export function sidebarLook(look: ViewState, density: "compact" | "comfortable" 
     rowPad: ROW_PAD[look.indent],
     boldGroups: look.boldGroupNames,
     projectIcons: look.showProjectIcons,
+    githubAvatars: look.showProjectIcons && look.showGitHubAvatars,
     branchLines: look.branchLines,
     branchRadius: look.branchCorners === "square" ? 0 : radius.md,
     branchMark: look.branchMark,
