@@ -1056,7 +1056,7 @@ function SidebarLookSetting() {
           />
         ) : null}
         <SwitchField label="Bold group names" value={boldGroupNames} onChange={setBoldGroupNames} error={boldGroupNamesFailed} />
-        <SwitchField label="Folder icons" hint="A coloured project icon beside each project's name." value={showProjectIcons} onChange={setShowProjectIcons} error={showProjectIconsFailed} />
+        <SwitchField label="Folder icons" hint="Project icons beside each project's name. Off shows the project's initial." value={showProjectIcons} onChange={setShowProjectIcons} error={showProjectIconsFailed} />
         <SwitchField label="Show background workspaces" hint="Workspaces an agent runs without a tab, as Paseo's Show background." value={showBackground} onChange={setShowBackground} error={showBackgroundFailed} />
       </SettingsCard>
     </SettingsSection>

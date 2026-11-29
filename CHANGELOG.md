@@ -2,6 +2,12 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.80.0 - 2026-11-29
+
+- Show project-folder icons in sidebar project headings. Morphise checks conventional favicon, icon and logo files inside the registered project folder, including bounded `packages/*` and `apps/*` folders, and displays them in the existing 16px slot.
+- Keep custom Morphise icons first. Missing, unsupported, unsafe or remote-host icons show the project's initial. Turning off Folder icons now shows initials instead of an empty slot.
+- Read icons only inside registered project roots, reject linked escapes and active SVG content, cap input size and decoding, and send rasterized PNG data only. Verified with filesystem, browser and full regression tests.
+
 ## 0.79.0 - 2026-11-26
 
 - Use consistent8px upper-navigation gaps and workspace-toolbar control gaps. Remove duplicate navigation bottom padding so the toolbar owns the boundary spacing. Preserve selected tile/row heights, appearance and actions.
