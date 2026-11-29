@@ -90,8 +90,54 @@ export function createGithub({ run, cli }: { run: Runner; cli: () => string | nu
     console.warn(`[morphise] github request failed: ${message.split("\n")[0]}`);
     return { ok: false as const, error: message };
   };
+  const api = async (path: string, args: string[] = []) => JSON.parse(await gh(["api", path, ...args]));
+  const ref = (input: { repo: string; number: number }) => {
+    if (!REPO.test(input.repo) || !Number.isSafeInteger(input.number) || input.number < 1) throw new Error("Expected repository owner/name and a positive item number");
+    return `repos/${input.repo}/pulls/${input.number}`;
+  };
 
   return {
+    async identity() {
+      try { const user = z.object({ login: z.string() }).parse(await api("user")); return { ok: true as const, login: user.login }; }
+      catch (error) { return fail(error); }
+    },
+    async projects(input: { owner: string }) {
+      try {
+        const data = z.object({ totalCount: z.number(), projects: z.array(z.object({ number: z.number(), title: z.string(), url: z.string(), owner: z.object({ login: z.string() }).optional() })) }).parse(JSON.parse(await gh(["project", "list", "--owner", input.owner, "--limit", "100", "--format", "json"])));
+        return { ok: true as const, total: data.totalCount, projects: data.projects.map((project) => ({ number: project.number, title: project.title, url: project.url, owner: project.owner?.login ?? input.owner })) };
+      } catch (error) { return fail(error); }
+    },
+    async projectItems(input: { owner: string; number: number }) {
+      try {
+        const data = z.object({ totalCount: z.number(), items: z.array(z.object({ id: z.string(), title: z.string(), status: z.string().optional(), content: z.object({ type: z.string(), title: z.string().optional(), url: z.string().optional(), number: z.number().optional(), repository: z.string().optional() }).optional() })) }).parse(JSON.parse(await gh(["project", "item-list", String(input.number), "--owner", input.owner, "--limit", "100", "--format", "json"])));
+        return { ok: true as const, total: data.totalCount, items: data.items.map((item) => ({ id: item.id, title: item.title, url: item.content?.url ?? null, status: item.status ?? "No status", repo: item.content?.repository ?? "", number: item.content?.number ?? 0, kind: item.content?.type === "PullRequest" ? "pr" as const : item.content?.type === "Issue" ? "issue" as const : "draft" as const })) };
+      } catch (error) { return fail(error); }
+    },
+    async mergePreview(input: { repo: string; number: number }) {
+      try {
+        const path = ref(input);
+        const [pr, repo] = await Promise.all([
+          api(path).then((data) => z.object({ title: z.string(), head: z.object({ sha: z.string() }), base: z.object({ ref: z.string() }), state: z.string(), draft: z.boolean(), mergeable: z.boolean().nullable(), merged: z.boolean() }).parse(data)),
+          api(`repos/${input.repo}`).then((data) => z.object({ allow_merge_commit: z.boolean(), allow_squash_merge: z.boolean(), allow_rebase_merge: z.boolean() }).parse(data)),
+        ]);
+        const methods: ("merge" | "squash" | "rebase")[] = [];
+        if (repo.allow_merge_commit) methods.push("merge");
+        if (repo.allow_squash_merge) methods.push("squash");
+        if (repo.allow_rebase_merge) methods.push("rebase");
+        return { ok: true as const, title: pr.title, sha: pr.head.sha, base: pr.base.ref, state: pr.state, draft: pr.draft, mergeable: pr.mergeable, methods, merged: pr.merged };
+      } catch (error) { return fail(error); }
+    },
+    async merge(input: { repo: string; number: number; sha: string; method: "merge" | "squash" | "rebase"; confirmed: true }) {
+      try {
+        if (input.confirmed !== true) throw new Error("Confirm the reviewed pull request before merging");
+        const path = ref(input);
+        if (!/^[a-f0-9]{40,64}$/.test(input.sha)) throw new Error("Expected the reviewed pull request head SHA");
+        // GitHub atomically checks sha at the merge endpoint. Its branch protection rules remain authoritative.
+        const result = z.object({ merged: z.boolean(), sha: z.string(), message: z.string() }).parse(await api(`${path}/merge`, ["--method", "PUT", "-f", `sha=${input.sha}`, "-f", `merge_method=${input.method}`]));
+        if (!result.merged) throw new Error(result.message || "GitHub did not merge this pull request");
+        return { ok: true as const, sha: result.sha, message: result.message };
+      } catch (error) { return fail(error); }
+    },
     async list(input: { kind: "pr" | "issue"; state: "open" | "closed"; text: string; after: string | null }) {
       try {
         const args = ["api", "graphql", "-f", `query=${QUERY}`, "-F", `first=${PAGE}`, "-f", `q=${githubQuery(input.kind, input.state, input.text)}`];

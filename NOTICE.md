@@ -210,3 +210,11 @@ These are not part of Morphise's code; each keeps its own licence.
 - [sharp](https://sharp.pixelplumbing.com) 0.35.5 (thumbnails), Apache-2.0. Installed on the daemon by npm, with its prebuilt [libvips](https://www.libvips.org), LGPL-3.0-or-later, and its WebAssembly build `@img/sharp-wasm32` 0.35.5 (Apache-2.0 AND LGPL-3.0-or-later AND MIT, with `@emnapi/runtime`, MIT), used where the native one cannot load (Paseo's macOS app).
 - [node-pty](https://github.com/microsoft/node-pty), MIT. Morphise loads the copy Paseo ships for running commands in a terminal; it includes no copy of its own.
 - The optional icon sets, downloaded from npm only when picked: Hugeicons (`@iconify-json/hugeicons`, MIT) and Untitled UI (`@untitledui/icons`, under the Untitled UI licence).
+# Service marks
+
+The GitHub and Jira SVG paths in `client/task-icons.tsx` come from Simple Icons,
+commit `2890d4bd37a8a7262442a0d558325cd040217522`, distributed under CC0 1.0:
+https://github.com/simple-icons/simple-icons/blob/2890d4bd37a8a7262442a0d558325cd040217522/LICENSE.md
+
+Only presentation (theme-aware fill) is adapted. Trademark rights remain with the respective owners.
+CC0 legal text: https://creativecommons.org/publicdomain/zero/1.0/legalcode
