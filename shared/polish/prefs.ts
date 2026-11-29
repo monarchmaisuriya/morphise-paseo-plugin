@@ -43,6 +43,8 @@ export const polishSchema = tolerant({
   sidebarStatus: sidebarStatusSchema.optional(),
   sidebarIndicatorLayout: sidebarIndicatorLayoutSchema.optional(),
   sidebarNavigation: z.boolean().optional(),
+  // Paseo's header navigation as a narrow icon column beside the list (desktop and web).
+  sidebarRail: z.boolean().optional(),
   sidebarNavigationAlignment: z.enum(["left", "center", "right"]).optional(),
   sidebarNavigationFill: z.enum(["empty", "filled"]).optional(),
   sidebarToolbarFill: z.enum(["empty", "filled"]).optional(),
@@ -130,6 +132,7 @@ export interface Prefs {
   sidebarStatus?: SidebarStatusSettings;
   sidebarIndicatorLayout?: SidebarIndicatorLayout;
   sidebarNavigation: boolean;
+  sidebarRail: boolean;
   sidebarNavigationAlignment: "left" | "center" | "right";
   sidebarNavigationFill: "empty" | "filled";
   sidebarToolbarFill: "empty" | "filled";
@@ -201,6 +204,7 @@ export function polishPrefs(chat: ChatSettings | undefined): Prefs {
     sidebarStatus: polish.sidebarStatus,
     sidebarIndicatorLayout: polish.sidebarIndicatorLayout,
     sidebarNavigation: polish.sidebarNavigation !== false,
+    sidebarRail: polish.sidebarRail === true,
     sidebarNavigationAlignment: polish.sidebarNavigationAlignment ?? "left",
     sidebarNavigationFill: polish.sidebarNavigationFill ?? "empty",
     sidebarToolbarFill: polish.sidebarToolbarFill ?? "empty",
