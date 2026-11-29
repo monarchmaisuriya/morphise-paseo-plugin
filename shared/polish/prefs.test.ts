@@ -69,6 +69,11 @@ describe("Chat Polish preferences from Morphise's profile", () => {
     expect(polishPrefs({ polish: { sidebarNavigation: true } }).sidebarNavigation).toBe(true);
   });
 
+  it("uses unfilled buttons inside a filled rail container and accepts 14px icons", () => {
+    expect(polishPrefs(profileSchema.parse({ chat: { polish: { sidebarRailStyle: "container", sidebarRailFill: "filled", sidebarRailIconSize: 14 } } }).chat)).toMatchObject({ sidebarRailStyle: "container", sidebarRailFill: "empty", sidebarRailIconSize: 14 });
+    expect(polishPrefs(profileSchema.parse({ chat: { polish: { sidebarRailStyle: "line", sidebarRailFill: "filled" } } }).chat)).toMatchObject({ sidebarRailFill: "filled" });
+  });
+
   it("leaves Paseo's look by default", () => {
     const prefs = polishPrefs(undefined);
     expect(prefs).toMatchObject({ nativeStyle: "paseo", windowStyle: "paseo", diagrams: "mermaid", html: "on", images: "native", imageStacks: "off", iconSet: "lucide", recap: "off", merge: "on", selection: "on", failedOpen: true });
