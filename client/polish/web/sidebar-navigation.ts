@@ -2,6 +2,7 @@ import { Platform } from "react-native";
 import { applyStyleSheet } from "../../web";
 import { watchDom, type DomElement, type WebDocument } from "./dom";
 import { currentPrefs, subscribePrefs } from "../prefs";
+import { sidebarRailApplied, subscribeSidebarRail } from "./sidebar-rail";
 
 declare const document: WebDocument;
 declare function getComputedStyle(element: DomElement): { visibility: string; display: string };
@@ -67,7 +68,8 @@ export function installSidebarNavigation() {
       const attributes = wanted.get(element) ?? new Map<string, string>();
       attributes.set(attribute, value); wanted.set(element, attributes);
     };
-    if (!currentPrefs().sidebarNavigation) {
+    // The rail owns the same group while it is on screen, so this restyle steps aside only then.
+    if (!currentPrefs().sidebarNavigation || sidebarRailApplied()) {
       clearStyle?.(); clearStyle = null;
       clearTags();
       return;
@@ -138,5 +140,6 @@ export function installSidebarNavigation() {
   };
   sync();
   const unsubscribe = subscribePrefs(sync);
-  return watchDom({ settled: sync }, () => { unsubscribe(); clearStyle?.(); clearTags(); });
+  const unsubscribeRail = subscribeSidebarRail(sync);
+  return watchDom({ settled: sync }, () => { unsubscribe(); unsubscribeRail(); clearStyle?.(); clearTags(); });
 }

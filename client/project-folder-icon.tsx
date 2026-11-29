@@ -2,7 +2,8 @@ import type { ProjectRef } from "@getpaseo/plugin/client";
 import { useProject, useRpc } from "@getpaseo/plugin/client";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
-import { Image } from "react-native";
+import { Image, View } from "react-native";
+import { radius } from "../shared/design/tokens";
 import { readProjectIcon } from "../shared/project-icons";
 
 export function ProjectFolderIcon({ project, githubAvatar = false, fallback }: { project: ProjectRef; githubAvatar?: boolean; fallback: ReactNode }) {
@@ -28,5 +29,10 @@ function LoadedFolderIcon({ project, rootPath, revision, githubAvatar, fallback 
 
 function FolderImage({ uri, fallback }: { uri: string; fallback: ReactNode }) {
   const [failed, setFailed] = useState(false);
-  return failed ? fallback : <Image accessible={false} source={{ uri }} resizeMode="contain" onError={() => setFailed(true)} style={{ width: 16, height: 16 }} />;
+  // Clipped to the same rounded corners as the letter tile, so square folder images and avatars match it.
+  return failed ? fallback : (
+    <View style={{ width: 16, height: 16, borderRadius: radius.base, overflow: "hidden" }}>
+      <Image accessible={false} source={{ uri }} resizeMode="contain" onError={() => setFailed(true)} style={{ width: 16, height: 16 }} />
+    </View>
+  );
 }

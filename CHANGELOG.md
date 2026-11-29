@@ -2,6 +2,12 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.82.0 - 2026-11-30
+
+- Add an opt-in App rail (Settings, Look, Sidebar navigation; off by default): Paseo's upper navigation becomes a 52px icon column on the left and the workspace list uses the full height. Buttons keep Paseo's behavior, focus and selection; labels stay available to screen readers and as tooltips; counts show as badges. Desktop and web docked sidebars only; it steps aside while a plugin block such as Botwise's Bots list is shown.
+- Round the corners of folder icons and GitHub avatars to match the letter tiles.
+- Verified with browser tests and on Paseo 0.18.1's real web UI (all six icons in one column, list taller, off restores the layout).
+
 ## 0.81.2 - 2026-11-30
 
 - Fix Split and Tiles falling back to stacked rows when a plugin's sidebar item renders nothing. Paseo leaves an empty wrapper for it (Botwise's Bots block with no bot waiting), which takes no space but made the layout think an unknown item was present. Empty wrappers are now ignored.

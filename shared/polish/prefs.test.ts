@@ -43,6 +43,12 @@ describe("Chat Polish preferences from Morphise's profile", () => {
     expect(polishPrefs(profileSchema.parse({ chat: { polish: { sidebarNavigationAlignment: "", sidebarNavigationFill: null } } }).chat)).toMatchObject({ sidebarNavigationAlignment: "left", sidebarNavigationFill: "empty" });
   });
 
+  it("keeps the app rail off by default and reads an explicit on choice", () => {
+    expect(polishPrefs(undefined).sidebarRail).toBe(false);
+    expect(polishPrefs(profileSchema.parse({ chat: { polish: { sidebarRail: true } } }).chat).sidebarRail).toBe(true);
+    expect(polishPrefs(profileSchema.parse({ chat: { polish: { sidebarRail: "yes" } } }).chat).sidebarRail).toBe(false);
+  });
+
   it("keeps upper navigation styling on by default and preserves an explicit off choice", () => {
     expect(polishPrefs(undefined).sidebarNavigation).toBe(true);
     const chat = profileSchema.parse({ chat: { polish: { sidebarNavigation: false } } }).chat;

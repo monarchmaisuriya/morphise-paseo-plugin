@@ -23,6 +23,7 @@ import { installRunButtons } from "../run/web/run-buttons";
 import { tagWindow } from "./web/window";
 import { installSidebarStatus } from "./web/sidebar-status";
 import { installSidebarNavigation } from "./web/sidebar-navigation";
+import { installSidebarRail } from "./web/sidebar-rail";
 
 // Chat Polish's restyle of Paseo's own page (lthieu96/paseo-chat-polish, MIT, see NOTICE.md), wired
 // as its index.client.tsx wired it. Unlike Chat Polish, everything that changes Paseo's own look
@@ -83,6 +84,7 @@ export const registerWeb: PolishPart = ({ client }) => {
   const removeRunButtons = installRunButtons(client);
   const removeSidebarStatus = installSidebarStatus();
   const removeSidebarNavigation = installSidebarNavigation();
+  const removeSidebarRail = installSidebarRail();
 
   // Only while the restyle is on and Morphise's theme is Paseo's app theme (Settings, Appearance).
   const unpaintSidebar = paintSidebar(
@@ -185,6 +187,7 @@ export const registerWeb: PolishPart = ({ client }) => {
     removeRunButtons();
     removeSidebarStatus();
     removeSidebarNavigation();
+    removeSidebarRail();
     unsubscribePrefs();
     unsubscribeProviders();
     unsetCompact();
