@@ -30,13 +30,15 @@ const CHECK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" strok
 // Run takes the block's top-right corner, 8px in, where Paseo puts its Copy code (22px wide), and Copy code moves just left
 // of it on blocks that have Run; Run is always shown (as Claude Desktop shows its Run), brighter on hover. Colours are the theme's, which Paseo
 // keeps on :root as --colors-* (see client/polish/web/restyle.ts).
-const CSS = `
+export const RUN_BUTTON_CSS = `
 [${RUN}] { position: absolute; top: 8px; right: 8px; display: flex; align-items: center; gap: 4px; padding: 4px; border: 0; border-radius: 4px; background: transparent; color: var(--colors-foreground-muted); cursor: pointer; opacity: 0.7; transition: opacity 120ms; font: 600 12px system-ui, sans-serif; user-select: none; }
 [${RUN}]:hover { color: var(--colors-foreground); }
-${CODE_BLOCK}:has(> [${RUN}]) > button[aria-label="Copy code"] { right: 34px !important; left: auto !important; }
+${CODE_BLOCK}:has(> [${RUN}]) > :is(button, [role="button"])[data-paseo-markdown-ignore="true"]:not([${RUN}]) { right: 40px !important; left: auto !important; }
+[${RUN}] { min-width: 24px; min-height: 24px; box-sizing: border-box; justify-content: center; }
 ${CODE_BLOCK}:hover > [${RUN}], [${RUN}]:focus-visible, [${RUN}][data-state="confirm"], [${RUN}][data-state="error"] { opacity: 1; }
-/* The confirm grows leftward over Copy code: it gets a surface and sits above it while it asks. */
-[${RUN}][data-state="confirm"] { color: var(--colors-status-warning); background: var(--colors-surface2); z-index: 1; }
+/* Confirmation gets its own line, so the Copy action remains reachable. */
+${CODE_BLOCK}:has(> [${RUN}][data-state="confirm"]) { padding-top: 68px !important; }
+[${RUN}][data-state="confirm"] { top: 36px !important; max-width: calc(100% - 16px); white-space: normal; text-align: left; color: var(--colors-status-warning); background: var(--colors-surface2); z-index: 1; }
 [${RUN}][data-state="error"] { color: var(--colors-status-danger); }
 [${RUN}]:disabled { cursor: progress; }
 @media (hover: none) { [${RUN}] { opacity: 1; } }
@@ -185,7 +187,7 @@ export function installRunButtons(client: PluginClientContext): () => void {
     for (const block of within(roots, CODE_BLOCK)) addButton(block);
   };
 
-  const unstyle = applyStyleSheet(CSS);
+  const unstyle = applyStyleSheet(RUN_BUTTON_CSS);
   const stopWatching = watchDom(
     {
       added: addWithin,

@@ -2,6 +2,13 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.89.3 - 2026-11-30
+
+- Restore Dispatch and Next needed beside the All/Active/Asking dropdown, removing their duplicate menu entries.
+
+- Keep code-block Copy and Run controls in separate hit regions using stable host markup, including copied and translated labels. Put expanded Run confirmation below the icon row instead of covering Copy.
+- Place workspace reminders at the trailing edge of the Git metadata line, beneath recorded agent runtime. Preserve the reminder while hover actions appear and reserve its alignment when runtime is unavailable.
+
 ## 0.89.2 - 2026-11-30
 
 - Separate workspace message previews from supporting metadata instead of squeezing both onto one line. Preserve every enabled detail, wrapping metadata groups as needed.
