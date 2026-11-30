@@ -1,7 +1,7 @@
 # Customisable bottom status bar
 
 - Date: 2026-11-30 04:20 (clock read during this task).
-- Status: planned, API feasibility gate remains before implementation. M requested adding a highly customisable bottom status bar to the plan, matching the supplied reference.
+- Status: implemented and verified for the executed desktop/web scenarios; prepared for v0.89.0 release. The global bar is opt-in and device-local. Native runtime and real split/terminal workspace checks remain unverified.
 - User: M wants persistent, low-noise awareness of account usage and current work without opening separate screens.
 - Scope: an opt-in desktop/web status bar across the application, independent of Tasks. Native/compact clients retain the supported sidebar-footer presentation. No Paseo source edits.
 
@@ -51,13 +51,28 @@ Before code: inspect the exact deployed Paseo 0.18.1 shell layout and public SDK
 
 ## Parts and budget
 
-1. Feasibility: verified insertion/inset point, active-workspace and terminal/update APIs; record unsupported metrics. Limit 45 minutes, then checkpoint if unresolved.
-2. Device settings/data adapters: pure formatting/count tests, bounds, stale/partial handling. No invented metrics.
-3. Bar/fallback/settings UI: lifecycle ownership, ordering/groups, responsive overflow, focus and themes.
-4. Isolated render, full suite, release/rollback. Budget three hours after feasibility; no silent scope cuts.
+- [x] Feasibility: public footer contribution hosts the component. Desktop/web >=900 px uses a manual Popover API top-layer element plus one stylesheet reserving root height. No React node reparenting or host ancestor-transform overrides. Compact/native/unsupported API fallback remains a footer. Real isolated app verified 1440x28 geometry, details interaction, Tasks navigation and compact/desktop restoration.
+- [x] Device settings/data adapters: bounded schema, unique complete item inventory, ordering and validated usage formatting. Provider source timestamps, named quota windows and unavailable states retained. Counts use host-filtered SDK snapshots.
+- [x] Bar/fallback/settings UI: item visibility/order/groups/actions; sizes, spacing, padding, separators, theme background, muted/full text, precision, refresh and unavailable policy. Settings save conflicts/errors remain visible. Narrow readings use More; disable/reset stops component effects.
+- [x] Final isolated light/dark render, typecheck/full suite and implementation handoff. Full suite: 1,500 passed, 24 skipped; 198 files passed, 3 skipped. Release v0.89.0 retains the runtime limitations below.
 
 Rollback: disable the new opt-in setting or install the previous release. No existing settings/data deletion. Release gate: one overlay, leaked timer/subscription, wrong-host value or fabricated zero blocks shipment.
 
 ## Current outcome
 
-This file is the requested plan, not a claim that the global bar is already implemented. Tasks list refinement proceeds independently. Memory, CLI update counts and the global insertion API remain unverified prerequisites and are not advertised as working features.
+The implementation is in client/status-bar.tsx, with its only DOM boundary in client/web.ts. Device contract and usage adapter are in shared/status-bar.ts and shared/status-bar-usage.ts. index.client.tsx owns registration cleanup; the settings directory indexes the new page.
+
+The source inventory lists candidates, not mandatory invented readings. Completed turns, terminal inventory, services and Morphise update checks are not enabled readings in this implementation. Memory and generic CLI-update readings are explicitly unavailable placeholders, hidden by default. Native rendering remains unverified without a runtime. The global bar depends on the footer contribution remaining visible and mounted in Paseo settings.
+
+## Changes made and evidence
+
+- Browser regression caught React node reparenting on unmount (`removeChild`), then real-app testing caught transformed-sidebar containing blocks and host stacking. Final adapter uses a top-layer popover without moving nodes or changing sidebar transforms. [verified: client/status-bar.browser.test.ts; isolated Paseo checks]
+- Browser checks cover off/no request, host isolation, named quota windows, all three heights at 390/700/1440 px, compact fallback, composer clearance, single inset, details, disable cleanup, preference persistence, order/group changes, failed save and malformed provider report. [verified: client/status-bar.browser.test.ts]
+- Unit checks cover disabled defaults, schema bounds, duplicate/missing items, ordering, source timestamps and stale/malformed usage. [verified: shared/status-bar.test.ts; shared/status-bar-usage.test.ts]
+- Final full suite: 1,500 passed, 24 skipped; typecheck passed. [verified: status-bar-final-tests.log; npm run typecheck]
+- Final isolated app check in Chromium 145.0.7632.6: dark theme, 1440x28 full-width band, clickable details, compact/desktop cleanup and zero page errors. Light theme inspected separately. [verified: isolated browser run; status-bar-dark.png; status-bar-top-layer.png]
+- Limits: no native runtime, real split/terminal workspace, or macOS desktop traffic-light render was executed. Those acceptance scenarios remain unverified and block an unconditional release-readiness claim. No provider mutation or normal-daemon changes were made.
+
+## Success criterion and rollback
+
+Success: one thin bar, zero covered composer controls, zero page errors, no wrong-host values, and exact owned-style cleanup in executed fixture and isolated-app checks. Verify before release on 2026-11-30. Rollback: disable Status bar or revert to the prior release; no records are deleted. Compatible addition: a separate version-1 device settings record, no migration or existing record rewrite.

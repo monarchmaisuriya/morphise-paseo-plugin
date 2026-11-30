@@ -1,0 +1,129 @@
+import type { PluginClientContext, PluginSidebarItemProps, PluginSurfaceProps } from "@getpaseo/plugin/client";
+import { useAgents, useHosts, useSettings, useWorkspaces } from "@getpaseo/plugin/client";
+import { useEffect, useRef, useState } from "react";
+import { Modal, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
+import { STATUS_DEFAULTS, STATUS_LABELS, moveStatusItem, statusBarSettings, type StatusBarSettings, type StatusItem } from "../shared/status-bar";
+import { statusBarUsage } from "../shared/status-bar-usage";
+import { Button, Icon, PopoverHost, Select, useTokens } from "./ui/kit";
+import { isWindowVisible, mountStatusBar, useTooltip, watchPageVisibility } from "./web";
+
+type Reading = { id: StatusItem; text: string; detail: string; unavailable?: boolean };
+const icons: Record<StatusItem, string> = { usage: "ChartNoAxesCombined", running: "Activity", waiting: "CircleHelp", workspaces: "PanelsTopLeft", connection: "Radio", memory: "MemoryStick", cliUpdates: "Download" };
+
+function StatusButton({ reading, values, theme, onPress }: { reading: Reading; values: StatusBarSettings; theme: PluginSurfaceProps["theme"]; onPress(): void }) {
+  const [hovered, setHovered] = useState(false);
+  const tip = useTooltip(`${STATUS_LABELS[reading.id]}: ${reading.text}. ${reading.detail}`, theme.colors, true);
+  return <Pressable ref={tip} accessibilityRole="button" accessibilityLabel={`${STATUS_LABELS[reading.id]}: ${reading.text}. ${reading.detail}`} onHoverIn={() => setHovered(true)} onHoverOut={() => setHovered(false)} onPress={onPress} style={{ minWidth: 24, maxWidth: 440, flexShrink: 1, height: values.height, paddingHorizontal: 4, flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: hovered ? theme.colors.surface2 : "transparent" }}>
+    {values.display !== "labels" ? <Icon name={icons[reading.id]} size={values.iconSize} color={values.muted ? theme.colors.foregroundMuted : theme.colors.foreground} /> : null}
+    {values.display !== "icons" ? <Text numberOfLines={1} style={{ flexShrink: 1, minWidth: 0, fontSize: values.textSize, color: values.muted ? theme.colors.foregroundMuted : theme.colors.foreground }}>{reading.text}</Text> : null}
+  </Pressable>;
+}
+
+function ActiveStatusBar({ client, values, theme, host, layout }: PluginSidebarItemProps & { client: PluginClientContext; values: StatusBarSettings }) {
+  const t = useTokens(theme, layout.compact);
+  const hosts = useHosts(), status = hosts.find((value) => value.serverId === host.id)?.status ?? "offline";
+  const online = status === "online";
+  const running = useAgents({ where: (agent) => agent.hostId === host.id && agent.parentAgentId === null && (agent.status === "running" || agent.status === "initializing") });
+  const waiting = useAgents({ where: (agent) => agent.hostId === host.id && agent.parentAgentId === null && (agent.requiresAttention && agent.attentionReason !== "finished") });
+  const workspaces = useWorkspaces({ where: (workspace) => workspace.ref.hostId === host.id && !workspace.background && !workspace.archivingAt });
+  const [usage, setUsage] = useState<{ host: string; report?: unknown; error?: string; at: number } | null>(null);
+  const [clock, setClock] = useState(Date.now());
+  const [detail, setDetail] = useState<Reading | null>(null), [more, setMore] = useState(false);
+  const [adapter, setAdapter] = useState<"pending" | "global" | "footer">("pending");
+  const root = useRef<View>(null);
+  const { width } = useWindowDimensions();
+  useEffect(() => { setDetail(null); setMore(false); }, [host.id]);
+  const wantsUsage = values.items.some((item) => item.id === "usage" && item.visible);
+  useEffect(() => {
+    const stop = mountStatusBar(root.current, values.height);
+    setAdapter(stop ? "global" : "footer");
+    return () => stop?.();
+  }, [values.height, width < 900]);
+  useEffect(() => {
+    if (!online || !wantsUsage) return;
+    let alive = true, pending = false, timer: ReturnType<typeof setInterval> | undefined, timeout: ReturnType<typeof setTimeout> | undefined;
+    const refresh = async () => {
+      if (!isWindowVisible() || pending) return;
+      pending = true;
+      try {
+        const providers = client.paseo.providers as { listUsage?: () => Promise<unknown> };
+        if (!providers.listUsage) throw new Error("This host does not expose provider usage.");
+        const report = await Promise.race([providers.listUsage(), new Promise<never>((_, reject) => { timeout = setTimeout(() => reject(new Error("Provider usage timed out after 5 seconds.")), 5000); })]);
+        if (alive) setUsage({ host: host.id, report, at: Date.now() });
+      } catch (error) { if (alive) setUsage({ host: host.id, error: error instanceof Error ? error.message : String(error), at: Date.now() }); }
+      finally { clearTimeout(timeout); pending = false; if (alive) setClock(Date.now()); }
+    };
+    const visibility = () => { clearInterval(timer); if (isWindowVisible()) { void refresh(); timer = setInterval(() => { setClock(Date.now()); void refresh(); }, values.refreshSeconds * 1000); } };
+    visibility(); const stop = watchPageVisibility(visibility);
+    return () => { alive = false; clearInterval(timer); clearTimeout(timeout); stop(); };
+  }, [client, host.id, online, wantsUsage, values.refreshSeconds]);
+  const source = `${host.label} (${host.id}). Current host only.`;
+  const fresh = usage?.host === host.id ? usage : null;
+  const quota = statusBarUsage(fresh?.report, clock, values.precision);
+  const readings: Reading[] = [
+    { id: "usage", text: online && quota.text ? quota.text : "Usage unavailable", unavailable: !online || !quota.text, detail: `${source} ${!online ? "Host is offline." : fresh?.error ?? quota.detail} ${fresh ? `Last request ${new Date(fresh.at).toLocaleTimeString()}.` : "Waiting for the first report."}` },
+    { id: "running", text: online ? `${running.length} running` : "Running unavailable", unavailable: !online, detail: `${source} Top-level running or initialising agents; sub-agents excluded. Live app snapshots.` },
+    { id: "waiting", text: online ? `${waiting.length} waiting` : "Waiting unavailable", unavailable: !online, detail: `${source} Top-level agents requiring attention, excluding finished turns. Live app snapshots.` },
+    { id: "workspaces", text: online ? `${workspaces.length} workspaces` : "Workspaces unavailable", unavailable: !online, detail: `${source} Non-background, non-archiving workspaces in the app snapshot.` },
+    { id: "connection", text: `${host.label}: ${status}`, detail: `${source} App-reported host connection state.` },
+    { id: "memory", text: "Memory unavailable", unavailable: true, detail: "No supported application-wide memory source. Plugin-process memory is not application memory." },
+    { id: "cliUpdates", text: "CLI updates unavailable", unavailable: true, detail: "No supported provider CLI update inventory. Morphise plugin updates are a different measurement." },
+  ];
+  const visible = values.items.filter((item) => item.visible).map((item) => ({ item, reading: readings.find((reading) => reading.id === item.id)! })).filter(({ reading }) => values.unavailable === "show" || !reading.unavailable);
+  const narrow = width < 900 || adapter === "footer";
+  const shown = visible.slice(0, narrow ? width < 540 ? 1 : 3 : Math.max(1, Math.floor((width - 48) / (values.display === "icons" ? 48 : 170))));
+  const hidden = visible.filter((entry) => !shown.includes(entry));
+  const press = (entry: typeof visible[number]) => { if (entry.item.action === "settings") client.openSettings("status-bar"); else if (entry.item.action === "details") { setDetail(entry.reading); setMore(false); } };
+  return <View ref={root} testID="morphise-status-bar" style={{ minHeight: values.height, backgroundColor: theme.colors[values.background], borderTopWidth: values.border ? 1 : 0, borderTopColor: theme.colors.border, paddingHorizontal: values.padding, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: values.gap }}>
+    {(["left", "centre", "right"] as const).map((group) => <View key={group} style={{ flexDirection: "row", alignItems: "center", gap: values.gap, minWidth: 0, flexShrink: 1 }}>{shown.filter(({ item }) => item.group === group).map((entry, index) => <View key={entry.item.id} style={{ flexDirection: "row", alignItems: "center", gap: values.gap, minWidth: 0, flexShrink: 1 }}>{index && values.separator !== "none" ? <View style={{ width: values.separator === "dot" ? 3 : 1, height: values.separator === "dot" ? 3 : 12, borderRadius: values.separator === "dot" ? 2 : 0, backgroundColor: theme.colors.border }} /> : null}<StatusButton reading={entry.reading} values={values} theme={theme} onPress={() => press(entry)} /></View>)}</View>)}
+    <Pressable accessibilityRole="button" accessibilityLabel={hidden.length ? `Show ${hidden.length} more status items` : "Status bar settings"} onPress={() => hidden.length ? (setMore(!more), setDetail(null)) : client.openSettings("status-bar")} style={{ minWidth: 24, height: values.height - 1, alignItems: "center", justifyContent: "center" }}><Icon name={hidden.length ? "Ellipsis" : "Settings2"} size={values.iconSize} color={theme.colors.foreground} /></Pressable>
+    {detail || more ? <Modal transparent animationType="none" onRequestClose={() => { setDetail(null); setMore(false); }}><Pressable accessibilityRole="button" accessibilityLabel="Dismiss status details" onPress={() => { setDetail(null); setMore(false); }} style={{ flex: 1 }} /><View accessibilityRole="summary" style={{ position: "absolute", bottom: values.height + 4, right: 4, width: Math.min(width - 16, 420), maxHeight: 320, padding: 12, gap: 8, backgroundColor: theme.colors.surface0, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 8 }}><ScrollView>{detail ? <><Text style={{ color: theme.colors.foreground, fontWeight: "600" }}>{STATUS_LABELS[detail.id]}: {detail.text}</Text><Text selectable style={{ color: theme.colors.foreground, fontSize: 12 }}>{detail.detail}</Text></> : hidden.map((entry) => <StatusButton key={entry.item.id} reading={entry.reading} values={{ ...values, display: "both" }} theme={theme} onPress={() => press(entry)} />)}</ScrollView><Button t={t} label="Close status details" size="sm" onPress={() => { setDetail(null); setMore(false); }} /><Button t={t} label="Customise status bar" size="sm" variant="ghost" onPress={() => client.openSettings("status-bar")} /></View></Modal> : null}
+  </View>;
+}
+
+export function StatusBarItem(props: PluginSidebarItemProps & { client: PluginClientContext }) {
+  const stored = useSettings(statusBarSettings);
+  return stored.status === "ready" && stored.values.enabled ? <ActiveStatusBar {...props} values={stored.values} /> : null;
+}
+
+export function StatusBarSettingsScreen(props: PluginSurfaceProps & { client: PluginClientContext }) {
+  return <PopoverHost><StatusBarPreferences {...props} /></PopoverHost>;
+}
+
+function StatusBarPreferences({ client, theme, layout }: PluginSurfaceProps & { client: PluginClientContext }) {
+  const stored = useSettings(statusBarSettings), t = useTokens(theme, layout.compact);
+  const values = stored.status === "ready" ? stored.values : STATUS_DEFAULTS;
+  const [error, setError] = useState<string | null>(null), [busy, setBusy] = useState(false);
+  const pending = useRef(false);
+  const save = async (patch: Partial<StatusBarSettings>) => { if (stored.status !== "ready" || pending.current) return; pending.current = true; setBusy(true); setError(null); try { if (!await stored.save({ ...stored.values, ...patch }, stored.revision)) setError("Could not save status bar preferences. Reload settings and try again."); } finally { pending.current = false; setBusy(false); } };
+  const disabled = busy || stored.status !== "ready" || stored.saving;
+  const choose = <K extends keyof StatusBarSettings>(key: K, label: string, options: { value: string; label: string }[], parse: (value: string) => StatusBarSettings[K]) => <View style={{ gap: 6 }}><Text style={t.text.label}>{label}</Text><Select t={t} label={label} value={String(values[key])} options={options} onChange={(value) => { if (!disabled) void save({ [key]: parse(value) }); }} /></View>;
+  const numbers = (values: number[]) => values.map((value) => ({ value: String(value), label: String(value) }));
+  const words = (values: string[]) => values.map((value) => ({ value, label: value }));
+  return <ScrollView style={{ flex: 1, backgroundColor: t.c.surface0 }} contentContainerStyle={{ padding: t.inset }}><View style={{ maxWidth: 880, width: "100%", alignSelf: "center", gap: 16 }}><Text style={t.text.title}>Bottom status bar</Text><Text style={t.text.meta}>This device only. A thin full-width bar on desktop/web; a sidebar footer on native or unsupported layouts. Read-only measurements, never automatic updates or remote writes.</Text><Button t={t} label={values.enabled ? "Status bar: on" : "Status bar: off"} disabled={disabled} onPress={() => void save({ enabled: !values.enabled })} />
+    {stored.status !== "ready" ? <Text accessibilityRole="alert" style={t.text.danger}>{stored.status === "loading" ? "Loading status bar preferences…" : "Status bar preferences could not be loaded. Stored values have not been overwritten."}</Text> : null}
+    {error || stored.saveError ? <Text accessibilityRole="alert" style={t.text.danger}>{error ?? String(stored.saveError)}</Text> : null}
+    <Text style={t.text.heading}>Appearance</Text><View pointerEvents={disabled ? "none" : "auto"} style={{ gap: 14 }}>
+    {choose("height", "Height (px)", numbers([24, 28, 32]), (value) => Number(value) as StatusBarSettings["height"])}
+    {choose("textSize", "Text size (px)", numbers([11, 12, 13]), (value) => Number(value) as StatusBarSettings["textSize"])}
+    {choose("iconSize", "Icon size (px)", numbers([12, 14, 16]), (value) => Number(value) as StatusBarSettings["iconSize"])}
+    {choose("gap", "Item spacing (px)", numbers([4, 8, 12, 16]), (value) => Number(value) as StatusBarSettings["gap"])}
+    {choose("padding", "Edge padding (px)", numbers([4, 8, 12, 16]), (value) => Number(value) as StatusBarSettings["padding"])}
+    {choose("display", "Item display", words(["both", "icons", "labels"]), (value) => value as StatusBarSettings["display"])}
+    {choose("separator", "Separators", words(["none", "line", "dot"]), (value) => value as StatusBarSettings["separator"])}
+    {choose("background", "Theme background", words(["surface0", "surface1", "surface2"]), (value) => value as StatusBarSettings["background"])}
+    {choose("precision", "Percentage decimal places", numbers([0, 1]), (value) => Number(value) as 0 | 1)}
+    {choose("refreshSeconds", "Usage refresh interval (seconds)", numbers([30, 60, 300]), (value) => Number(value) as StatusBarSettings["refreshSeconds"])}
+    {choose("unavailable", "Unavailable readings", words(["show", "hide"]), (value) => value as "show" | "hide")}
+    </View><View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}><Button t={t} disabled={disabled} label={`Top border: ${values.border ? "on" : "off"}`} onPress={() => void save({ border: !values.border })} /><Button t={t} disabled={disabled} label={`Muted text: ${values.muted ? "on" : "off"}`} onPress={() => void save({ muted: !values.muted })} /></View>
+    <Text style={t.text.heading}>Items and order</Text><Text style={t.text.meta}>Order applies within each group. Narrow windows put lower-priority items under More. Memory and CLI update counts have no supported data source and are off by default.</Text>
+    {values.items.map((item, index) => <View key={item.id} style={{ gap: 8, paddingVertical: 12, borderTopWidth: 1, borderTopColor: t.c.border }}><Text style={t.text.body}>{STATUS_LABELS[item.id]}</Text><View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}><Button t={t} size="sm" disabled={disabled} label={`${item.visible ? "Hide" : "Show"} ${STATUS_LABELS[item.id]}`} onPress={() => void save({ items: values.items.map((value) => value.id === item.id ? { ...value, visible: !value.visible } : value) })} /><Button t={t} size="sm" disabled={disabled || index === 0} label={`Move ${STATUS_LABELS[item.id]} up`} onPress={() => void save({ items: moveStatusItem(values.items, item.id, -1) })} /><Button t={t} size="sm" disabled={disabled || index === values.items.length - 1} label={`Move ${STATUS_LABELS[item.id]} down`} onPress={() => void save({ items: moveStatusItem(values.items, item.id, 1) })} /></View><Select t={t} label={`${STATUS_LABELS[item.id]} group`} value={item.group} options={words(["left", "centre", "right"])} onChange={(group) => { if (!disabled) void save({ items: values.items.map((value) => value.id === item.id ? { ...value, group: group as typeof item.group } : value) }); }} /><Select t={t} label={`${STATUS_LABELS[item.id]} click action`} value={item.action} options={words(["details", "settings", "none"])} onChange={(action) => { if (!disabled) void save({ items: values.items.map((value) => value.id === item.id ? { ...value, action: action as typeof item.action } : value) }); }} /></View>)}
+    <Button t={t} variant="ghost" disabled={disabled} label="Reset status bar preferences" onPress={() => void save(STATUS_DEFAULTS)} />
+  </View></ScrollView>;
+}
+
+export function registerStatusBar(client: PluginClientContext) {
+  const settings = client.addSettingsScreen({ id: "status-bar", title: "Status bar", icon: "PanelBottom", Component: (props) => <StatusBarSettingsScreen {...props} client={client} /> });
+  const footer = client.addSidebarFooterItem({ id: "status-bar", title: "Status bar", Component: (props) => <StatusBarItem {...props} client={client} /> });
+  return () => { footer(); settings(); };
+}

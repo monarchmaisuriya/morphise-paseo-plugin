@@ -1,4 +1,5 @@
 export const SETTINGS_DIRECTORY = [
+  { id: "status-bar", title: "Status bar", scope: "Device: global bottom bar appearance, readings and order", topics: "bottom footer usage quota running waiting workspaces connection customise" },
   { id: "layouts", title: "Layouts", scope: "Host: named profiles shared by connected apps", topics: "profile presets switch layouts" },
   { id: "general", title: "General", scope: "Mixed: profile features, host services and this-device Workbench choices", topics: "workbench activity tasks updates startup" },
   { id: "connections", title: "Connections", scope: "Daemon: Jira credentials in a private file; GitHub uses gh login", topics: "tasks github jira api token account connect" },
