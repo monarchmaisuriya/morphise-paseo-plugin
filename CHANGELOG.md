@@ -2,6 +2,12 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.90.0 - 2026-11-30
+
+- Replace GitHub/Jira page replacement with explicit on-demand Load more, retaining earlier rows and updating overlapping items in place.
+- Keep loaded rows on continuation failure, offer retry, reset accumulation on refresh/filter changes and isolate query caches by host/account/connection.
+- Report inconsistent continuation metadata instead of silently declaring completion; reject repeated cursors.
+
 ## 0.89.6 - 2026-11-30
 
 - Replace fixed tab-strip centring with measured title-to-tab and tab-to-divider gap balancing. Preserve the title and tab drag transforms; restore owned offsets on cleanup and recalculate on resize.

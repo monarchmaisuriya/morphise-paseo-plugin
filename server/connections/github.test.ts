@@ -20,6 +20,10 @@ describe("githubQuery", () => {
 const node = { __typename: "PullRequest", number: 186, title: "fix: sync", url: "https://github.com/pushowl/x/pull/186", isDraft: false, updatedAt: "2026-11-26T10:00:00Z", state: "OPEN", author: { login: "inq" }, repository: { nameWithOwner: "pushowl/x" }, reviewDecision: "REVIEW_REQUIRED", mergeable: "MERGEABLE", reviewRequests: { nodes: [{ requestedReviewer: { login: "monarch" } }] }, commits: { nodes: [{ commit: { statusCheckRollup: { state: "SUCCESS" } } }] }, labels: { nodes: [] } };
 
 describe("GitHub connection", () => {
+  it("reports inconsistent continuation instead of declaring completion", async () => {
+    const github = createGithub({ run: runner([], { code: 0, stdout: JSON.stringify({ data: { search: { issueCount: 100, pageInfo: { hasNextPage: true, endCursor: null }, nodes: [] } } }) }), cli: () => "/gh" });
+    expect(await github.list({ kind: "pr", state: "open", text: "", after: null })).toEqual({ ok: false, error: "GitHub reported more results without a continuation cursor." });
+  });
   it("lists pull requests through gh with the query passed as one argument, never a shell", async () => {
     const calls: Run[] = [];
     const github = createGithub({ run: runner(calls, { code: 0, stdout: JSON.stringify({ data: { search: { issueCount: 24, pageInfo: { hasNextPage: true, endCursor: "Y3" }, nodes: [node] } } }) }), cli: () => "/opt/homebrew/bin/gh" });

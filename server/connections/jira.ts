@@ -186,6 +186,7 @@ export function createJira({ dir, fetch }: { dir: string; fetch: typeof globalTh
           const f = issue.fields;
           return { key: issue.key, summary: f.summary, url: `${saved.site}/browse/${issue.key}`, status: f.status?.name ?? "Unknown", category: f.status?.statusCategory?.key ?? "undefined", priority: f.priority?.name ?? null, assignee: f.assignee?.displayName ?? null, updated: f.updated, type: f.issuetype?.name ?? null };
         });
+        if (data.isLast === false && !data.nextPageToken) throw new Error("Jira reported more results without a continuation token.");
         const next = data?.isLast === true || typeof data?.nextPageToken !== "string" ? null : data.nextPageToken;
         return { ok: true as const, items, next };
       } catch (error) {

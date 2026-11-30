@@ -294,6 +294,12 @@ Quick Chat handoff uses separate **Existing workspace / New workspace** choices,
 
 ### Sidebar colour
 
+### Loading more remote tasks
+
+GitHub pull requests/issues and Jira tickets load one batch initially. **Load more** appends the next service-provided batch while keeping earlier rows. The footer shows the loaded count and, for GitHub, the reported total. Failed continuation keeps existing rows and offers **Retry loading more**. Refresh restarts at the first batch; switching search, filters, sprint, account or host isolates the list. No background fetch-all loop runs. Duplicate items update in place rather than appearing twice.
+
+The selected query still applies: GitHub includes items involving the logged-in account, and Jira uses its selected tab/sprint. No next token means no further batch for that query, not all possible account content. GitHub Projects retains its separate explicit 100-project/item limit. Vendor permissions and search limits still apply.
+
 The optional sidebar colour in the Morphise theme applies on desktop/web while that theme is selected in Paseo Appearance. It does not require Restyle Paseo. Clearing the override or switching themes restores the host colour. The override paints on activation and updates with theme changes; no host Appearance settings are written by Morphise.
 
 ### Recent sidebar activity

@@ -145,6 +145,7 @@ export function createGithub({ run, cli }: { run: Runner; cli: () => string | nu
         const data = JSON.parse(await gh(args)) as { data?: { search?: { issueCount?: number; pageInfo?: { hasNextPage?: boolean; endCursor?: string | null }; nodes?: Node[] } }; errors?: { message?: string }[] };
         if (data.errors?.length) throw new Error(data.errors.map((error) => error.message).join("; "));
         const search = z.object({ issueCount: z.number().int(), pageInfo: z.object({ hasNextPage: z.boolean(), endCursor: z.string().nullable() }), nodes: z.array(z.object({ __typename: z.string(), number: z.number(), title: z.string(), url: z.string() }).passthrough()) }).parse(data.data?.search);
+        if (search.pageInfo.hasNextPage && !search.pageInfo.endCursor) throw new Error("GitHub reported more results without a continuation cursor.");
         const items = search.nodes.map((node) => toItem(node as Node)!);
         return { ok: true as const, items, total: search.issueCount, next: search.pageInfo.hasNextPage ? search.pageInfo.endCursor : null };
       } catch (error) {
