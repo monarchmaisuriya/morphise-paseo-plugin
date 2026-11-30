@@ -2,6 +2,11 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.90.1 - 2026-11-30
+
+- Make workspace row text/time spacing adaptive per line. Title age, preview runtime and Git-line reminder each reserve only their own content width, separated from text by 8 px.
+- Remove the shared minimum-width trailing column that unnecessarily shortened titles and Git metadata. Preserve all enabled information and reminder alignment.
+
 ## 0.90.0 - 2026-11-30
 
 - Replace GitHub/Jira page replacement with explicit on-demand Load more, retaining earlier rows and updating overlapping items in place.

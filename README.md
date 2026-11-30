@@ -308,6 +308,8 @@ Workspace rows keep their title, message preview and metadata on separate lines 
 
 In multi-line workspace rows, the reminder sits at the right edge of the Git metadata line, below recorded runtime. Code-block Copy and Run keep separate hit regions even after copying or when translated; Run confirmation uses a separate line so Copy remains accessible.
 
+Each workspace line allocates its own trailing space: the title reserves only its age label, the message preview reserves its runtime, and the Git metadata reserves its reminder. An 8 px gap separates content from each trailing label; a wider runtime no longer reduces the title's available width.
+
 Settings → Morphise → Sidebar → Look on this device → **Show recent activity first** is off by default. Turn it on and choose 6, 12, 24 (default), 48 or 72 hours, or 7 days. Chats use their recorded activity/update timestamps. Workspaces also consider creation, last prompt, status change and observed activity/use, plus activity in their agents. A missing/invalid timestamp is not treated as recent.
 
 Older entries fold under each group's **Show more**, which reveals the full group. **Show less** folds them again. Counts still include older entries; nothing is archived or deleted. Running/initialising entries, protected waiting/failed rows, pinned workspaces and the currently open row stay visible. Existing row limits still cap other recent rows. A group with only old entries retains its heading and Show more. The window is reevaluated with the sidebar's minute clock and live snapshots. This is a device preference in Morphise's replacement sidebar; it does not alter Paseo's native sidebar or another device.
