@@ -2,6 +2,12 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.89.2 - 2026-11-30
+
+- Separate workspace message previews from supporting metadata instead of squeezing both onto one line. Preserve every enabled detail, wrapping metadata groups as needed.
+- Keep commit/divergence and changed-line counters on a single baseline, prevent pull-request badges from shrinking, and give timestamps/runtime a consistent trailing column.
+- Use consistent vertical rhythm between title, preview and metadata. Rows with additional information grow rather than compressing or dropping it.
+
 ## 0.89.1 - 2026-11-30
 
 - Refine the bottom bar with edge-anchored groups, quieter icons/labels, stronger numeric values, compact hover targets and a semantic connection indicator.
