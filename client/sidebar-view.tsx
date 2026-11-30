@@ -156,7 +156,7 @@ function viewStyles(theme: Theme, config: ViewConfig, look: ReturnType<typeof si
     // ...and so do the row's buttons: centred on that 20pt line (6pt down), not on the whole row.
     actions: { flexDirection: "row" as const, alignItems: "center" as const },
     actionsTwoLine: { alignSelf: "flex-start" as const, paddingTop: 6 + 10 - (TOUCH ? 32 : 24) / 2 },
-    lines: { flex: 1, minWidth: 0, gap: 1 },
+    lines: { flex: 1, minWidth: 0, gap: 3 },
     line: { flexDirection: "row" as const, alignItems: "center" as const, gap: 6, minHeight: 20 },
     subLine: { flexDirection: "row" as const, alignItems: "center" as const, gap: 8, minHeight: 16, overflow: "hidden" as const },
     meta: { color: c.foregroundMuted, fontSize: fontSize.sm, flexShrink: 1 },
@@ -699,7 +699,7 @@ function Meta({ icon, text, color, shared }: { icon?: string; text: string; colo
 function AheadBehind({ ahead, behind, shared }: { ahead: number; behind: number; shared: Shared }) {
   const c = shared.props.theme.colors;
   return (
-    <Text style={{ fontSize: fontSize.sm }} accessibilityLabel={`${ahead} commits to push, ${behind} to pull`}>
+    <Text numberOfLines={1} style={{ fontSize: fontSize.sm, flexShrink: 0 }} accessibilityLabel={`${ahead} commits to push, ${behind} to pull`}>
       {ahead ? <Text style={{ color: shared.workspaceText ?? statusColor(c, "running") }}>↑{ahead}</Text> : null}
       {ahead && behind ? " " : null}
       {behind ? <Text style={{ color: shared.workspaceText ?? c.statusWarning }}>↓{behind}</Text> : null}
@@ -727,7 +727,7 @@ function LabelsMeta({ labels, shared }: { labels: readonly string[]; shared: Sha
 
 function DiffText({ diff, shared }: { diff: { additions: number; deletions: number }; shared: Shared }) {
   return (
-    <Text style={{ fontSize: fontSize.sm }} accessibilityLabel={`${diff.additions} lines added, ${diff.deletions} removed`}>
+    <Text numberOfLines={1} style={{ fontSize: fontSize.sm, flexShrink: 0 }} accessibilityLabel={`${diff.additions} lines added, ${diff.deletions} removed`}>
       <Text style={shared.styles.added}>+{diff.additions}</Text> <Text style={shared.styles.removed}>-{diff.deletions}</Text>
     </Text>
   );
@@ -750,7 +750,7 @@ function PullRequestBadge({ pr, checks, shared }: { pr: PullRequestInfo; checks:
   const c = shared.props.theme.colors;
   const dot = checks ? checksColor(c, pr.checks) : null;
   return (
-    <View accessibilityLabel={`Pull request${pr.number ? ` ${pr.number}` : ""}, ${pr.state}${checks ? `, ${CHECKS_TEXT[pr.checks]}` : ""}`} style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+    <View accessibilityLabel={`Pull request${pr.number ? ` ${pr.number}` : ""}, ${pr.state}${checks ? `, ${CHECKS_TEXT[pr.checks]}` : ""}`} style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 0 }}>
       <Icon name={PR_ICON[pr.state]} size={12} color={pullRequestColor(c, pr)} />
       {pr.number ? <Text style={shared.styles.meta}>#{pr.number}</Text> : null}
       {dot ? <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: dot }} /> : null}
@@ -1047,12 +1047,8 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
           {indicator === "attention" ? <Text accessibilityLabel="New unread result" style={{ color: workspaceText ?? c.accent, fontSize: 11, fontWeight: "600", flexShrink: 0 }}>New</Text> : null}
           {pinIcon}
         </View>
-        {lead || details.length ? (
-          <View style={styles.subLine}>
-            {lead}
-            {details}
-          </View>
-        ) : null}
+        {lead ? <View style={styles.subLine}>{lead}</View> : null}
+        {details.length ? <View testID={`workspace-metadata-${reference.key}`} style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 4, paddingTop: lead ? 1 : 0 }}>{details.map((detail, index) => <View key={index} style={{ maxWidth: "100%", minWidth: 0, flexShrink: 1, minHeight: 16, justifyContent: "center" }}>{detail}</View>)}</View> : null}
       </View>
     </>
   ) : (
@@ -1074,7 +1070,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
     .filter(Boolean)
     .join(", ");
   const time = elapsed || twoLine ? (
-    <View style={{ marginLeft: "auto", alignItems: "flex-end", flexShrink: 0 }}>
+    <View style={{ marginLeft: 8, minWidth: 52, alignItems: "flex-end", flexShrink: 0, gap: 3 }}>
       {elapsed ? <Text style={[styles.time, { marginLeft: 0, height: 20 }]}>{elapsed}</Text> : null}
       {twoLine ? <RuntimeStrip value={shared.runtime} hostId={reference.hostId} workspaceId={reference.id} t={workspaceText ? { ...t, text: { ...t.text, meta: { ...t.text.meta, color: workspaceText } } } : t} /> : null}
     </View>
