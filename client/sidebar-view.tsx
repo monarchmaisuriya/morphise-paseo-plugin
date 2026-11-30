@@ -1036,19 +1036,23 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
     <StatusMark indicator={indicator} shared={shared} reason={applies ? "User-marked workspace state" : reason} enteredAt={applies ? null : workspace.since} />
   );
   const providerSvg = latestProvider ? providerIconSvg(latestProvider) : undefined;
+  const runtime = <RuntimeStrip value={shared.runtime} hostId={reference.hostId} workspaceId={reference.id} t={workspaceText ? { ...t, text: { ...t.text, meta: { ...t.text.meta, color: workspaceText } } } : t} />;
   const mark0 = <View style={{ alignItems: "center", width: 16, gap: 2 }}>{stateMark}{twoLine && latestProvider && !selecting ? <View accessibilityLabel={`Latest agent provider: ${latestProvider}`} testID={`workspace-provider-${reference.key}`} style={{ height: 16, justifyContent: "center" }}>{providerSvg ? <Icon icon={{ svg: providerSvg }} size={12} color={muting && active ? c.foreground : c.foregroundMuted} /> : <Icon name="Cpu" size={12} color={muting && active ? c.foreground : c.foregroundMuted} />}</View> : null}</View>;
   const main = twoLine ? (
     <>
       {mark0}
       <View style={styles.lines}>
-        <View style={styles.line}>
+        <View style={[styles.line, { gap: 8 }]}>
+          <View testID={`workspace-title-content-${reference.key}`} style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 6 }}>
           {titleText}
           {pr ? <PullRequestBadge pr={pr} checks={shows.checks} shared={rowShared} /> : null}
           {indicator === "attention" ? <Text accessibilityLabel="New unread result" style={{ color: workspaceText ?? c.accent, fontSize: 11, fontWeight: "600", flexShrink: 0 }}>New</Text> : null}
           {pinIcon}
+          </View>
+          {elapsed ? <Text testID={`workspace-age-${reference.key}`} style={[styles.time, { marginLeft: 0, flexShrink: 0 }]}>{elapsed}</Text> : null}
         </View>
-        {lead ? <View style={styles.subLine}>{lead}</View> : null}
-        {details.length || reminder ? <View testID={`workspace-metadata-${reference.key}`} style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 4, paddingTop: lead ? 1 : 0 }}>{details.map((detail, index) => <View key={index} style={{ maxWidth: "100%", minWidth: 0, flexShrink: 1, minHeight: 16, justifyContent: "center" }}>{detail}</View>)}</View> : null}
+        <View style={[styles.subLine, { gap: 8 }]}><View testID={`workspace-preview-content-${reference.key}`} style={{ flex: 1, minWidth: 0 }}>{lead}</View><View style={{ flexShrink: 0 }}>{runtime}</View></View>
+        {details.length || reminder ? <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8, paddingTop: lead ? 1 : 0 }}><View testID={`workspace-metadata-${reference.key}`} style={{ flex: 1, minWidth: 0, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 4 }}>{details.map((detail, index) => <View key={index} style={{ maxWidth: "100%", minWidth: 0, flexShrink: 1, minHeight: 16, justifyContent: "center" }}>{detail}</View>)}</View>{reminder ? <View testID={`workspace-reminder-${reference.key}`} style={{ minHeight: 16, flexShrink: 0 }}><Meta icon="AlarmClock" color={isDue(reminder, now) ? c.statusWarning : undefined} text={formatDue(reminder, now)} shared={rowShared} /></View> : null}</View> : null}
       </View>
     </>
   ) : (
@@ -1069,13 +1073,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   ]
     .filter(Boolean)
     .join(", ");
-  const time = elapsed || twoLine ? (
-    <View style={{ marginLeft: 8, minWidth: 52, alignItems: "flex-end", flexShrink: 0, gap: 3 }}>
-      {elapsed ? <Text style={[styles.time, { marginLeft: 0, height: 20 }]}>{elapsed}</Text> : reminder ? <View style={{ height: 20 }} /> : null}
-      {twoLine ? <View style={reminder ? { minHeight: 16, alignItems: "flex-end" } : undefined}><RuntimeStrip value={shared.runtime} hostId={reference.hostId} workspaceId={reference.id} t={workspaceText ? { ...t, text: { ...t.text, meta: { ...t.text.meta, color: workspaceText } } } : t} /></View> : null}
-       {twoLine && reminder ? <View testID={`workspace-reminder-${reference.key}`} style={{ minHeight: 16, marginTop: 1 }}><Meta icon="AlarmClock" color={isDue(reminder, now) ? c.statusWarning : undefined} text={formatDue(reminder, now)} shared={rowShared} /></View> : null}
-    </View>
-  ) : null;
+  const time = !twoLine && elapsed ? <Text style={styles.time}>{elapsed}</Text> : null;
 
   return (
     <View>
