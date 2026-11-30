@@ -2,6 +2,12 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.89.1 - 2026-11-30
+
+- Refine the bottom bar with edge-anchored groups, quieter icons/labels, stronger numeric values, compact hover targets and a semantic connection indicator.
+- Avoid duplicate usage summaries: retain the native sidebar summary unless a visible global quota reading is actually available. Restore it on offline/unavailable/disable transitions.
+- Simplify the sidebar's lower header to its status filter and one action menu. Keep Dispatch, New group and Next inside that menu.
+
 ## 0.89.0 - 2026-11-30
 
 - Add an opt-in, device-local bottom status bar with provider quota, running/waiting agent counts, workspace count and host connection state. Desktop/web reserves full-width bottom space; compact/native clients use the sidebar footer.
