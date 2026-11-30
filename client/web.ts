@@ -175,7 +175,7 @@ export const FOCUS_SCOPE = { dataSet: { mxFocusScope: "" } } as object;
 // shows; no label means no tooltip. React calls the returned cleanup when the button goes away or
 // stops passing this ref, and it takes the listeners and any tooltip on screen with it. Touch
 // screens get none: a tap would leave it up. `data-tooltip` carries the label for styling and tests.
-export function useTooltip(label: string | undefined, colors: TooltipColors) {
+export function useTooltip(label: string | undefined, colors: TooltipColors, keyboard = false) {
   const latest = useRef({ label, colors });
   latest.current = { label, colors };
   const node = useRef<TipTarget | null>(null);
@@ -203,14 +203,22 @@ export function useTooltip(label: string | undefined, colors: TooltipColors) {
     target.addEventListener("mouseenter", enter);
     target.addEventListener("mouseleave", hideTooltip);
     target.addEventListener("mousedown", hideTooltip);
+    if (keyboard) {
+      target.addEventListener("focus", enter);
+      target.addEventListener("blur", hideTooltip);
+    }
     return () => {
       target.removeEventListener?.("mouseenter", enter);
       target.removeEventListener?.("mouseleave", hideTooltip);
       target.removeEventListener?.("mousedown", hideTooltip);
+      if (keyboard) {
+        target.removeEventListener?.("focus", enter);
+        target.removeEventListener?.("blur", hideTooltip);
+      }
       if (tipOwner === target) hideTooltip();
       node.current = null;
     };
-  }, []);
+  }, [keyboard]);
 }
 
 // Whether the main pointer cannot hover (a phone or tablet browser), so hover-only controls must
@@ -365,4 +373,31 @@ export function downloadFile(name: string, content: string, type: string): boole
   link.remove();
   setTimeout(() => globalThis.URL?.revokeObjectURL(url), 10_000);
   return true;
+}
+
+// Never move a React-owned node: React must retain its original parent during unmount.
+// A single root height reservation applies to every pane, rather than covering the composer.
+export function mountStatusBar(node: unknown, height: number): (() => void) | null {
+  if (Platform.OS !== "web" || !node) return null;
+  interface Element { id: string; contains(node: Element): boolean; setAttribute(name: string, value: string): void; removeAttribute(name: string): void; showPopover?(): void; hidePopover?(): void; }
+  const page = document as unknown as { querySelector(selector: string): Element | null; createElement(tag: "style"): StyleElement; head: { appendChild(style: StyleElement): void } };
+  const root = page.querySelector("#root"), element = node as Element;
+  if (!root || !root.contains(element) || !element.showPopover || !element.hidePopover || window.innerWidth < 900 || page.querySelector("#morphise-status-inset")) return null;
+  const style = page.createElement("style");
+  style.id = "morphise-status-inset";
+  style.textContent = `#root{height:calc(100% - ${height}px)!important;min-height:0!important;max-height:calc(100% - ${height}px)!important} [data-testid="morphise-status-bar"]:popover-open{display:flex!important;position:fixed!important;inset:auto 0 0!important;width:auto!important;margin:0!important;border:0;border-radius:0;box-sizing:border-box;height:${height}px!important;overflow:visible!important} [data-testid="morphise-status-bar"]::backdrop{pointer-events:none} [data-testid="morphise-status-bar"] [role="button"]:focus-visible{outline:2px solid var(--colors-accent,#888);outline-offset:-2px}`;
+  page.head.appendChild(style);
+  element.setAttribute("popover", "manual");
+  element.showPopover();
+  return () => {
+    element.hidePopover?.();
+    element.removeAttribute("popover");
+    style.remove();
+  };
+}
+
+export function watchPageVisibility(changed: () => void): () => void {
+  if (Platform.OS !== "web") return () => {};
+  document.addEventListener("visibilitychange", changed, false);
+  return () => document.removeEventListener("visibilitychange", changed, false);
 }

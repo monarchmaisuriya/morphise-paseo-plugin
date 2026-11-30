@@ -2,6 +2,13 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.89.0 - 2026-11-30
+
+- Add an opt-in, device-local bottom status bar with provider quota, running/waiting agent counts, workspace count and host connection state. Desktop/web reserves full-width bottom space; compact/native clients use the sidebar footer.
+- Add item visibility/order/groups/click actions, dimensions, display mode, spacing, separators, theme surfaces, border, precision, unavailable-data policy and bounded refresh settings. No fabricated application-memory or CLI-update counts.
+- Pause usage polling offline/hidden, reject malformed/stale usage, isolate readings by host and restore owned layout changes on disable/reload.
+- Verified with the full suite and isolated desktop/web renders. Native rendering, real split/terminal workspaces and macOS traffic-light layouts remain unverified.
+
 ## 0.88.0 - 2026-11-30
 
 - Refine GitHub/Jira/Projects into shared compact work-list rows. Replace separate full-width action strips with a trailing ellipsis beside each item; keep existing remote workflows and confirmations.

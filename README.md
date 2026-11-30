@@ -302,6 +302,12 @@ Settings → Morphise → Sidebar → Look on this device → **Show recent acti
 
 Older entries fold under each group's **Show more**, which reveals the full group. **Show less** folds them again. Counts still include older entries; nothing is archived or deleted. Running/initialising entries, protected waiting/failed rows, pinned workspaces and the currently open row stay visible. Existing row limits still cap other recent rows. A group with only old entries retains its heading and Show more. The window is reevaluated with the sidebar's minute clock and live snapshots. This is a device preference in Morphise's replacement sidebar; it does not alter Paseo's native sidebar or another device.
 
-### Planned bottom status bar
+### Bottom status bar
 
-The requested configurable global bottom bar is planned in `docs/2026-11-30-0420_bottom-status-bar_plan.md`, not implemented in this release. The plan requires verifying a safe full-window layout insertion point and honest data sources first; unsupported memory/CLI-update metrics will not be fabricated.
+Open Morphise settings → **Status bar** and turn it on. It is off by default and saved on this device. On desktop/web at least 900 px wide, a 24/28/32 px full-width bottom band reserves space beneath the application. Native, narrower clients and browsers without the Popover API use the sidebar footer. Keep the Status bar footer contribution visible in Paseo's Sidebar settings, because that contribution owns its lifetime.
+
+Choose item visibility, ordering, left/centre/right groups and click actions (details, settings or none). Appearance controls include icon/text/both, text and icon size, spacing, edge padding, separators, theme background, border, muted text, percentage precision and a 30/60/300-second usage refresh. Lower-priority readings move into More when space is limited. Reset restores defaults and turns the bar off.
+
+Readings are scoped to the contribution's selected host: top-level running/initialising agents, agents waiting for attention (excluding completed turns), non-background/non-archiving workspaces, app-reported connection state and fresh named provider quota windows when the host exposes them. Offline/malformed/stale data is unavailable, not zero. Usage polling pauses while hidden or offline. Details include host, source and quota timestamps. Application memory and generic CLI update counts have no supported source; their optional placeholders start hidden. No automatic update/install, credentials, vendor mutation or remote writes are involved.
+
+The web adapter uses a manual top-layer popover without moving React-owned nodes or changing sidebar transforms. Disable, navigation/unmount and reload remove its owned stylesheet and popover attribute, restoring the host root height. The global layout adapter relies on the host's `#root` container; unsupported layouts retain the footer presentation. Native runtime rendering has not been verified.

@@ -1,5 +1,6 @@
 import { settingsRpc } from "@getpaseo/plugin";
 import { registerQuickChatClient } from "./client/quick-chat";
+import { registerStatusBar } from "./client/status-bar";
 import { quickChatAgentChange, visibleQuickChatAgent } from "./shared/quick-chat";
 import type { z } from "zod";
 import { type PluginClientContext, openExternalUrl } from "@getpaseo/plugin/client";
@@ -65,6 +66,7 @@ interface ListSubscription<Snapshot> {
 
 export default function contribute(client: PluginClientContext) {
   const stopQuickChat = registerQuickChatClient(client);
+  const stopStatusBar = registerStatusBar(client);
   const store = createProfileStore();
   const problems = createValueStore<Problem[]>([]);
   // The session stats settings; on (and the strip off) until the daemon says otherwise.
@@ -470,6 +472,7 @@ export default function contribute(client: PluginClientContext) {
 
   return () => {
     stopQuickChat();
+    stopStatusBar();
     stopped = true;
     releases.forEach((release) => release());
     profile.stop();
