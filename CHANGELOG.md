@@ -2,6 +2,11 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.89.4 - 2026-11-30
+
+- Fix the remaining Copy/Run overlap in the shipped Paseo app: position Copy's markdown-ignored wrapper, not only direct button elements.
+- Update the browser regression to the installed app's nested Copy wrapper and 32 px toolbar button. Copied/translated labels and Run confirmation remain covered.
+
 ## 0.89.3 - 2026-11-30
 
 - Restore Dispatch and Next needed beside the All/Active/Asking dropdown, removing their duplicate menu entries.

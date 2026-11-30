@@ -33,7 +33,7 @@ const CHECK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" strok
 export const RUN_BUTTON_CSS = `
 [${RUN}] { position: absolute; top: 8px; right: 8px; display: flex; align-items: center; gap: 4px; padding: 4px; border: 0; border-radius: 4px; background: transparent; color: var(--colors-foreground-muted); cursor: pointer; opacity: 0.7; transition: opacity 120ms; font: 600 12px system-ui, sans-serif; user-select: none; }
 [${RUN}]:hover { color: var(--colors-foreground); }
-${CODE_BLOCK}:has(> [${RUN}]) > :is(button, [role="button"])[data-paseo-markdown-ignore="true"]:not([${RUN}]) { right: 40px !important; left: auto !important; }
+${CODE_BLOCK}:has(> [${RUN}]) > [data-paseo-markdown-ignore="true"]:not([${RUN}]) { right: 40px !important; left: auto !important; }
 [${RUN}] { min-width: 24px; min-height: 24px; box-sizing: border-box; justify-content: center; }
 ${CODE_BLOCK}:hover > [${RUN}], [${RUN}]:focus-visible, [${RUN}][data-state="confirm"], [${RUN}][data-state="error"] { opacity: 1; }
 /* Confirmation gets its own line, so the Copy action remains reachable. */
