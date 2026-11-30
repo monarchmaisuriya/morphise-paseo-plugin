@@ -27,6 +27,8 @@ export const HEADER_BUILTINS = [
 export const PLUGIN_BUTTON = "plugin:";
 
 export const SCREEN_HEADER_CSS = `
+[data-testid="workspace-tabs-row"] [data-testid="workspace-tabs-scroll"] { height: 100% !important; }
+[data-testid="workspace-tabs-row"] [data-testid="workspace-tabs-scroll"] > div { min-height: 100% !important; align-items: center !important; padding-top: 4px !important; padding-bottom: 4px !important; box-sizing: border-box; }
 [${ROW}][${DIVIDER}="off"] { border-bottom-color: transparent !important; }
 [${RIGHT}="hidden"], [${HIDDEN}] { display: none !important; }
 [${RIGHT}] { padding-top: var(--morphise-header-top, 0px); }
@@ -97,8 +99,7 @@ export function installScreenHeader() {
     for (const [element, value] of nextStyled) if (element.style.getPropertyValue("--morphise-header-top") !== value) element.style.setProperty("--morphise-header-top", value);
     tagged = next;
     styled = nextStyled;
-    if (next.size && !clearStyle) clearStyle = applyStyleSheet(SCREEN_HEADER_CSS);
-    if (!next.size && clearStyle) { clearStyle(); clearStyle = null; }
+    if (!clearStyle) clearStyle = applyStyleSheet(SCREEN_HEADER_CSS);
   };
 
   sync();

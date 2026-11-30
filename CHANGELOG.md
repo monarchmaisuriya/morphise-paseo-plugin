@@ -2,6 +2,11 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.89.5 - 2026-11-30
+
+- Align workspace hover-card runtime with its surrounding summary facts. Use the same text size and left alignment with an explicit Agent runtime label; retain the compact trailing runtime presentation in sidebar rows.
+- Centre workspace tab chips vertically in the secondary header with balanced upper/lower padding, without shifting the workspace title.
+
 ## 0.89.4 - 2026-11-30
 
 - Fix the remaining Copy/Run overlap in the shipped Paseo app: position Copy's markdown-ignored wrapper, not only direct button elements.
