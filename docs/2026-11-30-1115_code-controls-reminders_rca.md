@@ -17,3 +17,11 @@ Code-control browser regression covers Copy code, Copied, a translated label and
 ## Limits and rollback
 
 Host Copy markup remains an internal integration dependency, now independent of localisation and copy state. Fresh real-app render not executed in this pass. Rollback: install v0.89.2. No records or settings migrated. Recurrence test: label changes cannot restore the original collision because labels no longer select the layout rule.
+
+## Shipped-wrapper correction
+
+The label-only diagnosis was incomplete. The installed Paseo app bundle uses BlockCopyButton (module 4240) with a markdown-ignored positioned View containing ToolbarButton. The source checkout used for the original fixture had a direct Pressable. Restricting the selector to buttons therefore missed the actual positioned owner. [verified: /Applications/Paseo.app/Contents/Resources/app-dist/_expo/static/js/web/index-3589b51598924fb6d64209cbd48da2fa.js, BlockCopyButton module]
+
+The corrected rule positions the direct markdown-ignored container regardless of its element type. The regression now uses the shipped nested wrapper and 32 px toolbar button; it failed before the correction and passed after. Typecheck and full suite passed: 1,501 passed, 24 skipped. [verified: code-wrapper-fix-tests.log]
+
+This proves the wrapper-shaped reproduction, not a new live desktop capture. The correction is included in v0.89.4.
