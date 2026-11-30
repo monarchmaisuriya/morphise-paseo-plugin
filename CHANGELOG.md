@@ -2,6 +2,10 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.89.6 - 2026-11-30
+
+- Replace fixed tab-strip centring with measured title-to-tab and tab-to-divider gap balancing. Preserve the title and tab drag transforms; restore owned offsets on cleanup and recalculate on resize.
+
 ## 0.89.5 - 2026-11-30
 
 - Align workspace hover-card runtime with its surrounding summary facts. Use the same text size and left alignment with an explicit Agent runtime label; retain the compact trailing runtime presentation in sidebar rows.
