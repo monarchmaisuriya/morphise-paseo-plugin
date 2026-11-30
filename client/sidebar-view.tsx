@@ -1012,7 +1012,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   if (shows.diff && changes) details.push(<DiffText key="diff" diff={changes} shared={rowShared} />);
   if (shows.services && info?.services.length) details.push(<ServicesMeta key="services" services={info.services} shared={rowShared} />);
   if (shows.labels && workspace.labels.length) details.push(<LabelsMeta key="labels" labels={workspace.labels} shared={rowShared} />);
-  if (reminder) details.push(<Meta key="reminder" icon="AlarmClock" color={isDue(reminder, now) ? c.statusWarning : undefined} text={formatDue(reminder, now)} shared={rowShared} />);
+   if (reminder && !twoLine) details.push(<Meta key="reminder" icon="AlarmClock" color={isDue(reminder, now) ? c.statusWarning : undefined} text={formatDue(reminder, now)} shared={rowShared} />);
   const fallback = twoLine && !line && details.length === 0 ? (workspace.branch && config.titleSource !== "branch" ? workspace.branch : !underOwnProject(config, workspace.pinned) ? workspace.project : null) : null;
   const lead = line ? (
     <Text key="message" style={styles.meta} numberOfLines={1}>
@@ -1048,7 +1048,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
           {pinIcon}
         </View>
         {lead ? <View style={styles.subLine}>{lead}</View> : null}
-        {details.length ? <View testID={`workspace-metadata-${reference.key}`} style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 4, paddingTop: lead ? 1 : 0 }}>{details.map((detail, index) => <View key={index} style={{ maxWidth: "100%", minWidth: 0, flexShrink: 1, minHeight: 16, justifyContent: "center" }}>{detail}</View>)}</View> : null}
+        {details.length || reminder ? <View testID={`workspace-metadata-${reference.key}`} style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 4, paddingTop: lead ? 1 : 0 }}>{details.map((detail, index) => <View key={index} style={{ maxWidth: "100%", minWidth: 0, flexShrink: 1, minHeight: 16, justifyContent: "center" }}>{detail}</View>)}</View> : null}
       </View>
     </>
   ) : (
@@ -1071,8 +1071,9 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
     .join(", ");
   const time = elapsed || twoLine ? (
     <View style={{ marginLeft: 8, minWidth: 52, alignItems: "flex-end", flexShrink: 0, gap: 3 }}>
-      {elapsed ? <Text style={[styles.time, { marginLeft: 0, height: 20 }]}>{elapsed}</Text> : null}
-      {twoLine ? <RuntimeStrip value={shared.runtime} hostId={reference.hostId} workspaceId={reference.id} t={workspaceText ? { ...t, text: { ...t.text, meta: { ...t.text.meta, color: workspaceText } } } : t} /> : null}
+      {elapsed ? <Text style={[styles.time, { marginLeft: 0, height: 20 }]}>{elapsed}</Text> : reminder ? <View style={{ height: 20 }} /> : null}
+      {twoLine ? <View style={reminder ? { minHeight: 16, alignItems: "flex-end" } : undefined}><RuntimeStrip value={shared.runtime} hostId={reference.hostId} workspaceId={reference.id} t={workspaceText ? { ...t, text: { ...t.text, meta: { ...t.text.meta, color: workspaceText } } } : t} /></View> : null}
+       {twoLine && reminder ? <View testID={`workspace-reminder-${reference.key}`} style={{ minHeight: 16, marginTop: 1 }}><Meta icon="AlarmClock" color={isDue(reminder, now) ? c.statusWarning : undefined} text={formatDue(reminder, now)} shared={rowShared} /></View> : null}
     </View>
   ) : null;
 
@@ -1094,7 +1095,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
           showActions={confirmArchive || menu !== null}
           main={main}
           trailing={time}
-          keepTrailing={false}
+          keepTrailing={!!reminder}
           actions={selecting ? undefined : (
             <View testID={`workspace-actions-${reference.key}`} style={twoLine ? { gap: 0 } : { flexDirection: "row" }}>
               <View style={{ flexDirection: "row" }}>
@@ -1573,13 +1574,16 @@ interface HeaderProps {
 
 // Keep list navigation separate from global rail actions; secondary list actions share one menu.
 // Menus open over the list instead of pushing it down.
-function Header({ menu, setMenu, focus, filters, headerRef, shared }: HeaderProps) {
+function Header({ menu, setMenu, focus, filters, onNext, headerRef, shared }: HeaderProps & { onNext: (() => void) | null }) {
   const filled = usePrefs().sidebarToolbarFill === "filled";
   const { styles, props, t } = shared;
   const toggle = (next: Exclude<Menu, null>) => setMenu(menu === next ? null : next);
+  const openScreen = useValue(screenOpener);
   return (
     <View ref={headerRef} style={styles.header}>
       {focus}
+      {openScreen ? <IconButton outlined filled={filled} t={t} size="md" icon={DISPATCH_ICON} label="Dispatch: start several agents in new workspaces" onPress={() => openScreen({ screenId: DISPATCH_SCREEN_ID })} /> : null}
+      <IconButton outlined filled={filled} t={t} size="md" icon="SkipForward" label={onNext ? "Open the next one that needs you" : "Nothing needs you"} disabled={onNext === null} onPress={() => onNext?.()} />
       <IconButton outlined filled={filled} t={t} size="md" icon="Ellipsis" selected={menu !== null} tone={menu !== null || filters ? props.theme.colors.foreground : undefined} label={`Settings: grouping, sorting and filters${filters ? `, ${filters} filters on` : ""}`} onPress={() => toggle("view")} />
     </View>
   );
@@ -1646,9 +1650,8 @@ function ViewMenuHeader({ t, openSettings }: { t: Tokens; openSettings(): void }
 // (rows, row height, chats under workspaces, text size, spacing, indent, branch lines, what rows show) lives in
 // Settings, Sidebar, one press away: that row is pinned above the list (`ViewMenuHeader`), so it never scrolls out of
 // sight. Group and sort are saved to the active layout so every app shows the same list.
-function ViewMenu({ update, shared, onNext }: { update(patch: Partial<ViewConfig>): void; shared: Shared; onNext: (() => void) | null }) {
+function ViewMenu({ update, shared }: { update(patch: Partial<ViewConfig>): void; shared: Shared }) {
   const { t, config } = shared;
-  const openScreen = useValue(screenOpener);
   // Choosing the current value writes nothing, so an unchanged option never adds a key an older version cannot read.
   const choices = <Value extends string>(title: string, current: Value, options: readonly (readonly [Value, string])[], apply: (value: Value) => void) => (
     <MenuSection title={title} shared={shared}>
@@ -1659,8 +1662,6 @@ function ViewMenu({ update, shared, onNext }: { update(patch: Partial<ViewConfig
   );
   return (
     <>
-      <MenuItem t={t} icon="SkipForward" label={onNext ? "Open the next one that needs you" : "Nothing needs you"} disabled={onNext === null} onPress={() => onNext?.()} />
-      {openScreen ? <MenuItem t={t} icon={DISPATCH_ICON} label="Dispatch: start several agents in new workspaces" onPress={() => openScreen({ screenId: DISPATCH_SCREEN_ID })} /> : null}
       {config.groupBy === "custom" ? <MenuItem t={t} icon="FolderPlus" label="New group" onPress={() => { const id = newGroupId(); renamingGroup.set(id); shared.groups.change((doc) => createGroup(doc, id)); }} /> : null}
       {choices("Group by", config.groupBy, [["project", "Project"], ["custom", "Your groups"], ["status", "Status"], ["activity", "Last used"], ["label", "Label"], ["none", "None"]] as const, (groupBy) => update({ groupBy }))}
       {choices("Sort by", config.orderBy, [["activity", "Last prompt"], ["created", "Created"], ["status", "Status"], ["name", "Name"], ["statusChanged", "Status change"], ["changes", "Changed lines"]] as const, (orderBy) => update({ orderBy }))}
@@ -2176,7 +2177,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
         <ShowTargets navigation={props.navigation} />
         <PopoverHost bounds={viewRef}>
         {on ? (
-          <Header menu={menu} setMenu={setMenu} focus={<SidebarFocusDropdown state={state} counts={tabCounts} select={(focusTab) => saveState({ focusTab })} t={t} />} filters={filters} headerRef={headerRef} shared={shared} />
+          <Header menu={menu} setMenu={setMenu} focus={<SidebarFocusDropdown state={state} counts={tabCounts} select={(focusTab) => saveState({ focusTab })} t={t} />} filters={filters} onNext={source.onNext} headerRef={headerRef} shared={shared} />
         ) : null}
         {!on ? <View style={{ marginHorizontal: 8 }}><SidebarFocusDropdown state={state} counts={tabCounts} select={(focusTab) => saveState({ focusTab })} t={t} /></View> : null}
         {on && activeTags.length ? (
@@ -2257,7 +2258,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
           {stepsCards && steps.position === "bottom" ? stepsCards : null}
           {ui.selecting && config.list === "workspaces" ? <BulkBar shown={new Map(sections.flatMap((section) => section.items.map((item) => [item.key, item as WorkspaceRef] as const)))} shared={shared} /> : null}
           <Dropdown t={t} open={menu !== null} onClose={() => setMenu(null)} anchor={headerRef} width={420} maxHeight={560} header={menu === "view" ? <ViewMenuHeader t={t} openSettings={() => (setMenu(null), deps.openSidebarSettings())} /> : undefined}>
-            <ViewMenu update={updateView} shared={shared} onNext={source.onNext} />
+            <ViewMenu update={updateView} shared={shared} />
             <FilterMenu state={state} save={saveState} projects={projects} shared={shared} />
           </Dropdown>
         </View>
