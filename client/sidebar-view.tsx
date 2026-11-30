@@ -1118,7 +1118,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
       <Dropdown t={t} open={(detailsOpen || card) && menu === null && renaming === null} onClose={() => { setCard(false); setDetailsOpen(false); }} anchor={rowRef} passive={!detailsOpen} width={360} maxHeight={detailsOpen ? 520 : 180} header={<View testID="workspace-details-header" style={{ padding: 10, gap: 6, borderBottomWidth: 1, borderColor: c.border }}><View style={{ flexDirection: "row", gap: 6, alignItems: "flex-start" }}><Text selectable style={[t.text.heading, { flex: 1 }]}>{workspace.title}</Text>{detailsOpen ? <><IconButton t={t} size="sm" icon="RefreshCw" label="Refresh checkpoint details" disabled={reference.hostId !== shared.taskHost} onPress={() => refreshCheckpoint((value) => value + 1)} /><IconButton t={t} size="sm" icon="X" label="Close workspace details" onPress={() => { setDetailsOpen(false); setCard(false); }} /></> : null}</View><Text style={t.text.meta}>Current state: {STATUS_TITLES[indicator]}</Text></View>}>
         {!detailsOpen ? <View testID="workspace-hover-summary" style={{ padding: 10, gap: 6 }}>
           {timestamp ? <Text style={t.text.meta}>{timestamp.label}: {timestamp.elapsed === "now" ? "just now" : `${timestamp.elapsed} ago`}</Text> : null}
-          <RuntimeStrip value={shared.runtime} hostId={reference.hostId} workspaceId={reference.id} t={t} />
+          <RuntimeStrip value={shared.runtime} hostId={reference.hostId} workspaceId={reference.id} t={t} presentation="summary" />
           <Text style={t.text.meta}>Click Info for agents, usage and workspace details.</Text>
         </View> : <>
         <View style={{ padding: 10, gap: 6 }}>
