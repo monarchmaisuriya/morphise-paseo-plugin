@@ -4,6 +4,7 @@ import { watchDom, type DomElement, type WebDocument } from "./dom";
 import { currentPrefs, subscribePrefs } from "../prefs";
 
 declare const document: WebDocument;
+declare const window: { addEventListener(type: "resize", listener: () => void): void; removeEventListener(type: "resize", listener: () => void): void };
 declare function getComputedStyle(element: DomElement): { borderBottomWidth: string };
 
 // Paseo 0.18.1's ScreenHeader (packages/app/src/components/headers/screen-header.tsx): composer-dock-header holds an inner
@@ -27,8 +28,7 @@ export const HEADER_BUILTINS = [
 export const PLUGIN_BUTTON = "plugin:";
 
 export const SCREEN_HEADER_CSS = `
-[data-testid="workspace-tabs-row"] [data-testid="workspace-tabs-scroll"] { height: 100% !important; }
-[data-testid="workspace-tabs-row"] [data-testid="workspace-tabs-scroll"] > div { min-height: 100% !important; align-items: center !important; padding-top: 4px !important; padding-bottom: 4px !important; box-sizing: border-box; }
+[data-morphise-tabs-balanced] > * { translate: 0 var(--morphise-tabs-offset, 0px); }
 [${ROW}][${DIVIDER}="off"] { border-bottom-color: transparent !important; }
 [${RIGHT}="hidden"], [${HIDDEN}] { display: none !important; }
 [${RIGHT}] { padding-top: var(--morphise-header-top, 0px); }
@@ -54,8 +54,25 @@ export function installScreenHeader() {
   let tagged = new Map<DomElement, Map<string, string>>();
   let styled = new Map<DomElement, string>();
   let clearStyle: (() => void) | null = null;
+  const balanced = new Set<DomElement>();
 
   const sync = () => {
+    for (const row of Array.from(document.querySelectorAll('[data-testid="workspace-tabs-row"]'))) {
+      const tab = row.querySelector('[data-testid^="workspace-tab-agent_"], [data-testid^="workspace-tab-terminal_"], [data-testid^="workspace-tab-file_"]');
+      if (!tab) continue;
+      let scope = row.parentElement;
+      while (scope && !scope.querySelector('[data-testid="workspace-header-title"]')) scope = scope.parentElement;
+      const title = scope?.querySelector('[data-testid="workspace-header-title"]');
+      if (!title) continue;
+      const previous = Number.parseFloat(row.style.getPropertyValue('--morphise-tabs-offset')) || 0;
+      const chip = tab.getBoundingClientRect(), heading = title.getBoundingClientRect(), frame = row.getBoundingClientRect();
+      const unshiftedTop = chip.top - previous, unshiftedBottom = chip.bottom - previous;
+      const offset = Math.min(0, ((frame.bottom - unshiftedBottom) - (unshiftedTop - heading.bottom)) / 2);
+      const value = `${Math.round(offset * 2) / 2}px`;
+      if (row.style.getPropertyValue('--morphise-tabs-offset') !== value) row.style.setProperty('--morphise-tabs-offset', value);
+      if (!row.hasAttribute('data-morphise-tabs-balanced')) row.setAttribute('data-morphise-tabs-balanced', '');
+      balanced.add(row);
+    }
     const prefs = currentPrefs();
     const next = new Map<DomElement, Map<string, string>>();
     const nextStyled = new Map<DomElement, string>();
@@ -103,9 +120,13 @@ export function installScreenHeader() {
   };
 
   sync();
+  window.addEventListener("resize", sync);
   const unsubscribe = subscribePrefs(sync);
   return watchDom({ settled: sync }, () => {
     unsubscribe();
+    window.removeEventListener("resize", sync);
+    for (const row of balanced) { row.removeAttribute('data-morphise-tabs-balanced'); row.style.removeProperty('--morphise-tabs-offset'); }
+    balanced.clear();
     for (const [element, names] of tagged) for (const name of names.keys()) element.removeAttribute(name);
     for (const element of styled.keys()) element.style.removeProperty("--morphise-header-top");
     tagged = new Map();
