@@ -1,5 +1,6 @@
 import { useSettings } from "@getpaseo/plugin/client";
-import { SettingsCard, SettingsSection } from "@getpaseo/plugin/client/ui";
+import { SettingsCard } from "@getpaseo/plugin/client/ui";
+import { SettingsSection } from "../settings-section";
 import { FOCUS_TABS, focusTabsSchema } from "../../shared/sidebar-focus";
 import { INDICATORS } from "../../shared/profile";
 import { STATUS_TITLES } from "../../shared/arrange";

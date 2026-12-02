@@ -8,6 +8,7 @@ import { AutofixEventCard } from "./auto-fix/timeline";
 import { changesSubscription, checkNowRpc, disableRpc, enableRpc, listRpc } from "../shared/auto-fix/rpc";
 import { TIMELINE_KIND, TIMELINE_VERSION, TimelineDataSchema } from "../shared/auto-fix/timeline";
 import { PrUrlSchema } from "../shared/auto-fix/types";
+import { withSettingsDirectory } from "./settings-directory";
 
 export function registerAutoFixClient(client: PluginClientContext) {
   const store = createAutoFixState();
@@ -56,7 +57,7 @@ export function registerAutoFixClient(client: PluginClientContext) {
   } }));
   removers.push(client.addAgentPanel({ id: "auto-fix", title: "Auto-fix", icon: "Wrench", Component: Panel }));
   removers.push(client.addTimelineRenderer({ kind: TIMELINE_KIND, version: TIMELINE_VERSION, schema: TimelineDataSchema, Component: AutofixEventCard }));
-  removers.push(client.addSettingsScreen({ id: "auto-fix", title: "Auto-fix", icon: "Wrench", Component: AutofixSettingsScreen }));
+  removers.push(client.addSettingsScreen({ id: "auto-fix", title: "Auto-fix", icon: "Wrench", Component: withSettingsDirectory(AutofixSettingsScreen, "auto-fix", (id) => client.openSettings(id)) }));
   return () => {
     lifetime.abort(); changes(); stopAgents?.(); removers.forEach((remove) => remove());
     for (const id of pills.keys()) removePill(id);

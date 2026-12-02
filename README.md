@@ -1,5 +1,13 @@
 # morphise
 
+## Settings previews and discovery
+
+Search Morphise settings by feature, including `loader`, `spinner`, and `autofix`. **Browse all settings** groups pages into Appearance and layout, Conversations, and Workflow and automation. Page scope labels distinguish profile, host and device preferences; existing save, reset and validation behavior is unchanged.
+
+**Look → Loaders and working animation** shows every style near the top, even while Restyle is off. Selecting a style edits the existing profile setting; Restyle must be enabled to apply the chat loader. Color, size, speed, direction, ring stroke, custom color and reset remain available beside the gallery. Reduced motion stops preview animations.
+
+Visual settings use local samples where available. **Show summary** lists current switch/select choices without hiding controls or validation. Sidebar, custom controls, commands, prompts, Quick Chat and the status bar have additional local examples. Nonvisual features use labelled behavior explanations rather than running an operation. Profile samples follow the shared draft; immediate-save screens show confirmed settings. Previews do not execute commands or CSS, connect accounts, create chats, enable Auto-fix, send prompts, or search saved values and secrets. Illustrations are labelled where they are not exact replicas of the live layout.
+
 ## Auto-fix pull requests
 
 Auto-fix is opt-in per agent. Its composer pill opens an agent panel with status, the bound GitHub pull request, recent activity, an enable switch and Check now. `/autofix` enables the branch's PR, `/autofix <GitHub PR URL>` selects one, `/autofix now` checks, and `/autofix off` disables and revokes consent. The Command Center also has Toggle Auto-fix. Requires Paseo 0.18.2 or later on the daemon and app, plus an authenticated GitHub CLI on the daemon.

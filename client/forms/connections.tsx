@@ -1,5 +1,6 @@
 import { openExternalUrl, useRpc } from "@getpaseo/plugin/client";
-import { SettingsAction, SettingsCard, SettingsInput, SettingsSection } from "@getpaseo/plugin/client/ui";
+import { SettingsAction, SettingsCard, SettingsInput } from "@getpaseo/plugin/client/ui";
+import { SettingsSection, SettingsExample } from "../settings-section";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
@@ -22,6 +23,7 @@ export function ConnectionsSettings({ theme, compact }: SettingsLook) {
   } });
   const error = connection.error ?? update.error;
   return <>
+    <SettingsExample theme={theme} title="Connection setup preview">GitHub uses the daemon's CLI login. Jira uses the site and account you enter below. Only Save and test sends a Jira request; this example never connects or displays credentials.</SettingsExample>
     <SettingsSection title="GitHub" info="Uses GitHub CLI on the selected daemon's machine. No token is stored by Morphise.">
       <SettingsCard><SettingsAction label="Connect GitHub" actionLabel="GitHub CLI help" onPress={() => void openExternalUrl("https://cli.github.com/manual/gh_auth_login")} hint="Install gh on the daemon's machine, then run gh auth login there. The Tasks screen uses that account." /></SettingsCard>
     </SettingsSection>

@@ -1,5 +1,6 @@
 import { type PluginSurfaceProps, type SettingsState, useSettings } from "@getpaseo/plugin/client";
-import { Loading, SettingsAction, SettingsCard, SettingsInput, SettingsSection, SettingsSelect, SettingsSwitch, TextInput } from "@getpaseo/plugin/client/ui";
+import { Loading, SettingsAction, SettingsCard, SettingsInput, SettingsSelect, SettingsSwitch, TextInput } from "@getpaseo/plugin/client/ui";
+import { SettingsPresentation, SettingsSection, SettingsExample } from "../settings-section";
 import { Icon, Tag, tokens } from "../ui/kit";
 import { type ReactNode, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
@@ -43,7 +44,7 @@ export type SettingsLook = Pick<Form, "theme" | "compact" | "inputKey">;
 // cannot be read or is invalid does not hide it.
 export function createSeparateScreen(render: (look: SettingsLook) => ReactNode) {
   return function MorphiseSeparateScreen({ theme, layout }: PluginSurfaceProps) {
-    return <>{render({ theme, compact: layout.compact, inputKey: "" })}</>;
+    return <SettingsPresentation value={theme}>{render({ theme, compact: layout.compact, inputKey: "" })}</SettingsPresentation>;
   };
 }
 
@@ -337,6 +338,7 @@ export function ActionFields({ form, action, onChange, errorAt }: { form: Form; 
   })();
   return (
     <>
+      <SettingsExample theme={form.theme} title="Action preview">{action.kind === "insert-text" ? `Insert text into the message box: ${action.text || "(empty)"}` : action.kind === "set-prompt" ? `Replace the draft message: ${action.text || "(empty)"}` : action.kind === "open-url" ? `Open this web address only when activated: ${action.url}` : action.kind === "set-model" ? `Switch to model: ${action.model || "(not set)"}` : action.kind === "set-mode" ? `Switch to mode: ${action.mode || "(not set)"}` : action.kind === "set-thinking" ? `Switch thinking level: ${action.thinking || "(not set)"}` : "Open Morphise settings."} This preview never performs the action.</SettingsExample>
       {kind}
       {field}
     </>
@@ -420,7 +422,7 @@ export function createFormScreen(
           ? "Saving"
           : "Changes save on their own and apply on every connected app.";
     return (
-      <View style={styles.page}>
+      <SettingsPresentation value={theme}><View style={styles.page}>
         {options.editsProfile && document.layouts.length > 1 ? (
           <SettingsCard>
             <SelectField
@@ -440,7 +442,7 @@ export function createFormScreen(
             <SettingsAction label="Discard the changes that did not save" actionLabel="Discard" onPress={() => drafts.discard()} />
           </SettingsCard>
         ) : null}
-      </View>
+      </View></SettingsPresentation>
     );
   };
 }

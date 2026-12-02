@@ -61,6 +61,8 @@ ${L("bounce")} > i:nth-child(-n+3) { display: block; width: 3px; height: 3px; le
 @keyframes cp-loader-bounce { 0%,100% { transform: translateY(2px); opacity: 0.4; } 50% { transform: translateY(-3px); opacity: 1; } }
 [data-cp-loader], [data-cp-loader] > i, [data-cp-loader]::before, ${DOT} { animation-direction: var(--cp-loader-direction, normal) !important; }
 @media (prefers-reduced-motion: reduce) { [data-cp-loader] > i, [data-cp-loader]::before { animation: none !important; } }`;
+// Preview rules do not depend on or set the live page's restyle attributes.
+export const LOADER_PREVIEW_CSS = `${WORKING_DOTS}\n${LOADERS}`.replaceAll(WORKING_BOX, "[data-morphise-loader-preview-box]").replaceAll(":root", "[data-morphise-loader-preview-options]").replaceAll("[data-cp-loader]", "[data-cp-loader][data-cp-tile]").replaceAll("[data-cp-dots]", "[data-cp-dots][data-morphise-preview]");
 // Shown when a row was first drawn open, so its own icon was never seen.
 const WRENCH_MASK = icon("Wrench", '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>');
 // The merged steps row's icon (views.tsx StepsItem), at the 1.5 stroke Paseo draws its icons with.

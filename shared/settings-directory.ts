@@ -8,12 +8,13 @@ export const SETTINGS_DIRECTORY = [
   { id: "chat", title: "Chat", scope: "Mixed: profile chat presentation and host stats/tools", topics: "steps notes stats folding tools" },
   { id: "messages", title: "Messages", scope: "Profile: shared with apps using this profile", topics: "selection quotes commands run output pictures tables" },
   { id: "pages", title: "Pages", scope: "Profile choices with host browser installation controls", topics: "html pages diagrams browser render" },
-  { id: "look", title: "Look", scope: "Profile: shared appearance; native host settings remain separate", topics: "theme colors sidebar status indicators size alignment rotation fonts" },
+  { id: "look", title: "Look", scope: "Profile: shared appearance; native host settings remain separate", topics: "theme colors sidebar status indicators size alignment rotation fonts loader spinner animation white ring bars pulse bounce restyle" },
   { id: "buttons", title: "Buttons", scope: "Profile: shared controls and actions", topics: "header composer footer buttons" },
   { id: "commands", title: "Commands", scope: "Profile: shared slash commands and workspace presets", topics: "slash command center shortcuts presets" },
   { id: "prompts", title: "Prompts", scope: "Host document: saved prompts shared across layouts", topics: "saved prompts templates" },
   { id: "profile", title: "Advanced", scope: "Host document: complete profiles and prompts; excludes device records", topics: "advanced json validation profile errors" },
   { id: "quick-chat", title: "Quick Chat", scope: "Mixed: host availability; model memory and appearance on this device", topics: "quick chat remember model forget scratch privacy" },
+  { id: "auto-fix", title: "Auto-fix", scope: "Host: PR watching preferences; enabling remains per agent", topics: "autofix auto fix pull request ci reviews comments conflicts polling attempts notifications" },
 ] as const;
 
 export function findSettings(query: string) {

@@ -17,7 +17,7 @@ function Tile({ loader, size, tint, speed = "normal", direction = "normal", weig
     const dot = 10 / 3;
     return createElement(
       "div",
-      { "data-cp-dots": "", "data-cp-loader-speed": speed, style: { ...box, display: "flex", alignItems: "center", justifyContent: "center" } },
+      { "data-cp-dots": "", "data-morphise-preview": "", "data-cp-loader-speed": speed, style: { ...box, display: "flex", alignItems: "center", justifyContent: "center" } },
       createElement(
         "div",
         { style: { position: "relative", width: dot * 2 + 2, height: 14 } },

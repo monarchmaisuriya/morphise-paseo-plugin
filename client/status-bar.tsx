@@ -3,6 +3,8 @@ import { useAgents, useHosts, useSettings, useWorkspaces } from "@getpaseo/plugi
 import { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { STATUS_DEFAULTS, STATUS_LABELS, moveStatusItem, statusBarSettings, type StatusBarSettings, type StatusItem } from "../shared/status-bar";
+import { SettingsDirectory } from "./settings-directory";
+import { SettingsExample } from "./settings-section";
 import { statusBarUsage } from "../shared/status-bar-usage";
 import { Button, Icon, PopoverHost, Select, useTokens } from "./ui/kit";
 import { applyStyleSheet, isWindowVisible, mountStatusBar, useTooltip, watchPageVisibility } from "./web";
@@ -110,6 +112,9 @@ function StatusBarPreferences({ client, theme, layout }: PluginSurfaceProps & { 
   const numbers = (values: number[]) => values.map((value) => ({ value: String(value), label: String(value) }));
   const words = (values: string[]) => values.map((value) => ({ value, label: value }));
   return <ScrollView style={{ flex: 1, backgroundColor: t.c.surface0 }} contentContainerStyle={{ padding: t.inset }}><View style={{ maxWidth: 880, width: "100%", alignSelf: "center", gap: 16 }}><Text style={t.text.title}>Bottom status bar</Text><Text style={t.text.meta}>This device only. A thin full-width bar on desktop/web; a sidebar footer on native or unsupported layouts. Read-only measurements, never automatic updates or remote writes.</Text><Button t={t} label={values.enabled ? "Status bar: on" : "Status bar: off"} disabled={disabled} onPress={() => void save({ enabled: !values.enabled })} />
+    <SettingsDirectory current="status-bar" open={(id) => client.openSettings(id)} theme={theme} />
+    <View accessibilityLabel="Status bar appearance preview" style={{ borderWidth: values.border ? 1 : 0, borderColor: t.c.border, backgroundColor: t.c[values.background], paddingHorizontal: values.padding, minHeight: values.height, flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: values.gap }}>{values.items.filter((item) => item.visible).map((item) => <View key={item.id} style={{ flexDirection: "row", gap: 4, alignItems: "center", paddingVertical: 4 }}>{values.display !== "labels" ? <Icon name={item.id === "connection" ? "Wifi" : "Activity"} size={values.iconSize} color={values.muted ? t.c.foregroundMuted : t.c.foreground} /> : null}{values.display !== "icons" ? <Text style={{ color: values.muted ? t.c.foregroundMuted : t.c.foreground, fontSize: values.textSize }}>{STATUS_LABELS[item.id]}{item.id === "usage" ? ` ${values.precision ? "42.5" : "43"}%` : ""}</Text> : null}{values.separator === "none" ? null : <Text style={{ color: t.c.foregroundMuted }}>{values.separator === "line" ? "|" : "·"}</Text>}</View>)}</View>
+    <SettingsExample theme={theme} title="Status bar behavior preview">Sample readings only, using confirmed settings. Updates every {values.refreshSeconds} seconds when enabled; unavailable readings {values.unavailable === "hide" ? "stay hidden" : "show as unavailable"}. Narrow windows use More; the sample wraps to show every selected item. Click actions and left/centre/right placement apply to the real bar, not this sample.</SettingsExample>
     {stored.status !== "ready" ? <Text accessibilityRole="alert" style={t.text.danger}>{stored.status === "loading" ? "Loading status bar preferences…" : "Status bar preferences could not be loaded. Stored values have not been overwritten."}</Text> : null}
     {error || stored.saveError ? <Text accessibilityRole="alert" style={t.text.danger}>{error ?? String(stored.saveError)}</Text> : null}
     <Text style={t.text.heading}>Appearance</Text><View pointerEvents={disabled ? "none" : "auto"} style={{ gap: 14 }}>

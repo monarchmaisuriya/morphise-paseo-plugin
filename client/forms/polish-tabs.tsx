@@ -1,9 +1,10 @@
 import { openExternalUrl, useRpc } from "@getpaseo/plugin/client";
-import { SettingsAction, SettingsCard, SettingsSection } from "@getpaseo/plugin/client/ui";
+import { SettingsAction, SettingsCard } from "@getpaseo/plugin/client/ui";
+import { SettingsSection } from "../settings-section";
 import { type ReactNode, useEffect, useState } from "react";
 import { Pressable, Text } from "react-native";
 import type { ChatSettings } from "../../shared/chat-view";
-import { ICON_KINDS, type IconKind, LOADERS, POLISH_DEFAULTS, type PolishSettings, polishPrefs, RICH_TEXT, type RichText, SELECTION_ACTIONS, type SelectionAction } from "../../shared/polish/prefs";
+import { ICON_KINDS, type IconKind, POLISH_DEFAULTS, type PolishSettings, polishPrefs, RICH_TEXT, type RichText, SELECTION_ACTIONS, type SelectionAction } from "../../shared/polish/prefs";
 import { applyUpdate, checkUpdate, type Revision, type UpdateStatus } from "../../shared/polish/update";
 import { t, type MessageKey } from "../polish/i18n";
 import { BrowserControl } from "../polish/pages/browser-control";
@@ -15,6 +16,7 @@ import { fontSize } from "../../shared/design/tokens";
 import { SidebarStatusSettings } from "./sidebar-status";
 import { HEADER_BUILTINS, PLUGIN_BUTTON, seenPluginHeaderButtons } from "../polish/web/screen-header";
 import { ColorSetting } from "./color-field";
+import { LoaderGallery } from "./previews/loader-gallery";
 
 // Settings for the features ported from Chat Polish and Quote (see NOTICE.md). They live in the
 // profile's `chat.polish`; a value equal to its default is removed, so older Morphise versions
@@ -199,6 +201,18 @@ export function PolishLookSettings({ form }: { form: Form }): ReactNode {
           <PreviewWidth theme={form.theme} compact={form.compact}>{(compact) => <LookPreview theme={form.theme} prefs={prefs} profileTheme={form.profile.theme} compact={compact} />}</PreviewWidth>
         </SettingsCard>
       </SettingsSection>
+      <SettingsSection title="Loaders and working animation" info={restyled ? "Choose a style below. This gallery uses your current draft; it never starts work." : "Preview every style here. Enable Restyle Paseo's items below to apply the chosen loader in chats."}>
+        <SettingsCard>
+          <LoaderGallery theme={form.theme} prefs={prefs} onChoose={(loader) => set("loader", loader)} />
+          <SelectField label="Loader colour" value={prefs.loaderColor} options={[{ value: "paseo", label: "As Paseo draws it" }, { value: "accent", label: "Accent" }, { value: "text", label: "Text" }, { value: "muted", label: "Muted" }, { value: "white", label: "White (dark backgrounds)" }]} onChange={(value) => set("loaderColor", value)} />
+          <SelectField label={t("prefs.row.size")} value={prefs.loaderSize} options={[{ value: "s", label: "Small (14)" }, { value: "m", label: "Medium (16)" }, { value: "l", label: "Large (18)" }]} onChange={(value) => set("loaderSize", value)} />
+          <SelectField label="Animation speed" value={prefs.loaderSpeed} options={[{ value: "slow", label: "Slow" }, { value: "normal", label: "Normal" }, { value: "fast", label: "Fast" }]} onChange={(value) => set("loaderSpeed", value)} />
+          <SelectField label="Animation direction" value={prefs.loaderDirection} options={[{ value: "normal", label: "Forward" }, { value: "reverse", label: "Reverse" }]} onChange={(value) => set("loaderDirection", value)} />
+          <SelectField label="Ring stroke" hint="Applies to Ring, Dual ring and Pulse." value={prefs.loaderWeight} options={[{ value: "thin", label: "Thin" }, { value: "regular", label: "Regular" }, { value: "bold", label: "Bold" }]} onChange={(value) => set("loaderWeight", value)} />
+          <ColorSetting form={form} label="Custom loader colour" hint="Overrides the colour choice above; clear to restore it." value={prefs.loaderCustomColor} onChange={(value) => set("loaderCustomColor", value.trim() || undefined)} error={form.profileError("chat.polish.loaderCustomColor")} resetLabel="Use selected colour" />
+          <SettingsAction label="Recommended working indicator" actionLabel="Reset loader" onPress={() => change((next) => { delete next.loader; delete next.loaderSize; delete next.loaderColor; delete next.loaderSpeed; delete next.loaderDirection; delete next.loaderWeight; delete next.loaderCustomColor; })} />
+        </SettingsCard>
+      </SettingsSection>
       <SidebarStatusSettings form={form} value={prefs.sidebarStatus} onChange={(value) => set("sidebarStatus", value)} layoutValue={prefs.sidebarIndicatorLayout} onLayoutChange={(value) => set("sidebarIndicatorLayout", value)} />
       <SettingsSection title="Sidebar navigation" info="Desktop and web only. Applies to navigation above the Search toolbar, including built-in and plugin buttons.">
         <SettingsCard>
@@ -257,14 +271,6 @@ export function PolishLookSettings({ form }: { form: Form }): ReactNode {
                 </>
               ) : null}
               <SelectField label="Reply width" hint="How wide the chat column is. Any choice but Paseo's overrides Paseo's own content width (Settings, Appearance)." value={prefs.replyWidth} options={[{ value: "paseo", label: "As Paseo draws it" }, { value: "narrow", label: "Narrow" }, { value: "wide", label: "Wide" }, { value: "full", label: "Full width" }]} onChange={(value) => set("replyWidth", value)} />
-              <SelectField label={t("prefs.row.loader")} hint={t("prefs.hint.loader")} value={prefs.loader} options={LOADERS.map((loader) => ({ value: loader, label: t(`prefs.loader.${loader}` as MessageKey) }))} onChange={(value) => set("loader", value)} />
-              <SelectField label="Loader colour" value={prefs.loaderColor} options={[{ value: "paseo", label: "As Paseo draws it" }, { value: "accent", label: "Accent" }, { value: "text", label: "Text" }, { value: "muted", label: "Muted" }, { value: "white", label: "White (dark backgrounds)" }]} onChange={(value) => set("loaderColor", value)} />
-              <SelectField label={t("prefs.row.size")} value={prefs.loaderSize} options={[{ value: "s", label: "Small (14)" }, { value: "m", label: "Medium (16)" }, { value: "l", label: "Large (18)" }]} onChange={(value) => set("loaderSize", value)} />
-              <SelectField label="Animation speed" value={prefs.loaderSpeed} options={[{ value: "slow", label: "Slow" }, { value: "normal", label: "Normal" }, { value: "fast", label: "Fast" }]} onChange={(value) => set("loaderSpeed", value)} />
-              <SelectField label="Animation direction" value={prefs.loaderDirection} options={[{ value: "normal", label: "Forward" }, { value: "reverse", label: "Reverse" }]} onChange={(value) => set("loaderDirection", value)} />
-              <SelectField label="Ring stroke" hint="Applies to Ring, Dual ring and Pulse." value={prefs.loaderWeight} options={[{ value: "thin", label: "Thin" }, { value: "regular", label: "Regular" }, { value: "bold", label: "Bold" }]} onChange={(value) => set("loaderWeight", value)} />
-              <ColorSetting form={form} label="Custom loader colour" hint="Overrides the colour choice above; clear to restore it." value={prefs.loaderCustomColor} onChange={(value) => set("loaderCustomColor", value.trim() || undefined)} error={form.profileError("chat.polish.loaderCustomColor")} resetLabel="Use selected colour" />
-              <SettingsAction label="Recommended working indicator" actionLabel="Reset loader" onPress={() => change((next) => { delete next.loader; delete next.loaderSize; delete next.loaderColor; delete next.loaderSpeed; delete next.loaderDirection; delete next.loaderWeight; delete next.loaderCustomColor; })} />
               <SelectField
                 label={t("prefs.row.iconSet")}
                 hint={`${t("prefs.hint.iconSet")} The first pick downloads the set from npm on this host's daemon.`}

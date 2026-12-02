@@ -1,4 +1,5 @@
-import { SettingsAction, SettingsCard, SettingsSection } from "@getpaseo/plugin/client/ui";
+import { SettingsAction, SettingsCard } from "@getpaseo/plugin/client/ui";
+import { SettingsSection } from "../settings-section";
 import { useEffect } from "react";
 import { Platform, Text, View } from "react-native";
 import { SIDEBAR_DEFAULT_SPEEDS, SIDEBAR_SPEEDS, SIDEBAR_STATES, SIDEBAR_STATE_LABELS, sidebarIndicatorLayout, sidebarStatusOptions, type SidebarIndicatorLayout, type SidebarStatusSettings, type SidebarStatusState, type SidebarStatusSpeed } from "../../shared/polish/sidebar-status";

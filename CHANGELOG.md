@@ -2,6 +2,13 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.94.0 - 2026-12-03
+
+- Add grouped settings discovery, including Auto-fix and loader/spinner search. Browse all settings stays collapsed on feature pages to keep the page focused.
+- Add current switch/select summaries without hiding controls, inputs or validation. Add local sidebar, custom-control, command, prompt, Quick Chat and status-bar examples; nonvisual operations use labelled behavior explanations without performing actions.
+- Move all loader choices into a labelled gallery near the top of Look, visible even with Restyle off. Preserve every color, size, speed, direction, ring stroke, custom color and reset control. Preview CSS targets preview nodes only and respects reduced motion.
+- Preserve existing storage, autosave, conflict, reset and permission behavior. Profile samples use the existing draft; immediate-save screens show confirmed settings. No dependency or minimum-version changes.
+
 ## 0.93.0 - 2026-12-02
 
 - Add Run controls to raw unlabeled/plain-text command blocks and extend named shell fences to dash, ksh, fish and PowerShell. Keep explicit activation, exact-text confirmation and daemon-owned interpreter resolution; streamed language/empty changes reconcile controls.

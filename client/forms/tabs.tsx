@@ -3,7 +3,8 @@ import { statsSettings } from "../../shared/stats";
 import { activitySettings } from "../../shared/activity";
 import { groupOrderSettings } from "../../shared/project-groups";
 import { showEnabled, showSettings } from "../../shared/show";
-import { SettingsAction, SettingsCard, SettingsRow, SettingsSection } from "@getpaseo/plugin/client/ui";
+import { SettingsAction, SettingsCard, SettingsRow } from "@getpaseo/plugin/client/ui";
+import { SettingsSection } from "../settings-section";
 import { type ReactNode, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { AgentTimelineItem, ToolCallItem } from "../polish/agent-types";
@@ -44,6 +45,7 @@ import { RecapRow } from "../chat-rows";
 import { fontSize, radius } from "../../shared/design/tokens";
 import { ColorSetting } from "./color-field";
 import { colorValue } from "../../shared/color-value";
+import { SidebarPreview, CustomControlsPreview, ProfileBehaviorPreview } from "./previews/settings-preview";
 
 type ViewConfig = Profile["sidebar"]["view"];
 type Row = Profile["sidebar"]["headerRows"][number];
@@ -63,6 +65,7 @@ export function LayoutsTab(form: Form): ReactNode {
   const { document } = form;
   return (
     <>
+      <ProfileBehaviorPreview theme={form.theme} profile={form.profile} layoutName={document.layouts[form.layoutIndex].name} />
       <SettingsSection title="Active layout" info="The layout every connected app shows. Switch here or from the Command Center.">
         <SettingsCard>
           <SelectField
@@ -1137,6 +1140,7 @@ export function SidebarTab(form: Form): ReactNode {
   return (
     <>
       <ViewCallout form={form} />
+      <SidebarPreview theme={form.theme} profile={form.profile} />
       <SettingsSection title="Morphise sidebar view" info="These settings apply inside the Morphise sidebar view only.">
         <SettingsCard>{VIEW_SECTIONS.general.map((key) => view[key])}</SettingsCard>
       </SettingsSection>
@@ -1509,6 +1513,7 @@ function controlEditor(form: Form): ReactNode {
 export function ButtonsTab(form: Form): ReactNode {
   return (
     <>
+      <CustomControlsPreview theme={form.theme} profile={form.profile} prompts={[]} />
       {rowEditor(form, "Sidebar header rows", "headerRows")}
       {rowEditor(form, "Sidebar footer rows", "footerRows")}
       {buttonEditor(form, "Workspace header buttons", "workspace header button", "Shown in every workspace's header.", form.profile.header.buttons, "header.buttons", (profile, items) => void (profile.header.buttons = items))}
@@ -1530,6 +1535,7 @@ export function CommandsTab(form: Form): ReactNode {
   const { slashCommands, commandCenter, newWorkspace } = form.profile;
   return (
     <>
+      <CustomControlsPreview theme={form.theme} profile={form.profile} prompts={[]} area="commands" />
       <ListEditor<SlashCommand>
         form={form}
         title="Slash commands"
@@ -1640,7 +1646,7 @@ export function CommandsTab(form: Form): ReactNode {
 export function PromptsTab(form: Form): ReactNode {
   const { prompts } = form.document;
   return (
-    <ListEditor<Prompt>
+    <><CustomControlsPreview theme={form.theme} profile={form.profile} prompts={prompts} area="prompts" /><ListEditor<Prompt>
       form={form}
       title="Prompts"
       itemName="prompt"
@@ -1662,6 +1668,6 @@ export function PromptsTab(form: Form): ReactNode {
           </>
         );
       }}
-    />
+    /></>
   );
 }
