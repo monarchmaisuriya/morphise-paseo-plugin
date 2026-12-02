@@ -2,6 +2,12 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.90.2 - 2026-12-02
+
+- Keep branch and explicit to-push/to-pull counts together; shrink the branch first instead of leaving unexplained arrow counts on separate lines.
+- Add wrapping metadata tooltips and include full branch/sync/labels/services in accessible row descriptions. Preserve full metadata in details.
+- Reserve stable multi-line row action space, preventing hover/focus from covering information or changing row heights. Remove empty preview/runtime lines and keep label values on one line.
+
 ## 0.90.1 - 2026-11-30
 
 - Make workspace row text/time spacing adaptive per line. Title age, preview runtime and Git-line reminder each reserve only their own content width, separated from text by 8 px.

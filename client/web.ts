@@ -128,7 +128,7 @@ function hideTooltip() {
   tipOwner = null;
 }
 
-function showTooltip(target: TipTarget, label: string, colors: TooltipColors) {
+function showTooltip(target: TipTarget, label: string, colors: TooltipColors, wrap = false) {
   const info = { label, colors };
   hideTooltip();
   const element = (document as unknown as { createElement(tag: "div"): TipElement }).createElement("div");
@@ -144,10 +144,11 @@ function showTooltip(target: TipTarget, label: string, colors: TooltipColors) {
     color: info.colors.foreground,
     font: "12px/16px var(--paseo-ui-font, system-ui, sans-serif)",
     boxShadow: "0 4px 8px rgba(0, 0, 0, 0.2)",
-    whiteSpace: "nowrap",
-    maxWidth: "280px",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
+    whiteSpace: wrap ? "normal" : "nowrap",
+    maxWidth: `${Math.min(wrap ? 400 : 280, window.innerWidth - 16)}px`,
+    overflow: wrap ? "visible" : "hidden",
+    overflowWrap: wrap ? "anywhere" : "normal",
+    textOverflow: wrap ? "clip" : "ellipsis",
   });
   // Inside the open popover that holds the button (full screen, a saved page): a popover sits in the top layer, which nothing in the body
   // can paint above, whatever its z-index.
@@ -175,7 +176,7 @@ export const FOCUS_SCOPE = { dataSet: { mxFocusScope: "" } } as object;
 // shows; no label means no tooltip. React calls the returned cleanup when the button goes away or
 // stops passing this ref, and it takes the listeners and any tooltip on screen with it. Touch
 // screens get none: a tap would leave it up. `data-tooltip` carries the label for styling and tests.
-export function useTooltip(label: string | undefined, colors: TooltipColors, keyboard = false) {
+export function useTooltip(label: string | undefined, colors: TooltipColors, keyboard = false, wrap = false) {
   const latest = useRef({ label, colors });
   latest.current = { label, colors };
   const node = useRef<TipTarget | null>(null);
@@ -198,7 +199,7 @@ export function useTooltip(label: string | undefined, colors: TooltipColors, key
     if (latest.current.label) target.setAttribute("data-tooltip", latest.current.label);
     const enter = () => {
       const { label: text, colors: palette } = latest.current;
-      if (text) showTooltip(target, text, palette);
+      if (text) showTooltip(target, text, palette, wrap);
     };
     target.addEventListener("mouseenter", enter);
     target.addEventListener("mouseleave", hideTooltip);
@@ -218,7 +219,7 @@ export function useTooltip(label: string | undefined, colors: TooltipColors, key
       if (tipOwner === target) hideTooltip();
       node.current = null;
     };
-  }, [keyboard]);
+  }, [keyboard, wrap]);
 }
 
 // Whether the main pointer cannot hover (a phone or tablet browser), so hover-only controls must
