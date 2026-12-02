@@ -101,6 +101,13 @@ export function createGithub({ run, cli }: { run: Runner; cli: () => string | nu
       try { const user = z.object({ login: z.string() }).parse(await api("user")); return { ok: true as const, login: user.login }; }
       catch (error) { return fail(error); }
     },
+    async detail(input: { repo: string; number: number }) {
+      try {
+        ref(input);
+        const data = z.object({ title: z.string(), body: z.string().nullish(), state: z.string(), updated_at: z.string(), user: z.object({ login: z.string() }).nullable(), assignees: z.array(z.object({ login: z.string() })), labels: z.array(z.union([z.string(), z.object({ name: z.string() })])) }).parse(await api(`repos/${input.repo}/issues/${input.number}`));
+        return { ok: true as const, title: data.title, description: data.body ?? "", state: data.state, updated: data.updated_at, author: data.user?.login ?? "ghost", assignees: data.assignees.map((user) => user.login), labels: data.labels.map((label) => typeof label === "string" ? label : label.name) };
+      } catch (error) { return fail(error); }
+    },
     async projects(input: { owner: string }) {
       try {
         const data = z.object({ totalCount: z.number(), projects: z.array(z.object({ number: z.number(), title: z.string(), url: z.string(), owner: z.object({ login: z.string() }).optional() })) }).parse(JSON.parse(await gh(["project", "list", "--owner", input.owner, "--limit", "100", "--format", "json"])));

@@ -26,6 +26,7 @@ import { taskCriteriaSchema, type TaskCriteria, type RemoteItem } from "../share
 import { applyStyleSheet } from "./web";
 
 import { checkedRemotePage, uniqueRemoteItems } from "../shared/remote-pages";
+import { RemoteDetail, type DetailSection, type RemoteSelection } from "./task-detail";
 
 type Source = "tasks" | "github" | "jira";
 const usedLinks = new Set<string>();
@@ -47,7 +48,7 @@ function LoadMore({ t, count, total, next, busy, error }: { t: Tokens; count: nu
   </View>;
 }
 
-function GithubView({ text, t, refresh, criteria, update, action, account, host }: { text: string; t: Tokens; refresh: number; criteria: TaskCriteria; update(value: Partial<TaskCriteria>): void; action(item: RemoteItem): void; account: string; host: string | null }) {
+function GithubView({ text, t, refresh, criteria, update, action, account, host }: { text: string; t: Tokens; refresh: number; criteria: TaskCriteria; update(value: Partial<TaskCriteria>): void; action(item: RemoteSelection, section?: DetailSection): void; account: string; host: string | null }) {
   const list = useRpc(githubList);
   const cache = useQueryClient();
   const kind = criteria.githubKind === "projects" ? "pr" : criteria.githubKind;
@@ -66,7 +67,7 @@ function GithubView({ text, t, refresh, criteria, update, action, account, host 
       {criteria.githubKind !== "projects" ? <IconButton t={t} icon="RefreshCw" label="Refresh GitHub" disabled={data.isFetching} onPress={() => setGeneration((value) => value + 1)} /> : null}
     </View>
     {criteria.githubKind !== "projects" && data.isPending ? <Notice t={t}>Loading GitHub…</Notice> : data.error && !data.data ? <Notice t={t}>{message(data.error)}</Notice> : null}
-    {criteria.githubKind === "projects" ? <ScrollView><TaskProjects t={t} text={text} action={action} /></ScrollView> : <><ScrollView contentContainerStyle={{ paddingHorizontal: 16 }}>
+    {criteria.githubKind === "projects" ? <ScrollView><TaskProjects key={`${host}:${account}`} scope={`${host}:${account}`} t={t} text={text} action={action} /></ScrollView> : <><ScrollView contentContainerStyle={{ paddingHorizontal: 16 }}>
       {result && !items.length ? <Notice t={t}>No matching GitHub items.</Notice> : null}
       {result ? items.map((item) => <GithubRow key={item.url} item={item} t={t} action={action} />) : null}
     </ScrollView>
@@ -74,16 +75,17 @@ function GithubView({ text, t, refresh, criteria, update, action, account, host 
   </View>;
 }
 
-function GithubRow({ item, t, action }: { item: GithubItem; t: Tokens; action(item: RemoteItem): void }) {
+function GithubRow({ item, t, action }: { item: GithubItem; t: Tokens; action(item: RemoteSelection, section?: DetailSection): void }) {
+  const selected: RemoteSelection = { service: "github", kind: item.kind, title: item.title, url: item.url, repo: item.repo, number: item.number, key: "", github: item };
   const statuses: ListStatus[] = item.kind === "pr" ? [
     { label: item.checks === "success" ? "Checks passed" : item.checks === "failure" || item.checks === "error" ? "Checks failed" : item.checks === "pending" ? "Checks running" : "No checks", icon: item.checks === "success" ? "CircleCheck" : item.checks === "failure" || item.checks === "error" ? "CircleX" : "CircleDashed", color: item.checks === "success" ? t.c.statusSuccess : item.checks === "failure" || item.checks === "error" ? t.c.statusDanger : undefined },
     { label: item.review === "APPROVED" ? "Approved" : item.review === "CHANGES_REQUESTED" ? "Changes requested" : item.review === "REVIEW_REQUIRED" ? "Review required" : item.reviewers.length ? item.reviewers.join(", ") : "No review", icon: "UserRoundCheck", color: item.review === "APPROVED" ? t.c.statusSuccess : item.review === "CHANGES_REQUESTED" ? t.c.statusWarning : undefined },
     { label: item.mergeable === "CONFLICTING" ? "Conflicts" : item.mergeable === "MERGEABLE" ? "Mergeable" : "Not checked", icon: item.mergeable === "CONFLICTING" ? "GitPullRequestClosed" : "GitMerge", color: item.mergeable === "CONFLICTING" ? t.c.statusWarning : undefined },
   ] : [];
-  return <RemoteListRow service="github" t={t} testID={`remote-row-github-${item.repo}-${item.number}`} title={item.title} subtitle={`${item.repo} #${item.number} · ${item.author}${item.draft ? " · Draft" : ""}${item.labels.length ? ` · ${item.labels.map((value) => value.name).join(", ")}` : ""}`} url={item.url} spoken={`Open ${item.repo} ${item.kind === "pr" ? "pull request" : "issue"} ${item.number}: ${item.title}`} icon={item.kind === "pr" ? item.draft ? "GitPullRequestDraft" : "GitPullRequest" : "CircleDot"} color={item.state === "OPEN" ? t.c.statusSuccess : t.c.foregroundMuted} statuses={statuses} updated={age(item.updatedAt)} action={{ label: `Actions for ${item.repo} #${item.number}`, run: () => action({ service: "github", kind: item.kind, title: item.title, url: item.url, repo: item.repo, number: item.number, key: "" }) }} />;
+  return <RemoteListRow service="github" t={t} testID={`remote-row-github-${item.repo}-${item.number}`} title={item.title} subtitle={`${item.repo} #${item.number} · ${item.author}${item.draft ? " · Draft" : ""}${item.labels.length ? ` · ${item.labels.map((value) => value.name).join(", ")}` : ""}`} url={item.url} open={() => action(selected)} spoken={`Open ${item.repo} ${item.kind === "pr" ? "pull request" : "issue"} ${item.number}: ${item.title}`} icon={item.kind === "pr" ? item.draft ? "GitPullRequestDraft" : "GitPullRequest" : "CircleDot"} color={item.state === "OPEN" ? t.c.statusSuccess : t.c.foregroundMuted} statuses={statuses} updated={age(item.updatedAt)} action={{ label: `Actions for ${item.repo} #${item.number}`, run: () => action(selected, "actions") }} />;
 }
 
-function JiraView({ text, t, refresh, settings, criteria, update, action, connectionIdentity, host }: { text: string; t: Tokens; refresh: number; settings(): void; criteria: TaskCriteria; update(value: Partial<TaskCriteria>): void; action(item: RemoteItem): void; connectionIdentity: string; host: string | null }) {
+function JiraView({ text, t, refresh, settings, criteria, update, action, connectionIdentity, host }: { text: string; t: Tokens; refresh: number; settings(): void; criteria: TaskCriteria; update(value: Partial<TaskCriteria>): void; action(item: RemoteSelection, section?: DetailSection): void; connectionIdentity: string; host: string | null }) {
   const list = useRpc(jiraList);
   const cache = useQueryClient();
   const status = useRpc(jiraStatus);
@@ -108,7 +110,7 @@ function JiraView({ text, t, refresh, settings, criteria, update, action, connec
     {connection.isPending ? <Notice t={t}>Checking Jira connection…</Notice> : connection.error ? <Notice t={t}>{message(connection.error)}</Notice> : !connection.data?.tokenSet ? <View style={{ padding: 16, gap: 12 }}><Text style={t.text.body}>Connect Jira in Morphise Settings to see your tickets here.</Text><Button t={t} icon="Plug" label="Connect Jira" onPress={settings} /></View> : data.isPending ? <Notice t={t}>Loading Jira…</Notice> : data.error && !data.data ? <Notice t={t}>{message(data.error)}</Notice> : null}
     <ScrollView contentContainerStyle={{ paddingHorizontal: 16 }}>
       {result && !items.length ? <Notice t={t}>No matching Jira tickets.</Notice> : null}
-      {[...groups].map(([status, items]) => <View key={status} style={{ paddingBottom: 8 }}><ListHeading t={t}>{status} · {items.length}</ListHeading>{items.map((item) => <RemoteListRow service="jira" key={item.key} t={t} title={item.summary} subtitle={`${item.key} · ${item.type ?? "Issue"}`} url={item.url} spoken={`Open ${item.key}: ${item.summary}`} icon={item.category === "done" ? "CircleCheck" : item.category === "indeterminate" ? "CircleDot" : "CircleDashed"} color={item.category === "done" ? t.c.statusSuccess : item.category === "indeterminate" ? t.c.accent : t.c.foregroundMuted} statuses={[{ label: item.priority ?? "No priority", icon: "Flag", color: /critical|highest|blocker/i.test(item.priority ?? "") ? t.c.statusDanger : undefined }, { label: item.assignee ?? "Unassigned", icon: "UserRound" }]} updated={age(item.updated)} action={{ label: `Actions for ${item.key}`, run: () => action({ service: "jira", kind: "jira", title: item.summary, url: item.url, repo: "", number: 0, key: item.key }) }} />)}</View>)}
+      {[...groups].map(([status, items]) => <View key={status} style={{ paddingBottom: 8 }}><ListHeading t={t}>{status} · {items.length}</ListHeading>{items.map((item) => { const selected: RemoteSelection = { service: "jira", kind: "jira", title: item.summary, url: item.url, repo: "", number: 0, key: item.key, jira: item }; return <RemoteListRow service="jira" key={item.key} t={t} title={item.summary} subtitle={`${item.key} · ${item.type ?? "Issue"}`} url={item.url} open={() => action(selected)} spoken={`Open ${item.key}: ${item.summary}`} icon={item.category === "done" ? "CircleCheck" : item.category === "indeterminate" ? "CircleDot" : "CircleDashed"} color={item.category === "done" ? t.c.statusSuccess : item.category === "indeterminate" ? t.c.accent : t.c.foregroundMuted} statuses={[{ label: item.priority ?? "No priority", icon: "Flag", color: /critical|highest|blocker/i.test(item.priority ?? "") ? t.c.statusDanger : undefined }, { label: item.assignee ?? "Unassigned", icon: "UserRound" }]} updated={age(item.updated)} action={{ label: `Actions for ${item.key}`, run: () => action(selected, "actions") }} />; })}</View>)}
     </ScrollView>
     <LoadMore t={t} count={items.length} busy={data.isFetching} error={data.isFetchNextPageError ? message(data.error) : undefined} next={data.hasNextPage ? () => { if (!data.isFetching) void data.fetchNextPage({ cancelRefetch: false }); } : null} />
   </View>;
@@ -168,10 +170,18 @@ export function createTasksScreen(deps: SurfaceDeps, fallback: string | null = n
     const githubAccount = useQuery({ queryKey: ["morphise", "github-identity", host], queryFn: () => getGithubIdentity({}), retry: false });
     const identity = useQuery({ queryKey: ["morphise", "jira-identity", host], queryFn: () => getIdentity({}), retry: false });
     const connection = identity.data?.identity ?? "disconnected";
-    const [item, setItem] = useState<RemoteItem | null>(null);
+    const [item, setItem] = useState<RemoteSelection | null>(null);
+    const [detailSection, setDetailSection] = useState<DetailSection>("overview");
+    const scope = JSON.stringify([host, githubAccount.data?.ok ? githubAccount.data.login : "unavailable", connection]);
+    const [itemScope, setItemScope] = useState("");
     const [itemConnection, setItemConnection] = useState("");
     const [operation, setOperation] = useState<"choose" | "workspace" | "remote">("choose");
-    const chooseItem = (item: RemoteItem) => { setItem(item); setItemConnection(connection); setOperation("choose"); };
+    const chooseItem = (item: RemoteSelection, section: DetailSection = "overview") => {
+      setItem(item); setItemConnection(connection); setItemScope(scope); setDetailSection(section); setOperation("choose");
+    };
+    useEffect(() => { setItem(null); }, [scope]);
+    const selected = itemScope === scope ? item : null;
+    const backToDetails = () => { setDetailSection("actions"); setOperation("choose"); };
     const [text, setText] = useState("");
     const [query, setQuery] = useState("");
     const [refresh, setRefresh] = useState(0);
@@ -194,9 +204,9 @@ export function createTasksScreen(deps: SurfaceDeps, fallback: string | null = n
         </View>
       </View>
       {source === "tasks" ? taskLink.params !== params || (taskLink.task && state.event === null) ? <Notice t={t}>Loading task…</Notice> : <TasksBoard key={`${start}:${params.opened ?? ""}`} deps={deps} theme={theme} compact={layout.compact} workspaceId={null} initialTab={start} initialTask={taskLink.task} search={query} openChat={navigation ? (agentId) => navigation.openAgent({ agentId }) : null} openWorkspace={openWorkspace} /> : source === "github" ? <GithubView host={host} account={githubAccount.data?.ok ? githubAccount.data.login : "unavailable"} t={t} text={query} refresh={refresh} criteria={criteria} update={update} action={chooseItem} /> : <JiraView host={host} key={`${host}:${connection}`} connectionIdentity={connection} t={t} text={query} refresh={refresh} settings={() => deps.client.openSettings("connections")} criteria={criteria} update={update} action={chooseItem} />}
-      {item && operation === "choose" ? <Modal open title="Remote item actions" icon="Ellipsis" onOpenChange={(value) => { if (!value) setItem(null); }}><Modal.Content><View style={{ gap: 10 }}><Text style={t.text.heading}>{item.title}</Text><Text style={t.text.meta}>{item.url}</Text><Button t={t} icon="ArrowUpRight" label="Open original" onPress={() => void openExternalUrl(item.url)} /><Button t={t} icon="FolderPlus" label="Create workspace" onPress={() => setOperation("workspace")} />{item.kind === "pr" || item.service === "jira" ? <Button t={t} icon={item.kind === "pr" ? "GitMerge" : "Pencil"} label={item.kind === "pr" ? "Review merge" : "Edit ticket / change status"} disabled={item.service === "jira" && connection === "disconnected"} onPress={() => setOperation("remote")} /> : null}</View></Modal.Content></Modal> : null}
-      {item && operation === "workspace" ? <TaskWorkspace item={item} deps={deps} t={t} close={() => setItem(null)} open={(workspaceId) => { setItem(null); openWorkspace?.(workspaceId); }} /> : null}
-      {item && operation === "remote" ? <RemoteAction item={item} connection={itemConnection} t={t} close={() => setItem(null)} changed={() => setRefresh((value) => value + 1)} /> : null}
+      {selected && operation === "choose" ? <RemoteDetail key={`${itemScope}:${selected.url}`} item={selected} section={detailSection} deps={deps} t={t} theme={theme} scope={scope} account={githubAccount.data?.ok ? githubAccount.data.login : "unavailable"} connection={itemConnection} close={() => setItem(null)} workspace={() => setOperation("workspace")} remote={() => setOperation("remote")} /> : null}
+      {selected && operation === "workspace" ? <TaskWorkspace item={selected} deps={deps} t={t} back={backToDetails} close={() => setItem(null)} open={(workspaceId) => { setItem(null); openWorkspace?.(workspaceId); }} /> : null}
+      {selected && operation === "remote" ? <RemoteAction item={selected} connection={itemConnection} t={t} back={backToDetails} close={() => setItem(null)} changed={() => setRefresh((value) => value + 1)} /> : null}
       {creating === "choose" ? <Modal open title="Create new" icon="Plus" onOpenChange={(open) => { if (!open) setCreating(null); }}><Modal.Content><View style={{ gap: 10 }}><Text style={t.text.meta}>Choose where to create the item.</Text>{SOURCES.map((option) => <Button key={option.value} t={t} icon={option.icon} label={option.value === "tasks" ? "Task" : option.value === "github" ? "GitHub issue" : "Jira ticket"} onPress={() => setCreating(option.value)} />)}</View></Modal.Content></Modal> : null}
       {creating === "tasks" ? <CardEditor deps={deps} target={{ kind: "new", column: firstOpenColumn(document).id, workspaceId: null }} theme={theme} compact={layout.compact} openWorkspace={openWorkspace} onClose={() => setCreating(null)} /> : creating === "github" || creating === "jira" ? <RemoteCreate source={creating} t={t} close={() => setCreating(null)} created={() => { setSource(creating); setRefresh((value) => value + 1); }} /> : null}
     </PopoverHost></View>;

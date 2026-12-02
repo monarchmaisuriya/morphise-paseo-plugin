@@ -54,6 +54,8 @@ export type TaskOperation =
   | { kind: "setArchiveDone"; enabled: boolean; days: number }
   | { kind: "remindChat"; agentId: string; workspaceId: string | null; title: string; reminder: Reminder | null }
   | { kind: "remindWorkspace"; workspaceId: string; title: string; reminder: Reminder | null }
+  | { kind: "remindRemote"; url: string; title: string; reminder: Reminder | null }
+  | { kind: "snoozeRemote"; url: string; at: string }
   | { kind: "migrateChatReminder"; agentId: string; workspaceId: string | null; title: string; reminder: Reminder };
 
 export class TaskOperationError extends Error {}
@@ -101,6 +103,15 @@ export function followUpTask(document: TaskDocument, agentId: string): Task | nu
   const open = document.tasks.filter((task) => task.links.agentId === agentId && task.archivedAt === null && task.column !== done);
   const reminded = open.filter((task) => task.reminder !== null).sort((left, right) => left.reminder!.at.localeCompare(right.reminder!.at));
   return reminded[0] ?? open[0] ?? null;
+}
+
+// The same URL lookup is used by the picker and by operations replayed after a revision conflict.
+export function remoteTask(document: TaskDocument, url: string): Task | null {
+  const done = doneColumn(document).id;
+  const holders = document.tasks.filter((task) => task.links.url === url && task.archivedAt === null);
+  const open = holders.filter((task) => task.column !== done);
+  const reminded = open.filter((task) => task.reminder !== null).sort((left, right) => left.reminder!.at.localeCompare(right.reminder!.at));
+  return reminded[0] ?? open[0] ?? holders[0] ?? null;
 }
 
 // Open Done cards completed before the cutoff.
@@ -398,6 +409,25 @@ function mutate(document: TaskDocument, operation: TaskOperation, now: Date): vo
     case "setArchiveDone":
       document.archiveDone = { enabled: operation.enabled, days: operation.days };
       return;
+    case "snoozeRemote": {
+      const task = remoteTask(document, operation.url);
+      if (!task?.reminder) throw new TaskOperationError("This source reminder changed or was archived. Reopen reminder controls before snoozing.");
+      return mutate(document, { kind: "remindRemote", url: operation.url, title: task.title, reminder: reminderAt(new Date(operation.at), now, task.reminder.note) }, now);
+    }
+    case "remindRemote": {
+      if (!/^https?:\/\/\S+$/i.test(operation.url) || operation.url.length > 2048) throw new TaskOperationError("Expected an http or https source address");
+      const task = remoteTask(document, operation.url);
+      if (operation.reminder && firstOpenColumn(document).done) throw new TaskOperationError("Add an open column before setting a source reminder");
+      if (task) {
+        if (operation.reminder && task.column === doneColumn(document).id) move(document, task, firstOpenColumn(document).id, undefined, now);
+        task.reminder = operation.reminder;
+        touch(task, now);
+        return;
+      }
+      if (!operation.reminder) return;
+      insertTask(document, { id: uniqueId(`remote-${slug(operation.url, "item")}`, document.tasks.map((item) => item.id)), title: `Follow up: ${operation.title}`.slice(0, 200), links: { url: operation.url }, reminder: operation.reminder }, now);
+      return;
+    }
     case "remindChat": {
       const task = followUpTask(document, operation.agentId);
       if (task) {

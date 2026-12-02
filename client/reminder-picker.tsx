@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Text, View } from "react-native";
 import type { Profile } from "../shared/profile";
 import { MAX_NOTE_LENGTH, presetTitle, type Reminder, reminderAt } from "../shared/reminders";
-import { followUpTask, snoozeTime, workspaceTask, type TaskOperation } from "../shared/task-ops";
+import { followUpTask, remoteTask, snoozeTime, workspaceTask, type TaskOperation } from "../shared/task-ops";
 import type { TaskDocument } from "../shared/tasks";
 import { formatDue } from "../shared/time-text";
 import { parseWhen } from "../shared/when";
@@ -16,12 +16,14 @@ import { requestNotifications } from "./web";
 export type ReminderTarget =
   | { kind: "chat"; agentId: string; workspaceId: string | null; title: string }
   | { kind: "workspace"; workspaceId: string; title: string }
+  | { kind: "remote"; url: string; title: string }
   | { kind: "task"; taskId: string };
 
 // The task a chat or workspace reminder lives on, when it has one yet.
 function followUpOf(document: TaskDocument, target: ReminderTarget) {
   if (target.kind === "chat") return followUpTask(document, target.agentId);
   if (target.kind === "workspace") return workspaceTask(document, target.workspaceId);
+  if (target.kind === "remote") return remoteTask(document, target.url);
   return document.tasks.find((task) => task.id === target.taskId) ?? null;
 }
 
@@ -45,11 +47,13 @@ export function reminderPhrase(reminder: Reminder, now: Date): string {
 function operationFor(target: ReminderTarget, reminder: Reminder | null): TaskOperation {
   if (target.kind === "chat") return { kind: "remindChat", agentId: target.agentId, workspaceId: target.workspaceId, title: target.title, reminder };
   if (target.kind === "workspace") return { kind: "remindWorkspace", workspaceId: target.workspaceId, title: target.title, reminder };
+  if (target.kind === "remote") return { kind: "remindRemote", url: target.url, title: target.title, reminder };
   return { kind: "setReminder", id: target.taskId, reminder };
 }
 
 function againOperation(document: TaskDocument, target: ReminderTarget, minutes: number): TaskOperation | null {
   const task = followUpOf(document, target);
+  if (target.kind === "remote") return task ? { kind: "snoozeRemote", url: target.url, at: snoozeTime(task.reminder, minutes, new Date()) } : null;
   return task ? { kind: "snoozeReminder", id: task.id, at: snoozeTime(task.reminder, minutes, new Date()) } : null;
 }
 

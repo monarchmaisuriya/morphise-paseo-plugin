@@ -33,6 +33,13 @@ function fakeHost(initial: TaskDocument = EMPTY_TASKS) {
 }
 
 describe("createTaskWriter", () => {
+  it("reuses a source task created concurrently instead of saving duplicate reminders", async () => {
+    const host = fakeHost();
+    host.otherAppSaves((document) => applyTaskOperation(document, { kind: "addTask", task: { id: "other", title: "Other title", links: { url: "https://github.com/example/repo/pull/1" } } }, now));
+    await createTaskWriter(host.calls, () => now)({ kind: "remindRemote", url: "https://github.com/example/repo/pull/1", title: "Review", reminder: { at: "2026-11-11T15:00:00.000Z", setAt: now.toISOString() } });
+    expect(host.stored().tasks).toHaveLength(1);
+    expect(host.stored().tasks[0]).toMatchObject({ id: "other", title: "Other title", reminder: { at: "2026-11-11T15:00:00.000Z" } });
+  });
   it("keeps a label rename made while its color saves", async () => {
     const initial = applyTaskOperation(EMPTY_TASKS, { kind: "saveLabel", label: { id: "bug", name: "Bug", color: "#123456" } }, now);
     const host = fakeHost(initial);

@@ -14,13 +14,13 @@ export function StatusCell({ t, value, width }: { t: Tokens; value: ListStatus; 
 }
 
 // One row owns link and action geometry. The ellipsis is a sibling, never a nested interactive child of the link.
-export function RemoteListRow({ t, title, subtitle, url, spoken, icon, service, color, statuses = [], updated, action, children, testID }: { t: Tokens; title: string; subtitle: string; url: string | null; spoken: string; icon: string; service?: "github" | "jira"; color?: string; statuses?: ListStatus[]; updated?: string; action?: { label: string; run(): void }; children?: ReactNode; testID?: string }) {
+export function RemoteListRow({ t, title, subtitle, url, spoken, icon, service, color, statuses = [], updated, action, open, children, testID }: { t: Tokens; title: string; subtitle: string; url: string | null; spoken: string; icon: string; service?: "github" | "jira"; color?: string; statuses?: ListStatus[]; updated?: string; action?: { label: string; run(): void }; open?(): void; children?: ReactNode; testID?: string }) {
   const [hovered, setHovered] = useState(false);
   const [width, setWidth] = useState(0);
   const columns = width >= 900 && !t.compact;
   const narrow = t.compact || width > 0 && width < 540;
   return <View testID={testID} onLayout={(event) => setWidth(event.nativeEvent.layout.width)} onPointerEnter={() => setHovered(true)} onPointerLeave={() => setHovered(false)} style={{ flexDirection: "row", alignItems: "center", minWidth: 0, borderBottomWidth: 1, borderColor: t.c.border, backgroundColor: hovered ? t.c.surface1 : "transparent", paddingRight: 8 }}>
-    <Pressable disabled={!url} accessibilityRole={url ? "link" : "text"} accessibilityLabel={spoken} onPress={() => { if (url) void openExternalUrl(url); }} style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", paddingVertical: t.compact ? 12 : 10, paddingLeft: 12, paddingRight: 8, gap: 10, minHeight: t.compact ? 76 : 64 }}>
+    <Pressable disabled={!url && !open} accessibilityRole={open ? "button" : url ? "link" : "text"} accessibilityLabel={spoken} onPress={() => { if (open) open(); else if (url) void openExternalUrl(url); }} style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", paddingVertical: t.compact ? 12 : 10, paddingLeft: 12, paddingRight: 8, gap: 10, minHeight: t.compact ? 76 : 64 }}>
       <View style={{ width: 18, alignSelf: "flex-start", paddingTop: 2 }}><Icon name={icon} size={16} color={color ?? t.c.foregroundMuted} /></View>
       <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
         <Text style={[t.text.row, { fontWeight: "500", lineHeight: 20 }]} numberOfLines={narrow ? 2 : 1}>{title}</Text>

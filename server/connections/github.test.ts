@@ -20,6 +20,12 @@ describe("githubQuery", () => {
 const node = { __typename: "PullRequest", number: 186, title: "fix: sync", url: "https://github.com/pushowl/x/pull/186", isDraft: false, updatedAt: "2026-11-26T10:00:00Z", state: "OPEN", author: { login: "inq" }, repository: { nameWithOwner: "pushowl/x" }, reviewDecision: "REVIEW_REQUIRED", mergeable: "MERGEABLE", reviewRequests: { nodes: [{ requestedReviewer: { login: "monarch" } }] }, commits: { nodes: [{ commit: { statusCheckRollup: { state: "SUCCESS" } } }] }, labels: { nodes: [] } };
 
 describe("GitHub connection", () => {
+  it("reads a pull request description through the read-only issue endpoint", async () => {
+    const calls: Run[] = [];
+    const github = createGithub({ run: runner(calls, { code: 0, stdout: JSON.stringify({ title: "Review login", body: "Test the login flow", state: "open", updated_at: "2026-12-02T08:00:00Z", user: { login: "author" }, assignees: [{ login: "owner" }], labels: [{ name: "bug" }] }) }), cli: () => "/gh" });
+    expect(await github.detail({ repo: "example/repo", number: 1 })).toEqual({ ok: true, title: "Review login", description: "Test the login flow", state: "open", updated: "2026-12-02T08:00:00Z", author: "author", assignees: ["owner"], labels: ["bug"] });
+    expect(calls[0].args).toEqual(["api", "repos/example/repo/issues/1"]);
+  });
   it("reports inconsistent continuation instead of declaring completion", async () => {
     const github = createGithub({ run: runner([], { code: 0, stdout: JSON.stringify({ data: { search: { issueCount: 100, pageInfo: { hasNextPage: true, endCursor: null }, nodes: [] } } }) }), cli: () => "/gh" });
     expect(await github.list({ kind: "pr", state: "open", text: "", after: null })).toEqual({ ok: false, error: "GitHub reported more results without a continuation cursor." });

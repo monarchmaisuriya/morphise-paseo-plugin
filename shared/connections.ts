@@ -107,6 +107,7 @@ export const jiraCreate = defineRpc({
 });
 
 const githubRef = z.object({ repo: z.string().regex(REPO), number: z.number().int().positive() });
+export const githubDetail = defineRpc({ name: "morphise.github.detail", input: githubRef, output: z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), title: z.string(), description: z.string(), state: z.string(), updated: z.string(), author: z.string(), assignees: z.array(z.string()), labels: z.array(z.string()) }), failure]) });
 export const githubIdentity = defineRpc({ name: "morphise.github.identity", input: z.object({}), output: z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), login: z.string() }), failure]) });
 export const githubProjects = defineRpc({ name: "morphise.github.projects", input: z.object({ owner: z.string().regex(/^@me$|^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/) }), output: z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), projects: z.array(z.object({ number: z.number(), title: z.string(), url: z.string(), owner: z.string() })), total: z.number() }), failure]) });
 export const githubProjectItems = defineRpc({ name: "morphise.github.project-items", input: z.object({ owner: z.string().regex(/^@me$|^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/), number: z.number().int().positive() }), output: z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), items: z.array(z.object({ id: z.string(), title: z.string(), url: z.string().nullable(), status: z.string(), repo: z.string(), number: z.number(), kind: z.enum(["pr", "issue", "draft"]) })), total: z.number() }), failure]) });

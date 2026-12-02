@@ -21,6 +21,52 @@ const order = (document: TaskDocument, column: string) =>
     .map((task) => task.id);
 
 describe("tasks", () => {
+  it("snoozes a Done source holder by reopening it and preserving the latest note", () => {
+    const setup = apply(EMPTY_TASKS, add("source", { links: { url: "https://github.com/example/repo/pull/1" }, reminder: { at: later.toISOString(), setAt: now.toISOString(), note: "Latest note" } }), { kind: "moveTask", id: "source", column: "done" });
+    const operation: TaskOperation = { kind: "snoozeRemote", url: "https://github.com/example/repo/pull/1", at: "2026-11-11T16:00:00.000Z" };
+    const document = apply(setup, operation, operation);
+    expect(document.tasks[0]).toMatchObject({ column: "backlog", reminder: { at: "2026-11-11T16:00:00.000Z", note: "Latest note" } });
+  });
+  it("refuses to snooze an archived source or a Done-only board", () => {
+    const setup = apply(EMPTY_TASKS, add("source", { links: { url: "https://example.atlassian.net/browse/TEST-1" }, reminder: { at: later.toISOString(), setAt: now.toISOString() } }));
+    const operation: TaskOperation = { kind: "snoozeRemote", url: "https://example.atlassian.net/browse/TEST-1", at: "2026-11-11T16:00:00.000Z" };
+    expect(() => apply(apply(setup, { kind: "archiveTask", id: "source" }), operation)).toThrow("This source reminder changed or was archived");
+    const done = apply(setup, { kind: "moveTask", id: "source", column: "done" });
+    expect(() => apply({ ...done, columns: [{ id: "done", name: "Done", done: true, wipLimit: null }] }, operation)).toThrow("Add an open column before setting a source reminder");
+  });
+  it("reopens an existing Jira source task without changing its title or other links", () => {
+    const setup = apply(EMPTY_TASKS, add("jira", { title: "My title", links: { url: "https://example.atlassian.net/browse/TEST-1", workspaceId: "work" } }), { kind: "moveTask", id: "jira", column: "done" });
+    const document = apply(setup, { kind: "remindRemote", url: "https://example.atlassian.net/browse/TEST-1", title: "Remote title", reminder: { at: later.toISOString(), setAt: now.toISOString() } });
+    expect(document.tasks).toHaveLength(1);
+    expect(document.tasks[0]).toMatchObject({ title: "My title", column: "backlog", completedAt: null, links: { workspaceId: "work" }, reminder: { at: "2026-11-11T15:00:00.000Z" } });
+  });
+  it("leaves archived source tasks alone and creates one open reminder holder", () => {
+    const setup = apply(EMPTY_TASKS, add("old", { links: { url: "https://github.com/example/repo/issues/1" } }), { kind: "archiveTask", id: "old" });
+    const document = apply(setup, { kind: "remindRemote", url: "https://github.com/example/repo/issues/1", title: "New title", reminder: { at: later.toISOString(), setAt: now.toISOString() } });
+    expect(document.tasks).toHaveLength(2);
+    expect(document.tasks[0]).toEqual(setup.tasks[0]);
+    expect(document.tasks[1]).toMatchObject({ archivedAt: null, column: "backlog" });
+  });
+  it("does not create a task when clearing a missing source reminder", () => {
+    expect(apply(EMPTY_TASKS, { kind: "remindRemote", url: "https://github.com/example/repo/issues/1", title: "Missing", reminder: null }).tasks).toEqual([]);
+  });
+  it("refuses new and existing reminders on a Done-only board", () => {
+    const setup = { ...EMPTY_TASKS, columns: [{ id: "done", name: "Done", done: true, wipLimit: null }] };
+    const operation: TaskOperation = { kind: "remindRemote", url: "https://github.com/example/repo/issues/1", title: "Review", reminder: { at: later.toISOString(), setAt: now.toISOString() } };
+    expect(() => apply(setup, operation)).toThrow("Add an open column before setting a source reminder");
+    const existing = apply(setup, add("done", { column: "done", links: { url: "https://github.com/example/repo/issues/1" } }));
+    expect(() => apply(existing, operation)).toThrow("Add an open column before setting a source reminder");
+    expect(apply(existing, { ...operation, reminder: null }).tasks[0].reminder).toBeNull();
+  });
+  it("rejects invalid source addresses before creating a task", () => {
+    expect(() => apply(EMPTY_TASKS, { kind: "remindRemote", url: "javascript:alert(1)", title: "Bad", reminder: null })).toThrow("Expected an http or https source address");
+  });
+  it("reuses one source-linked reminder task when the same remote operation is replayed", () => {
+    const operation = { kind: "remindRemote", url: "https://github.com/example/repo/pull/1", title: "Review login", reminder: { at: later.toISOString(), setAt: now.toISOString(), note: "Check tests" } } as TaskOperation;
+    const document = apply(EMPTY_TASKS, operation, operation);
+    expect(document.tasks).toHaveLength(1);
+    expect(document.tasks[0]).toMatchObject({ title: "Follow up: Review login", column: "backlog", links: { url: "https://github.com/example/repo/pull/1" }, reminder: { at: "2026-11-11T15:00:00.000Z", note: "Check tests" } });
+  });
   it("clears only a column color", () => {
     const colored = apply(EMPTY_TASKS, { kind: "updateColumn", id: "todo", patch: { color: "#abcdef", name: "Next" } });
     const cleared = apply(colored, { kind: "clearColumnColor", id: "todo" });

@@ -2,6 +2,12 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.91.0 - 2026-12-02
+
+- GitHub pull request, issue, linked Project item and Jira rows open in-app detail modals with Overview, Context and Actions. Ellipsis opens Actions directly; original links remain explicit.
+- Add source-linked local reminders for GitHub and Jira with presets, custom time, notes, snooze and clear. Reminder operations reuse the newest matching task across concurrent saves, reopen Done holders and preserve archived cards.
+- Add read-only GitHub descriptions, literal-text previews, identity checks at detail/action entry and Back to details from guarded forms. Existing remote submission protections remain.
+
 ## 0.90.7 - 2026-12-02
 
 - The app rail finds a marked navigation block's leading icon through nested wrappers. Botwise's quiet attention entry (Botwise / Nothing needs you) now converts to an icon instead of leaving full-width text clipped inside the rail. Expanded blocks keep the labelled action rather than a bare header arrow.
