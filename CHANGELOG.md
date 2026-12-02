@@ -2,6 +2,10 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.90.5 - 2026-12-02
+
+- Remove the hidden workspace action container from the resting layout. Rows use full available width until hover, keyboard focus or an open menu needs the compact control; touch controls remain visible.
+
 ## 0.90.4 - 2026-12-02
 
 - Reveal the compact workspace action menu only on hover, keyboard focus or while open; touch layouts keep it visible. Preserve the compact slot so text does not shift.

@@ -315,7 +315,7 @@ export function RowShell({ selected, checked, child, grandchild, twoLine, action
         {main}
         {actionsShown && !keepTrailing ? null : trailing}
       </Pressable>
-      {actionsShown || twoLine && actions ? <View accessibilityElementsHidden={!actionsShown} importantForAccessibility={actionsShown ? "auto" : "no-hide-descendants"} style={[styles.actions, twoLine ? { alignSelf: "flex-start", paddingTop: 4, opacity: actionsShown ? 1 : 0 } : null]}>{actions}</View> : null}
+      {actionsShown ? <View style={[styles.actions, twoLine ? { alignSelf: "flex-start", paddingTop: 4 } : null]}>{actions}</View> : null}
       {stem !== undefined && styles.branch.shown ? <View pointerEvents="none" style={[styles.branchDown, parentStem({ x: stem, inset: styles.row.marginHorizontal, dotFromTop: twoLine ? styles.twoLine.paddingVertical + STATUS_LINE / 2 : null })]} /> : null}
     </View>
   );
