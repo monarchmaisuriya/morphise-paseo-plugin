@@ -101,7 +101,15 @@ export function installSidebarNavigation() {
           // Every displayed direct child participates in grid placement, even when its button is hidden. A plugin item that
           // renders nothing (Botwise's Bots block with no bot waiting) leaves an empty display:contents wrapper; it takes no
           // grid cell, so it must not turn the layout off.
-          const empty = (child: DomElement) => child.children.length === 0 && !child.textContent?.trim() && getComputedStyle(child).display === "contents";
+          const empty = (child: DomElement) => {
+            if (child.textContent?.trim() || getComputedStyle(child).display !== "contents") return false;
+            if (child.children.length === 0) return true;
+            const anchor = child.querySelector('[data-botwise-anchor], [data-testid="plugin-sidebar-botwise-chats"]');
+            if (!anchor) return false;
+            let leaf = child;
+            while (leaf.children.length === 1) leaf = leaf.firstElementChild!;
+            return leaf.children.length === 0 && leaf.querySelector('[role="button"], input, textarea, svg, img') === null && !leaf.matches('[role="button"], input, textarea, svg, img');
+          };
           const managedChildren = Array.from(group.children).every((child) => slots.includes(child) || blocks.includes(child) || empty(child) || getComputedStyle(child).display === "none");
           const simpleSlots = managedChildren && slots.every((slot) => slot && slot.querySelectorAll(NAV).length === 1) && new Set(slots).size === slots.length;
           if (simpleSlots) {
