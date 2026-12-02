@@ -199,7 +199,7 @@ export function installSidebarRail() {
       for (const block of Array.from(nav.querySelectorAll(BLOCK))) {
         // The block's icon: its first button that starts with an icon and has a label (Botwise's Bots row, or its first
         // bot), so a bare arrow or chevron button is never the one shown; else its first button that starts with an icon.
-        const leads = Array.from(block.querySelectorAll('[role="button"]')).filter((button) => button.firstElementChild?.matches("svg") || button.firstElementChild?.firstElementChild?.matches("svg"));
+        const leads = Array.from(block.querySelectorAll('[role="button"]')).filter((button) => button.firstElementChild?.matches("svg") || button.firstElementChild?.querySelector("svg"));
         const icon = leads.find((button) => (button.textContent ?? "").trim() !== "") ?? leads[0];
         if (!icon) continue;
         // Everything in the block beside the path down to that button is hidden while the rail shows.
