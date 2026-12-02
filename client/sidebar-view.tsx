@@ -302,7 +302,7 @@ export function RowShell({ selected, checked, child, grandchild, twoLine, action
   const root = rowRef ?? own;
   // Keyboard focus inside the row shows its buttons as hover does, so Tab reaches Pin, Archive and the Actions menu.
   const focused = useFocusWithin(root);
-  const actionsShown = !!actions && (twoLine || hovered || focused || showActions || TOUCH);
+  const actionsShown = !!actions && (hovered || focused || showActions || TOUCH);
   const stableHeight = actionRows > 1 ? actionRows * (TOUCH ? 32 : 24) + 4 : undefined;
   // Right-click opens the same menu as a long press. React Native Web forwards `onContextMenu`
   // but its Pressable never maps a mouse right-click to `onLongPress`, and React Native's types
@@ -315,7 +315,7 @@ export function RowShell({ selected, checked, child, grandchild, twoLine, action
         {main}
         {actionsShown && !keepTrailing ? null : trailing}
       </Pressable>
-      {actionsShown ? <View style={[styles.actions, twoLine ? { alignSelf: "flex-start", paddingTop: 4 } : null]}>{actions}</View> : null}
+      {actionsShown || twoLine && actions ? <View accessibilityElementsHidden={!actionsShown} importantForAccessibility={actionsShown ? "auto" : "no-hide-descendants"} style={[styles.actions, twoLine ? { alignSelf: "flex-start", paddingTop: 4, opacity: actionsShown ? 1 : 0 } : null]}>{actions}</View> : null}
       {stem !== undefined && styles.branch.shown ? <View pointerEvents="none" style={[styles.branchDown, parentStem({ x: stem, inset: styles.row.marginHorizontal, dotFromTop: twoLine ? styles.twoLine.paddingVertical + STATUS_LINE / 2 : null })]} /> : null}
     </View>
   );
@@ -1135,7 +1135,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
         </View>
         </>}
       </Dropdown>
-      <Dropdown t={t} open={menu !== null} onClose={closeMenu} anchor={rowRef} width={menu === "colour" ? 300 : 250}>
+      <Dropdown t={t} open={menu !== null} onClose={closeMenu} anchor={rowRef} width={menu === "colour" ? 300 : 280}>
         {menu === "colour" ? (
           <>
             <MenuItem t={t} icon="ChevronLeft" label="Back" hint="Set colour" onPress={() => setMenu("actions")} />
@@ -1154,14 +1154,16 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
         ) : (
           <>
             <MenuItem t={t} icon="Info" label="Workspace details" onPress={() => { closeMenu(); setDetailsOpen(true); refreshCheckpoint((value) => value + 1); }} />
-            <MenuItem t={t} icon="Archive" label={confirmArchive ? archiveConfirm(workspace.name, found).accessibilityLabel : `Archive ${workspace.name}`} tone={confirmArchive ? "danger" : undefined} onPress={archive} />
+            <View style={{ borderTopWidth: 1, borderTopColor: c.border, marginVertical: 4 }} />
             <MenuItem t={t} icon="Copy" label="Copy path" onPress={() => copy(workspace.directory, "path")} />
             {workspace.branch ? <MenuItem t={t} icon="GitBranch" label="Copy branch name" onPress={() => copy(workspace.branch ?? "", "branch name")} /> : null}
+            <View style={{ borderTopWidth: 1, borderTopColor: c.border, marginVertical: 4 }} />
             <MenuItem t={t} icon="Pencil" label="Rename workspace" onPress={startRename} />
             <MenuItem t={t} icon="Palette" label="Set colour" hint={workspaceDecor.color ? "Set" : undefined} onPress={() => setMenu("colour")} />
             {/* Pin and Archive are buttons on the row; Pin is here only when its row button is turned off. */}
             {twoLine || !config.rowActions.includes("pin") ? <MenuItem t={t} icon={workspace.pinned ? "PinOff" : "Pin"} label={workspace.pinned ? "Unpin" : "Pin to top"} onPress={togglePin} /> : null}
             <MenuItem t={t} icon="Tag" label="Labels" hint={workspace.labels.length ? String(workspace.labels.length) : undefined} onPress={() => setMenu("labels")} />
+            <View style={{ borderTopWidth: 1, borderTopColor: c.border, marginVertical: 4 }} />
             <MenuItem
               t={t}
               icon="AlarmClock"
@@ -1189,6 +1191,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
                 viewUi.set({ ...viewUi.get(), selecting: true, selected: [reference.key] });
               }}
             />
+            {info?.pullRequest || info?.services.some((service) => service.url) ? <View style={{ borderTopWidth: 1, borderTopColor: c.border, marginVertical: 4 }} /> : null}
             {info?.pullRequest ? (
               <MenuItem
                 t={t}
@@ -1216,6 +1219,8 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
                   }}
                 />
               ))}
+            <View style={{ borderTopWidth: 1, borderTopColor: c.border, marginVertical: 4 }} />
+            <MenuItem t={t} icon="Archive" label={confirmArchive ? archiveConfirm(workspace.name, found).accessibilityLabel : `Archive ${workspace.name}`} tone={confirmArchive ? "danger" : undefined} onPress={archive} />
           </>
         )}
       </Dropdown>

@@ -2,6 +2,11 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.90.4 - 2026-12-02
+
+- Reveal the compact workspace action menu only on hover, keyboard focus or while open; touch layouts keep it visible. Preserve the compact slot so text does not shift.
+- Group existing popover actions with separators, widen the menu slightly for readability and move two-step Archive to the end. No workspace features removed.
+
 ## 0.90.3 - 2026-12-02
 
 - Remove the permanently reserved two-button workspace action column. Multi-line rows now use one visible compact menu, reclaiming text/time space without hover reflow or content overlap.
