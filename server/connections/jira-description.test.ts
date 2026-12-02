@@ -29,6 +29,11 @@ it("keeps literal image and HTML syntax escaped for the Markdown renderer", () =
   expect(jiraDescriptionMarkdown('![image](https://example.com/pixel.png) <img src="https://example.com/pixel.png">')).toBe('\\!\\[image\\](https://example\\.com/pixel\\.png) \\<img src="https://example\\.com/pixel\\.png"\\>');
 });
 
+it("replaces media placeholders only when an attachment list is available", () => {
+  expect(jiraDescriptionMarkdown({ type: "mediaSingle", content: [{ type: "media" }] }, true)).toBe("");
+  expect(jiraDescriptionMarkdown({ type: "mediaSingle", content: [{ type: "media" }] }, false)).toBe("[Attachment: open in Jira]");
+});
+
 it("preserves literal entity references in prose and link query values", () => {
   expect(jiraDescriptionMarkdown({ type: "text", text: "&copy; &#65;" })).toBe("\\&copy; \\&\\#65;");
   expect(jiraDescriptionMarkdown({ type: "text", text: "Query", marks: [{ type: "link", attrs: { href: "https://example.com/?value=&copy;&other=2" } }] })).toBe("[Query](https://example.com/?value=\\&copy;\\&other=2)");

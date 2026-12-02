@@ -23,7 +23,7 @@ describe("GitHub connection", () => {
   it("reads a pull request description through the read-only issue endpoint", async () => {
     const calls: Run[] = [];
     const github = createGithub({ run: runner(calls, { code: 0, stdout: JSON.stringify({ title: "Review login", body: "Test the login flow", state: "open", updated_at: "2026-12-02T08:00:00Z", user: { login: "author" }, assignees: [{ login: "owner" }], labels: [{ name: "bug" }] }) }), cli: () => "/gh" });
-    expect(await github.detail({ repo: "example/repo", number: 1 })).toEqual({ ok: true, title: "Review login", description: "Test the login flow", state: "open", updated: "2026-12-02T08:00:00Z", author: "author", assignees: ["owner"], labels: ["bug"] });
+    expect(await github.detail({ repo: "example/repo", number: 1 })).toEqual({ ok: true, title: "Review login", description: "Test the login flow", state: "open", updated: "2026-12-02T08:00:00Z", author: "author", assignees: ["owner"], labels: ["bug"], attachments: [], attachmentCount: 0 });
     expect(calls[0].args).toEqual(["api", "repos/example/repo/issues/1"]);
   });
   it("reports inconsistent continuation instead of declaring completion", async () => {

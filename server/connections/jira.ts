@@ -5,6 +5,7 @@ import { z } from "zod";
 import { createHash } from "node:crypto";
 import { JIRA_SITE, type JiraItem, type JiraTab, SEARCH_MAX } from "../../shared/connections";
 import { jiraDescriptionMarkdown } from "./jira-description";
+import { ATTACHMENT_LIMIT, rasterPreview } from "./attachments";
 
 // Jira Cloud for the Tasks screen. The site, email and API token live in a file only the daemon's user can read
 // (0o600 in a 0o700 folder); clients can write them and learn whether a token is set, never read the token back.
@@ -13,6 +14,7 @@ import { jiraDescriptionMarkdown } from "./jira-description";
 const TIMEOUT_MS = 15_000;
 const PAGE = 50;
 const NOT_CONNECTED = "Jira is not connected. Add your site, email and API token in Settings, Morphise, Connections.";
+const attachmentSchema = z.object({ id: z.string().regex(/^\d{1,30}$/), filename: z.string(), mimeType: z.string(), size: z.number().nonnegative() });
 
 const credentialsSchema = z.object({ site: z.string().regex(JIRA_SITE), email: z.string().min(3).max(254), token: z.string().min(1).max(2000) });
 type Credentials = z.output<typeof credentialsSchema>;
@@ -106,20 +108,36 @@ export function createJira({ dir, fetch }: { dir: string; fetch: typeof globalTh
   }
   async function detail(saved: Credentials, key: string) {
     const [rawIssue, rawTransitions] = await Promise.all([
-      call(saved, `/rest/api/3/issue/${encodeURIComponent(key)}?fields=summary,description,updated,status`, { timeoutMs: 7000 }),
+      call(saved, `/rest/api/3/issue/${encodeURIComponent(key)}?fields=summary,description,updated,status,attachment`, { timeoutMs: 7000 }),
       call(saved, `/rest/api/3/issue/${encodeURIComponent(key)}/transitions?expand=transitions.fields`, { timeoutMs: 7000 }),
     ]);
-    const issue = z.object({ fields: z.object({ summary: z.string(), updated: z.string(), status: z.object({ id: z.string() }), description: z.unknown().nullable().optional() }) }).parse(rawIssue);
+    const issue = z.object({ fields: z.object({ summary: z.string(), updated: z.string(), status: z.object({ id: z.string() }), description: z.unknown().nullable().optional(), attachment: z.array(attachmentSchema).optional() }) }).parse(rawIssue);
     const transitions = z.object({ transitions: z.array(z.object({ id: z.string(), name: z.string(), fields: z.record(z.string(), z.object({ required: z.boolean().optional(), name: z.string().optional() })).optional() })) }).parse(rawTransitions);
     const text = (value: unknown): string => {
       if (!value || typeof value !== "object") return "";
       const node = value as { text?: unknown; content?: unknown[]; type?: string };
       return typeof node.text === "string" ? node.text : (node.content ?? []).map(text).join(node.type === "doc" ? "\n" : "");
     };
-    return { connection: identity(saved), summary: issue.fields.summary, updated: issue.fields.updated, statusId: issue.fields.status.id, description: typeof issue.fields.description === "string" ? issue.fields.description : text(issue.fields.description), descriptionMarkdown: jiraDescriptionMarkdown(issue.fields.description), richDescription: !!issue.fields.description && typeof issue.fields.description !== "string", transitions: transitions.transitions.map((transition) => ({ id: transition.id, name: transition.name, blocked: Object.values(transition.fields ?? {}).some((field) => field.required) ? "This transition requires additional Jira fields. Use Jira to complete it." : null })) };
+    return { connection: identity(saved), summary: issue.fields.summary, updated: issue.fields.updated, statusId: issue.fields.status.id, description: typeof issue.fields.description === "string" ? issue.fields.description : text(issue.fields.description), descriptionMarkdown: jiraDescriptionMarkdown(issue.fields.description, (issue.fields.attachment ?? []).length > 0), attachments: (issue.fields.attachment ?? []).slice(0, ATTACHMENT_LIMIT).map((item) => ({ id: item.id, name: item.filename, mimeType: item.mimeType, size: item.size, url: `${saved.site}/rest/api/3/attachment/content/${item.id}` })), attachmentCount: (issue.fields.attachment ?? []).length, richDescription: !!issue.fields.description && typeof issue.fields.description !== "string", transitions: transitions.transitions.map((transition) => ({ id: transition.id, name: transition.name, blocked: Object.values(transition.fields ?? {}).some((field) => field.required) ? "This transition requires additional Jira fields. Use Jira to complete it." : null })) };
   }
 
   return {
+    async attachmentPreview(input: { key: string; connection: string; attachmentId: string }) {
+      try {
+        if (!/^[A-Z][A-Z0-9_]*-\d+$/.test(input.key) || !/^\d{1,30}$/.test(input.attachmentId)) throw new Error("Expected a Jira issue key and numeric attachment id");
+        const saved = await connection(input.connection);
+        const issue = z.object({ fields: z.object({ attachment: z.array(attachmentSchema) }) }).parse(await call(saved, `/rest/api/3/issue/${encodeURIComponent(input.key)}?fields=attachment`, { timeoutMs: 7000 }));
+        const attachment = issue.fields.attachment.find((item) => item.id === input.attachmentId);
+        if (!attachment) throw new Error("This attachment does not belong to the selected issue or is no longer available");
+        if (!/^image\/(png|jpe?g|gif|webp)$/i.test(attachment.mimeType)) throw new Error("Preview supports PNG, JPEG, GIF and WebP images only. Open the file to view this attachment.");
+        const response = await fetch(`${saved.site}/rest/api/3/attachment/thumbnail/${input.attachmentId}?redirect=false&fallbackToDefault=false&width=960&height=640`, { redirect: "error", signal: AbortSignal.timeout(7000) as RequestInit["signal"], headers: { authorization: `Basic ${Buffer.from(`${saved.email}:${saved.token}`).toString("base64")}`, accept: "image/png,image/jpeg,image/gif,image/webp" } });
+        const uri = await rasterPreview(response);
+        return { ok: true as const, uri };
+      } catch (error) {
+        const detail = error instanceof Error && /^(This attachment|Preview supports|Attachment preview|Expected a Jira|Jira connection changed|Jira is not connected)/.test(error.message) ? error.message : "The image could not be loaded from Jira";
+        return { ok: false as const, error: `${detail}. Open the file in Jira or retry the preview.` };
+      }
+    },
     async identity() { const saved = await read(); return { identity: saved ? identity(saved) : null }; },
     async detail(input: { key: string; connection: string }) {
       try { const saved = await connection(input.connection); return { ok: true as const, ...await detail(saved, input.key) }; }

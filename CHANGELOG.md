@@ -2,6 +2,12 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.92.0 - 2026-12-02
+
+- Show named attachments in GitHub and Jira detail modals, with explicit image-preview and file-opening controls.
+- Jira previews use the connected daemon account, recheck attachment membership, refuse redirects/default icons and enforce a 2 MiB streamed raster-image limit. Credentials stay on the daemon.
+- GitHub lists recognized uploads linked in the description; private uploads retain an explicit browser link when an in-app preview requires sign-in. Lists show up to 100 files with the total; comment-only files are not enumerated.
+
 ## 0.91.1 - 2026-12-02
 
 - Render graphical GitHub/Jira marks in remote modal headers instead of literal icon identifiers.

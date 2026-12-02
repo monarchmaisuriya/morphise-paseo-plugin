@@ -30,6 +30,61 @@ describe("jiraJql", () => {
 });
 
 describe("Jira connection", () => {
+  it("aborts a stalled attachment body at the preview deadline", { timeout: 12000 }, async () => {
+    const dir = await mkdtemp(join(tmpdir(), "morphise-jira-preview-timeout-"));
+    try {
+      let aborted = false;
+      const jira = createJira({ dir, fetch: (async (url: string, init?: RequestInit) => {
+        if (url.endsWith("/myself")) return json({ displayName: "Test" });
+        if (!url.includes("/thumbnail/")) return json({ fields: { attachment: [{ id: "12", filename: "screen.png", mimeType: "image/png", size: 8 }] } });
+        return new Response(new ReadableStream({ start(controller) { init!.signal!.addEventListener("abort", () => { aborted = true; controller.error(new Error("Synthetic stalled response aborted")); }, { once: true }); } }));
+      }) as typeof fetch });
+      await jira.save({ site: "https://acme.atlassian.net", email: "test@example.com", token: "dummy" });
+      const result = await jira.attachmentPreview({ key: "TEST-1", connection: (await jira.identity()).identity!, attachmentId: "12" });
+      expect(result).toEqual({ ok: false, error: "The image could not be loaded from Jira. Open the file in Jira or retry the preview." });
+      expect(aborted).toBe(true);
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  });
+  it("reports missing thumbnails without following supplied redirects or leaking credentials", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "morphise-jira-preview-missing-"));
+    try {
+      const calls: Call[] = [];
+      const jira = createJira({ dir, fetch: fakeFetch(calls, (url) => url.endsWith("/myself") ? json({ displayName: "Test" }) : url.includes("/thumbnail/") ? new Response(null, { status: 303, headers: { location: "https://evil.example/secret-token" } }) : json({ fields: { attachment: [{ id: "12", filename: "screen.png", mimeType: "image/png", size: 8 }] } })) });
+      await jira.save({ site: "https://acme.atlassian.net", email: "test@example.com", token: "secret-token" });
+      const result = await jira.attachmentPreview({ key: "TEST-1", connection: (await jira.identity()).identity!, attachmentId: "12" });
+      expect(result).toEqual({ ok: false, error: "Attachment preview answered HTTP 303. Open the file in Jira or retry the preview." });
+      expect(calls).toHaveLength(3);
+      expect(JSON.stringify(result)).not.toContain("secret-token");
+      expect(calls[2].redirect).toBe("error");
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  });
+  it("previews only attachments belonging to the selected issue through the fixed site endpoint", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "morphise-jira-preview-"));
+    try {
+      const calls: Call[] = [];
+      const jira = createJira({ dir, fetch: fakeFetch(calls, (url) => url.endsWith("/myself") ? json({ displayName: "Test" }) : url.includes("/thumbnail/") ? new Response(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) : json({ fields: { attachment: [{ id: "12", filename: "screen.png", mimeType: "image/png", size: 8, content: "https://evil.example/steal" }] } })) });
+      await jira.save({ site: "https://acme.atlassian.net", email: "test@example.com", token: "dummy" });
+      const identity = (await jira.identity()).identity!;
+      expect(await jira.attachmentPreview({ key: "TEST-1", connection: identity, attachmentId: "12" })).toEqual({ ok: true, uri: "data:image/png;base64,iVBORw0KGgo=" });
+      expect(calls[2]).toMatchObject({ url: "https://acme.atlassian.net/rest/api/3/attachment/thumbnail/12?redirect=false&fallbackToDefault=false&width=960&height=640", redirect: "error", method: "GET" });
+      expect((await jira.attachmentPreview({ key: "TEST-1", connection: identity, attachmentId: "99" })).ok).toBe(false);
+      expect(calls).toHaveLength(4);
+      expect((await jira.attachmentPreview({ key: "TEST-1", connection: "other-account", attachmentId: "12" })).ok).toBe(false);
+      expect(calls).toHaveLength(4);
+      expect(calls.some((call) => call.url.includes("evil.example"))).toBe(false);
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  });
+  it("returns attachment metadata without trusting supplied download URLs", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "morphise-jira-files-"));
+    try {
+      const jira = createJira({ dir, fetch: fakeFetch([], (url) => url.endsWith("/myself") ? json({ displayName: "Test" }) : url.includes("/transitions") ? json({ transitions: [] }) : json({ fields: { summary: "Issue", updated: "now", status: { id: "1" }, description: null, attachment: [{ id: "12", filename: "screen.png", mimeType: "image/png", size: 8, content: "https://evil.example/steal" }] } })) });
+      await jira.save({ site: "https://acme.atlassian.net", email: "test@example.com", token: "dummy" });
+      const result = await jira.detail({ key: "TEST-1", connection: (await jira.identity()).identity! });
+      expect(result).toMatchObject({ ok: true, attachmentCount: 1, attachments: [{ id: "12", name: "screen.png", url: "https://acme.atlassian.net/rest/api/3/attachment/content/12", mimeType: "image/png", size: 8 }] });
+      expect(JSON.stringify(result)).not.toContain("dummy");
+      expect(JSON.stringify(result)).not.toContain("evil.example");
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  });
   it("saves credentials in a private file and never returns the token", async () => {
     const dir = await mkdtemp(join(tmpdir(), "morphise-jira-"));
     try {

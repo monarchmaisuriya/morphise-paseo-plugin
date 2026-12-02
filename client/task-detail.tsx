@@ -15,6 +15,7 @@ import { tasksOf } from "./task-store";
 import { Button, Icon, PopoverHost, PropertyRow, Segmented, type Tokens } from "./ui/kit";
 import { ServiceIcon } from "./task-icons";
 import { remoteDetailWidth } from "./web";
+import { TaskAttachments } from "./task-attachments";
 
 export type DetailSection = "overview" | "context" | "actions";
 export type RemoteSelection = RemoteItem & { github?: GithubItem; jira?: JiraItem };
@@ -70,6 +71,7 @@ export function RemoteDetail({ item, section: initial, deps, t, theme, scope, ac
         {query.error || result && !result.ok ? <View style={{ gap: 8 }}><Text accessibilityRole="alert" style={t.text.danger}>{query.error ? message(query.error) : result && !result.ok ? result.error : ""}</Text><Button t={t} label="Retry description" icon="RefreshCw" disabled={query.isFetching} onPress={() => void query.refetch()} /></View> : null}
         {result?.ok ? description ? formatted ? <Markdown>{description}</Markdown> : <Text selectable style={t.text.body}>{description}</Text> : <Text style={t.text.meta}>No description</Text> : null}
       </View>
+      {result?.ok && result.attachments ? <TaskAttachments attachments={result.attachments} count={result.attachmentCount ?? result.attachments.length} item={item} connection={connection} t={t} /> : null}
       <View style={{ gap: 10, borderTopWidth: 1, borderColor: t.c.border, paddingTop: 16 }}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, alignItems: "center", justifyContent: "space-between" }}><View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}><Icon name="AlarmClock" size={16} color={task?.reminder ? t.c.statusWarning : t.c.foregroundMuted} /><Text style={t.text.heading}>Reminder</Text></View><Button t={t} icon={reminding ? "ChevronUp" : "AlarmClockPlus"} label={reminding ? "Hide reminder controls" : task?.reminder ? "Change reminder" : "Remind me"} disabled={taskState.event?.status !== "ready" || !!taskState.connectionError} onPress={() => setReminding(!reminding)} /></View>
         <Text style={t.text.meta}>{task?.reminder ? formatDue(task.reminder, new Date()) : "No reminder set"}</Text>

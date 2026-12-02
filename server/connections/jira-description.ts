@@ -4,7 +4,7 @@ const escape = (text: string) => text.replace(/([\\`*_{}\[\]<>#+.!|~&-])/g, "\\$
 const address = (value: unknown) => typeof value === "string" && /^https?:\/\/[^\s<>\\\u0000-\u001f]+$/i.test(value) ? value.replace(/[&()[\]"`]/g, "\\$&") : null;
 
 // Preserve ADF block boundaries before handing content to the host's Markdown renderer.
-export function jiraDescriptionMarkdown(value: unknown): string {
+export function jiraDescriptionMarkdown(value: unknown, attachmentsAvailable = false): string {
   if (typeof value === "string") return escape(value);
   if (!value || typeof value !== "object") return "";
   function render(node: Node): string {
@@ -32,7 +32,7 @@ export function jiraDescriptionMarkdown(value: unknown): string {
     if (node.type === "mention") return escape(String(node.attrs?.text ?? "Mention"));
     if (node.type === "emoji") return escape(String(node.attrs?.text ?? node.attrs?.shortName ?? ""));
     if (node.type === "inlineCard" || node.type === "blockCard") { const href = address(node.attrs?.url); return href ? `[${escape(href)}](${href})` : "[Unsupported link]"; }
-    if (node.type === "media" || node.type === "mediaSingle" || node.type === "mediaGroup") return "[Attachment: open in Jira]";
+    if (node.type === "media" || node.type === "mediaSingle" || node.type === "mediaGroup") return attachmentsAvailable ? "" : "[Attachment: open in Jira]";
     if (node.type === "table") { const rows = children.map((row) => (row.content ?? []).map((cell) => render(cell).replace(/\n+/g, " "))); if (!rows.length) return ""; const width = Math.max(...rows.map((row) => row.length)); const line = (row: string[]) => `| ${Array.from({ length: width }, (_, index) => row[index] ?? "").join(" | ")} |`; return [line(rows[0]), line(Array.from({ length: width }, () => "---")), ...rows.slice(1).map(line)].join("\n"); }
     return children.length ? blocks() : node.type === "doc" || node.type === "listItem" || node.type === "tableCell" || node.type === "tableHeader" ? "" : "[Unsupported Jira content]";
   }

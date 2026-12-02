@@ -3,7 +3,7 @@ import { delimiter, join } from "node:path";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { githubCreate, githubList, githubRepos, jiraCreate, jiraIssueTypes, jiraList, jiraProjects, jiraSave, jiraStatus, githubProjects, githubProjectItems, githubMergePreview, githubMerge, jiraConnectionIdentity, jiraDetail, jiraEdit, jiraTransition, projectRepository } from "../../shared/connections";
 import { githubRepository } from "./project-repository";
-import { githubDetail, githubIdentity } from "../../shared/connections";
+import { githubDetail, githubIdentity, jiraAttachmentPreview } from "../../shared/connections";
 import { isExecutable, spawnCli } from "../agent-actions";
 import { createGithub } from "./github";
 import { createJira } from "./jira";
@@ -31,6 +31,7 @@ export function registerConnections(server: PluginServerContext) {
   server.handle(githubMerge, github.merge);
   server.handle(jiraConnectionIdentity, jira.identity);
   server.handle(jiraDetail, jira.detail);
+  server.handle(jiraAttachmentPreview, jira.attachmentPreview);
   server.handle(jiraEdit, jira.edit);
   server.handle(jiraTransition, jira.transition);
   server.handle(projectRepository, async ({ projectId }, { paseo }) => {

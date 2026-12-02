@@ -54,6 +54,8 @@ Buttons, rows, commands and controls run one of a small set of actions: open a l
 
 ## Tasks and reminders
 
+GitHub and Jira detail modals list named attachments with explicit image previews and browser file links. Jira previews use the connected daemon account without exposing its token, recheck issue membership, refuse redirects/default icons and limit streamed raster thumbnails to 2 MiB. GitHub lists recognized uploads linked in the description; private files may require browser sign-in. Up to 100 attachments are listed with the total disclosed. Comment-only GitHub files are not enumerated. Existing inline GitHub Markdown image loading remains unchanged. No upload or delete actions are added.
+
 - **Board:** open "Tasks" in the sidebar, the Tasks panel in a workspace (only that workspace's cards), or "Open tasks" in the Command Center.
   - Columns: name, colour, order, a work in progress limit, and which one is Done, under Customise.
   - Cards: title, description, priority P1 to P4, labels, due date, reminder, checklist, link, workspace, and the chat they belong to ("Insert into chat" puts the card in its message box). Drag a card to move it, to another column or to a new place in its own (with the mouse on a computer, after a long press on a phone); the board scrolls when a card is held near its edge. Screen readers move a card a column at a time from its actions.
