@@ -1,7 +1,7 @@
 # GitHub and Jira item details and reminders
 
 - Date: 2026-12-02 14:24
-- Status: in progress (part 3 of 3); full, because this changes user interaction and persists source-linked reminders
+- Status: done; full, because this changes user interaction and persists source-linked reminders
 - Repos: morphise. Folders: client, shared, server/connections, assets, docs. Files: listed in Parts
 - Subagents: independent plan check and code review
 
@@ -131,7 +131,7 @@ Entry: independent plan check, tests and typecheck. Build and review before rele
 ### Verify, review and publish
 - [x] Run typecheck, affected tests and full Morphise suite (never the Paseo suite); inspect rendered synthetic output. Final typecheck passes. Full suite with MORPHISE_UI_RUNTIME=/Users/monarchmaisuriya/Experiment/paseo/node_modules PLAYWRIGHT_MODULE=/Users/monarchmaisuriya/Experiment/paseo/node_modules/playwright npm test -- --maxWorkers=4: 201 files passed, 3 skipped; 1,515 tests passed, 24 skipped; 19.00 seconds. Synthetic list theme/width matrix and dark detail widths 390/700/1440 pass; native and actual host focus/gesture checks not run.
 - [x] Fresh independent code review; valid findings fixed with regression tests. No open blocking findings; fixes applied without second review. Initial reminder-create and detail-read tests were observed red then green. Additional edge and review regressions were written after implementation, not observed red; this is a verification limitation.
-- [ ] Update docs/version, commit, merge, release, update local plugin and submit registry PR. Done: exact release/PR URLs and local installed revision recorded. Keep existing unrelated untracked files unstaged.
+- [x] Update docs/version, commit, merge, release, update local plugin and submit registry PR. Release: https://github.com/monarchmaisuriya/morphise-paseo-plugin/releases/tag/v0.91.0. Source commit: 7276490457ae7e6946ea7e9295c748125d294dd2, fast-forward merged and pushed to main. Local managed plugin reports running at that exact commit. Registry PR: https://github.com/getpaseo/plugins/pull/4074, pending independent registry approval. Online changed-record validation: 1 record matches pin, 0 skipped. Use canonical macOS TMPDIR to avoid /var versus /private/var alias false positive. Existing unrelated untracked files remain unstaged.
 
 ## Independent check
 
@@ -143,7 +143,7 @@ Independent static code review: two blocking findings independently confirmed, t
 
 ## Changes made
 
-Implemented source-linked reminders, scoped detail read/presentation, row routing and protected-form return paths. Updated behavior docs and release metadata for 0.91.0. Independent review corrected snooze eligibility and vendor-outage reminder access. Full suite and typecheck pass; publication in progress.
+Implemented source-linked reminders, scoped detail read/presentation, row routing and protected-form return paths. Updated behavior docs and release metadata for 0.91.0. Independent review corrected snooze eligibility and vendor-outage reminder access. Full suite and typecheck pass. Release published, local managed installation running at the source pin, registry update PR submitted. Plan retained; no branch or existing document cleanup performed.
 
 ## Open questions
 
