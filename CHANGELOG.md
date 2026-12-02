@@ -2,6 +2,11 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.90.3 - 2026-12-02
+
+- Remove the permanently reserved two-button workspace action column. Multi-line rows now use one visible compact menu, reclaiming text/time space without hover reflow or content overlap.
+- Keep Workspace details, Pin and two-step Archive accessible inside the menu.
+
 ## 0.90.2 - 2026-12-02
 
 - Keep branch and explicit to-push/to-pull counts together; shrink the branch first instead of leaving unexplained arrow counts on separate lines.
