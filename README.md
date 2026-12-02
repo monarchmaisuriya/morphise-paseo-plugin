@@ -64,6 +64,8 @@ A [Paseo](https://paseo.sh) plugin that reshapes the app from settings forms: na
 
 What each section does and its limits: [OVERVIEW.md](OVERVIEW.md).
 
+Botwise is optional. With Botwise installed, split and tile navigation ignore the empty anchor left when Botwise moves its chat section above workspaces. This works with the existing Botwise registration and the explicit anchor in Botwise 2.7.1; Morphise does not move or render the bot chats itself.
+
 ## Install
 
 Requires Paseo 0.16.0-beta.1 or later.

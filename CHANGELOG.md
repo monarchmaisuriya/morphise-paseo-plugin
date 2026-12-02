@@ -2,6 +2,11 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.90.6 - 2026-12-02
+
+- Botwise's empty chat-section anchor no longer disables split or tile navigation after its chats move above the workspace list. Both the existing Botwise registration and its explicit anchor marker are recognized; populated unknown slots still retain the existing safe layout behavior.
+- Navigation and app rail behavior without Botwise is unchanged. Browser regressions cover old and new empty-anchor shapes and reject populated unknown slots.
+
 ## 0.90.5 - 2026-12-02
 
 - Remove the hidden workspace action container from the resting layout. Rows use full available width until hover, keyboard focus or an open menu needs the compact control; touch controls remain visible.

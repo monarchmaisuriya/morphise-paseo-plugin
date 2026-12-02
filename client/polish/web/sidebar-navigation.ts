@@ -16,6 +16,7 @@ const BLOCK = "[data-morphise-nav-block]";
 const EXCLUDED = '[data-testid="sidebar-footer"], [data-testid="workspace-explorer-sidebar"], [data-testid^="sidebar-workspace-row-"], [data-testid="left-sidebar-resize-handle"]';
 
 export const SIDEBAR_NAVIGATION_CSS = `
+[data-morphise-nav-empty] { display: none !important; }
 [data-morphise-nav-group] { border-bottom-width: 0 !important; padding-bottom: 0 !important; gap: 8px !important; }
 [data-morphise-nav-row] { border: 1px solid var(--colors-border) !important; border-radius: 8px !important; background-color: transparent !important; }
 [data-morphise-nav-row]:hover, [data-morphise-nav-row]:focus-within, [data-morphise-nav-row]:has(> [aria-selected="true"]) { background-color: var(--colors-surface-sidebar-hover, var(--colors-surface2)) !important; }
@@ -101,7 +102,17 @@ export function installSidebarNavigation() {
           // Every displayed direct child participates in grid placement, even when its button is hidden. A plugin item that
           // renders nothing (Botwise's Bots block with no bot waiting) leaves an empty display:contents wrapper; it takes no
           // grid cell, so it must not turn the layout off.
-          const empty = (child: DomElement) => child.children.length === 0 && !child.textContent?.trim() && getComputedStyle(child).display === "contents";
+          const empty = (child: DomElement) => {
+            if (child.textContent?.trim() || (!child.hasAttribute("data-morphise-nav-empty") && getComputedStyle(child).display !== "contents")) return false;
+            if (child.children.length === 0) return true;
+            const anchor = child.querySelector('[data-botwise-anchor], [data-testid="plugin-sidebar-botwise-chats"]');
+            if (!anchor) return false;
+            let leaf = child;
+            while (leaf.children.length === 1) leaf = leaf.firstElementChild!;
+            const isEmpty = leaf.children.length === 0 && !leaf.matches('[role="button"], input, textarea, svg, img');
+            if (isEmpty) want(child, "data-morphise-nav-empty", "");
+            return isEmpty;
+          };
           const managedChildren = Array.from(group.children).every((child) => slots.includes(child) || blocks.includes(child) || empty(child) || getComputedStyle(child).display === "none");
           const simpleSlots = managedChildren && slots.every((slot) => slot && slot.querySelectorAll(NAV).length === 1) && new Set(slots).size === slots.length;
           if (simpleSlots) {
