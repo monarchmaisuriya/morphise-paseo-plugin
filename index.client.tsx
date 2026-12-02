@@ -1,4 +1,5 @@
 import { settingsRpc } from "@getpaseo/plugin";
+import { registerAutoFixClient } from "./client/auto-fix.register";
 import { registerQuickChatClient } from "./client/quick-chat";
 import { registerStatusBar } from "./client/status-bar";
 import { quickChatAgentChange, visibleQuickChatAgent } from "./shared/quick-chat";
@@ -65,6 +66,7 @@ interface ListSubscription<Snapshot> {
 }
 
 export default function contribute(client: PluginClientContext) {
+  const stopAutoFix = registerAutoFixClient(client);
   const stopQuickChat = registerQuickChatClient(client);
   const stopStatusBar = registerStatusBar(client);
   const store = createProfileStore();
@@ -471,6 +473,7 @@ export default function contribute(client: PluginClientContext) {
   }, () => attentionReady.set(true));
 
   return () => {
+    stopAutoFix();
     stopQuickChat();
     stopStatusBar();
     stopped = true;

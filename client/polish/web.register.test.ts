@@ -35,6 +35,11 @@ describe("Paseo page restyle", () => {
 });
 
 describe("restyle options on <html>", () => {
+  it("publishes loader customization only while restyle is enabled", () => {
+    const polish = { loaderSpeed: "fast", loaderDirection: "reverse", loaderWeight: "bold", loaderCustomColor: "#ffffff", loaderColor: "white" } as const;
+    expect(rootChoices(polishPrefs({ polish: { ...polish, restyle: true } }))).toMatchObject({ "loader-speed": "fast", "loader-direction": "reverse", "loader-weight": "bold", "loader-custom": "#ffffff", "loader-color": "white" });
+    expect(rootChoices(polishPrefs({ polish }))).toMatchObject({ "loader-speed": "a", "loader-direction": "a", "loader-weight": "a", "loader-custom": "a" });
+  });
   const restyle = (polish: NonNullable<NonNullable<Parameters<typeof polishPrefs>[0]>["polish"]>) => rootChoices(polishPrefs({ polish: { restyle: true, ...polish } }));
 
   it("writes nothing at each default, with the restyle on or off, so 0.16's look stays", () => {

@@ -16,7 +16,7 @@ export const HIDEABLE = ["read", "search", "fetch", "task", "todo"] as const;
 export type Hideable = (typeof HIDEABLE)[number];
 export const RICH_TEXT = ["quote", "table", "code", "inline", "heading", "list", "callout", "rule"] as const;
 export type RichText = (typeof RICH_TEXT)[number];
-export const LOADERS = ["dots", "sparkle", "spokes", "dotring", "orb", "matrix", "snake"] as const;
+export const LOADERS = ["dots", "sparkle", "spokes", "dotring", "orb", "matrix", "snake", "ring", "dualring", "bars", "pulse", "bounce"] as const;
 export type Loader = (typeof LOADERS)[number];
 export const ICON_SETS = ["untitled", "hugeicons"] as const;
 export type IconSet = "lucide" | (typeof ICON_SETS)[number];
@@ -81,6 +81,10 @@ export const polishSchema = tolerant({
   window: z.enum(["paseo", "flat", "floating"]).optional(),
   loader: z.enum(LOADERS).optional(),
   loaderSize: z.enum(["s", "m", "l"]).optional(),
+  loaderSpeed: z.enum(["slow", "normal", "fast"]).optional(),
+  loaderDirection: z.enum(["normal", "reverse"]).optional(),
+  loaderWeight: z.enum(["thin", "regular", "bold"]).optional(),
+  loaderCustomColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   richText: z.strictObject({ quote: variant.optional(), table: z.enum(["a", "b", "c", "d"]).optional(), code: variant.optional(), inline: variant.optional(), heading: variant.optional(), list: variant.optional(), callout: variant.optional(), rule: variant.optional() }).optional(),
   diagrams: z.enum(["mermaid", "pele"]).optional(),
   iconSet: z.enum(["lucide", ...ICON_SETS]).optional(),
@@ -104,7 +108,7 @@ export const polishSchema = tolerant({
   replyWidth: z.enum(["paseo", "narrow", "wide", "full"]).optional(),
   floatingRadius: z.union([z.literal(8), z.literal(10), z.literal(16)]).optional(),
   floatingGap: z.union([z.literal(4), z.literal(8), z.literal(12)]).optional(),
-  loaderColor: z.enum(["paseo", "accent", "text", "muted"]).optional(),
+  loaderColor: z.enum(["paseo", "accent", "text", "muted", "white"]).optional(),
   // HTML pages taller than this scroll inside their frame; 0 (the default, as in 0.16) is no limit.
   pageHeight: z.union([z.literal(500), z.literal(800), z.literal(0)]).optional(),
   // Web: Paseo's prompts and replies in the system font ("Chat font" text, when set, wins).
@@ -139,7 +143,7 @@ export type PolishSettings = z.output<typeof polishSchema>;
 
 // Each option's default; a saved value equal to it is removed (older Morphise versions reject keys
 // they do not know, so an unchanged profile carries none).
-export const POLISH_DEFAULTS: Partial<Record<keyof PolishSettings, unknown>> = { mergeMin: 2, diffLineNumbers: true, thoughtFirstLine: false, barButtons: "both", barPosition: "above", sideModel: "", thumbCorners: "rounded", replyWidth: "paseo", floatingRadius: 10, floatingGap: 8, loaderColor: "paseo", pageHeight: 0, uiFont: "paseo", markdownStyle: "paseo", hoverPreviews: false, hoverDelay: 1, previewWrap: true, previewLineNumbers: true, previewStripes: false, tableCopy: false, runButtons: true, runOutput: "block", runLines: 15, runPanelButtons: "icons", runCard: "line", runShell: "block", merge: true, failedOpen: true, images: "native", imageStacks: false, imageStackOpen: "hover", selection: true, restyle: false, window: "paseo", loader: "dots", loaderSize: "s", diagrams: "mermaid", iconSet: "lucide", html: true, syntax: "one-dark-darker-mariana" };
+export const POLISH_DEFAULTS: Partial<Record<keyof PolishSettings, unknown>> = { mergeMin: 2, diffLineNumbers: true, thoughtFirstLine: false, barButtons: "both", barPosition: "above", sideModel: "", thumbCorners: "rounded", replyWidth: "paseo", floatingRadius: 10, floatingGap: 8, loaderColor: "paseo", loaderSpeed: "normal", loaderDirection: "normal", loaderWeight: "regular", loaderCustomColor: "", pageHeight: 0, uiFont: "paseo", markdownStyle: "paseo", hoverPreviews: false, hoverDelay: 1, previewWrap: true, previewLineNumbers: true, previewStripes: false, tableCopy: false, runButtons: true, runOutput: "block", runLines: 15, runPanelButtons: "icons", runCard: "line", runShell: "block", merge: true, failedOpen: true, images: "native", imageStacks: false, imageStackOpen: "hover", selection: true, restyle: false, window: "paseo", loader: "dots", loaderSize: "s", diagrams: "mermaid", iconSet: "lucide", html: true, syntax: "one-dark-darker-mariana" };
 
 // Chat Polish's Prefs, as its ported code reads them.
 export interface Prefs {
@@ -173,6 +177,10 @@ export interface Prefs {
   iconSet: IconSet;
   loader: Loader;
   loaderSize: "s" | "m" | "l";
+  loaderSpeed: "slow" | "normal" | "fast";
+  loaderDirection: "normal" | "reverse";
+  loaderWeight: "thin" | "regular" | "bold";
+  loaderCustomColor: string;
   nativeStyle: "design" | "paseo";
   windowStyle: "paseo" | "flat" | "floating";
   recap: "on" | "off";
@@ -197,7 +205,7 @@ export interface Prefs {
   replyWidth: "paseo" | "narrow" | "wide" | "full";
   floatingRadius: 8 | 10 | 16;
   floatingGap: 4 | 8 | 12;
-  loaderColor: "paseo" | "accent" | "text" | "muted";
+  loaderColor: "paseo" | "accent" | "text" | "muted" | "white";
   pageHeight: 500 | 800 | 0;
   uiFont: "paseo" | "system";
   // null follows the step sizes.
@@ -254,6 +262,10 @@ export function polishPrefs(chat: ChatSettings | undefined): Prefs {
     iconSet: polish.iconSet ?? "lucide",
     loader: polish.loader ?? "dots",
     loaderSize: polish.loaderSize ?? "s",
+    loaderSpeed: polish.loaderSpeed ?? "normal",
+    loaderDirection: polish.loaderDirection ?? "normal",
+    loaderWeight: polish.loaderWeight ?? "regular",
+    loaderCustomColor: polish.loaderCustomColor ?? "",
     nativeStyle: polish.restyle === true ? "design" : "paseo",
     windowStyle: polish.window ?? "paseo",
     recap: chat?.recap === true ? "on" : "off",

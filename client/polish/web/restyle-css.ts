@@ -15,7 +15,7 @@ const COMPOSER_BUTTON =
 // WORKING_BOX is the indicator's 14px box (tagged by tagParts; the dashboard preview draws one too), its first child Paseo's 2 × 3 grid.
 // The dashboard's "Dots" loader tile ([data-cp-dots]) shares the animation.
 const DOT = `:is(${WORKING_BOX}, [data-cp-dots]) > div:first-child > div`;
-const WORKING_DOTS = `${DOT} { animation: cp-dots 0.8s linear infinite !important; }
+const WORKING_DOTS = `${DOT} { animation: cp-dots var(--cp-loader-duration, 0.8s) linear infinite !important; }
 ${[4, 5, 3, 0, 2, 1].map((step, i) => `${DOT}:nth-child(${i + 1}) { animation-delay: ${((step - 6) * 0.8) / 6}s !important; }`).join("\n")}
 @keyframes cp-dots { 0% { opacity: 1; } 70%, 90% { opacity: 0.15; } 100% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { ${DOT} { animation: none !important; } }`;
@@ -26,29 +26,40 @@ ${[4, 5, 3, 0, 2, 1].map((step, i) => `${DOT}:nth-child(${i + 1}) { animation-de
 const L = (name: string) => `:is(:root[data-cp-rt-loader="${name}"] [data-cp-loader]:not([data-cp-tile]), [data-cp-loader][data-cp-tile="${name}"])`;
 const RING = [0, 1, 2, 3, 4, 5, 6, 7];
 const LOADERS = `
+:root[data-cp-rt-loader-speed="slow"] { --cp-loader-duration: 1.8s; }
+:root[data-cp-rt-loader-speed="fast"] { --cp-loader-duration: 0.45s; }
 ${WORKING_BOX} { position: relative; }
 :root[data-cp-rt-loader-size="m"] ${WORKING_BOX} { transform: scale(1.15); }
 :root[data-cp-rt-loader-size="l"] ${WORKING_BOX} { transform: scale(1.3); }
 [data-cp-loader] { display: none; position: absolute; inset: 0; pointer-events: none; color: var(--cp-loader-color, var(--cp-fg)); }
 /* Paseo draws its dots in the text colour from JS (inline), so only a chosen colour replaces it. */
-:root[data-cp-rt-loader-color] ${DOT} { background-color: var(--cp-loader-color) !important; }
+:root[data-cp-rt-loader-color] ${DOT}, :root[data-cp-rt-loader-custom] ${DOT} { background-color: var(--cp-loader-color) !important; }
 :root[data-cp-rt-loader] ${WORKING_BOX} > div:first-child { visibility: hidden; }
 :root[data-cp-rt-loader] [data-cp-loader], [data-cp-loader][data-cp-tile] { display: block; }
 [data-cp-loader] > i { position: absolute; display: none; border-radius: 50%; background: currentColor; }
 ${[...Array(9)].map((_, i) => `[data-cp-loader] > i:nth-child(${i + 1}) { --i: ${i}; --c: ${i % 3}; --r: ${Math.floor(i / 3)}; --m: ${Math.max(Math.abs((i % 3) - 1), Math.abs(Math.floor(i / 3) - 1))}; --s: ${[0, 1, 2, 5, 4, 3, 6, 7, 8].indexOf(i)}; }`).join("\n")}
 @keyframes cp-tail { 0% { opacity: 1; } 100% { opacity: 0.15; } }
 @keyframes cp-spin { to { transform: rotate(360deg); } }
-${L("sparkle")}::before { content: "·"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 13px/1 var(--cp-mono); color: var(--cp-loader-color, var(--cp-accent)); animation: cp-sparkle 1.2s steps(1) infinite; }
+${L("sparkle")}::before { content: "·"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 13px/1 var(--cp-mono); color: var(--cp-loader-color, var(--cp-accent)); animation: cp-sparkle var(--cp-loader-duration, 1.2s) steps(1) infinite; }
 @keyframes cp-sparkle { 0% { content: "·"; } 10% { content: "✢"; } 20% { content: "✳"; } 30% { content: "✶"; } 40% { content: "✻"; } 50% { content: "✽"; } 60% { content: "✻"; } 70% { content: "✶"; } 80% { content: "✳"; } 90% { content: "✢"; } }
-${L("spokes")} > i:nth-child(-n+8) { display: block; left: 50%; top: 50%; width: 1.4px; height: 3.6px; margin: -1.8px 0 0 -0.7px; border-radius: 1px; transform: rotate(calc(var(--i) * 45deg)) translateY(-4.4px); animation: cp-tail 0.9s linear infinite; animation-delay: calc((var(--i) - 8) * 0.9s / 8); }
-${L("dotring")} > i:nth-child(-n+8) { display: block; left: 50%; top: 50%; width: 2.4px; height: 2.4px; margin: -1.2px 0 0 -1.2px; transform: rotate(calc(var(--i) * 45deg)) translateY(-5px); animation: cp-tail 1s linear infinite; animation-delay: calc((var(--i) - 8) * 1s / 8); }
-${L("orb")}::before { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff 0, var(--cp-loader-color, var(--cp-accent)) 45%, color-mix(in srgb, var(--cp-loader-color, var(--cp-accent)), #000 40%) 100%); animation: cp-orb 2s ease-in-out infinite; }
+${L("spokes")} > i:nth-child(-n+8) { display: block; left: 50%; top: 50%; width: 1.4px; height: 3.6px; margin: -1.8px 0 0 -0.7px; border-radius: 1px; transform: rotate(calc(var(--i) * 45deg)) translateY(-4.4px); animation: cp-tail var(--cp-loader-duration, 0.9s) linear infinite; animation-delay: calc((var(--i) - 8) * 0.9s / 8); }
+${L("dotring")} > i:nth-child(-n+8) { display: block; left: 50%; top: 50%; width: 2.4px; height: 2.4px; margin: -1.2px 0 0 -1.2px; transform: rotate(calc(var(--i) * 45deg)) translateY(-5px); animation: cp-tail var(--cp-loader-duration, 1s) linear infinite; animation-delay: calc((var(--i) - 8) * 1s / 8); }
+${L("orb")}::before { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff 0, var(--cp-loader-color, var(--cp-accent)) 45%, color-mix(in srgb, var(--cp-loader-color, var(--cp-accent)), #000 40%) 100%); animation: cp-orb var(--cp-loader-duration, 2s) ease-in-out infinite; }
 @keyframes cp-orb { 0%, 100% { transform: scale(0.78); box-shadow: 0 0 0 0 transparent; opacity: 0.75; } 50% { transform: scale(1); box-shadow: 0 0 5px 1.5px color-mix(in srgb, var(--cp-loader-color, var(--cp-accent)) 45%, transparent); opacity: 1; } }
 :is(${L("matrix")}, ${L("snake")}) > i { display: block; width: 2.6px; height: 2.6px; left: calc(1.5px + var(--c) * 4.2px); top: calc(1.5px + var(--r) * 4.2px); }
-${L("matrix")} > i { animation: cp-matrix 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite; animation-delay: calc(var(--m) * 0.14s); }
+${L("matrix")} > i { animation: cp-matrix var(--cp-loader-duration, 1.4s) cubic-bezier(0.4, 0, 0.2, 1) infinite; animation-delay: calc(var(--m) * 0.14s); }
 @keyframes cp-matrix { 0%, 100% { opacity: 0.2; transform: scale(0.7); } 30% { opacity: 1; transform: scale(1.1); } 60% { opacity: 0.3; transform: scale(0.8); } }
-${L("snake")} > i { animation: cp-snake 1.35s linear infinite; animation-delay: calc((var(--s) - 9) * 1.35s / 9); }
+${L("snake")} > i { animation: cp-snake var(--cp-loader-duration, 1.35s) linear infinite; animation-delay: calc((var(--s) - 9) * 1.35s / 9); }
 @keyframes cp-snake { 0% { opacity: 1; } 33% { opacity: 0.35; } 55%, 100% { opacity: 0.12; } }
+${L("ring")}::before, ${L("dualring")}::before { content: ""; position: absolute; inset: 1px; border: var(--cp-loader-stroke, 1.5px) solid currentColor; border-right-color: transparent; border-radius: 50%; animation: cp-spin var(--cp-loader-duration, 0.9s) linear infinite; }
+${L("dualring")}::before { border-left-color: transparent; }
+${L("bars")} > i:nth-child(-n+3) { display: block; width: var(--cp-loader-bar, 2px); height: 12px; top: 1px; left: calc(1px + var(--i) * 5px); border-radius: 1px; animation: cp-loader-bars var(--cp-loader-duration, 0.9s) ease-in-out infinite; animation-delay: calc(var(--i) * -0.15s); }
+@keyframes cp-loader-bars { 0%,100% { transform: scaleY(0.35); opacity: 0.4; } 50% { transform: scaleY(1); opacity: 1; } }
+${L("pulse")}::before { content: ""; position: absolute; inset: 2px; border: var(--cp-loader-stroke, 1.5px) solid currentColor; border-radius: 50%; animation: cp-loader-pulse var(--cp-loader-duration, 1.2s) ease-out infinite; }
+@keyframes cp-loader-pulse { 0% { transform: scale(0.3); opacity: 1; } 100% { transform: scale(1); opacity: 0.2; } }
+${L("bounce")} > i:nth-child(-n+3) { display: block; width: 3px; height: 3px; left: calc(var(--i) * 5px); top: 5px; animation: cp-loader-bounce var(--cp-loader-duration, 0.9s) ease-in-out infinite; animation-delay: calc(var(--i) * -0.15s); }
+@keyframes cp-loader-bounce { 0%,100% { transform: translateY(2px); opacity: 0.4; } 50% { transform: translateY(-3px); opacity: 1; } }
+[data-cp-loader], [data-cp-loader] > i, [data-cp-loader]::before, ${DOT} { animation-direction: var(--cp-loader-direction, normal) !important; }
 @media (prefers-reduced-motion: reduce) { [data-cp-loader] > i, [data-cp-loader]::before { animation: none !important; } }`;
 // Shown when a row was first drawn open, so its own icon was never seen.
 const WRENCH_MASK = icon("Wrench", '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>');
@@ -74,7 +85,9 @@ export const OPTION_VARIABLES: Record<string, { variable: string; values: Record
   width: { variable: "--cp-reply-width", values: { narrow: "640px", wide: "960px", full: "none" } },
   "float-radius": { variable: "--cp-float-radius", values: { 8: "8px", 10: "10px", 16: "16px" } },
   "float-gap": { variable: "--cp-float-gap", values: { 4: "4px", 8: "8px", 12: "12px" } },
-  "loader-color": { variable: "--cp-loader-color", values: { accent: "var(--cp-accent)", text: "var(--cp-fg)", muted: "var(--cp-muted)" } },
+  "loader-color": { variable: "--cp-loader-color", values: { accent: "var(--cp-accent)", text: "var(--cp-fg)", muted: "var(--cp-muted)", white: "#ffffff" } },
+  "loader-direction": { variable: "--cp-loader-direction", values: { reverse: "reverse" } },
+  "loader-weight": { variable: "--cp-loader-stroke", values: { thin: "1px", bold: "3px" } },
   thumbs: { variable: "--cp-thumb-radius", values: { square: "0px" } },
 };
 
@@ -90,7 +103,7 @@ export function optionVariables(choices: Record<string, string>): Record<string,
 
 const OPTION_CSS = Object.entries(OPTION_VARIABLES)
   .flatMap(([key, { variable, values }]) => Object.entries(values).map(([choice, value]) => `:root[data-cp-rt-${key}="${choice}"] { ${variable}: ${value}; }`))
-  .join("\n");
+  .join("\n") + '\n:root[data-cp-rt-loader-custom] { --cp-loader-color: var(--cp-loader-custom); }';
 
 // Paseo caps the chat column (each row's wrapper, the turn footer, the composer) at its own content width setting; a chosen width
 // replaces that cap and keeps the column centred. Paseo's value stays wherever the attribute is absent.

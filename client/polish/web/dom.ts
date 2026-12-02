@@ -175,7 +175,7 @@ export function watchDom(watcher: DomWatcher, cleanup: () => void) {
         const target = node.nodeType === 1 ? record.target as DomElement : node.parentElement;
         if (!target) continue;
         // Text mutations need only revisit their own markdown subtree, rather than every historical reply.
-        if (!record.attributeName && target.closest(DOC)) textRoots.add(target);
+        if ((!record.attributeName || record.attributeName === "data-paseo-markdown-language") && target.closest(DOC)) textRoots.add(target);
         // A hovered row that opens only turns its chevron, a style change; tagParts reads it to mark the row open.
         if (record.attributeName === "style" && target.parentElement?.hasAttribute("data-cp-chev")) roots.push(target);
         // A changed-file row whose indent changed in place; tagWindow re-reads its depth.
@@ -191,7 +191,7 @@ export function watchDom(watcher: DomWatcher, cleanup: () => void) {
       if (removed.length) for (const w of watchers) guarded(() => w.removed?.(removed));
       settleTimer ??= setTimeout(settle, 250);
     });
-    observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["class", "style", "hidden", "aria-hidden", "aria-expanded", "data-state"] });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["class", "style", "hidden", "aria-hidden", "aria-expanded", "data-state", "data-paseo-markdown-language"] });
   }
   watcher.added?.([document.body as DomElement]);
   watcher.settled?.([]);

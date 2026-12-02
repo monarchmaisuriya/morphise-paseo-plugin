@@ -15,8 +15,10 @@ export function shellCommand(
 ): { file: string; args: string[] } {
   if (!blockShellApplies(platform)) return { file: pickPowerShell(env), args: ["-NoLogo", "-NoProfile", "-EncodedCommand", encodePowerShell(command)] };
   if (shell) {
-    const file = findShell(shell, exists);
+    const powershell = shell === "pwsh" || shell === "powershell";
+    const file = findShell(powershell ? "pwsh" : shell, exists);
     if (!file) throw new Error(`${shell} isn't installed on this computer`);
+    if (powershell) return { file, args: ["-NoLogo", "-NoProfile", "-EncodedCommand", encodePowerShell(command)] };
     return { file, args: ["-c", command] };
   }
   return { file: pickShell(env.SHELL, exists), args: ["-c", command] };

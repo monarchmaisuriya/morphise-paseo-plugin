@@ -149,7 +149,12 @@ export function installRunButtons(client: PluginClientContext): () => void {
   }
 
   function addButton(block: DomElement) {
-    if (block.querySelector(`:scope > [${RUN}]`) || !commandOf(block)) return;
+    const existing = block.querySelector(`:scope > [${RUN}]`);
+    if (!commandOf(block)) {
+      if (existing) { clearTimeout(timers.get(existing) ?? 0); timers.delete(existing); asking.delete(existing); existing.remove(); }
+      return;
+    }
+    if (existing) return;
     const button = document.createElement("button");
     button.setAttribute(RUN, "");
     button.setAttribute("type", "button");

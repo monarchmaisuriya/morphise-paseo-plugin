@@ -14,7 +14,7 @@ export function replyColumnShare(width: Prefs["replyWidth"]): number {
 
 // "paseo": Paseo draws its dots in the text colour (sparkle and orb take the accent).
 export function loaderTint(color: Prefs["loaderColor"], colors: PluginTheme["colors"]): string {
-  return { paseo: colors.foreground, accent: colors.accent, text: colors.foreground, muted: colors.foregroundMuted }[color];
+  return { paseo: colors.foreground, accent: colors.accent, text: colors.foreground, muted: colors.foregroundMuted, white: "#ffffff" }[color];
 }
 
 // Lines a long prompt is clamped to (Chat tab, Experimental (web)); null shows it whole.

@@ -15,6 +15,7 @@ describe("look mock", () => {
     expect(loaderTint("accent", host.colors)).toBe("#3fb68b");
     expect(loaderTint("text", host.colors)).toBe("#eeeeee");
     expect(loaderTint("muted", host.colors)).toBe("#999999");
+    expect(loaderTint("white", host.colors)).toBe("#ffffff");
   });
 
   it("draws in the app's theme without a profile theme", () => {

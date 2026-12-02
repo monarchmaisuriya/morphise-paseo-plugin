@@ -641,7 +641,7 @@ posixTest("a code block's shell runs the command, shows on the row, and Rerun ke
   assert.equal(second.shell, "bash");
   assert.match(h.text(again).join("\n"), /ran:\S*\/bash$/m);
   // A row from a later version naming a shell this one doesn't know reruns in the login shell.
-  const unknown = await ended(h.registry, (await h.registry.start({ agentId: AGENT, cwd: dir(), command: 'echo "ran:$0"', rerunOf: { ...second, runId: "elsewhere", cardId: "elsewhere", shell: "fish" } })).runId);
+  const unknown = await ended(h.registry, (await h.registry.start({ agentId: AGENT, cwd: dir(), command: 'echo "ran:$0"', rerunOf: { ...second, runId: "elsewhere", cardId: "elsewhere", shell: "unsupported-shell" } })).runId);
   assert.equal(unknown.shell, undefined);
 });
 

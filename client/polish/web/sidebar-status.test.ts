@@ -6,6 +6,14 @@ it("leaves host indicators untouched in Paseo mode", () => {
   expect(sidebarStatusCss({ style: "paseo" })).toBe("");
 });
 
+it("offers white starting and working marks without changing other state colors", () => {
+  const css = sidebarStatusCss({ workingColor: "white" });
+  expect(css).toMatch(/morphise-sidebar-status-running[^\n]*color: #ffffff/);
+  expect(css).toMatch(/morphise-sidebar-status-loading[^\n]*color: #ffffff/);
+  expect(css).toContain("var(--colors-status-dot-warning");
+  expect(sidebarStatusCss()).not.toContain("color: #ffffff");
+});
+
 it("preserves native slot alignment even when legacy full-row alignment was saved", () => {
   const css = sidebarStatusCss({}, "sidebar", { alignment: "bottom", size: 24 });
   expect(css).not.toContain("align-self: stretch");

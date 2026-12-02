@@ -7,16 +7,17 @@ import type { Loader, Prefs } from "../../../../shared/polish/prefs";
 
 // The restyle scales Paseo's 14px indicator box by these (restyle-css.ts, data-cp-rt-loader-size).
 const SCALE: Record<Prefs["loaderSize"], number> = { s: 1, m: 1.15, l: 1.3 };
+const DURATION: Record<Loader, string> = { dots: "0.8s", sparkle: "1.2s", spokes: "0.9s", dotring: "1s", orb: "2s", matrix: "1.4s", snake: "1.35s", ring: "0.9s", dualring: "0.9s", bars: "0.9s", pulse: "1.2s", bounce: "0.9s" };
 
-function Tile({ loader, size, tint }: { loader: Loader; size: Prefs["loaderSize"]; tint: string }) {
+function Tile({ loader, size, tint, speed = "normal", direction = "normal", weight = "regular" }: { loader: Loader; size: Prefs["loaderSize"]; tint: string; speed?: Prefs["loaderSpeed"]; direction?: Prefs["loaderDirection"]; weight?: Prefs["loaderWeight"] }) {
   // The loaders draw in --cp-loader-color (which the page's saved choice also sets on <html>), else
   // --cp-fg, and sparkle and orb in --cp-accent; all take the colour being picked here.
-  const box = { position: "relative", width: 14, height: 14, flexShrink: 0, transform: `scale(${SCALE[size]})`, "--cp-loader-color": tint, "--cp-fg": tint, "--cp-accent": tint, "--cp-mono": "ui-monospace, Menlo, monospace" };
+  const box = { position: "relative", width: 14, height: 14, flexShrink: 0, transform: `scale(${SCALE[size]})`, "--cp-loader-color": tint, "--cp-fg": tint, "--cp-accent": tint, "--cp-mono": "ui-monospace, Menlo, monospace", "--cp-loader-duration": speed === "slow" ? "1.8s" : speed === "fast" ? "0.45s" : DURATION[loader], "--cp-loader-direction": direction, "--cp-loader-stroke": weight === "thin" ? "1px" : weight === "bold" ? "3px" : "1.5px" };
   if (loader === "dots") {
     const dot = 10 / 3;
     return createElement(
       "div",
-      { "data-cp-dots": "", style: { ...box, display: "flex", alignItems: "center", justifyContent: "center" } },
+      { "data-cp-dots": "", "data-cp-loader-speed": speed, style: { ...box, display: "flex", alignItems: "center", justifyContent: "center" } },
       createElement(
         "div",
         { style: { position: "relative", width: dot * 2 + 2, height: 14 } },
@@ -24,7 +25,7 @@ function Tile({ loader, size, tint }: { loader: Loader; size: Prefs["loaderSize"
       ),
     );
   }
-  return createElement("div", { style: box }, createElement("div", { "data-cp-loader": "", "data-cp-tile": loader }, [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => createElement("i", { key: i }))));
+  return createElement("div", { style: box, "data-cp-loader-speed": speed }, createElement("div", { "data-cp-loader": "", "data-cp-tile": loader }, [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => createElement("i", { key: i }))));
 }
 
 export const LoaderTile = Platform.OS === "web" ? Tile : null;

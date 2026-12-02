@@ -1,4 +1,5 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
+import { registerAutoFixServer } from "./server/auto-fix.register";
 import { readImageFile, readTextFile, revealPath } from "./server/files";
 import { watchSettings } from "./server/settings-watch";
 import { createPlanInstruction, createPlanTools } from "./server/plan-tools";
@@ -30,6 +31,7 @@ import { taskSettings } from "./shared/tasks";
 import { bookmarksWatch, profileWatch, tasksWatch } from "./shared/watch";
 
 export default function contribute(server: PluginServerContext) {
+  const stopAutoFix = registerAutoFixServer(server);
   registerConnections(server);
   const stopQuickChat = registerQuickChat(server);
   const stopWork = registerWork(server);
@@ -107,6 +109,6 @@ export default function contribute(server: PluginServerContext) {
     stopPolish.forEach((stop) => stop());
     keeper.dispose();
     // Marks running commands interrupted and ends their processes before the plugin stops.
-    return stopRun();
+    return Promise.all([stopRun(), stopAutoFix()]).then(() => undefined);
   };
 }

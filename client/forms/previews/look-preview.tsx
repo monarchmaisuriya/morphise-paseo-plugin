@@ -29,7 +29,7 @@ function Working({ theme, prefs }: { theme: PluginTheme; prefs: Prefs }) {
   const c = theme.colors;
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-      {LoaderTile ? <LoaderTile loader={prefs.loader} size={prefs.loaderSize} tint={loaderTint(prefs.loaderColor, c)} /> : <Icon name="Loader" size={14} color={loaderTint(prefs.loaderColor, c)} />}
+      {LoaderTile ? <LoaderTile loader={prefs.loader} size={prefs.loaderSize} tint={prefs.loaderCustomColor || loaderTint(prefs.loaderColor, c)} speed={prefs.loaderSpeed} direction={prefs.loaderDirection} weight={prefs.loaderWeight} /> : <Icon name="Loader" size={14} color={prefs.loaderCustomColor || loaderTint(prefs.loaderColor, c)} />}
       <Text style={{ color: c.foregroundMuted, fontSize: fontSize.sm }}>{`${say(`prefs.loader.${prefs.loader}` as MessageKey)} · 12s`}</Text>
     </View>
   );

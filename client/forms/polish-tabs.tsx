@@ -14,6 +14,7 @@ import { ChipRow, type Form, SelectField, SwitchField, TextField } from "./field
 import { fontSize } from "../../shared/design/tokens";
 import { SidebarStatusSettings } from "./sidebar-status";
 import { HEADER_BUILTINS, PLUGIN_BUTTON, seenPluginHeaderButtons } from "../polish/web/screen-header";
+import { ColorSetting } from "./color-field";
 
 // Settings for the features ported from Chat Polish and Quote (see NOTICE.md). They live in the
 // profile's `chat.polish`; a value equal to its default is removed, so older Morphise versions
@@ -189,7 +190,7 @@ export function MessagesTab(form: Form): ReactNode {
 
 // Look tab: Paseo's own items restyled (web and desktop, experimental).
 export function PolishLookSettings({ form }: { form: Form }): ReactNode {
-  const { prefs, set } = polishEditor(form);
+  const { prefs, set, change } = polishEditor(form);
   const restyled = prefs.nativeStyle === "design";
   return (
     <>
@@ -257,8 +258,13 @@ export function PolishLookSettings({ form }: { form: Form }): ReactNode {
               ) : null}
               <SelectField label="Reply width" hint="How wide the chat column is. Any choice but Paseo's overrides Paseo's own content width (Settings, Appearance)." value={prefs.replyWidth} options={[{ value: "paseo", label: "As Paseo draws it" }, { value: "narrow", label: "Narrow" }, { value: "wide", label: "Wide" }, { value: "full", label: "Full width" }]} onChange={(value) => set("replyWidth", value)} />
               <SelectField label={t("prefs.row.loader")} hint={t("prefs.hint.loader")} value={prefs.loader} options={LOADERS.map((loader) => ({ value: loader, label: t(`prefs.loader.${loader}` as MessageKey) }))} onChange={(value) => set("loader", value)} />
-              <SelectField label="Loader colour" value={prefs.loaderColor} options={[{ value: "paseo", label: "As Paseo draws it" }, { value: "accent", label: "Accent" }, { value: "text", label: "Text" }, { value: "muted", label: "Muted" }]} onChange={(value) => set("loaderColor", value)} />
+              <SelectField label="Loader colour" value={prefs.loaderColor} options={[{ value: "paseo", label: "As Paseo draws it" }, { value: "accent", label: "Accent" }, { value: "text", label: "Text" }, { value: "muted", label: "Muted" }, { value: "white", label: "White (dark backgrounds)" }]} onChange={(value) => set("loaderColor", value)} />
               <SelectField label={t("prefs.row.size")} value={prefs.loaderSize} options={[{ value: "s", label: "Small (14)" }, { value: "m", label: "Medium (16)" }, { value: "l", label: "Large (18)" }]} onChange={(value) => set("loaderSize", value)} />
+              <SelectField label="Animation speed" value={prefs.loaderSpeed} options={[{ value: "slow", label: "Slow" }, { value: "normal", label: "Normal" }, { value: "fast", label: "Fast" }]} onChange={(value) => set("loaderSpeed", value)} />
+              <SelectField label="Animation direction" value={prefs.loaderDirection} options={[{ value: "normal", label: "Forward" }, { value: "reverse", label: "Reverse" }]} onChange={(value) => set("loaderDirection", value)} />
+              <SelectField label="Ring stroke" hint="Applies to Ring, Dual ring and Pulse." value={prefs.loaderWeight} options={[{ value: "thin", label: "Thin" }, { value: "regular", label: "Regular" }, { value: "bold", label: "Bold" }]} onChange={(value) => set("loaderWeight", value)} />
+              <ColorSetting form={form} label="Custom loader colour" hint="Overrides the colour choice above; clear to restore it." value={prefs.loaderCustomColor} onChange={(value) => set("loaderCustomColor", value.trim() || undefined)} error={form.profileError("chat.polish.loaderCustomColor")} resetLabel="Use selected colour" />
+              <SettingsAction label="Recommended working indicator" actionLabel="Reset loader" onPress={() => change((next) => { delete next.loader; delete next.loaderSize; delete next.loaderColor; delete next.loaderSpeed; delete next.loaderDirection; delete next.loaderWeight; delete next.loaderCustomColor; })} />
               <SelectField
                 label={t("prefs.row.iconSet")}
                 hint={`${t("prefs.hint.iconSet")} The first pick downloads the set from npm on this host's daemon.`}

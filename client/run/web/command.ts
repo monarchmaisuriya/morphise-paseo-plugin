@@ -1,20 +1,22 @@
-// The command a code block in a reply holds, when it is a shell block: the fence language says so
-// (sh, bash, zsh, shell, console, shell-session), or an untagged block is all `$ ` prompt lines.
+// Run is available for named shell blocks and unlabeled/plain-text snippets. Eligibility is an
+// affordance, not a syntax guarantee: only the user's explicit press submits the command.
 // A block that shows a session (prompt lines and their output) runs its prompt lines only.
-import type { BlockShell } from "../../../shared/run/row";
+import { blockShell, type BlockShell } from "../../../shared/run/row";
 
-const SHELL_LANGUAGES = new Set(["sh", "bash", "zsh", "shell", "console", "shell-session", "shellsession"]);
+const SHELL_LANGUAGES = new Set([...blockShell.options, "shell", "shellscript", "console", "shell-session", "shellsession", "terminal", "posix", "ps1", "text", "plaintext", "plain"]);
 const PROMPT = /^\$ /;
 // `<<WORD` or `<<-WORD` (not a `<<<` here-string, which stays on its line).
 const HEREDOC = /(^|[^<])<<-?\s*['"]?[A-Za-z_]/;
 
 const fenceOf = (language: string | null) => language?.trim().split(/\s+/)[0]?.toLowerCase() || null;
 
-// The shell a block's fence names: ```bash runs in bash even when the login shell is zsh. Other shell
-// fences (shell, console) and untagged blocks name none, so the login shell runs them.
+// Explicit shell names select that interpreter; generic and untagged blocks use the login shell.
 export function shellOf(language: string | null): BlockShell | undefined {
   const fence = fenceOf(language);
-  return fence === "bash" || fence === "sh" || fence === "zsh" ? fence : undefined;
+  if (fence === "posix") return "sh";
+  if (fence === "ps1") return "powershell";
+  const parsed = blockShell.safeParse(fence);
+  return parsed.success ? parsed.data : undefined;
 }
 
 export function shellCommandOf(language: string | null, code: string): string | null {
@@ -24,10 +26,7 @@ export function shellCommandOf(language: string | null, code: string): string | 
   const written = lines.filter((line) => line.trim() !== "");
   if (written.length === 0) return null;
   const prompts = written.filter((line) => PROMPT.test(line));
-  const session = fence === "console" || fence === "shell-session" || fence === "shellsession";
-  // Untagged: only an all-prompt block is clearly a command.
-  if (fence === null && prompts.length !== written.length) return null;
-  if (prompts.length > 0 || session) return promptCommands(lines);
+  if (prompts.length > 0) return promptCommands(lines);
   return lines.join("\n");
 }
 

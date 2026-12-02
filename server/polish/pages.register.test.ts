@@ -28,7 +28,7 @@ const profile = (html?: boolean) => {
 };
 const context = (providers: unknown = {}) =>
   ({ paseo: { config: { get: async () => ({ requestId: "1", config: { providers } }) } }, signal: new AbortController().signal }) as unknown as PluginHookContext;
-const request = (config: Record<string, unknown> = {}) => ({ request: { config: { provider: "claude", cwd: "/w", ...config }, metadata: {} } });
+const request = (config: Record<string, unknown> = {}) => ({ request: { config: { provider: "claude", cwd: "/w", ...config }, metadata: {}, workspaceId: null } });
 const tokenOf = (config: { mcpServers?: Record<string, unknown> } | undefined) => (config?.mcpServers?.chat_polish as { headers: { Authorization: string } }).headers.Authorization.replace(/^Bearer /, "");
 const savedTokens = async () => Object.keys(JSON.parse(await readFile(join(pagesCacheDir(), "agent-folders.json"), "utf8")) as object).length;
 
@@ -52,15 +52,15 @@ describe("HTML page tools for new agents", () => {
   it("keeps the token of a stored agent Paseo re-creates when it maps to the agent's folder, and gives a new one otherwise", async () => {
     const created = (await addHtmlTools(profile(true))(request(), context()))!.config;
     const saved = await savedTokens();
-    const recreated = await addHtmlTools(profile(true))({ request: { config: created, metadata: {} } }, context());
+    const recreated = await addHtmlTools(profile(true))({ request: { config: created, metadata: {}, workspaceId: null } }, context());
     expect(tokenOf(recreated?.config)).toBe(tokenOf(created));
     expect(recreated?.config).toEqual(created);
     expect(await savedTokens()).toBe(saved);
     // The same token for another folder, or the shared token of an agent created before per-agent tokens: a new token for this folder.
-    const moved = await addHtmlTools(profile(true))({ request: { config: { ...created, cwd: "/elsewhere" }, metadata: {} } }, context());
+    const moved = await addHtmlTools(profile(true))({ request: { config: { ...created, cwd: "/elsewhere" }, metadata: {}, workspaceId: null } }, context());
     expect(await folderOfToken(tokenOf(moved?.config))).toBe(resolve("/elsewhere"));
     const shared = { ...created, mcpServers: { chat_polish: { type: "http", url: "x", headers: { Authorization: `Bearer ${(await startHtmlTool()).token}` } } } } as typeof created;
-    const upgraded = await addHtmlTools(profile(true))({ request: { config: shared, metadata: {} } }, context());
+    const upgraded = await addHtmlTools(profile(true))({ request: { config: shared, metadata: {}, workspaceId: null } }, context());
     expect(await folderOfToken(tokenOf(upgraded?.config))).toBe(resolve("/w"));
   });
 

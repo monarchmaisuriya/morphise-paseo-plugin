@@ -4,6 +4,12 @@ import { findShell, shellCommand } from "./shells";
 const only = (...paths: string[]) => (path: string) => paths.includes(path);
 
 describe("findShell", () => {
+  it("resolves every additional named shell using the same fixed directories", () => {
+    expect(findShell("dash", only("/bin/dash"))).toBe("/bin/dash");
+    expect(findShell("ksh", only("/usr/bin/ksh"))).toBe("/usr/bin/ksh");
+    expect(findShell("fish", only("/opt/homebrew/bin/fish"))).toBe("/opt/homebrew/bin/fish");
+    expect(shellCommand({}, "echo synthetic", { platform: "linux", shell: "fish", exists: only("/usr/bin/fish") })).toEqual({ file: "/usr/bin/fish", args: ["-c", "echo synthetic"] });
+  });
   it("prefers a package manager's copy, so a newer Homebrew bash wins over the system one", () => {
     expect(findShell("bash", only("/opt/homebrew/bin/bash", "/usr/local/bin/bash", "/bin/bash"))).toBe("/opt/homebrew/bin/bash");
     expect(findShell("bash", only("/usr/local/bin/bash", "/bin/bash"))).toBe("/usr/local/bin/bash");
@@ -24,6 +30,13 @@ describe("findShell", () => {
 });
 
 describe("shellCommand", () => {
+  it("uses encoded PowerShell commands for explicit PowerShell fences on Unix", () => {
+    const result = shellCommand({}, "Write-Output synthetic", { platform: "darwin", shell: "powershell", exists: only("/opt/homebrew/bin/pwsh") });
+    expect(result.file).toBe("/opt/homebrew/bin/pwsh");
+    expect(result.args.slice(0, 3)).toEqual(["-NoLogo", "-NoProfile", "-EncodedCommand"]);
+    expect(Buffer.from(result.args[3], "base64").toString("utf16le")).toContain("Write-Output synthetic");
+    expect(() => shellCommand({}, "Write-Output synthetic", { platform: "linux", shell: "pwsh", exists: only() })).toThrow("pwsh isn't installed on this computer");
+  });
   it("runs a named shell with -c", () => {
     expect(shellCommand({ PATH: "/Users/m/.local/bin" }, "read -p x n", { platform: "darwin", shell: "bash", exists: only("/Users/m/.local/bin/bash", "/opt/homebrew/bin/bash") })).toEqual({
       file: "/opt/homebrew/bin/bash",

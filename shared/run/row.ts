@@ -57,8 +57,8 @@ export const pastRun = z.object({
 });
 export type PastRun = z.infer<typeof pastRun>;
 
-// A shell a code block's fence names (```bash, ```sh, ```zsh). Unset = the user's login shell.
-export const blockShell = z.enum(["bash", "sh", "zsh"]);
+// Shared named-shell vocabulary for fence detection, RPC validation and daemon resolution.
+export const blockShell = z.enum(["bash", "sh", "zsh", "dash", "ksh", "fish", "pwsh", "powershell"]);
 export type BlockShell = z.infer<typeof blockShell>;
 
 // The timeline row's `data`, schema version 1. Everything but `rev` is a projection

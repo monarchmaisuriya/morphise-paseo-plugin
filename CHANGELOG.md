@@ -2,6 +2,13 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.93.0 - 2026-12-02
+
+- Add Run controls to raw unlabeled/plain-text command blocks and extend named shell fences to dash, ksh, fish and PowerShell. Keep explicit activation, exact-text confirmation and daemon-owned interpreter resolution; streamed language/empty changes reconcile controls.
+- Add Ring, Dual ring, Bars, Pulse and Bounce working indicators, speed/direction/stroke/custom color controls, White tint and reset. Preview choices are isolated from saved values and reduced motion stops animations. Starting/Working sidebar dot-and-ring marks also offer White.
+- Integrate opt-in Auto-fix PR watching, adapted from RoryDotGG's MIT-licensed plugin: CI/review/conflict detection, idle follow-ups, per-problem loop guards, status panel/pill/slash/settings/timeline and notifications. Persistence failures stop polling; corrupt states are quarantined; off remains available; queued events follow current trigger policy.
+- Require Paseo 0.18.2 for host queue admission when an agent turn starts during Auto-fix delivery. Watcher reads GitHub only; prompts preserve existing permissions and approvals. Development SDK updated to 0.18.2.
+
 ## 0.92.2 - 2026-12-02
 
 - Move attachments to the end of Overview as a compact wrapping gallery with quiet filename captions.

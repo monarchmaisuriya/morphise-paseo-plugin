@@ -25,22 +25,40 @@ describe("shellCommandOf", () => {
     expect(shellCommandOf("console", "$ grep x <<< \"$v\"")).toBe("grep x <<< \"$v\"");
   });
 
-  it("runs an untagged block only when every line is a prompt", () => {
+  it("offers untagged commands without requiring a dollar prompt", () => {
     expect(shellCommandOf(null, "$ make build")).toBe("make build");
-    expect(shellCommandOf(null, "make build")).toBeNull();
-    expect(shellCommandOf(null, "$ make\nbuilding...")).toBeNull();
+    expect(shellCommandOf(null, "make build")).toBe("make build");
+    expect(shellCommandOf(null, "cd /synthetic/worktree\ngit push origin synthetic-branch")).toBe("cd /synthetic/worktree\ngit push origin synthetic-branch");
+    expect(shellCommandOf(null, "$ make\nbuilding...")).toBe("make");
   });
 
   it("leaves other languages and empty blocks alone", () => {
     expect(shellCommandOf("ts", "console.log(1)")).toBeNull();
     expect(shellCommandOf("python", "$ x")).toBeNull();
     expect(shellCommandOf("bash", "  \n")).toBeNull();
-    expect(shellCommandOf("console", "no prompt here")).toBeNull();
+    expect(shellCommandOf("console", "git status")).toBe("git status");
   });
 
   it("reads the fence language case-insensitively and ignores what follows it", () => {
     expect(shellCommandOf("Bash", "echo hi")).toBe("echo hi");
     expect(shellCommandOf("bash title=x", "echo hi")).toBe("echo hi");
+  });
+  it("offers all supported named Unix shells and plain command aliases", () => {
+    expect(shellOf("dash")).toBe("dash");
+    expect(shellOf("ksh")).toBe("ksh");
+    expect(shellOf("fish")).toBe("fish");
+    expect(shellOf("posix")).toBe("sh");
+    expect(shellCommandOf("fish", "echo synthetic")).toBe("echo synthetic");
+    expect(shellCommandOf("dash", "echo synthetic")).toBe("echo synthetic");
+    expect(shellCommandOf("ksh", "echo synthetic")).toBe("echo synthetic");
+    expect(shellCommandOf("text", "cd /synthetic\ngit status")).toBe("cd /synthetic\ngit status");
+    expect(shellCommandOf("plaintext", "echo synthetic")).toBe("echo synthetic");
+    expect(shellCommandOf("terminal", "echo synthetic")).toBe("echo synthetic");
+    expect(shellCommandOf("powershell", "Get-Process")).toBe("Get-Process");
+    expect(shellOf("powershell")).toBe("powershell");
+    expect(shellOf("pwsh")).toBe("pwsh");
+    expect(shellCommandOf("ps1", "Get-Process")).toBe("Get-Process");
+    expect(shellOf("ps1")).toBe("powershell");
   });
 });
 

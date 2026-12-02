@@ -8,6 +8,7 @@ export type SidebarStatusSpeed = keyof typeof SIDEBAR_SPEEDS;
 const stateSchema = z.strictObject({ color: z.string().regex(/^#[0-9a-f]{6}$/i).optional(), speed: z.enum(["stopped", "slow", "medium", "fast"]).optional() });
 export const sidebarStatusSchema = z.strictObject({
   style: z.enum(["ring", "paseo"]).optional(),
+  workingColor: z.enum(["theme", "white"]).optional(),
   states: z.strictObject({ loading: stateSchema.optional(), running: stateSchema.optional(), needs_input: stateSchema.optional(), failed: stateSchema.optional(), attention: stateSchema.optional(), done: stateSchema.optional() }).optional(),
 });
 export type SidebarStatusSettings = z.output<typeof sidebarStatusSchema>;

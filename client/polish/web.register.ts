@@ -25,6 +25,9 @@ import { installSidebarStatus } from "./web/sidebar-status";
 import { installSidebarNavigation } from "./web/sidebar-navigation";
 import { installSidebarRail } from "./web/sidebar-rail";
 import { installScreenHeader } from "./web/screen-header";
+import type { WebDocument } from "./web/dom";
+
+declare const document: WebDocument;
 
 // Chat Polish's restyle of Paseo's own page (lthieu96/paseo-chat-polish, MIT, see NOTICE.md), wired
 // as its index.client.tsx wired it. Unlike Chat Polish, everything that changes Paseo's own look
@@ -42,6 +45,10 @@ export function rootChoices(p: Prefs): Record<string, string> {
     "float-radius": restyled("floatingRadius"),
     "float-gap": restyled("floatingGap"),
     "loader-color": restyled("loaderColor"),
+    "loader-speed": design && p.loaderSpeed !== "normal" ? p.loaderSpeed : "a",
+    "loader-direction": design && p.loaderDirection !== "normal" ? p.loaderDirection : "a",
+    "loader-weight": design && p.loaderWeight !== "regular" ? p.loaderWeight : "a",
+    "loader-custom": design && p.loaderCustomColor ? p.loaderCustomColor : "a",
     thumbs: restyled("thumbCorners"),
     ...p.richText,
     images: p.images,
@@ -63,6 +70,8 @@ export function rootChoices(p: Prefs): Record<string, string> {
 function markRoot(p: Prefs, clear = false) {
   const choices = rootChoices(p);
   setRichText(clear ? Object.fromEntries(Object.keys(choices).map((key) => [key, "a"])) : choices);
+  if (!clear && p.nativeStyle === "design" && /^#[0-9a-fA-F]{6}$/.test(p.loaderCustomColor)) document.documentElement.style.setProperty("--cp-loader-custom", p.loaderCustomColor);
+  else document.documentElement.style.removeProperty("--cp-loader-custom");
   // A window style switch re-tags the window chrome.
   tagWindow([]);
 }

@@ -7,7 +7,8 @@ describe("start", () => {
     expect(start.input.parse({ ...base, shell: "bash" }).shell).toBe("bash");
     expect(start.input.parse(base).shell).toBeUndefined();
     expect(start.input.safeParse({ ...base, shell: "/bin/bash" }).success).toBe(false);
-    expect(start.input.safeParse({ ...base, shell: "fish" }).success).toBe(false);
+    expect(start.input.parse({ ...base, shell: "fish" }).shell).toBe("fish");
+    expect(start.input.safeParse({ ...base, shell: "unsupported-shell" }).success).toBe(false);
   });
 
   it("drops a field it doesn't know, as an older daemon would drop `shell`", () => {

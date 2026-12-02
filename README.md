@@ -1,5 +1,23 @@
 # morphise
 
+## Auto-fix pull requests
+
+Auto-fix is opt-in per agent. Its composer pill opens an agent panel with status, the bound GitHub pull request, recent activity, an enable switch and Check now. `/autofix` enables the branch's PR, `/autofix <GitHub PR URL>` selects one, `/autofix now` checks, and `/autofix off` disables and revokes consent. The Command Center also has Toggle Auto-fix. Requires Paseo 0.18.2 or later on the daemon and app, plus an authenticated GitHub CLI on the daemon.
+
+The watcher reads settled CI failures, requested changes, unresolved review threads, optional PR conversation comments and merge conflicts. It batches actionable facts while the agent works and submits a follow-up after observing idle. If a new turn starts during delivery, host queue admission waits rather than interrupting or steering that turn. Each problem has a bounded attempt budget (three by default), then pauses. Merged/closed PRs stop polling. Settings control polling (15-3600 seconds, default 60), triggers, attempts (1-10), review-handling requests, notifications, bot filtering and extra prompt text. Automatic PR detection is off by default and cannot opt in a never-consented agent.
+
+GitHub reads use `gh` argument arrays. Retrieved PR text and failed logs are sent only to the opted-in agent's provider as untrusted task data. The watcher never posts, pushes, commits or merges on GitHub; generated prompts retain the agent's existing permission and approval rules. Agent tools operate on their own caller and cannot grant initial consent or reset an active budget. State, queued facts and attempts are stored in that agent's Morphise metadata; no other auto-fix plugin's state is adopted. Failed persistence stops polling. Attempts are reserved before sending, so a crash can consume an attempt without delivering it.
+
+Watching resumes on first plugin contact after restart/reload, not before the daemon exposes an API context. GitHub.com only. Reads are bounded to 100 checks/reviews/threads/comments and 50 comments per thread; incomplete snapshots report an error instead of acting on a partial PR. Native-device and live auto-fix prompting/notification behavior require a supervised opt-in check; automated tests use synthetic data only. Adapted from RoryDotGG's MIT-licensed Auto-fix; see NOTICE.md.
+
+## Run controls and working indicators
+
+Run controls appear on nonempty unlabeled and plain-text code blocks as well as supported shell fences. Named interpreters are Bash, sh, zsh, dash, ksh, fish and PowerShell (`pwsh` or `powershell`); generic shell/session labels use the daemon's login shell. Explicit programming/data fences are excluded. An unlabeled block receiving Run is not a claim that its contents are valid shell: inspect the exact text before activating it. Rendering never starts a command. Existing risk confirmation and chat-folder targeting remain.
+
+Under **Look → Restyle Paseo**, the working indicator now offers Ring, Dual ring, Bars, Pulse and Bounce alongside the existing styles. Customize speed, direction, ring stroke, size, theme tint or a hex color. White is available for dark backgrounds. The live preview reflects unsaved choices and reduced-motion preferences stop animation. **Reset loader** restores defaults. These footer-loader choices remain desktop/web and restyle-only.
+
+Under **Sidebar status indicators**, **Working indicator colour → White** changes Starting/Working dot-and-ring marks without changing warning, failure or unread colors. Theme blue remains the default; use White on dark backgrounds.
+
 ## Tasks, GitHub and Jira
 
 Open **Tasks** from its own sidebar button or the Command Center. It is separate from Workbench, which keeps Activity, Calendar, Agents and Bookmarks. Existing Workbench Tasks, Today and Archived links still open the corresponding list in Tasks; reminder links retain their one-use editor behaviour. Workspace Tasks panels are unchanged.
@@ -78,7 +96,7 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 
 ## Install
 
-Requires Paseo 0.16.0-beta.1 or later.
+Requires Paseo 0.18.2 or later.
 
 ```bash
 paseo plugin install github:monarchmaisuriya/morphise --ref v0.23.0
@@ -92,9 +110,9 @@ paseo plugin update morphise --ref v0.23.0
 
 ## Credits and licences
 
-Morphise includes code ported from seven MIT-licensed Paseo plugins. Each ported file names its source in its first comment, and [NOTICE.md](NOTICE.md) holds each licence in full.
+Morphise includes code ported from eight MIT-licensed Paseo plugins. Each ported file names its source in its first comment, and [NOTICE.md](NOTICE.md) holds each licence in full.
 
-Quick Chat is separately credited above as feature inspiration, not as an eighth code port. Its independent implementation, UI refinements and device preferences add no third-party dependency. See [NOTICE.md](NOTICE.md#feature-inspiration-not-incorporated-code) for that distinction.
+Quick Chat is separately credited above as feature inspiration, not an incorporated code port. Its independent implementation, UI refinements and device preferences add no third-party dependency. See [NOTICE.md](NOTICE.md#feature-inspiration-not-incorporated-code) for that distinction.
 
 | Plugin | Author | What Morphise uses | Licence |
 | --- | --- | --- | --- |
@@ -105,6 +123,7 @@ Quick Chat is separately credited above as feature inspiration, not as an eighth
 | [Project Groups](https://github.com/topar12/paseo-project-groups) | topar12 | "Your groups": the groups model, colours and icons, Remove project | MIT |
 | [Harness Stats](https://github.com/kogekiplay/paseo-harness-stats) | kogekiplay | Session stats: the log reader and fold, the pills and the strip (with CC Switch's time-to-first-token approach) | MIT |
 | [Activity](https://github.com/koinzhang/paseo-plugins/tree/main/activity) | koinzhang | The Activity tab (metrics, rankings, insights, terminals) and the Tools counts in Stats: the counting rules, read from logs instead of timelines | MIT |
+| [Auto-fix](https://github.com/RoryDotGG/paseo-auto-fix) | RoryDotGG | Opt-in PR watcher, event detection, agent follow-ups and status surfaces | MIT |
 
 Packages Morphise installs on the daemon when their option is used: [pele](https://www.npmjs.com/package/pele) (diagrams, MIT) and [sharp](https://sharp.pixelplumbing.com) (thumbnails, Apache-2.0; its prebuilt libvips is LGPL-3.0-or-later). The optional icon sets are downloaded from npm when picked: Hugeicons (MIT) and Untitled UI (its own licence). Commands that run in a terminal use the `node-pty` that Paseo itself ships (MIT); Morphise does not include a copy.
 

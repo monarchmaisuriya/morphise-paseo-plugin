@@ -12,6 +12,12 @@ describe("pagesOn", () => {
 });
 
 describe("Chat Polish preferences from Morphise's profile", () => {
+  it("reads loader variants and customization while rejecting unsafe custom colors", () => {
+    const chat = profileSchema.parse({ chat: { polish: { loader: "dualring", loaderSpeed: "fast", loaderDirection: "reverse", loaderWeight: "bold", loaderColor: "white", loaderCustomColor: "#ffffff" } } }).chat;
+    expect(polishPrefs(chat)).toMatchObject({ loader: "dualring", loaderSpeed: "fast", loaderDirection: "reverse", loaderWeight: "bold", loaderColor: "white", loaderCustomColor: "#ffffff" });
+    expect(polishPrefs(undefined)).toMatchObject({ loaderSpeed: "normal", loaderDirection: "normal", loaderWeight: "regular", loaderCustomColor: "" });
+    expect(profileSchema.parse({ chat: { polish: { loaderCustomColor: "red;display:none", loaderSpeed: "unlimited" } } }).chat?.polish).toEqual({});
+  });
   it("keeps toolbar appearance independent and defaults to empty", () => {
     expect(polishPrefs(undefined).sidebarToolbarFill).toBe("empty");
     expect(polishPrefs(profileSchema.parse({ chat: { polish: { sidebarToolbarFill: "filled", sidebarNavigationFill: "empty" } } }).chat)).toMatchObject({ sidebarToolbarFill: "filled", sidebarNavigationFill: "empty" });

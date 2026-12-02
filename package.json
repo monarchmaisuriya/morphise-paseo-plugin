@@ -1,7 +1,7 @@
 {
   "name": "morphise",
   "private": true,
-  "version": "0.92.2",
+  "version": "0.93.0",
   "files": [
     "paseo-plugin.json",
     "OVERVIEW.md",
@@ -26,7 +26,7 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@getpaseo/plugin": "0.16.0-beta.1",
+    "@getpaseo/plugin": "0.18.2",
     "@tanstack/react-query": "^5.90.11",
     "@types/react": "~19.2.0",
     "esbuild": "0.28.2",
