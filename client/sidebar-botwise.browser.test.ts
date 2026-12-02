@@ -14,7 +14,7 @@ it.skipIf(!process.env.PLAYWRIGHT_MODULE)("keeps tiles around empty Botwise anch
       b.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({ contents: `export const Platform={OS:'web'};` }));
     } }] });
     await writeFile(join(temp, "app.js"), result.outputFiles[0]!.text);
-    await writeFile(join(temp, "run.cjs"), runner);
+    await writeFile(join(temp, "run.cjs"), runner.replace("'empty registration takes no grid slot');", "'empty registration takes no grid slot');assert.equal(await page.locator('#slot').evaluate(e=>e.getBoundingClientRect().height),0,'nested empty registration has zero layout height');assert.equal(await page.locator('#slot').evaluate(e=>getComputedStyle(e).display),'none','no implicit grid item from nested wrappers');"));
     const { stdout } = await promisify(execFile)(process.execPath, [join(temp, "run.cjs"), join(temp, "app.js")], { timeout: 45000, env: process.env });
     expect(stdout).toContain("PASS Botwise anchors");
   } finally { await rm(temp, { recursive: true, force: true }); }
