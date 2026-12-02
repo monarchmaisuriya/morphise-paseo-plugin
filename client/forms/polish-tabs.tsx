@@ -201,7 +201,7 @@ export function PolishLookSettings({ form }: { form: Form }): ReactNode {
           <PreviewWidth theme={form.theme} compact={form.compact}>{(compact) => <LookPreview theme={form.theme} prefs={prefs} profileTheme={form.profile.theme} compact={compact} />}</PreviewWidth>
         </SettingsCard>
       </SettingsSection>
-      <SettingsSection title="Loaders and working animation" info={restyled ? "Choose a style below. This gallery uses your current draft; it never starts work." : "Preview every style here. Enable Restyle Paseo's items below to apply the chosen loader in chats."}>
+      <SettingsSection title="Loaders and working animation" info="Choose a chat working indicator independently of Restyle Paseo. The gallery uses your current draft; choose White for a white center-dot ring or any other style. Desktop and web.">
         <SettingsCard>
           <LoaderGallery theme={form.theme} prefs={prefs} onChoose={(loader) => set("loader", loader)} />
           <SelectField label="Loader colour" value={prefs.loaderColor} options={[{ value: "paseo", label: "As Paseo draws it" }, { value: "accent", label: "Accent" }, { value: "text", label: "Text" }, { value: "muted", label: "Muted" }, { value: "white", label: "White (dark backgrounds)" }]} onChange={(value) => set("loaderColor", value)} />

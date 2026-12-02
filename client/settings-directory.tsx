@@ -9,7 +9,7 @@ import { SettingsPresentation, SettingsExample } from "./settings-section";
 const GROUPS = [
   { title: "Appearance and layout", ids: ["look", "sidebar", "status-bar", "layouts", "buttons"] },
   { title: "Conversations", ids: ["chat", "messages", "pages", "quick-chat", "prompts"] },
-  { title: "Workflow and automation", ids: ["general", "agents", "commands", "auto-fix", "connections", "profile"] },
+  { title: "Workflow and automation", ids: ["general", "agents", "commands", "auto-fix", "branch-bases", "branch-cleanup", "connections", "profile"] },
 ];
 
 export function SettingsDirectory({ current, open, theme }: { current?: string; open(id: string): void; theme: PluginSurfaceProps["theme"] }) {

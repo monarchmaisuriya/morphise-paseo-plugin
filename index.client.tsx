@@ -1,4 +1,5 @@
 import { settingsRpc } from "@getpaseo/plugin";
+import { registerBranches } from "./client/branches/register";
 import { registerAutoFixClient } from "./client/auto-fix.register";
 import { registerQuickChatClient } from "./client/quick-chat";
 import { registerStatusBar } from "./client/status-bar";
@@ -66,6 +67,7 @@ interface ListSubscription<Snapshot> {
 }
 
 export default function contribute(client: PluginClientContext) {
+  const stopBranches = registerBranches(client);
   const stopAutoFix = registerAutoFixClient(client);
   const stopQuickChat = registerQuickChatClient(client);
   const stopStatusBar = registerStatusBar(client);
@@ -474,6 +476,7 @@ export default function contribute(client: PluginClientContext) {
 
   return () => {
     stopAutoFix();
+    stopBranches();
     stopQuickChat();
     stopStatusBar();
     stopped = true;

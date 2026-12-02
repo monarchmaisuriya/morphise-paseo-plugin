@@ -35,10 +35,10 @@ describe("Paseo page restyle", () => {
 });
 
 describe("restyle options on <html>", () => {
-  it("publishes loader customization only while restyle is enabled", () => {
+  it("publishes loader customization independently of restyle", () => {
     const polish = { loaderSpeed: "fast", loaderDirection: "reverse", loaderWeight: "bold", loaderCustomColor: "#ffffff", loaderColor: "white" } as const;
     expect(rootChoices(polishPrefs({ polish: { ...polish, restyle: true } }))).toMatchObject({ "loader-speed": "fast", "loader-direction": "reverse", "loader-weight": "bold", "loader-custom": "#ffffff", "loader-color": "white" });
-    expect(rootChoices(polishPrefs({ polish }))).toMatchObject({ "loader-speed": "a", "loader-direction": "a", "loader-weight": "a", "loader-custom": "a" });
+    expect(rootChoices(polishPrefs({ polish }))).toMatchObject({ "loader-speed": "fast", "loader-direction": "reverse", "loader-weight": "bold", "loader-custom": "#ffffff", "loader-color": "white" });
   });
   const restyle = (polish: NonNullable<NonNullable<Parameters<typeof polishPrefs>[0]>["polish"]>) => rootChoices(polishPrefs({ polish: { restyle: true, ...polish } }));
 
@@ -53,7 +53,7 @@ describe("restyle options on <html>", () => {
     const chosen = { replyWidth: "narrow", floatingRadius: 16, floatingGap: 4, loaderColor: "muted", thumbCorners: "square" } as const;
     expect(restyle(chosen)).toMatchObject({ width: "narrow", "float-radius": "16", "float-gap": "4", "loader-color": "muted", thumbs: "square" });
     const off = rootChoices(polishPrefs({ polish: chosen }));
-    expect([off.width, off["float-radius"], off["float-gap"], off["loader-color"], off.thumbs]).toEqual(["a", "a", "a", "a", "a"]);
+    expect([off.width, off["float-radius"], off["float-gap"], off["loader-color"], off.thumbs]).toEqual(["a", "a", "a", "muted", "a"]);
   });
 
   it("gives a preview the same variables the stylesheet sets", () => {

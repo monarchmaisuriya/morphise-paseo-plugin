@@ -13,9 +13,9 @@ it("covers every settings page registered by the plugin", () => {
   const root = resolve(__dirname, "..");
   const source = readFileSync(resolve(root, "index.client.tsx"), "utf8");
   const ids = SETTINGS_DIRECTORY.map((entry) => entry.id);
-  expect(ids).toEqual(["status-bar", "layouts", "general", "connections", "sidebar", "agents", "chat", "messages", "pages", "look", "buttons", "commands", "prompts", "profile", "quick-chat", "auto-fix"]);
+  expect(ids).toEqual(["status-bar", "layouts", "general", "connections", "sidebar", "agents", "chat", "messages", "pages", "look", "buttons", "commands", "prompts", "profile", "quick-chat", "auto-fix", "branch-bases", "branch-cleanup"]);
   expect(source).toContain('title: "Search settings"');
-  expect(new Set(ids).size).toBe(16);
+  expect(new Set(ids).size).toBe(18);
 });
 
 it("finds loaders and the independently registered Auto-fix settings", () => {

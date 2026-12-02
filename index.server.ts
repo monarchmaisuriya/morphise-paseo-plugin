@@ -1,4 +1,5 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
+import { registerBranches } from "./server/branches";
 import { registerAutoFixServer } from "./server/auto-fix.register";
 import { readImageFile, readTextFile, revealPath } from "./server/files";
 import { watchSettings } from "./server/settings-watch";
@@ -31,6 +32,7 @@ import { taskSettings } from "./shared/tasks";
 import { bookmarksWatch, profileWatch, tasksWatch } from "./shared/watch";
 
 export default function contribute(server: PluginServerContext) {
+  registerBranches(server);
   const stopAutoFix = registerAutoFixServer(server);
   registerConnections(server);
   const stopQuickChat = registerQuickChat(server);

@@ -113,7 +113,7 @@ Requires Paseo 0.18.2 or later, on both the daemon and the app.
 
 ## Credits and licences
 
-Morphise includes code ported from eight MIT-licensed Paseo plugins. Each ported file names its source in its first comment, and [NOTICE.md](NOTICE.md) holds each licence in full.
+Morphise includes code ported from nine MIT-licensed Paseo plugins. Each ported file names its source in its first comment, and [NOTICE.md](NOTICE.md) holds each licence in full.
 
 | Plugin | Author | What Morphise uses | Licence |
 | --- | --- | --- | --- |
@@ -130,3 +130,12 @@ Packages: pele (MIT) and sharp (Apache-2.0, with LGPL-3.0-or-later libvips) are 
 ## Work checkpoints, calendar and Dispatch preflight
 
 Workspace Checkpoint panels keep explicit Goal/Last verified/Blocked/Next fields with revisions and author/time; stale saves retain the draft, and an own-workspace tool permits revisioned top-level agent updates. Workbench Calendar records future turn observations with Day/Week filters and honest uncertainty/coverage labels, not complete history or human hours. Dispatch warns on fresh provider-reported usage at or above 80%, with confirmation bound to the exact launch choices; missing quota is unavailable rather than guessed. See README for storage, retention, permissions and lifecycle limits.
+
+
+## Branch bases and cleanup
+
+Remembered bases uses a project's last chosen remote branch for new worktree workspaces, otherwise origin/main where available. Manual picks win; local isolation and change-request bases stay unchanged. Reset individual, selected or all mappings in settings. Host-scoped mappings are shared by connected devices, and the behavior can be disabled without deleting them.
+
+Branch cleanup lists registered Git projects and local branch eligibility. Nothing is preselected. Review and explicit confirmation are required; only local branches are deleted. Worktree/live-upstream/symbolic/protected main and development branches are blocked. The server refreshes eligibility and reviewed commit before each native Git deletion; external Git changes after the check can race, so avoid concurrent branch/worktree changes. Unpushed commits may be lost and archived workspaces may become unrestorable. No fetch, remote deletion or automatic retry. Errors and skipped outcomes are shown per branch. Adapted from finly's Branch Plus; full notice in NOTICE.md.
+
+Chat loaders, including Center dot ring with White color, work independently of Restyle on desktop/web without applying its theme or layout.

@@ -276,14 +276,6 @@ export function tagParts(roots: DomElement[]) {
       }
     }
   }
-  // The working indicator's box gets an overlay the other loaders draw in; CSS shows it only when one is chosen.
-  for (const box of within(roots, WORKING_BOX)) {
-    if (box.querySelector(":scope > [data-cp-loader]")) continue;
-    const overlay = document.createElement("span");
-    overlay.setAttribute("data-cp-loader", "");
-    overlay.innerHTML = "<i></i>".repeat(9);
-    box.insertAdjacentElement("beforeend", overlay);
-  }
   for (const svg of within(roots, `${ROW_ICON} svg`)) {
     const slot = svg.closest(ROW_ICON);
     if (!slot) continue;

@@ -15,6 +15,8 @@ export const SETTINGS_DIRECTORY = [
   { id: "profile", title: "Advanced", scope: "Host document: complete profiles and prompts; excludes device records", topics: "advanced json validation profile errors" },
   { id: "quick-chat", title: "Quick Chat", scope: "Mixed: host availability; model memory and appearance on this device", topics: "quick chat remember model forget scratch privacy" },
   { id: "auto-fix", title: "Auto-fix", scope: "Host: PR watching preferences; enabling remains per agent", topics: "autofix auto fix pull request ci reviews comments conflicts polling attempts notifications" },
+  { id: "branch-bases", title: "Remembered bases", scope: "Host: remote base choices per project", topics: "git branch plus worktree remote origin main base remember reset" },
+  { id: "branch-cleanup", title: "Branch cleanup", scope: "Host: explicit local Git branch deletion", topics: "git branch plus cleanup stale merged unpushed delete worktree" },
 ] as const;
 
 export function findSettings(query: string) {

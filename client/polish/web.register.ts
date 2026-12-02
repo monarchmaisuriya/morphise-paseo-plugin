@@ -25,6 +25,7 @@ import { installSidebarStatus } from "./web/sidebar-status";
 import { installSidebarNavigation } from "./web/sidebar-navigation";
 import { installSidebarRail } from "./web/sidebar-rail";
 import { installScreenHeader } from "./web/screen-header";
+import { installLoaders } from "./web/loaders";
 import type { WebDocument } from "./web/dom";
 
 declare const document: WebDocument;
@@ -44,11 +45,11 @@ export function rootChoices(p: Prefs): Record<string, string> {
     width: restyled("replyWidth"),
     "float-radius": restyled("floatingRadius"),
     "float-gap": restyled("floatingGap"),
-    "loader-color": restyled("loaderColor"),
-    "loader-speed": design && p.loaderSpeed !== "normal" ? p.loaderSpeed : "a",
-    "loader-direction": design && p.loaderDirection !== "normal" ? p.loaderDirection : "a",
-    "loader-weight": design && p.loaderWeight !== "regular" ? p.loaderWeight : "a",
-    "loader-custom": design && p.loaderCustomColor ? p.loaderCustomColor : "a",
+    "loader-color": p.loaderColor === "paseo" ? "a" : p.loaderColor,
+    "loader-speed": p.loaderSpeed === "normal" ? "a" : p.loaderSpeed,
+    "loader-direction": p.loaderDirection === "normal" ? "a" : p.loaderDirection,
+    "loader-weight": p.loaderWeight === "regular" ? "a" : p.loaderWeight,
+    "loader-custom": p.loaderCustomColor || "a",
     thumbs: restyled("thumbCorners"),
     ...p.richText,
     images: p.images,
@@ -70,8 +71,6 @@ export function rootChoices(p: Prefs): Record<string, string> {
 function markRoot(p: Prefs, clear = false) {
   const choices = rootChoices(p);
   setRichText(clear ? Object.fromEntries(Object.keys(choices).map((key) => [key, "a"])) : choices);
-  if (!clear && p.nativeStyle === "design" && /^#[0-9a-fA-F]{6}$/.test(p.loaderCustomColor)) document.documentElement.style.setProperty("--cp-loader-custom", p.loaderCustomColor);
-  else document.documentElement.style.removeProperty("--cp-loader-custom");
   // A window style switch re-tags the window chrome.
   tagWindow([]);
 }
@@ -96,6 +95,7 @@ export const registerWeb: PolishPart = ({ client }) => {
   const removeSidebarNavigation = installSidebarNavigation();
   const removeSidebarRail = installSidebarRail();
   const removeScreenHeader = installScreenHeader();
+  const removeLoaders = installLoaders();
 
   // The explicit sidebar colour follows the selected Morphise theme independently of message restyling.
   const unpaintSidebar = paintSidebar(
@@ -200,6 +200,7 @@ export const registerWeb: PolishPart = ({ client }) => {
     removeSidebarNavigation();
     removeSidebarRail();
     removeScreenHeader();
+    removeLoaders();
     unsubscribePrefs();
     unsubscribeProviders();
     unsetCompact();

@@ -7,7 +7,7 @@ import type { Loader, Prefs } from "../../../../shared/polish/prefs";
 
 // The restyle scales Paseo's 14px indicator box by these (restyle-css.ts, data-cp-rt-loader-size).
 const SCALE: Record<Prefs["loaderSize"], number> = { s: 1, m: 1.15, l: 1.3 };
-const DURATION: Record<Loader, string> = { dots: "0.8s", sparkle: "1.2s", spokes: "0.9s", dotring: "1s", orb: "2s", matrix: "1.4s", snake: "1.35s", ring: "0.9s", dualring: "0.9s", bars: "0.9s", pulse: "1.2s", bounce: "0.9s" };
+const DURATION: Record<Loader, string> = { dots: "0.8s", sparkle: "1.2s", spokes: "0.9s", dotring: "1s", orb: "2s", matrix: "1.4s", snake: "1.35s", ring: "0.9s", dualring: "0.9s", bars: "0.9s", pulse: "1.2s", bounce: "0.9s", centerring: "1s" };
 
 function Tile({ loader, size, tint, speed = "normal", direction = "normal", weight = "regular" }: { loader: Loader; size: Prefs["loaderSize"]; tint: string; speed?: Prefs["loaderSpeed"]; direction?: Prefs["loaderDirection"]; weight?: Prefs["loaderWeight"] }) {
   // The loaders draw in --cp-loader-color (which the page's saved choice also sets on <html>), else

@@ -4,7 +4,7 @@
 
 Search Morphise settings by feature, including `loader`, `spinner`, and `autofix`. **Browse all settings** groups pages into Appearance and layout, Conversations, and Workflow and automation. Page scope labels distinguish profile, host and device preferences; existing save, reset and validation behavior is unchanged.
 
-**Look → Loaders and working animation** shows every style near the top, even while Restyle is off. Selecting a style edits the existing profile setting; Restyle must be enabled to apply the chat loader. Color, size, speed, direction, ring stroke, custom color and reset remain available beside the gallery. Reduced motion stops preview animations.
+**Look → Loaders and working animation** shows every style near the top, even while Restyle is off. Selecting a style edits the existing profile setting; The chat loader works independently of Restyle. Color, size, speed, direction, ring stroke, custom color and reset remain available beside the gallery. Reduced motion stops preview animations.
 
 Visual settings use local samples where available. **Show summary** lists current switch/select choices without hiding controls or validation. Sidebar, custom controls, commands, prompts, Quick Chat and the status bar have additional local examples. Nonvisual features use labelled behavior explanations rather than running an operation. Profile samples follow the shared draft; immediate-save screens show confirmed settings. Previews do not execute commands or CSS, connect accounts, create chats, enable Auto-fix, send prompts, or search saved values and secrets. Illustrations are labelled where they are not exact replicas of the live layout.
 
@@ -22,7 +22,7 @@ Watching resumes on first plugin contact after restart/reload, not before the da
 
 Run controls appear on nonempty unlabeled and plain-text code blocks as well as supported shell fences. Named interpreters are Bash, sh, zsh, dash, ksh, fish and PowerShell (`pwsh` or `powershell`); generic shell/session labels use the daemon's login shell. Explicit programming/data fences are excluded. An unlabeled block receiving Run is not a claim that its contents are valid shell: inspect the exact text before activating it. Rendering never starts a command. Existing risk confirmation and chat-folder targeting remain.
 
-Under **Look → Restyle Paseo**, the working indicator now offers Ring, Dual ring, Bars, Pulse and Bounce alongside the existing styles. Customize speed, direction, ring stroke, size, theme tint or a hex color. White is available for dark backgrounds. The live preview reflects unsaved choices and reduced-motion preferences stop animation. **Reset loader** restores defaults. These footer-loader choices remain desktop/web and restyle-only.
+Under **Look → Loaders and working animation**, the working indicator now offers Ring, Dual ring, Bars, Pulse and Bounce alongside the existing styles. Customize speed, direction, ring stroke, size, theme tint or a hex color. White is available for dark backgrounds. The live preview reflects unsaved choices and reduced-motion preferences stop animation. **Reset loader** restores defaults. These footer-loader choices work on desktop/web independently of Restyle.
 
 Under **Sidebar status indicators**, **Working indicator colour → White** changes Starting/Working dot-and-ring marks without changing warning, failure or unread colors. Theme blue remains the default; use White on dark backgrounds.
 
@@ -118,7 +118,7 @@ paseo plugin update morphise --ref v0.23.0
 
 ## Credits and licences
 
-Morphise includes code ported from eight MIT-licensed Paseo plugins. Each ported file names its source in its first comment, and [NOTICE.md](NOTICE.md) holds each licence in full.
+Morphise includes code ported from nine MIT-licensed Paseo plugins. Each ported file names its source in its first comment, and [NOTICE.md](NOTICE.md) holds each licence in full.
 
 Quick Chat is separately credited above as feature inspiration, not an incorporated code port. Its independent implementation, UI refinements and device preferences add no third-party dependency. See [NOTICE.md](NOTICE.md#feature-inspiration-not-incorporated-code) for that distinction.
 
@@ -368,3 +368,16 @@ Readings are scoped to the contribution's selected host: top-level running/initi
 The web adapter uses a manual top-layer popover without moving React-owned nodes or changing sidebar transforms. Disable, navigation/unmount and reload remove its owned stylesheet and popover attribute, restoring the host root height. The global layout adapter relies on the host's `#root` container; unsupported layouts retain the footer presentation. Native runtime rendering has not been verified.
 
 Workspace action popovers group details, copying, organisation, follow-up and external links with separators. Archive remains a two-step action at the end; no actions are removed. On pointer devices, the row uses its full available width at rest: the menu and its occupied width exist only on hover, keyboard focus or while open. Touch layouts keep the control visible.
+
+
+## Remote workspace bases and branch cleanup
+
+Adapted from finly's MIT-licensed Branch Plus. **Remembered bases** and **Branch cleanup** are in Morphise settings and the Command Center; search for branch, base or cleanup. Remote-base memory is enabled by default and can be disabled without removing saved mappings. In New workspace with Git worktree isolation, an existing remembered remote base wins, otherwise origin/main is used if present. Manual base picks win; choosing origin/main clears the custom mapping, local-only picks are not remembered. Choices save when picked, even if creation is cancelled. Local isolation, change-request bases and non-Git projects are unchanged. These settings are shared on the selected host, separate from layout profiles; no standalone Branch Plus settings are imported. Avoid enabling both default-base plugins at once.
+
+Reset one or selected remembered bases directly; Reset all asks for confirmation. Existing workspaces are not changed. Failed/conflicting saves show an error rather than overwriting newer settings. If a choice arrives while another save is running it is not remembered; choose it again after saving. No fetch or network request is performed: remote-tracking refs can be stale until the host fetches.
+
+Branch cleanup reads registered Git projects, last commit/date, upstream state, worktree use and merge reachability relative to origin/main. Missing origin/main is Unknown, not merged. Squash/rebase merges may appear unmerged. Main/master/dev/development/stage/staging, symbolic refs, worktree branches and live-upstream branches cannot be selected. Nothing is preselected; use individual, project or all-eligible selection. Review freezes the exact project/branch/commit list; confirmation warns that unpushed commits may be lost and archived workspaces may become unrestorable. Cancel does nothing.
+
+Only confirmed local branches are deleted. The server resolves projects on its own host, refreshes eligibility and compares the reviewed commit before each `git branch -D -- <name>`; Git retains its worktree/rebase/bisect protection. This is not an atomic compare-and-delete: an external Git ref update after the final check can race. Do not change refs/worktrees concurrently with cleanup. Remote branches, workspaces and files are not deleted by this feature. Per-branch outcomes remain visible; timeouts are unconfirmed, never automatically retried. Inspect and refresh before trying again. Rolling back Morphise cannot restore deleted branches. Tests delete branches only in disposable synthetic repositories.
+
+The live chat loader no longer depends on Restyle Paseo. Select **Center dot ring** and **White** for the white dot-and-ring indicator; its size, speed, direction and stroke use the existing loader controls. All other styles remain available. Restyle, window styling, fonts and theme remain independent. Native phone loader replacement is not supplied.

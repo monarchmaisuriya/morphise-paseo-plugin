@@ -2,6 +2,13 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.95.0 - 2026-12-03
+
+- Make live chat loaders work independently of Restyle Paseo. Give loader tagging, styles, preferences and cleanup an independent installer without applying theme/layout changes.
+- Add Center dot ring, matching a center dot inside a rotating ring, with the existing White/custom colors, speed, size, direction and stroke controls.
+- Integrate Branch Plus: host-scoped remembered remote bases for New workspace, reset management and explicit local-branch cleanup with frozen review, per-branch fresh eligibility/commit checks, native Git worktree protection, visible failures and no automatic fetch/retry/deletion.
+- Add searchable Remembered bases and Branch cleanup pages and Command Center actions. Retain upstream MIT notice. Include the source-backed Better Paseo feature-gap comparison; those gaps are not implemented by this release.
+
 ## 0.94.0 - 2026-12-03
 
 - Add grouped settings discovery, including Auto-fix and loader/spinner search. Browse all settings stays collapsed on feature pages to keep the page focused.
