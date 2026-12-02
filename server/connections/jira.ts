@@ -130,7 +130,7 @@ export function createJira({ dir, fetch }: { dir: string; fetch: typeof globalTh
         const attachment = issue.fields.attachment.find((item) => item.id === input.attachmentId);
         if (!attachment) throw new Error("This attachment does not belong to the selected issue or is no longer available");
         if (!/^image\/(png|jpe?g|gif|webp)$/i.test(attachment.mimeType)) throw new Error("Preview supports PNG, JPEG, GIF and WebP images only. Open the file to view this attachment.");
-        const response = await fetch(`${saved.site}/rest/api/3/attachment/thumbnail/${input.attachmentId}?redirect=false&fallbackToDefault=false&width=960&height=640`, { redirect: "error", signal: AbortSignal.timeout(7000) as RequestInit["signal"], headers: { authorization: `Basic ${Buffer.from(`${saved.email}:${saved.token}`).toString("base64")}`, accept: "image/png,image/jpeg,image/gif,image/webp" } });
+        const response = await fetch(`${saved.site}/rest/api/3/attachment/thumbnail/${input.attachmentId}?redirect=false&fallbackToDefault=false&width=960&height=640`, { redirect: "error", signal: AbortSignal.timeout(7000) as RequestInit["signal"], headers: { authorization: `Basic ${Buffer.from(`${saved.email}:${saved.token}`).toString("base64")}`, accept: "*/*" } });
         const uri = await rasterPreview(response);
         return { ok: true as const, uri };
       } catch (error) {

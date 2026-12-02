@@ -4,11 +4,11 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createJira, jiraJql } from "./jira";
 
-type Call = { url: string; method: string; auth: string | null; body: unknown; redirect: string | undefined };
+type Call = { url: string; method: string; auth: string | null; accept: string | null; body: unknown; redirect: string | undefined };
 function fakeFetch(calls: Call[], answer: (url: string) => Response) {
   return (async (url: string, init?: RequestInit) => {
     const headers = init?.headers as Record<string, string> | undefined;
-    calls.push({ url, method: init?.method ?? "GET", auth: headers?.authorization ?? null, body: init?.body ? JSON.parse(String(init.body)) : null, redirect: init?.redirect });
+    calls.push({ url, method: init?.method ?? "GET", auth: headers?.authorization ?? null, accept: headers?.accept ?? null, body: init?.body ? JSON.parse(String(init.body)) : null, redirect: init?.redirect });
     return answer(url);
   }) as typeof fetch;
 }
@@ -66,7 +66,7 @@ describe("Jira connection", () => {
       await jira.save({ site: "https://acme.atlassian.net", email: "test@example.com", token: "dummy" });
       const identity = (await jira.identity()).identity!;
       expect(await jira.attachmentPreview({ key: "TEST-1", connection: identity, attachmentId: "12" })).toEqual({ ok: true, uri: "data:image/png;base64,iVBORw0KGgo=" });
-      expect(calls[2]).toMatchObject({ url: "https://acme.atlassian.net/rest/api/3/attachment/thumbnail/12?redirect=false&fallbackToDefault=false&width=960&height=640", redirect: "error", method: "GET" });
+      expect(calls[2]).toMatchObject({ url: "https://acme.atlassian.net/rest/api/3/attachment/thumbnail/12?redirect=false&fallbackToDefault=false&width=960&height=640", redirect: "error", method: "GET", accept: "*/*" });
       expect((await jira.attachmentPreview({ key: "TEST-1", connection: identity, attachmentId: "99" })).ok).toBe(false);
       expect(calls).toHaveLength(4);
       expect((await jira.attachmentPreview({ key: "TEST-1", connection: "other-account", attachmentId: "12" })).ok).toBe(false);

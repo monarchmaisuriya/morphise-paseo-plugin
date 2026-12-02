@@ -54,7 +54,7 @@ Buttons, rows, commands and controls run one of a small set of actions: open a l
 
 ## Tasks and reminders
 
-GitHub and Jira detail modals list named attachments with explicit image previews and browser file links. Jira previews use the connected daemon account without exposing its token, recheck issue membership, refuse redirects/default icons and limit streamed raster thumbnails to 2 MiB. GitHub lists recognized uploads linked in the description; private files may require browser sign-in. Up to 100 attachments are listed with the total disclosed. Comment-only GitHub files are not enumerated. Existing inline GitHub Markdown image loading remains unchanged. No upload or delete actions are added.
+GitHub and Jira detail modals show image attachments directly with quiet filename captions; nonimage files are compact filename links. Jira automatic image reads are limited to three simultaneous requests. Jira previews use the connected daemon account without exposing its token, recheck issue membership, refuse redirects/default icons and limit streamed raster thumbnails to 2 MiB. GitHub lists recognized uploads linked in the description; private files may require browser sign-in. Up to 100 attachments are listed with the total disclosed. Comment-only GitHub files are not enumerated. Existing inline GitHub Markdown image loading remains unchanged. No upload or delete actions are added.
 
 - **Board:** open "Tasks" in the sidebar, the Tasks panel in a workspace (only that workspace's cards), or "Open tasks" in the Command Center.
   - Columns: name, colour, order, a work in progress limit, and which one is Done, under Customise.

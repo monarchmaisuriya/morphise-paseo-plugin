@@ -2,6 +2,12 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.92.1 - 2026-12-02
+
+- Render attachment images directly with quiet filename captions. Remove image Preview/Open button rows and MIME/size chrome; nonimage files are compact filename links.
+- Bound automatic attachment reads to three simultaneous requests, cancel queued loads on dismissal and retain Retry image only for errors.
+- Broaden Jira thumbnail response negotiation to Accept */* while retaining raster-byte validation, redirects refused, membership checks, byte limits and deadlines. Live resolution of the reported HTTP 406 remains unverified until network access is available.
+
 ## 0.92.0 - 2026-12-02
 
 - Show named attachments in GitHub and Jira detail modals, with explicit image-preview and file-opening controls.
