@@ -2,6 +2,12 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.92.2 - 2026-12-02
+
+- Move attachments to the end of Overview as a compact wrapping gallery with quiet filename captions.
+- Click a thumbnail to view the original image in a larger viewport-bounded detail body; Back restores the gallery. Original reads take priority over queued thumbnails.
+- Jira originals use the authenticated attachment-content endpoint, not an enlarged thumbnail, with unchanged membership/redirect checks and a 10 MiB streamed limit. Gallery thumbnails retain the 2 MiB limit.
+
 ## 0.92.1 - 2026-12-02
 
 - Render attachment images directly with quiet filename captions. Remove image Preview/Open button rows and MIME/size chrome; nonimage files are compact filename links.

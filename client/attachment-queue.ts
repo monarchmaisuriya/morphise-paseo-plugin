@@ -2,7 +2,7 @@
 let active = 0;
 const waiting: (() => void)[] = [];
 
-export async function loadAttachment<Value>(signal: AbortSignal, read: () => Promise<Value>): Promise<Value> {
+export async function loadAttachment<Value>(signal: AbortSignal, read: () => Promise<Value>, priority = false): Promise<Value> {
   await new Promise<void>((resolve, reject) => {
     const start = () => {
       signal.removeEventListener("abort", cancel);
@@ -16,7 +16,7 @@ export async function loadAttachment<Value>(signal: AbortSignal, read: () => Pro
     };
     if (signal.aborted) { reject(new Error("Attachment load cancelled")); return; }
     if (active < 3) start();
-    else { waiting.push(start); signal.addEventListener("abort", cancel, { once: true }); }
+    else { if (priority) waiting.unshift(start); else waiting.push(start); signal.addEventListener("abort", cancel, { once: true }); }
   });
   try {
     if (signal.aborted) throw new Error("Attachment load cancelled");

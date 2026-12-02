@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { githubAttachments, rasterPreview } from "./attachments";
+import { jiraAttachmentPreview } from "../../shared/connections";
 
 it("lists unique GitHub uploads with image labels and file names, excluding lookalikes", () => {
   expect(githubAttachments('![Screenshot](https://github.com/user-attachments/assets/abc) [Log](https://github.com/user-attachments/files/1/debug.log) https://github.com.evil/user-attachments/assets/x https://evil.example/file.png https://github.com/user-attachments/assets/abc')).toEqual({ attachmentCount: 2, attachments: [{ id: "https://github.com/user-attachments/assets/abc", url: "https://github.com/user-attachments/assets/abc", name: "Screenshot", mimeType: "image/unknown", size: null }, { id: "https://github.com/user-attachments/files/1/debug.log", url: "https://github.com/user-attachments/files/1/debug.log", name: "Log", mimeType: "application/octet-stream", size: null }] });
@@ -32,4 +33,12 @@ it("cancels a multi-chunk response as soon as cumulative bytes exceed the limit"
   await expect(rasterPreview(new Response(stream))).rejects.toThrow("exceeds 2 MiB");
   expect(cancelled).toBe(true);
   expect(reads).toBe(3);
+});
+
+it("accepts an exact-limit original through the output contract and rejects streamed overflow", async () => {
+  const bytes = Buffer.alloc(10 * 1024 * 1024);
+  bytes.set([137, 80, 78, 71, 13, 10, 26, 10]);
+  const uri = await rasterPreview(new Response(bytes), 10 * 1024 * 1024);
+  expect(jiraAttachmentPreview.output.parse({ ok: true, uri }).ok).toBe(true);
+  await expect(rasterPreview(new Response(new Uint8Array(10 * 1024 * 1024 + 1)), 10 * 1024 * 1024)).rejects.toThrow("exceeds 10 MiB");
 });

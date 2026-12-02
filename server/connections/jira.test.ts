@@ -30,6 +30,26 @@ describe("jiraJql", () => {
 });
 
 describe("Jira connection", () => {
+  it("loads original image bytes from content rather than enlarging the thumbnail", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "morphise-jira-original-"));
+    try {
+      const calls: Call[] = [];
+      const jira = createJira({ dir, fetch: fakeFetch(calls, (url) => url.endsWith("/myself") ? json({ displayName: "Test" }) : url.includes("/content/") ? new Response(Buffer.from([255, 216, 255, 1])) : json({ fields: { attachment: [{ id: "12", filename: "screen.jpg", mimeType: "image/jpeg", size: 4 }] } })) });
+      await jira.save({ site: "https://acme.atlassian.net", email: "test@example.com", token: "dummy" });
+      expect(await jira.attachmentPreview({ key: "TEST-1", connection: (await jira.identity()).identity!, attachmentId: "12", original: true })).toEqual({ ok: true, uri: "data:image/jpeg;base64,/9j/AQ==" });
+      expect(calls[2]).toMatchObject({ url: "https://acme.atlassian.net/rest/api/3/attachment/content/12?redirect=false", redirect: "error", accept: "*/*" });
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  });
+  it("rejects originals over 10 MiB before downloading their contents", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "morphise-jira-original-limit-"));
+    try {
+      const calls: Call[] = [];
+      const jira = createJira({ dir, fetch: fakeFetch(calls, (url) => url.endsWith("/myself") ? json({ displayName: "Test" }) : json({ fields: { attachment: [{ id: "12", filename: "screen.png", mimeType: "image/png", size: 10485761 }] } })) });
+      await jira.save({ site: "https://acme.atlassian.net", email: "test@example.com", token: "dummy" });
+      expect((await jira.attachmentPreview({ key: "TEST-1", connection: (await jira.identity()).identity!, attachmentId: "12", original: true })).ok).toBe(false);
+      expect(calls).toHaveLength(2);
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  });
   it("aborts a stalled attachment body at the preview deadline", { timeout: 12000 }, async () => {
     const dir = await mkdtemp(join(tmpdir(), "morphise-jira-preview-timeout-"));
     try {

@@ -122,7 +122,7 @@ export function createJira({ dir, fetch }: { dir: string; fetch: typeof globalTh
   }
 
   return {
-    async attachmentPreview(input: { key: string; connection: string; attachmentId: string }) {
+    async attachmentPreview(input: { key: string; connection: string; attachmentId: string; original?: boolean }) {
       try {
         if (!/^[A-Z][A-Z0-9_]*-\d+$/.test(input.key) || !/^\d{1,30}$/.test(input.attachmentId)) throw new Error("Expected a Jira issue key and numeric attachment id");
         const saved = await connection(input.connection);
@@ -130,8 +130,11 @@ export function createJira({ dir, fetch }: { dir: string; fetch: typeof globalTh
         const attachment = issue.fields.attachment.find((item) => item.id === input.attachmentId);
         if (!attachment) throw new Error("This attachment does not belong to the selected issue or is no longer available");
         if (!/^image\/(png|jpe?g|gif|webp)$/i.test(attachment.mimeType)) throw new Error("Preview supports PNG, JPEG, GIF and WebP images only. Open the file to view this attachment.");
-        const response = await fetch(`${saved.site}/rest/api/3/attachment/thumbnail/${input.attachmentId}?redirect=false&fallbackToDefault=false&width=960&height=640`, { redirect: "error", signal: AbortSignal.timeout(7000) as RequestInit["signal"], headers: { authorization: `Basic ${Buffer.from(`${saved.email}:${saved.token}`).toString("base64")}`, accept: "*/*" } });
-        const uri = await rasterPreview(response);
+        const limit = input.original ? 10 * 1024 * 1024 : 2 * 1024 * 1024;
+        if (input.original && attachment.size > limit) throw new Error("Attachment preview exceeds 10 MiB");
+        const path = input.original ? `content/${input.attachmentId}?redirect=false` : `thumbnail/${input.attachmentId}?redirect=false&fallbackToDefault=false&width=960&height=640`;
+        const response = await fetch(`${saved.site}/rest/api/3/attachment/${path}`, { redirect: "error", signal: AbortSignal.timeout(7000) as RequestInit["signal"], headers: { authorization: `Basic ${Buffer.from(`${saved.email}:${saved.token}`).toString("base64")}`, accept: "*/*" } });
+        const uri = await rasterPreview(response, limit);
         return { ok: true as const, uri };
       } catch (error) {
         const detail = error instanceof Error && /^(This attachment|Preview supports|Attachment preview|Expected a Jira|Jira connection changed|Jira is not connected)/.test(error.message) ? error.message : "The image could not be loaded from Jira";

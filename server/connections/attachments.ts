@@ -24,9 +24,9 @@ export function githubAttachments(body: string): { attachments: RemoteAttachment
   return { attachments: [...found.values()].slice(0, ATTACHMENT_LIMIT), attachmentCount: found.size };
 }
 
-export async function rasterPreview(response: Response): Promise<string> {
+export async function rasterPreview(response: Response, maxBytes = PREVIEW_BYTES): Promise<string> {
   if (!response.ok) throw new Error(`Attachment preview answered HTTP ${response.status}`);
-  if (Number(response.headers.get("content-length") ?? 0) > PREVIEW_BYTES) { await response.body?.cancel(); throw new Error("Attachment preview exceeds 2 MiB"); }
+  if (Number(response.headers.get("content-length") ?? 0) > maxBytes) { await response.body?.cancel(); throw new Error(`Attachment preview exceeds ${maxBytes / (1024 * 1024)} MiB`); }
   const reader = response.body?.getReader();
   if (!reader) throw new Error("Attachment preview returned no image data");
   const chunks: Uint8Array[] = [];
@@ -36,7 +36,7 @@ export async function rasterPreview(response: Response): Promise<string> {
       const next = await reader.read();
       if (next.done) break;
       length += next.value.byteLength;
-      if (length > PREVIEW_BYTES) { await reader.cancel(); throw new Error("Attachment preview exceeds 2 MiB"); }
+      if (length > maxBytes) { await reader.cancel(); throw new Error(`Attachment preview exceeds ${maxBytes / (1024 * 1024)} MiB`); }
       chunks.push(next.value);
     }
   } finally { reader.releaseLock(); }

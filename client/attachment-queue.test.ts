@@ -32,3 +32,21 @@ it("releases capacity after failure so a queued image can complete", async () =>
   releases[0](); releases[1]();
   await Promise.all([first, second]);
 });
+
+it("starts a clicked original before waiting automatic thumbnails", async () => {
+  const releases: (() => void)[] = [];
+  const block = () => new Promise<void>((resolve) => releases.push(resolve));
+  const first = loadAttachment(new AbortController().signal, block);
+  const second = loadAttachment(new AbortController().signal, block);
+  const third = loadAttachment(new AbortController().signal, block);
+  const order: string[] = [];
+  const thumbnail = loadAttachment(new AbortController().signal, async () => { order.push("thumbnail"); });
+  const original = loadAttachment(new AbortController().signal, async () => { order.push("original"); }, true);
+  await Promise.resolve();
+  releases[0]();
+  await original;
+  expect(order[0]).toBe("original");
+  releases[1](); releases[2]();
+  await Promise.all([first, second, third, thumbnail]);
+  expect(order).toEqual(["original", "thumbnail"]);
+});
