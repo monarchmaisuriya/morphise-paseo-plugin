@@ -328,4 +328,4 @@ Readings are scoped to the contribution's selected host: top-level running/initi
 
 The web adapter uses a manual top-layer popover without moving React-owned nodes or changing sidebar transforms. Disable, navigation/unmount and reload remove its owned stylesheet and popover attribute, restoring the host root height. The global layout adapter relies on the host's `#root` container; unsupported layouts retain the footer presentation. Native runtime rendering has not been verified.
 
-Workspace action popovers group details, copying, organisation, follow-up and external links with separators. Archive remains a two-step action at the end; no actions are removed.
+Workspace action popovers group details, copying, organisation, follow-up and external links with separators. Archive remains a two-step action at the end; no actions are removed. On pointer devices, the row uses its full available width at rest: the menu and its occupied width exist only on hover, keyboard focus or while open. Touch layouts keep the control visible.
