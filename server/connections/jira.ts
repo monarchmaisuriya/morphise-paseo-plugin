@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { createHash } from "node:crypto";
 import { JIRA_SITE, type JiraItem, type JiraTab, SEARCH_MAX } from "../../shared/connections";
+import { jiraDescriptionMarkdown } from "./jira-description";
 
 // Jira Cloud for the Tasks screen. The site, email and API token live in a file only the daemon's user can read
 // (0o600 in a 0o700 folder); clients can write them and learn whether a token is set, never read the token back.
@@ -115,7 +116,7 @@ export function createJira({ dir, fetch }: { dir: string; fetch: typeof globalTh
       const node = value as { text?: unknown; content?: unknown[]; type?: string };
       return typeof node.text === "string" ? node.text : (node.content ?? []).map(text).join(node.type === "doc" ? "\n" : "");
     };
-    return { connection: identity(saved), summary: issue.fields.summary, updated: issue.fields.updated, statusId: issue.fields.status.id, description: typeof issue.fields.description === "string" ? issue.fields.description : text(issue.fields.description), richDescription: !!issue.fields.description && typeof issue.fields.description !== "string", transitions: transitions.transitions.map((transition) => ({ id: transition.id, name: transition.name, blocked: Object.values(transition.fields ?? {}).some((field) => field.required) ? "This transition requires additional Jira fields. Use Jira to complete it." : null })) };
+    return { connection: identity(saved), summary: issue.fields.summary, updated: issue.fields.updated, statusId: issue.fields.status.id, description: typeof issue.fields.description === "string" ? issue.fields.description : text(issue.fields.description), descriptionMarkdown: jiraDescriptionMarkdown(issue.fields.description), richDescription: !!issue.fields.description && typeof issue.fields.description !== "string", transitions: transitions.transitions.map((transition) => ({ id: transition.id, name: transition.name, blocked: Object.values(transition.fields ?? {}).some((field) => field.required) ? "This transition requires additional Jira fields. Use Jira to complete it." : null })) };
   }
 
   return {

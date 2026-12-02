@@ -2,6 +2,12 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.91.1 - 2026-12-02
+
+- Render graphical GitHub/Jira marks in remote modal headers instead of literal icon identifiers.
+- Widen desktop item details to 960px within the viewport while retaining the native host sheet and unrelated dialog sizes.
+- Render GitHub descriptions with Paseo Markdown. Preserve Jira paragraph, heading, list, emphasis, link, code and table structure through an additive formatted description field; older responses remain literal text. Attachments remain explicit Jira placeholders.
+
 ## 0.91.0 - 2026-12-02
 
 - GitHub pull request, issue, linked Project item and Jira rows open in-app detail modals with Overview, Context and Actions. Ellipsis opens Actions directly; original links remain explicit.

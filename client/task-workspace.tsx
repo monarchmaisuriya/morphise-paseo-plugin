@@ -9,7 +9,7 @@ import { newTaskId } from "./board/card-editor";
 import { projectsOf } from "./dispatch-options";
 import { useValue } from "./profile-store";
 import type { SurfaceDeps } from "./task-surfaces";
-import { Button, PopoverHost, Select, type Tokens } from "./ui/kit";
+import { Button, Icon, PopoverHost, Select, type Tokens } from "./ui/kit";
 
 export function TaskWorkspace({ item, deps, t, close, open, back }: { item: RemoteItem; deps: SurfaceDeps; t: Tokens; close(): void; open(id: string): void; back?(): void }) {
   const projects = projectsOf(useValue(deps.workspaces)).filter((project) => project.kind === "git");
@@ -43,7 +43,7 @@ export function TaskWorkspace({ item, deps, t, close, open, back }: { item: Remo
     return workspaceId;
     } finally { pending.current = false; }
   } });
-  return <Modal open title="Create workspace from item" icon="FolderPlus" onOpenChange={(value) => { if (!value && !mutation.isPending) close(); }}><Modal.Content><PopoverHost><View style={{ gap: 12 }}>
+  return <Modal open title="Create workspace from item" icon={<Icon name="FolderPlus" color={t.c.foreground} size={20} />} onOpenChange={(value) => { if (!value && !mutation.isPending) close(); }}><Modal.Content><PopoverHost><View style={{ gap: 12 }}>
     {back ? <Button t={t} variant="ghost" icon="ArrowLeft" label="Back to details" disabled={mutation.isPending || attempted} onPress={back} /> : null}
     <Text style={t.text.heading}>{item.title}</Text><Text style={t.text.meta}>{item.url}</Text>
     {!created && !attempted ? <Select t={t} label="Destination project" value={projectId} onChange={setProjectId} placeholder="Choose an existing Git project" options={projects.map((value) => ({ value: value.id, label: `${value.name} · ${value.rootPath}` }))} /> : null}

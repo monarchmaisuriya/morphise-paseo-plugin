@@ -6,6 +6,7 @@ import { Text, View } from "react-native";
 import { githubMerge, githubMergePreview, jiraDetail, jiraEdit, jiraTransition } from "../shared/connections";
 import type { RemoteItem } from "../shared/task-views";
 import { Button, Field, PopoverHost, Select, type Tokens } from "./ui/kit";
+import { ServiceIcon } from "./task-icons";
 
 export function RemoteAction({ item, connection, t, close, changed, back }: { item: RemoteItem; connection: string; t: Tokens; close(): void; changed(): void; back?(): void }) {
   return item.service === "github" ? <MergeForm item={item} t={t} close={close} changed={changed} back={back} /> : <JiraForm item={item} connection={connection} t={t} close={close} changed={changed} back={back} />;
@@ -27,7 +28,7 @@ function MergeForm({ item, t, close, changed, back }: { item: RemoteItem; t: Tok
     return merge({ repo: item.repo, number: item.number, sha: result.sha, method, confirmed: true }).finally(() => { pending.current = false; });
   }, onSuccess: (data) => { if (data.ok) changed(); } });
   const ready = result?.ok && !result.merged && result.state === "open" && !result.draft && result.mergeable === true && result.methods.includes(method);
-  return <Modal open title={`Merge ${item.repo} #${item.number}`} icon="GitMerge" onOpenChange={(open) => { if (!open && !mutation.isPending) close(); }}><Modal.Content><PopoverHost><View style={{ gap: 12 }}>
+  return <Modal open title={`Merge ${item.repo} #${item.number}`} icon={<ServiceIcon service="github" color={t.c.foreground} size={20} />} onOpenChange={(open) => { if (!open && !mutation.isPending) close(); }}><Modal.Content><PopoverHost><View style={{ gap: 12 }}>
     {back ? <Button t={t} variant="ghost" icon="ArrowLeft" label="Back to details" disabled={mutation.isPending} onPress={back} /> : null}
     {query.isPending ? <Text style={t.text.meta}>Loading current pull request…</Text> : null}
     {query.error ? <Text style={t.text.danger}>{String(query.error)}</Text> : null}{result && !result.ok ? <Text style={t.text.danger}>{result.error}</Text> : null}
@@ -59,7 +60,7 @@ function JiraForm({ item, connection, t, close, changed, back }: { item: RemoteI
     finally { pending.current = false; }
   }, onSuccess: (result) => { if (result.ok) changed(); } });
   const blocked = data?.ok ? data.transitions.find((value) => value.id === target)?.blocked : null;
-  return <Modal open title={`Edit ${item.key}`} icon="Pencil" onOpenChange={(open) => { if (!open && !mutation.isPending) close(); }}><Modal.Content><PopoverHost><View style={{ gap: 12 }}>
+  return <Modal open title={`Edit ${item.key}`} icon={<ServiceIcon service="jira" color={t.c.foreground} size={20} />} onOpenChange={(open) => { if (!open && !mutation.isPending) close(); }}><Modal.Content><PopoverHost><View style={{ gap: 12 }}>
     {back ? <Button t={t} variant="ghost" icon="ArrowLeft" label="Back to details" disabled={mutation.isPending} onPress={back} /> : null}
     {query.isPending ? <Text style={t.text.meta}>Loading ticket and available transitions…</Text> : null}{query.error ? <Text style={t.text.danger}>{String(query.error)}</Text> : null}{data && !data.ok ? <Text style={t.text.danger}>{data.error}</Text> : null}
     {data?.ok ? <><Text style={t.text.meta}>Updated: {data.updated}. Jira is checked again before submission; a concurrent edit in the final request window cannot be prevented atomically.</Text><Field t={t} label="Summary" value={summary ?? data.summary} onChangeText={(value) => { setSummary(value); setConfirmed(false); }} maxLength={255} disabled={attempted} />

@@ -8,6 +8,11 @@ interface StyleElement {
   textContent: string | null;
   remove(): void;
 }
+
+// Modal.Content cannot size the host card. Restrict this desktop adapter to the dialog containing our body.
+export function remoteDetailWidth(): () => void {
+  return applyStyleSheet('@media (min-width: 600px) { [role="dialog"]:has([data-testid="remote-item-detail"]) { box-sizing: border-box; width: min(960px, calc(100vw - 48px)) !important; max-width: min(960px, calc(100vw - 48px)) !important; } }');
+}
 type PressListener = (event: { target: unknown }) => void;
 type PointerListener = (event: { relatedTarget?: unknown }) => void;
 
