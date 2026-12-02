@@ -2,6 +2,11 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.90.7 - 2026-12-02
+
+- The app rail finds a marked navigation block's leading icon through nested wrappers. Botwise's quiet attention entry (Botwise / Nothing needs you) now converts to an icon instead of leaving full-width text clipped inside the rail. Expanded blocks keep the labelled action rather than a bare header arrow.
+- Browser regression coverage checks the quiet entry's icon and text geometry, deeper icon wrappers, and full restoration when the rail turns off. Botwise remains optional.
+
 ## 0.90.6 - 2026-12-02
 
 - Botwise's empty chat-section anchor no longer disables split or tile navigation after its chats move above the workspace list. Both the existing Botwise registration and its explicit anchor marker are recognized; populated unknown slots still retain the existing safe layout behavior.
