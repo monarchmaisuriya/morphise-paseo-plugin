@@ -79,7 +79,7 @@ import type { PullRequestInfo, ServiceInfo, WorkspaceInfo } from "./workspaces";
 import { archiveConfirm, atRiskOfArchive, type HostWorkspace, markableDone, useHostAttention, useHostWorkspaces } from "./host-workspaces";
 import { viewPresence } from "./view-presence";
 import { createHoverTracker, type HoverTracker, useHovered } from "./hover-tracker";
-import { afterPointerMoves, cannotHover, useFocusWithin } from "./web";
+import { afterPointerMoves, cannotHover, useFocusWithin, useTooltip } from "./web";
 import { fontSize, radius } from "../shared/design/tokens";
 import { focusStatuses, sidebarSummary, semanticLine, sidebarTime, sidebarTimestamp, type FocusTab } from "../shared/sidebar-focus";
 import { checkpointRead, type Checkpoint } from "../shared/work-checkpoints";
@@ -311,11 +311,11 @@ export function RowShell({ selected, checked, child, grandchild, twoLine, action
   return (
     // A plain View, not a Pressable: on web a Pressable becomes a Tab stop even when told not to.
     <View ref={root} onPointerMove={() => shared.hover.mark(key)} style={[styles.row, child ? styles.child : null, grandchild ? styles.grandchild : null, stableHeight ? { minHeight: stableHeight } : null, selected ? styles.selected : hovered ? styles.hovered : null]}>
-      <Pressable accessibilityRole={disabled ? "text" : checked !== undefined ? "checkbox" : "button"} accessibilityState={checked !== undefined ? { checked } : { selected }} accessibilityLabel={label} disabled={disabled} onPress={onPress} onLongPress={onLongPress} style={[styles.rowMain, child || grandchild ? styles.childMain : null, twoLine ? styles.twoLine : null, stableHeight ? { minHeight: stableHeight } : null, dim && !hovered && !focused ? { opacity: MUTED_ROW } : null]} {...contextMenu}>
+      <Pressable accessibilityRole={disabled ? "text" : checked !== undefined ? "checkbox" : "button"} accessibilityState={checked !== undefined ? { checked } : { selected }} accessibilityLabel={label} disabled={disabled} onPress={onPress} onLongPress={onLongPress} style={[styles.rowMain, child || grandchild ? styles.childMain : null, twoLine ? styles.twoLine : null, twoLine && actions ? { marginRight: TOUCH ? 68 : 52 } : null, stableHeight ? { minHeight: stableHeight } : null, dim && !hovered && !focused ? { opacity: MUTED_ROW } : null]} {...contextMenu}>
         {main}
         {actionsShown && !keepTrailing ? null : trailing}
       </Pressable>
-      {actionsShown ? <View style={[styles.actions, twoLine ? styles.actionsTwoLine : null, stableHeight ? { paddingTop: 2, paddingBottom: 2 } : null]}>{actions}</View> : null}
+      {actionsShown ? <View style={[styles.actions, twoLine ? { position: "absolute", right: styles.row.paddingRight, top: 2, paddingTop: 2, paddingBottom: 2, backgroundColor: shared.props.theme.colors.surface1, borderRadius: 4 } : null]}>{actions}</View> : null}
       {stem !== undefined && styles.branch.shown ? <View pointerEvents="none" style={[styles.branchDown, parentStem({ x: stem, inset: styles.row.marginHorizontal, dotFromTop: twoLine ? styles.twoLine.paddingVertical + STATUS_LINE / 2 : null })]} /> : null}
     </View>
   );
@@ -684,9 +684,10 @@ function ReminderRow({ entry, chat, shared }: { entry: AlertEntry; chat: AgentRe
 
 // A small icon and text on a row's second line or in the hover card.
 function Meta({ icon, text, color, shared }: { icon?: string; text: string; color?: string; shared: Shared }) {
+  const tooltip = useTooltip(text, shared.props.theme.colors, false, true);
   const muted = (shared.styles.meta as { color?: string }).color ?? shared.props.theme.colors.foregroundMuted;
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 3, flexShrink: 1, minWidth: 0 }}>
+    <View ref={tooltip} accessibilityLabel={text} style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 1, minWidth: 0 }}>
       {icon ? <Icon name={icon} size={11} color={color ?? muted} /> : null}
       <Text style={[shared.styles.meta, shared.workspaceText ? { color: shared.workspaceText } : color ? { color } : null]} numberOfLines={1}>
         {text}
@@ -695,27 +696,28 @@ function Meta({ icon, text, color, shared }: { icon?: string; text: string; colo
   );
 }
 
-// Commits not yet pushed (blue) and not yet pulled (amber), as "↑2 ↓1".
+// Keep explicit sync labels together; branch text yields width before these counts.
 function AheadBehind({ ahead, behind, shared }: { ahead: number; behind: number; shared: Shared }) {
   const c = shared.props.theme.colors;
   return (
     <Text numberOfLines={1} style={{ fontSize: fontSize.sm, flexShrink: 0 }} accessibilityLabel={`${ahead} commits to push, ${behind} to pull`}>
-      {ahead ? <Text style={{ color: shared.workspaceText ?? statusColor(c, "running") }}>↑{ahead}</Text> : null}
-      {ahead && behind ? " " : null}
-      {behind ? <Text style={{ color: shared.workspaceText ?? c.statusWarning }}>↓{behind}</Text> : null}
+      {ahead ? <Text style={{ color: shared.workspaceText ?? statusColor(c, "running") }}>{ahead} to push</Text> : null}
+      {ahead && behind ? " · " : null}
+      {behind ? <Text style={{ color: shared.workspaceText ?? c.statusWarning }}>{behind} to pull</Text> : null}
     </Text>
   );
 }
 
 // Labels, each with its own colour dot (picked by name, as project tiles are).
 function LabelsMeta({ labels, shared }: { labels: readonly string[]; shared: Shared }) {
+  const tooltip = useTooltip(`Labels: ${labels.join(", ")}`, shared.props.theme.colors, false, true);
   const shown = labels.slice(0, 2);
   return (
-    <View accessibilityLabel={`Labels: ${labels.join(", ")}`} style={{ flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1, minWidth: 0 }}>
+    <View ref={tooltip} accessibilityLabel={`Labels: ${labels.join(", ")}`} style={{ flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1, minWidth: 0 }}>
       {shown.map((label) => (
         <View key={label} style={{ flexDirection: "row", alignItems: "center", gap: 3, flexShrink: 1, minWidth: 0 }}>
           <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: tileColor(label) }} />
-          <Text selectable style={[shared.styles.meta, { flex: 1, minWidth: 0 }]}>
+          <Text selectable numberOfLines={1} style={[shared.styles.meta, { flex: 1, minWidth: 0 }]}>
             {label}
           </Text>
         </View>
@@ -764,9 +766,10 @@ function serviceColor(colors: Theme["colors"], service: ServiceInfo): string {
 }
 
 function ServicesMeta({ services, shared }: { services: readonly ServiceInfo[]; shared: Shared }) {
+  const tooltip = useTooltip(`Services: ${services.map((service) => `${service.name}${service.port ? `:${service.port}` : ""} ${service.running ? service.healthy === false ? "unhealthy" : "running" : "stopped"}`).join(", ")}`, shared.props.theme.colors, false, true);
   const first = services[0];
   return (
-    <View accessibilityLabel={`Services: ${services.map((service) => `${service.name} ${service.running ? "running" : "stopped"}`).join(", ")}`} style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 1, minWidth: 0 }}>
+    <View ref={tooltip} accessibilityLabel={`Services: ${services.map((service) => `${service.name} ${service.running ? "running" : "stopped"}`).join(", ")}`} style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 1, minWidth: 0 }}>
       <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: serviceColor(shared.props.theme.colors, first) }} />
       <Text style={shared.styles.meta} numberOfLines={1}>
         {first.name}
@@ -785,7 +788,7 @@ const lastSegment = (path: string) => path.replace(/[\\/]+$/, "").split(/[\\/]/)
 function WorkspaceCard({ title, workspace, info, host, shared }: { title: string; workspace: { branch: string | null; diff: { additions: number; deletions: number } | null; directory: string; labels: readonly string[] }; info: WorkspaceInfo | null; host: string | null; shared: Shared }) {
   const c = shared.props.theme.colors;
   const pr = info?.pullRequest ?? null;
-  const ahead = info ? `${info.ahead ? ` ↑${info.ahead}` : ""}${info.behind ? ` ↓${info.behind}` : ""}` : "";
+  const ahead = info ? `${info.ahead ? ` · ${info.ahead} ${info.ahead === 1 ? "commit" : "commits"} to push` : ""}${info.behind ? ` · ${info.behind} ${info.behind === 1 ? "commit" : "commits"} to pull` : ""}` : "";
   return (
     <View style={{ padding: 6, gap: 6 }}>
       <Text style={shared.t.text.heading}>Workspace</Text>
@@ -1003,8 +1006,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   const branchShown = shows.branch && workspace.branch && config.titleSource !== "branch";
   // The branch turns amber while it has uncommitted changes.
   const branchColor = info?.dirty ? c.statusWarning : undefined;
-  if (branchShown) details.push(<Meta key="branch" icon="GitBranch" color={branchColor} text={workspace.branch ?? ""} shared={rowShared} />);
-  if (shows.branch && info && (info.ahead || info.behind)) details.push(<AheadBehind key="sync" ahead={info.ahead ?? 0} behind={info.behind ?? 0} shared={rowShared} />);
+   if (branchShown || shows.branch && info && (info.ahead || info.behind)) details.push(<View key="git" testID={`workspace-git-${reference.key}`} style={{ flexDirection: "row", alignItems: "center", gap: 8, minWidth: 0, maxWidth: "100%" }}>{branchShown ? <Meta icon="GitBranch" color={branchColor} text={workspace.branch ?? ""} shared={rowShared} /> : null}{shows.branch && info && (info.ahead || info.behind) ? <AheadBehind ahead={info.ahead ?? 0} behind={info.behind ?? 0} shared={rowShared} /> : null}</View>);
   // The project tag's icon and text take the project's chosen colour, or its automatic one.
   const projectColor = shared.groups.doc.decorations.projects[workspace.projectKey]?.color ?? tileColor(workspace.project);
   if (shows.project && !underOwnProject(config, workspace.pinned)) details.push(<Meta key="project" icon="Folder" color={projectColor} text={workspace.project} shared={rowShared} />);
@@ -1036,6 +1038,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
     <StatusMark indicator={indicator} shared={shared} reason={applies ? "User-marked workspace state" : reason} enteredAt={applies ? null : workspace.since} />
   );
   const providerSvg = latestProvider ? providerIconSvg(latestProvider) : undefined;
+  const runtimeTotal = shared.runtime.status === "ready" && shared.runtime.hostId === reference.hostId ? shared.runtime.workspaces.get(reference.id)?.total : 0;
   const runtime = <RuntimeStrip value={shared.runtime} hostId={reference.hostId} workspaceId={reference.id} t={workspaceText ? { ...t, text: { ...t.text, meta: { ...t.text.meta, color: workspaceText } } } : t} />;
   const mark0 = <View style={{ alignItems: "center", width: 16, gap: 2 }}>{stateMark}{twoLine && latestProvider && !selecting ? <View accessibilityLabel={`Latest agent provider: ${latestProvider}`} testID={`workspace-provider-${reference.key}`} style={{ height: 16, justifyContent: "center" }}>{providerSvg ? <Icon icon={{ svg: providerSvg }} size={12} color={muting && active ? c.foreground : c.foregroundMuted} /> : <Icon name="Cpu" size={12} color={muting && active ? c.foreground : c.foregroundMuted} />}</View> : null}</View>;
   const main = twoLine ? (
@@ -1051,7 +1054,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
           </View>
           {elapsed ? <Text testID={`workspace-age-${reference.key}`} style={[styles.time, { marginLeft: 0, flexShrink: 0 }]}>{elapsed}</Text> : null}
         </View>
-        <View style={[styles.subLine, { gap: 8 }]}><View testID={`workspace-preview-content-${reference.key}`} style={{ flex: 1, minWidth: 0 }}>{lead}</View><View style={{ flexShrink: 0 }}>{runtime}</View></View>
+        {lead || runtimeTotal ? <View style={[styles.subLine, { gap: 8 }]}><View testID={`workspace-preview-content-${reference.key}`} style={{ flex: 1, minWidth: 0 }}>{lead}</View><View style={{ flexShrink: 0 }}>{runtime}</View></View> : null}
         {details.length || reminder ? <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8, paddingTop: lead ? 1 : 0 }}><View testID={`workspace-metadata-${reference.key}`} style={{ flex: 1, minWidth: 0, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 4 }}>{details.map((detail, index) => <View key={index} style={{ maxWidth: "100%", minWidth: 0, flexShrink: 1, minHeight: 16, justifyContent: "center" }}>{detail}</View>)}</View>{reminder ? <View testID={`workspace-reminder-${reference.key}`} style={{ minHeight: 16, flexShrink: 0 }}><Meta icon="AlarmClock" color={isDue(reminder, now) ? c.statusWarning : undefined} text={formatDue(reminder, now)} shared={rowShared} /></View> : null}</View> : null}
       </View>
     </>
@@ -1067,6 +1070,11 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   );
   // A row's label replaces the names of everything inside it, so it also says what the row shows beyond its status.
   const spoken = [
+    shows.branch && workspace.branch ? `branch ${workspace.branch}` : null,
+    shows.branch && info?.ahead ? `${info.ahead} commits to push` : null,
+    shows.branch && info?.behind ? `${info.behind} commits to pull` : null,
+    shows.labels && workspace.labels.length ? `labels ${workspace.labels.join(", ")}` : null,
+    shows.services && info?.services.length ? `services ${info.services.map((service) => `${service.name} ${service.running ? "running" : "stopped"}`).join(", ")}` : null,
     line?.text,
     pr ? `pull request${pr.number ? ` ${pr.number}` : ""} ${pr.state}${shows.checks && pr.checks !== "none" ? `, ${CHECKS_TEXT[pr.checks]}` : ""}` : null,
     reminder ? `reminder ${formatDue(reminder, now)}` : null,
