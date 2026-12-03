@@ -524,12 +524,12 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
       },
     },
     {
-      name: "composer.conversation-detail",
-      key: ({ profile, directory }) => json([profile.chat?.polish?.timelineMode, profile.chat?.enabled, directory.agents]),
+      name: "header.conversation-detail",
+      key: ({ profile, directory }) => json([profile.chat?.polish?.timelineMode, profile.chat?.enabled, directory.workspaces]),
       register({ profile, directory }, track) {
-        for (const agent of directory.agents) {
-          const pill = client.addComposerPill({ id: "morphise-conversation-detail", workspaceId: agent.workspaceId, agentId: agent.id, button: timelineModeButton(profile.chat, tasks.updateChat) });
-          track(() => pill.remove());
+        for (const workspaceId of directory.workspaces) {
+          const registration = client.addHeaderButton({ id: "morphise-conversation-detail", workspaceId, button: timelineModeButton(profile.chat, tasks.updateChat) });
+          track(() => registration.remove());
         }
       },
     },

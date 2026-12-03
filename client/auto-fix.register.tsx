@@ -1,6 +1,5 @@
 // Adapted from RoryDotGG/paseo-auto-fix, MIT, commit ad71f823b58ec1dc72511d9a0e7a4adf5d414c9a. See NOTICE.md.
 import type { PluginButtonRegistration, PluginClientContext } from "@getpaseo/plugin/client";
-import { checkSummary, statusHint } from "./auto-fix/format";
 import { createAutoFixSurfaces } from "./auto-fix/panel";
 import { AutofixSettingsScreen } from "./auto-fix/settings";
 import { createAutoFixState } from "./auto-fix/state";
@@ -9,31 +8,39 @@ import { changesSubscription, checkNowRpc, disableRpc, enableRpc, listRpc } from
 import { TIMELINE_KIND, TIMELINE_VERSION, TimelineDataSchema } from "../shared/auto-fix/timeline";
 import { PrUrlSchema } from "../shared/auto-fix/types";
 import { withSettingsDirectory } from "./settings-directory";
+import { Pressable, Text, View } from "react-native";
+import { createValueStore, useValue } from "./profile-store";
 
 export function registerAutoFixClient(client: PluginClientContext) {
   const store = createAutoFixState();
   const { Panel, PillIcon } = createAutoFixSurfaces(store);
   const lifetime = new AbortController();
   const removers: (() => void)[] = [];
-  const pills = new Map<string, { workspaceId: string; pill: PluginButtonRegistration }>();
-  const title = (id: string) => { const state = store.get(id); return `Auto-fix: ${statusHint(state)}${state?.pr ? `, PR #${state.pr.number}` : ""}, checks: ${checkSummary(state?.lastSnapshot ?? null)}`; };
-  const removePill = (id: string) => { pills.get(id)?.pill.remove(); pills.delete(id); };
-  const addPill = (agent: { id: string; workspaceId?: string | null; archivedAt?: string | null; background?: boolean }) => {
-    if (lifetime.signal.aborted) return;
-    if (!agent.workspaceId || agent.archivedAt || agent.background) return removePill(agent.id);
-    if (pills.get(agent.id)?.workspaceId === agent.workspaceId) return;
-    removePill(agent.id);
-    const target = { workspaceId: agent.workspaceId, agentId: agent.id };
-    const pill = client.addComposerPill({ id: "auto-fix", ...target, button: { title: title(agent.id), icon: PillIcon, label: "Auto-fix", behavior: { kind: "action", onPress: () => client.openPanel("auto-fix", target) } } });
-    pills.set(agent.id, { workspaceId: agent.workspaceId, pill });
+  const agents = createValueStore<ReadonlyMap<string, { id: string; workspaceId: string; title?: string | null }>>(new Map());
+  const headers = new Map<string, PluginButtonRegistration>();
+  const syncHeaders = () => {
+    const workspaces = new Set([...agents.get().values()].map((agent) => agent.workspaceId));
+    for (const [id, header] of headers) if (!workspaces.has(id)) { header.remove(); headers.delete(id); }
+    for (const workspaceId of workspaces) if (!headers.has(workspaceId)) {
+      headers.set(workspaceId, client.addHeaderButton({ id: "auto-fix", workspaceId, button: { title: "Auto-fix: choose a chat", label: "Auto-fix", icon: "Wrench", behavior: { kind: "popover", Content: ({ theme, layout, host, close }) => {
+        const entries = useValue(agents);
+        return <View style={{ padding: 8, gap: 4 }}>{[...entries.values()].filter((agent) => agent.workspaceId === workspaceId).map((agent) => <Pressable key={agent.id} accessibilityRole="button" accessibilityLabel={`Open Auto-fix for ${agent.title || agent.id}`} onPress={() => { close(); client.openPanel("auto-fix", { workspaceId, agentId: agent.id }); }} style={({ pressed }) => ({ minHeight: layout.compact ? 44 : 36, paddingHorizontal: 10, borderRadius: 6, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: pressed ? theme.colors.surface2 : "transparent" })}><PillIcon theme={theme} layout={layout} host={host} context="agent" workspaceId={workspaceId} agentId={agent.id} size={16} color={theme.colors.foregroundMuted} /><Text numberOfLines={1} style={{ color: theme.colors.foreground, fontSize: 13, flexShrink: 1 }}>{agent.title || "Chat"}</Text></Pressable>)}</View>;
+      } } } }));
+    }
   };
-  removers.push(store.subscribe(() => { for (const [id, { pill }] of pills) pill.update({ title: title(id) }); }));
+  const removeAgent = (id: string) => { const next = new Map(agents.get()); next.delete(id); agents.set(next); syncHeaders(); };
+  const upsertAgent = (agent: { id: string; title?: string | null; workspaceId?: string | null; archivedAt?: string | null; background?: boolean }) => {
+    if (lifetime.signal.aborted) return;
+    if (!agent.workspaceId || agent.archivedAt || agent.background) return removeAgent(agent.id);
+    agents.set(new Map(agents.get()).set(agent.id, { id: agent.id, workspaceId: agent.workspaceId, title: agent.title }));
+    syncHeaders();
+  };
   let stopAgents: (() => void) | undefined;
   void client.paseo.agents.list({ subscribe: {}, signal: lifetime.signal }).then(({ subscription }) => {
     if (lifetime.signal.aborted) { void subscription.release(); return; }
     const stop = subscription.subscribe({
-      snapshot: ({ entries }) => { for (const id of pills.keys()) removePill(id); for (const { agent } of entries) addPill(agent); },
-      update: (message) => { if (message.type === "agent_update") { const update = message.payload; if (update.kind === "remove") removePill(update.agentId); else addPill(update.agent); } },
+      snapshot: ({ entries }) => { agents.set(new Map()); for (const { agent } of entries) upsertAgent(agent); syncHeaders(); },
+      update: (message) => { if (message.type === "agent_update") { const update = message.payload; if (update.kind === "remove") removeAgent(update.agentId); else upsertAgent(update.agent); } },
     });
     stopAgents = () => { stop(); void subscription.release().catch((error) => console.error("[morphise:auto-fix] agent observation release failed", error)); };
   }).catch((error) => { if (!lifetime.signal.aborted) console.error("[morphise:auto-fix] agent observation failed", error); });
@@ -60,7 +67,7 @@ export function registerAutoFixClient(client: PluginClientContext) {
   removers.push(client.addSettingsScreen({ id: "auto-fix", title: "Auto-fix", icon: "Wrench", Component: withSettingsDirectory(AutofixSettingsScreen, "auto-fix", (id) => client.openSettings(id)) }));
   return () => {
     lifetime.abort(); changes(); stopAgents?.(); removers.forEach((remove) => remove());
-    for (const id of pills.keys()) removePill(id);
+    headers.forEach((header) => header.remove()); headers.clear(); agents.set(new Map());
     store.clear();
   };
 }

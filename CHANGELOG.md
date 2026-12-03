@@ -2,6 +2,13 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.108.0 - 2026-12-03
+
+- Move conversation Detail from the composer to one labelled header dropdown per workspace. Preserve all four modes, disabled behavior and active-layout persistence.
+- Move Auto-fix from per-chat composer pills to one workspace header dropdown with explicit chat selection and live per-chat icons. Keep panel/actions unchanged; opening the picker does not enable Auto-fix. Native header overflow owns compact presentation.
+- Add 4px between the Quick Chats heading and rows, preserving row spacing and scroll-budget accounting.
+
+
 ## 0.107.0 - 2026-12-03
 
 - Fix fresh Quick Chat activity being ranked below older chats until the next minute tick. Live snapshot queries evaluate against the current clock, so the active row stays visible with its running/permission/failure/unread/idle indicator. Regression reproduces a running update with a timestamp newer than the display clock.
