@@ -1,7 +1,7 @@
 // Ported from Chat Polish (lthieu96/paseo-chat-polish, MIT, see NOTICE.md): client/html-frame.ts
 import { openExternalUrl } from "@getpaseo/plugin/client";
 import { createElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Platform } from "react-native";
+import { Platform, Text, View } from "react-native";
 import { htmlPage, themeCss, type HtmlColors } from "../../../../shared/polish/page";
 import { chartPalette } from "../../../../shared/polish/palette";
 import { readHostAppearance } from "../../web/host";
@@ -75,6 +75,7 @@ export function useHtmlTheme(colors: HtmlColors, compact = false) {
  */
 export function HtmlFrame({
   html,
+  owner,
   id = html,
   title,
   colors,
@@ -86,6 +87,7 @@ export function HtmlFrame({
   exporter,
 }: {
   html: string;
+  owner?: unknown;
   id?: string;
   title: string;
   colors: HtmlColors;
@@ -110,10 +112,16 @@ export function HtmlFrame({
   const latest = useRef(css);
   latest.current = css;
   // The page starts in the theme of its first render; later themes are posted, since a new srcdoc would reload it.
-  const srcDoc = useMemo(() => htmlPage(html, latest.current), [html]);
+  const session = useMemo(() => `page-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`, [html, id, owner]);
+  const currentSession = useRef(session);
+  currentSession.current = session;
+  const srcDoc = useMemo(() => htmlPage(html, latest.current, false, session), [html, session]);
   // Width -1 until the page reports one, so its first report always sets the frame: up at once, down after SHRINK_AFTER_MS (fitFrame).
   const shown = useRef(lastSizes.get(id) ?? { height: lastFrameHeight(id, heights), width: -1 });
   const [height, setHeight] = useState(shown.current.height);
+  const [pageStatus, setPageStatus] = useState<{ session: string; state: "loading" | "ready" | "error" | "timeout" }>({ session, state: "loading" });
+  const status = pageStatus.session === session ? pageStatus.state : "loading";
+  useEffect(() => { const timer = setTimeout(() => setPageStatus((value) => value.session === session && value.state !== "loading" ? value : { session, state: "timeout" }), 15000); return () => clearTimeout(timer); }, [session]);
   // The page's own height is still tracked (fitFrame, lastSizes); only the frame on screen stops at the limit.
   const limit = usePrefs().pageHeight;
   const shrink = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -122,19 +130,22 @@ export function HtmlFrame({
     if (!filling.current) lastSizes.set(id, size);
     setHeight(size.height);
   };
-  const postTheme = () => ref.current?.contentWindow?.postMessage({ type: "cp-html-theme", css: latest.current }, "*");
+  const postTheme = () => ref.current?.contentWindow?.postMessage({ type: "cp-html-theme", version: 1, session: currentSession.current, css: latest.current }, "*");
   // The frame's width is known from the commit that inserts it, before it's painted: its measured height there.
   useLayoutEffect(() => {
+    shown.current = lastSizes.get(id) ?? { height: lastFrameHeight(id, heights), width: -1 };
+    setHeight(shown.current.height);
     const width = ref.current?.clientWidth;
     if (!fill && heights && width && !lastSizes.get(id)) resize({ height: heightAt(heights, width), width: -1 });
-  }, []);
+  }, [id, session]);
   // Listen from the commit that inserts the frame: a fast page can report its height before a passive effect runs.
   useLayoutEffect(() => {
     const onMessage: MessageListener = ({ source, data }) => {
       const frame = ref.current;
       if (!frame) return;
       const activated = typeof navigator !== "undefined" && navigator.userActivation?.isActive === true;
-      const message = frameMessage(data, { own: source === frame.contentWindow, focused: document.activeElement === frame, mac: isMac(), activated });
+      const message = frameMessage(data, { own: source === frame.contentWindow, focused: document.activeElement === frame, mac: isMac(), activated, session: currentSession.current });
+      if (message?.kind === "status") return setPageStatus((value) => value.session === session && value.state === "error" ? value : { session, state: message.state });
       if (message?.kind === "ask") {
         const now = Date.now();
         if (!askAllowed(message.text, now, lastAsk)) return;
@@ -163,7 +174,7 @@ export function HtmlFrame({
       window.removeEventListener("message", onMessage);
       clearTimeout(shrink.current);
     };
-  }, []);
+  }, [id, session]);
   useEffect(postTheme, [css]);
   useEffect(() => {
     if (!exporter) return;
@@ -174,15 +185,16 @@ export function HtmlFrame({
           if (pendingSvg.current.delete(request)) resolve(null);
         }, EXPORT_WAIT_MS);
         pendingSvg.current.set(request, { resolve, timer });
-        ref.current?.contentWindow?.postMessage({ type: "cp-html-export-svg", id: request }, "*");
+        ref.current?.contentWindow?.postMessage({ type: "cp-html-export-svg", version: 1, session: currentSession.current, id: request }, "*");
       });
     return () => {
       exporter.current = null;
       for (const pending of pendingSvg.current.values()) { clearTimeout(pending.timer); pending.resolve(null); }
       pendingSvg.current.clear();
     };
-  }, [exporter]);
-  return createElement("iframe", {
+  }, [exporter, session]);
+  const frame = createElement("iframe", {
+    key: session,
     ref,
     srcDoc,
     title,
@@ -191,6 +203,9 @@ export function HtmlFrame({
     onLoad: postTheme,
     style: { display: "block", width: "100%", height: fill ? "100%" : limitFrameHeight(height, limit), ...(fill ? { flex: "1 1 0%", minHeight: 0 } : {}), border: 0, background: "transparent", colorScheme: /color-scheme:light/.test(css) ? "light" : "dark" },
   });
+  return createElement(View, { style: { ...(fill ? { flex: 1, minHeight: 0 } : {}), width: "100%" } },
+    status !== "ready" ? createElement(Text, { accessibilityRole: status === "error" || status === "timeout" ? "alert" : undefined, style: { color: status === "error" ? colors.statusDanger : colors.foregroundMuted, fontSize: 12, paddingVertical: 4 } }, status === "error" ? "Page script reported an error. Original source remains available." : status === "timeout" ? "Page readiness was not confirmed within 15 seconds. Source and export controls remain available." : "Loading page document…") : null,
+    frame);
 }
 
 /**

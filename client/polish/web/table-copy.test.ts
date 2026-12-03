@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alignColumns, cellRange, rangeHas, selectionText, tableMarkdown } from "./table-copy";
+import { alignColumns, cellRange, rangeHas, selectionText, tableMarkdown, imageGrid } from "./table-copy";
 
 const GRID = [
   ["Route", "p95", "Calls"],
@@ -7,6 +7,12 @@ const GRID = [
   ["/api/users", "238 ms", "94,551"],
   ["/api/search", "201 ms", "61,032"],
 ];
+
+it("exports selected cells in table order with their column headers", () => {
+  expect(imageGrid(GRID, [{ top: 2, bottom: 3, left: 1, right: 2 }])).toEqual([["p95", "Calls"], ["238 ms", "94,551"], ["201 ms", "61,032"]]);
+  expect(() => imageGrid(GRID, [{ top: -1, bottom: 1, left: 0, right: 1 }])).toThrow("range");
+  expect(() => imageGrid(Array.from({ length: 201 }, () => ["x"]))).toThrow("200 rows");
+});
 
 describe("cellRange", () => {
   it("spans the rectangle between two cells whichever corner the drag started from", () => {

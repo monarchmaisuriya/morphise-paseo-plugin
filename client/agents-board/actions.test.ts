@@ -1,6 +1,12 @@
 import { expect, it } from "vitest";
 import type { PluginClientContext } from "@getpaseo/plugin/client";
-import { descendantStopTargets, restoreBoardAgent } from "./actions";
+import { boardDetailsWidth, descendantStopTargets, restoreBoardAgent } from "./actions";
+
+it("uses the clamped panel width after narrowing a previously wide board", () => {
+  expect(boardDetailsWidth(900, 1020)).toBe(700);
+  expect(1020 - boardDetailsWidth(900, 1020)).toBe(320);
+  expect(boardDetailsWidth(380, 1600)).toBe(380);
+});
 
 it("captures descendants without adding unrelated or archived children and terminates on cycles", () => {
   expect(descendantStopTargets("parent", [{ id: "child", parentId: "parent", archivedAt: null }, { id: "nested", parentId: "child", archivedAt: null }, { id: "other", parentId: null, archivedAt: null }, { id: "archived", parentId: "parent", archivedAt: "yes" }, { id: "parent", parentId: "nested", archivedAt: null }])).toEqual(["parent", "child", "nested"]);

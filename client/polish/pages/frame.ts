@@ -49,7 +49,8 @@ export function frameShortcut(key: FrameKey, mac: boolean): FrameKey | undefined
 /** The web address a frame asked to open, if `data` is such a request for an http(s) one. */
 export function frameLink(data: unknown) {
   const d = data as { type?: unknown; url?: unknown } | null;
-  return d?.type === "cp-html-link" && typeof d.url === "string" && /^https?:\/\//i.test(d.url) ? d.url : undefined;
+  if (d?.type !== "cp-html-link" || typeof d.url !== "string" || d.url.length > 8192) return undefined;
+  try { const url = new URL(d.url); return /^(https?:)$/.test(url.protocol) && !url.username && !url.password ? d.url : undefined; } catch { return undefined; }
 }
 
 /** The content height (and the frame width it was measured at) a frame reports, if `data` is one. */
@@ -95,12 +96,13 @@ export function frameAsk(data: unknown): string | undefined {
 /** The SVG a frame sent back for an export request (`id`), null when the page has none. */
 export function frameSvg(data: unknown): { id: string; svg: string | null } | undefined {
   const d = data as { type?: unknown; id?: unknown; svg?: unknown } | null;
-  if (d?.type !== "cp-html-svg" || typeof d.id !== "string") return undefined;
+  if (d?.type !== "cp-html-svg" || typeof d.id !== "string" || !/^[a-z0-9]{1,100}$/i.test(d.id) || (typeof d.svg === "string" && d.svg.length > 5000000)) return undefined;
   return { id: d.id, svg: typeof d.svg === "string" && /^<svg[\s>]/.test(d.svg) ? d.svg : null };
 }
 
 /** What the chat does with a message posted to it: open a link, leave full screen, replay a shortcut, resize the frame, fill the message box, or take an exported SVG. */
 export type FrameMessage =
+  | { kind: "status"; state: "ready" | "error" }
   | { kind: "link"; url: string }
   | { kind: "escape" }
   | { kind: "shortcut"; key: FrameKey }
@@ -114,8 +116,10 @@ export type FrameMessage =
  * An ask also needs the chat's own user activation (`activated`: a click in the frame activates the chat around it), so a page can't
  * fill the message box on its own; how often is the caller's to limit (ASK_EVERY_MS). It never sends anything.
  */
-export function frameMessage(data: unknown, from: { own: boolean; focused: boolean; mac: boolean; activated?: boolean }): FrameMessage | undefined {
+export function frameMessage(data: unknown, from: { own: boolean; focused: boolean; mac: boolean; activated?: boolean; session?: string }): FrameMessage | undefined {
   if (!from.own) return undefined;
+  if (from.session !== undefined && (!data || typeof data !== "object" || !("session" in data) || data.session !== from.session || !("version" in data) || data.version !== 1)) return undefined;
+  if (data && typeof data === "object" && "type" in data && data.type === "morphise-page-status" && "state" in data && (data.state === "ready" || data.state === "error")) return { kind: "status", state: data.state };
   const ask = frameAsk(data);
   if (ask) return from.focused && from.activated === true ? { kind: "ask", text: ask } : undefined;
   const svg = frameSvg(data);

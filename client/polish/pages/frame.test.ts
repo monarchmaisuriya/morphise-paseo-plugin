@@ -93,6 +93,16 @@ describe("the page frame", () => {
     // A key that is no allowed shortcut goes nowhere even when focused.
     expect(frameMessage({ type: "cp-html-key", key: "w", code: "KeyW", metaKey: true }, focused)).toBeUndefined();
   });
+  it("rejects messages from an earlier source session and unversioned messages when a session is required", () => {
+    const from = { own: true, focused: true, mac: true, session: "current" };
+    const report = { type: "cp-html-height", height: 300, width: 700 };
+    expect(frameMessage(report, from)).toBeUndefined();
+    expect(frameMessage({ ...report, version: 1, session: "old" }, from)).toBeUndefined();
+    expect(frameMessage({ ...report, version: 2, session: "current" }, from)).toBeUndefined();
+    expect(frameMessage({ ...report, version: 1, session: "current" }, from)).toEqual({ kind: "report", report: { height: 300, width: 700 } });
+    expect(frameMessage({ type: "morphise-page-status", version: 1, session: "current", state: "ready" }, from)).toEqual({ kind: "status", state: "ready" });
+    expect(frameMessage({ type: "morphise-page-status", version: 1, session: "old", state: "error" }, from)).toBeUndefined();
+  });
 
   it("remembers values for the most recently used pages only, by a short key rather than the page itself", () => {
     const pages = recentPages<number>(3);

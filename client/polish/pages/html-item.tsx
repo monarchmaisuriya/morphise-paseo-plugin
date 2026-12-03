@@ -43,12 +43,32 @@ export function createHtmlItem(actions: PageActions) {
   };
 }
 
-/** A page an agent published with html_render. Native apps can't run its scripts in a frame, so they name it instead. */
+/** Web runs the isolated page; native offers non-executing source inspection. */
 export function HtmlItem({ item, theme, layout, agentId, actions = null, preview = false }: PluginTimelineItemProps<HtmlData> & { actions?: ChatPageActions | null; preview?: boolean }) {
   const t = useT();
   const compact = layout?.compact ?? false;
   if (Platform.OS === "web") return preview ? <HtmlPage {...item.data} agentId={agentId} theme={theme} compact={compact} actions={null} services={previewServices} /> : item.data.stored === undefined ? <HostHtmlPage {...item.data} agentId={agentId} theme={theme} compact={compact} actions={actions} /> : <StoredHtmlPage {...item.data} agentId={agentId} theme={theme} compact={compact} actions={actions} />;
-  return <Text style={{ color: theme.colors.foregroundMuted, fontSize: fontSize.base, paddingVertical: 4 }}>{t("chat.htmlNative", { title: item.data.title })}</Text>;
+  return <NativePageSource data={item.data} theme={theme} compact={compact} preview={preview} />;
+}
+
+export function NativePageSource({ data, theme, compact, preview }: { data: HtmlData; theme: PluginTheme; compact: boolean; preview: boolean }) {
+  const [shown, setShown] = useState(false);
+  const tk = useTokens(theme, compact), toast = useToast();
+  if (!preview && data.stored !== undefined) return <NativeStoredPage data={data} theme={theme} compact={compact} />;
+  return <View style={{ gap: 8, paddingVertical: 8 }}><Text style={tk.text.body}>{data.title}</Text><Text style={tk.text.meta}>Interactive HTML is available on desktop/web. This device can inspect or copy the original source; scripts are not run.</Text><IconButton t={tk} icon="Code" label={shown ? "Hide page source" : "Show page source"} onPress={() => setShown(!shown)} /><IconButton t={tk} icon="Copy" label="Copy page source" onPress={() => void copyText(data.html).then(() => toast.show("Copied page source"), (error: unknown) => toast.error(String(error)))} />{shown ? <Text selectable style={tk.text.meta}>{data.html}</Text> : null}</View>;
+}
+function NativeStoredPage({ data, theme, compact }: { data: HtmlData; theme: PluginTheme; compact: boolean }) {
+  const load = useRpc(storedPage);
+  const [result, setResult] = useState<{ id: string; load: typeof load; html?: string | null; error?: string } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const tk = useTokens(theme, compact);
+  useEffect(() => { if (!data.stored) return; let alive = true; const id = data.stored; load({ id }).then((value) => { if (alive) setResult({ id, load, html: value.html }); }, (error: unknown) => { if (alive) setResult({ id, load, error: String(error) }); }); return () => { alive = false; }; }, [data.stored, load, attempt]);
+  if (!data.stored) return <Text style={tk.text.meta}>No stored source is available for {data.title}.</Text>;
+  const current = result?.id === data.stored && result.load === load ? result : null;
+  if (current?.error) return <View><Text accessibilityRole="alert" style={tk.text.danger}>{current.error}</Text><IconButton t={tk} icon="RefreshCw" label="Retry native page source" onPress={() => { setResult(null); setAttempt((value) => value + 1); }} /></View>;
+  if (current?.html === null) return <Text style={tk.text.meta}>The stored source for {data.title} is missing.</Text>;
+  if (!current?.html) return <Text style={tk.text.meta}>Loading page source…</Text>;
+  return <NativePageSource data={{ ...data, html: current.html, stored: undefined }} theme={theme} compact={compact} preview />;
 }
 
 /** A page Paseo cut to fit the timeline, loaded whole from where html_render stored it. */
@@ -125,6 +145,7 @@ function HostHtmlPage(props: PageProps) {
   return <HtmlPage {...props} services={{ read, open, keep }} />;
 }
 function HtmlPage({ html, title, heights, agentId, theme, compact, id, actions, services }: PageProps & { services: PageServices }) {
+  const owner = useMemo(() => ({ agentId, id, read: services.read, open: services.open, keep: services.keep }), [agentId, id, services.read, services.open, services.keep]);
   const page = useInlinedImages(html, agentId, services.read);
   const c = theme.colors;
   const tk = useTokens(theme, compact);
@@ -208,7 +229,7 @@ function HtmlPage({ html, title, heights, agentId, theme, compact, id, actions, 
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 2, opacity: full || hovered || cannotHover() ? 1 : 0 }}>{[button(full ? "X" : "Maximize2", t(full ? "chat.closeFullScreen" : "chat.fullScreen"), toggleFull), ...shared]}</View>
       </View>
       {/* A stand-in at the frame's last size (or the daemon's measured height) while images load, so the chat doesn't move when the page arrives. */}
-      {page === undefined ? <PageLoading color={c.foregroundMuted} height={limitFrameHeight(lastFrameHeight(html, heights), limit)} /> : <HtmlFrame html={page} id={html} title={title} colors={c} compact={compact} heights={heights} fill={full} onEscape={() => setFull(false)} onAsk={onAsk} exporter={exporter} />}
+      {page === undefined ? <PageLoading color={c.foregroundMuted} height={limitFrameHeight(lastFrameHeight(html, heights), limit)} /> : <HtmlFrame html={page} id={html} owner={owner} title={title} colors={c} compact={compact} heights={heights} fill={full} onEscape={() => setFull(false)} onAsk={onAsk} exporter={exporter} />}
     </View>
     </View>
   );
@@ -253,7 +274,7 @@ export function SavedPageViewer({ id, title, t: tk, onClose }: { id: string; tit
           {error ? <View style={{ gap: 8 }}><Text accessibilityRole="alert" style={{ color: colors.statusDanger }}>{error}</Text><IconButton t={tk} icon="RefreshCw" label="Retry page" onPress={() => setAttempt(attempt + 1)} /></View> : html === undefined ? <PageLoading color={colors.foregroundMuted} /> : html === null ? (
             <Text style={{ color: colors.foregroundMuted, fontSize: fontSize.base }}>{t("chat.htmlGone", { title })}</Text>
           ) : Platform.OS === "web" ? (
-            <HtmlFrame html={html} title={title} colors={colors} compact={tk.compact} fill onEscape={onClose} />
+            <HtmlFrame html={html} id={id} owner={load} title={title} colors={colors} compact={tk.compact} fill onEscape={onClose} />
           ) : (
             <Text style={{ color: colors.foregroundMuted, fontSize: fontSize.base }}>{t("chat.htmlNative", { title })}</Text>
           )}

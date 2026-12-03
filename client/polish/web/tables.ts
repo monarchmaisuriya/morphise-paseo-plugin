@@ -13,6 +13,7 @@ import { currentTheme } from "../theme-registry";
 import { paneAgentOf } from "./chat-agent";
 import type { DomElement } from "./dom";
 import { alignColumns, cellRange, rangeHas, sameCell, selectionText, tableMarkdown, type CellPos, type CellRange } from "./table-copy";
+import { canCopyTableImage, copyTableImage } from "./table-image";
 
 type PageElement = DomElement & {
   contains(node: unknown): boolean;
@@ -230,7 +231,7 @@ function startTables(composers: PluginClientContext["composers"]): () => void {
   };
   const showMenu = () => {
     if (!selected) return;
-    showMenuContent(`<button data-action="copy">${svg(BAR_ICONS.copy)}<span>${say("copy")}</span></button><button data-action="add">${svg(BAR_ICONS.quote)}<span>${say("add")}</span></button>`);
+    showMenuContent(`<button data-action="copy">${svg(BAR_ICONS.copy)}<span>${say("copy")}</span></button><button data-action="add">${svg(BAR_ICONS.quote)}<span>${say("add")}</span></button><button data-action="image" ${canCopyTableImage() ? "" : 'disabled title="Image clipboard unavailable; use Markdown copy"'}>Copy image</button><button data-action="table-image" ${canCopyTableImage() ? "" : 'disabled title="Image clipboard unavailable; use Markdown copy"'}>Whole table image</button>`);
     applyPalette(menu.host, selected.table);
     menu.host.style.setProperty("display", "block", "important");
     if (popover.showPopover && !menu.host.matches(":popover-open")) popover.showPopover();
@@ -389,6 +390,10 @@ function startTables(composers: PluginClientContext["composers"]): () => void {
     const action = (event.target as PageElement | null)?.closest?.("button[data-action]")?.getAttribute("data-action");
     if (action === "copy") copySelection();
     if (action === "add") addSelection();
+    if ((action === "image" || action === "table-image") && selected) {
+      const current = selected, theme = currentTheme();
+      void run(async () => { await copyTableImage(gridOf(current.table), action === "image" ? current.ranges : undefined, theme ? { foreground: theme.colors.foreground, background: theme.colors.background, header: theme.colors.raised, border: theme.colors.border } : undefined); return true; });
+    }
   };
   const onCornerClick: Listener = () => copyTable();
 

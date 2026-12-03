@@ -29,6 +29,7 @@ const detail = z.discriminatedUnion("kind", [
   /** Words written to be read (another agent's reply): paragraphs, not output. */
   z.object({ kind: z.literal("prose"), text: z.string() }),
   z.object({ kind: z.literal("io"), input: z.string(), output: z.string() }),
+  z.object({ kind: z.literal("questions"), questions: z.array(z.object({ question: z.string(), header: z.string(), options: z.array(z.string()) })), raw: z.string(), result: z.string() }),
   /** A file's content, as read or written. */
   z.object({ kind: z.literal("file"), text: z.string() }),
 ]);
@@ -365,6 +366,10 @@ function describe(d: ToolCallDetail, name: string, running: boolean, lang: Langu
       if (known) {
         // speak's input is the spoken text itself; its output is empty.
         const speech = known[0] === "MicVocal";
+        if (known[0] === "MessageCircleQuestion" && input && typeof input === "object" && "questions" in input) {
+          const parsed = z.object({ questions: z.array(z.object({ question: z.string().min(1).max(8000), header: z.string().max(200).optional(), options: z.array(z.object({ label: z.string().max(1000) })).max(50).optional() })).min(1).max(100) }).safeParse(input);
+          if (parsed.success) return { icon: known[0], verb: tense(lang, running, known[1], known[2]), target: `${parsed.data.questions.length} question${parsed.data.questions.length === 1 ? "" : "s"}`, mono: false, detail: { kind: "questions", questions: parsed.data.questions.map((question) => ({ question: question.question, header: question.header ?? "Question", options: (question.options ?? []).map((option) => option.label) })), raw: clipLines(stringify(input)), result: io?.output ?? "" } };
+        }
         return { icon: known[0], verb: tense(lang, running, known[1], known[2]), target: inputTarget(input), mono: false, detail: speech ? undefined : io };
       }
       const mcp = mcpTool(name);
@@ -463,6 +468,8 @@ export function detailBody(detail: ToolDetailData | undefined): { body: string; 
       return { body: detail.items.map((i) => i.text).join("\n"), bodyKind: "output" };
     case "io":
       return { body: [detail.input && `Input\n${detail.input}`, detail.output && `Result\n${detail.output}`].filter(Boolean).join("\n\n"), bodyKind: "output" };
+    case "questions":
+      return { body: [detail.raw, detail.result].filter(Boolean).join("\n\n"), bodyKind: "content" };
   }
 }
 

@@ -50,6 +50,13 @@ describe("the page's own styles", () => {
 });
 
 describe("the document a published page runs in", () => {
+  it("binds generated boot and helper messages to the current protocol session", () => {
+    const page = htmlPage("<p>Page</p>", "", false, "page-test");
+    expect(page).toContain('parent.postMessage({version:1,session:"page-test",type:"cp-html-height"');
+    expect(page).toContain('parent.postMessage({version:1,session:"page-test", type: "cp-html-ask"');
+    expect(page).toContain('d.session === "page-test" && d.version === 1');
+    expect(() => htmlPage("<p>Page</p>", "", false, '</script>')).toThrow("session ID");
+  });
   it("lets explicitly versioned mockups override kit appearance without changing the sandbox policy", () => {
     const source = '<!-- morphise-page-mode: mockup-v1 -->\n<style>button{background:red!important}</style><button>Demo</button>';
     const page = htmlPage(source, "");

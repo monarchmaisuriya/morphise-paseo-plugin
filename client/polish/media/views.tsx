@@ -16,6 +16,8 @@ import type { ImagesRow } from "./image-rows";
 import { loadImage } from "./images";
 import { closeStackViewer, setStackViewerIndex, useStackViewer, useStackViewerHost } from "./stack-viewer";
 import { fontSize, radius } from "../../../shared/design/tokens";
+import { attachImageGestures } from "../web/image-gestures";
+import { zoomImage, type ImageTransform } from "./image-gesture";
 
 type Images = Array<{ alt: string; url: string }>;
 
@@ -105,23 +107,24 @@ function LightboxButton({ icon, label, onPress, size = 32 }: { icon: string; lab
  * Full-window viewer for a reply's images: fitted to the window, click (or Z) for actual size with scrolling, arrows between
  * images, Esc or a click on the backdrop to close.
  */
-function Lightbox({ images, index, onIndex, onClose }: { images: Images; index: number; onIndex(i: number): void; onClose(): void }) {
+export function Lightbox({ images, index, onIndex, onClose }: { images: Images; index: number; onIndex(i: number): void; onClose(): void }) {
   const image = images[index]!;
   const t = useT();
   const { uri, failed, stale } = useSteadyImage(images, index);
   const win = useWindowDimensions();
   const [natural, setNatural] = useState<{ w: number; h: number }>();
   const [zoomed, setZoomed] = useState(false);
-  const [magnification, setMagnification] = useState(1);
+  const [transform, setTransform] = useState<ImageTransform>({ scale: 1, x: 0, y: 0 });
+  const [gestureEpoch, setGestureEpoch] = useState(0);
+  const latestTransform = useRef(transform);
+  latestTransform.current = transform;
+  const updateTransform = (next: ImageTransform) => { latestTransform.current = next; setTransform(next); };
+  const resetTransform = () => { updateTransform({ scale: 1, x: 0, y: 0 }); setGestureEpoch((value) => value + 1); };
   const zoomSurface = useRef<View>(null);
-  useEffect(() => { setMagnification(1); }, [index, uri]);
+  useEffect(resetTransform, [index, uri, zoomed]);
   useEffect(() => {
-    if (Platform.OS !== "web") return;
-    const element = zoomSurface.current as unknown as { addEventListener(type: string, callback: (event: { deltaY: number; preventDefault(): void }) => void, options?: object): void; removeEventListener(type: string, callback: (event: { deltaY: number; preventDefault(): void }) => void): void } | null;
-    const wheel = (event: { deltaY: number; preventDefault(): void }) => { event.preventDefault(); setMagnification((value) => Math.max(0.25, Math.min(8, value * Math.exp(-event.deltaY * 0.002)))); };
-    element?.addEventListener("wheel", wheel, { passive: false });
-    return () => element?.removeEventListener("wheel", wheel);
-  }, []);
+    return attachImageGestures(zoomSurface.current, () => latestTransform.current, updateTransform);
+  }, [index, uri, zoomed, gestureEpoch]);
   const many = images.length > 1;
   const go = useCallback((step: number) => (setZoomed(false), onIndex((index + step + images.length) % images.length)), [index, images.length, onIndex]);
   // The previous size stays until the next image is measured, so the frame doesn't collapse between images.
@@ -146,10 +149,10 @@ function Lightbox({ images, index, onIndex, onClose }: { images: Images; index: 
   // Zoomed: actual size, or twice the fitted size for an image already shown whole, so a click always magnifies.
   const room = { w: win.width - (many ? 160 : 64), h: win.height - 136 };
   const fit = natural ? Math.min(Math.max(1, 320 / Math.max(natural.w, natural.h)), room.w / natural.w, room.h / natural.h) : 1;
-  const scale = (zoomed ? Math.max(1, fit * 2) : fit) * magnification;
-  const shown = natural ? { width: Math.round(natural.w * scale), height: Math.round(natural.h * scale) } : { width: Math.min(room.w, 640), height: Math.min(room.h, 400) };
+  const baseScale = zoomed ? Math.max(1, fit * 2) : fit;
+  const scale = baseScale * transform.scale;
+  const shown = natural ? { width: Math.round(natural.w * baseScale), height: Math.round(natural.h * baseScale) } : { width: Math.min(room.w, 640), height: Math.min(room.h, 400) };
   const chrome = { color: "#ffffff", fontSize: fontSize.base } as const;
-  // A native popover, so Escape here only closes the viewer (Paseo would also interrupt the agent).
   const viewer = usePopoverRef();
   return (
     <Modal transparent visible animationType="fade" onRequestClose={onClose}>
@@ -165,23 +168,23 @@ function Lightbox({ images, index, onIndex, onClose }: { images: Images; index: 
           </View>
           {natural && fit < 1 ? <Text style={[chrome, { fontSize: fontSize.sm, opacity: 0.55, fontVariant: ["tabular-nums"] }]}>{`${Math.round(scale * 100)}%`}</Text> : null}
           <LightboxButton icon={zoomed ? "ZoomOut" : "ZoomIn"} label={zoomed ? t("chat.fitToWindow") : t("chat.zoomIn")} onPress={() => setZoomed((z) => !z)} />
-          <LightboxButton icon="Minus" label="Zoom image out" onPress={() => setMagnification((value) => Math.max(0.25, value / 1.25))} />
-          <LightboxButton icon="Plus" label="Zoom image in" onPress={() => setMagnification((value) => Math.min(8, value * 1.25))} />
-          <LightboxButton icon="RotateCcw" label="Reset image zoom" onPress={() => { setZoomed(false); setMagnification(1); }} />
+          <LightboxButton icon="Minus" label="Zoom image out" onPress={() => updateTransform(zoomImage(transform, 1 / 1.25, { x: 0, y: 0 }))} />
+          <LightboxButton icon="Plus" label="Zoom image in" onPress={() => updateTransform(zoomImage(transform, 1.25, { x: 0, y: 0 }))} />
+          <LightboxButton icon="RotateCcw" label="Reset image zoom" onPress={() => { setZoomed(false); resetTransform(); }} />
           <LightboxButton icon="X" label={t("chat.close")} onPress={onClose} />
         </View>
-        <View ref={zoomSurface} style={{ flex: 1 }}><ScrollView style={{ flex: 1 }} horizontal={false} contentContainerStyle={{ flexGrow: 1 }}>
-          <ScrollView horizontal contentContainerStyle={{ flexGrow: 1 }}>
+        <View ref={zoomSurface} style={{ flex: 1, overflow: "hidden" }}><ScrollView style={{ flex: 1 }} horizontal={false} scrollEnabled={Platform.OS !== "web"} contentContainerStyle={{ flexGrow: 1 }}>
+          <ScrollView horizontal scrollEnabled={Platform.OS !== "web"} contentContainerStyle={{ flexGrow: 1 }}>
             {/* The scroll area covers the backdrop, so it closes on a press itself; the image's own press zooms instead. */}
             <Pressable
               accessibilityLabel={t("chat.close")}
               onPress={onClose}
-              style={{ flexGrow: 1, minWidth: win.width, minHeight: win.height - 56, alignItems: "center", justifyContent: "center", paddingHorizontal: many ? 80 : 32, paddingBottom: 56, cursor: "default" } as object}
+              style={{ flexGrow: 1, minWidth: win.width, minHeight: win.height - 56, alignItems: "center", justifyContent: "center", paddingHorizontal: many ? 80 : 32, paddingBottom: Platform.OS === "web" ? 0 : 56, cursor: "default" } as object}
             >
               {uri ? (
-                <Pressable accessibilityRole="imagebutton" accessibilityLabel={zoomed ? t("chat.fitToWindow") : t("chat.zoomIn")} onPress={() => setZoomed((z) => !z)} style={{ cursor: zoomed ? "zoom-out" : "zoom-in" } as object}>
+                <Pressable accessibilityRole="imagebutton" accessibilityLabel={zoomed ? t("chat.fitToWindow") : t("chat.zoomIn")} onPress={() => setZoomed((z) => !z)} style={{ cursor: zoomed ? "zoom-out" : "zoom-in", ...(Platform.OS === "web" ? { width: 0, height: 0, alignItems: "center", justifyContent: "center", overflow: "visible" } : {}) } as object}>
                   {/* Dimmed while it's still the previous image and the next one loads. */}
-                  <Image source={{ uri }} style={[shown, { borderRadius: radius.md, opacity: stale ? 0.45 : 1 }]} resizeMode="contain" />
+                  <Image source={{ uri }} style={[shown, { flexShrink: 0, borderRadius: radius.md, opacity: stale ? 0.45 : 1, transform: [{ translateX: transform.x }, { translateY: transform.y }, { scale: transform.scale }] }]} resizeMode="contain" />
                 </Pressable>
               ) : (
                 <View pointerEvents="none" style={[shown, { alignItems: "center", justifyContent: "center", gap: 8 }]}>

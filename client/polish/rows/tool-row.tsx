@@ -143,7 +143,12 @@ export function ToolDetail({ data, theme, preview = false }: { data: ToolDetailD
   const numbers = preview && prefs.previewLineNumbers;
   const stripes = preview && prefs.previewStripes;
   const keep = (lines: number | null) => (preview ? null : lines);
+  const [questionIndex, setQuestionIndex] = useState(0), [questionRaw, setQuestionRaw] = useState(false);
   switch (data.kind) {
+    case "questions": {
+      const index = Math.min(questionIndex, data.questions.length - 1), question = data.questions[index];
+      return <View style={[s.block, { padding: 12, gap: 8 }]}><Text style={s.label}>Recorded question transcript, not a permission control</Text>{questionRaw ? <Text selectable style={s.small}>{data.raw}</Text> : question ? <><Text style={s.label}>{question.header} · {index + 1} of {data.questions.length}</Text><Text selectable style={s.small}>{question.question}</Text>{question.options.map((option, i) => <Text key={i} selectable style={s.small}>{i + 1}. {option}</Text>)}</> : null}<View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}><Pressable accessibilityRole="button" accessibilityLabel="Previous recorded question" disabled={index <= 0} onPress={() => setQuestionIndex(index - 1)}><Text style={s.action}>Previous</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel="Next recorded question" disabled={index >= data.questions.length - 1} onPress={() => setQuestionIndex(index + 1)}><Text style={s.action}>Next</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel={questionRaw ? "Show recorded questions" : "Show raw question input"} onPress={() => setQuestionRaw(!questionRaw)}><Text style={s.action}>{questionRaw ? "Questions" : "Raw input"}</Text></Pressable></View><Text style={s.label}>Recorded result</Text><Text selectable style={s.small}>{data.result || "No answer recorded yet. Respond through Paseo's permission controls."}</Text></View>;
+    }
     case "output":
       return (
         <View style={s.block}>

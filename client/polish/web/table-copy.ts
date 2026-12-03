@@ -17,6 +17,21 @@ export interface CellRange {
 
 export type Grid = ReadonlyArray<ReadonlyArray<string>>;
 
+/** Text-only image snapshot. Bounds apply before collecting a rectangle or allocating a canvas. */
+export function imageGrid(grid: Grid, ranges?: readonly CellRange[]): string[][] {
+  if (!grid.length || !grid[0]?.length) throw new Error("The table has no cells to copy");
+  if (grid.length > 200) throw new Error("Table image copy supports at most 200 rows; select a smaller table");
+  const width = Math.max(...grid.map((row) => row.length));
+  if (width > 20) throw new Error("Table image copy supports at most 20 columns");
+  if (grid.reduce((size, row) => size + row.reduce((count, text) => count + text.length, 0), 0) > 100000) throw new Error("Table image text exceeds 100,000 characters");
+  const aligned = ranges === undefined ? [{ top: 0, bottom: grid.length - 1, left: 0, right: width - 1 }] : alignColumns(ranges);
+  if (!aligned.length) throw new Error("Select at least one cell to copy as an image");
+  for (const range of aligned) if (![range.top, range.bottom, range.left, range.right].every(Number.isInteger) || range.top < 0 || range.bottom >= grid.length || range.left < 0 || range.right >= width || range.top > range.bottom || range.left > range.right) throw new Error("The selected table range is no longer valid");
+  const rows = grid.map((_, index) => index).filter((row) => row === 0 || aligned.some((range) => row >= range.top && row <= range.bottom));
+  const columns = Array.from({ length: width }, (_, index) => index).filter((column) => aligned.some((range) => column >= range.left && column <= range.right));
+  return rows.map((row) => columns.map((column) => grid[row]?.[column] ?? ""));
+}
+
 export function cellRange(anchor: CellPos, focus: CellPos): CellRange {
   return {
     top: Math.min(anchor.row, focus.row),

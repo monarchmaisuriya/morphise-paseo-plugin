@@ -126,6 +126,13 @@ describe("tool rows", () => {
 });
 
 describe("Morphise's additions to tool rows", () => {
+  it("reads bounded question transcripts and keeps unsupported input as raw IO", () => {
+    const call = tool({ type: "unknown", input: { questions: [{ question: "Pick one", header: "Choice", options: [{ label: "A" }, { label: "B" }] }] }, output: { Choice: "B" } }, { name: "AskUserQuestion" });
+    const result = toolData(call);
+    expect(result.detail).toMatchObject({ kind: "questions", questions: [{ question: "Pick one", header: "Choice", options: ["A", "B"] }], result: '{\n  "Choice": "B"\n}' });
+    expect(toolSchema.safeParse(result).success).toBe(true);
+    expect(toolData(tool({ type: "unknown", input: { questions: [{ broken: true }] }, output: "x" }, { name: "AskUserQuestion" })).detail?.kind).toBe("io");
+  });
   it("draws MCP and unknown tools with their input and result, and copies both", () => {
     const d = toolData(tool({ type: "unknown", input: { path: "a" }, output: "ok" }, { name: "mcp__x__read_file" }));
     expect(d.detail).toEqual({ kind: "io", input: '{\n  "path": "a"\n}', output: "ok" });

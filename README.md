@@ -2,6 +2,16 @@
 
 Morphise's interface is English-only, independent of Paseo's app language. Translation services and full localization are not included. User-written text, filenames and provider output keep their original language.
 
+## Media inspection
+
+Selected table cells offer **Copy image** and **Whole table image** on desktop/web when the browser exposes an image clipboard. Images contain plain cell text and selected-column headers, not embedded HTML or images. Export refuses more than 200 source rows, 20 columns, 100,000 text characters, an 8,192-pixel edge or 8 million output pixels. Unsupported/denied clipboard operations do not claim success. Existing Markdown copy and Add to chat remain available.
+
+The web image viewer supports pointer-anchored wheel zoom, drag pan and two-pointer pinch, with bounded scale, cancellation cleanup and Reset. Native pinch/swipe behavior is not established by browser tests. Recorded question-tool payloads with supported question/option shapes use a paginated read-only transcript with recorded result and raw-input access; malformed/unknown payloads remain raw input/output. These cards never answer permissions.
+
+New HTML frames bind messages to a source-session ID and protocol version as well as checking the sending window. Source changes remount that frame and invalidate pending export requests; full-screen presentation does not change the source or session. Native clients offer original-source inspection/copy rather than pretending to run the page's scripts. Stored-source failures distinguish missing from retryable errors. This is a source fallback, not a rendered screenshot or interactive native page.
+
+HTML document readiness is reported explicitly. Script errors stay visible without deleting source; after 15 seconds without confirmation the view says readiness is unconfirmed. Ready means the document reached DOMContentLoaded, not that every external resource loaded or that the layout checker passed. Pointer block previews have a drag header and corner resize. Agent-board details offer narrower/wider controls, bounded to leave room for the board.
+
 ## Settings previews and discovery
 
 Conversation detail in Chat settings offers Simple, Standard, Detailed and Custom. Presets apply at render time and preserve granular choices; Custom restores them. The Command Center and each agent's Detail composer menu expose the same active-layout modes. Existing hidden-row and phone/native settings still apply.

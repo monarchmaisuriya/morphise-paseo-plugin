@@ -2,6 +2,16 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.98.0 - 2026-12-03
+
+- Add selected/whole-table PNG copying on supported web clipboards using plain cell text and selected-column headers, without HTML capture or network resources. Bound rows, columns, text and canvas allocation; show denied/unsupported failures without success claims.
+- Add pointer-anchored wheel zoom, drag pan and two-pointer browser pinch to the existing image viewer. Reset, source changes and zoom-mode changes cancel active gestures. Large zoomed images stay centered on the same viewport origin. Native pinch/swipe remains unverified and is not claimed.
+- Add read-only paginated question transcripts for supported question-tool payloads, recorded results and raw input. Unsupported payloads stay raw input/output; no permission-answer actions are added.
+- Bind new HTML frames to a protocol version and per-source session, reject stale-session messages, reset measurement ownership and cancel pending exports on source changes. Keep one frame/session through full screen. Report document-ready, script error and unconfirmed-readiness states without equating DOM readiness with layout-check success.
+- Add non-executing native HTML source inspection/copy, request-owner isolation and retry/missing distinction. This is not an interactive page or screenshot fallback. Native-device runtime testing remains outstanding.
+- Add movable pointer-preview headers and board-details width controls sharing one effective width for lane sizing. Keep Morphise English-only, the selected theme, loaders, native prompt/reply ownership and attribution intact.
+- This is a partial roadmap release. Automatic/streamed title generation, provider-native children, host Mark as read, native table selection, cross-platform editors, optional reply rendering/action parity and remaining HTML resource/performance work are not declared complete.
+
 ## 0.97.0 - 2026-12-03
 
 - Make Morphise English-only: remove Chinese product dictionaries, locale-following subscriptions and translated CSS labels. User content and provider output are unchanged. Translation services and whole-product localization are excluded.

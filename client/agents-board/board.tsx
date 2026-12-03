@@ -52,7 +52,7 @@ import { GroupBox, GroupFooter, GroupList } from "../ui/grouped-list";
 import { statusColor } from "../ui/hues";
 import { observeOnScreen, onBoardKeys } from "./web";
 import { fontSize } from "../../shared/design/tokens";
-import { descendantStopTargets, restoreBoardAgent } from "./actions";
+import { boardDetailsWidth, descendantStopTargets, restoreBoardAgent } from "./actions";
 
 // The Workbench's Agents view: every agent on the host by status (Waiting, To review, Running, Done,
 // Archived), as a grouped list or as lanes, with filters, search, sort, keys on the web, and a details
@@ -508,7 +508,9 @@ export function AgentsBoardView({ client, workspaces, theme, compact, navigation
     </View>
   );
 
-  const boardWidth = Math.max(0, width - (current && sideDetails ? DETAILS_WIDTH : 0));
+  const [detailsWidth, setDetailsWidth] = useState(DETAILS_WIDTH);
+  const effectiveDetailsWidth = boardDetailsWidth(detailsWidth, width);
+  const boardWidth = Math.max(0, width - (current && sideDetails ? effectiveDetailsWidth : 0));
   const openLanes = laneList.filter((lane) => !folded(lane));
   const layout = openLaneWidth({ width: boardWidth, open: openLanes.length, folded: laneList.length - openLanes.length, gap: LANE_GAP, padding: t.inset, max: LANE_MAX[settings.board.laneWidth] });
 
@@ -673,7 +675,7 @@ export function AgentsBoardView({ client, workspaces, theme, compact, navigation
               {toolbar}
               {board}
             </View>
-            {details ? <View style={{ width: DETAILS_WIDTH, borderLeftWidth: 1, borderLeftColor: t.c.border }}>{details}</View> : null}
+             {details ? <View style={{ width: effectiveDetailsWidth, borderLeftWidth: 1, borderLeftColor: t.c.border }}><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, padding: 8 }}><Button t={t} size="sm" label="Narrower agent details" disabled={detailsWidth <= 320} onPress={() => setDetailsWidth((value) => Math.max(320, value - 80))} /><Button t={t} size="sm" label="Wider agent details" disabled={detailsWidth >= Math.min(900, width - 320)} onPress={() => setDetailsWidth((value) => Math.min(900, width - 320, value + 80))} /><Button t={t} size="sm" label="Close agent details" onPress={() => setSelected(null)} /></View>{details}</View> : null}
           </>
         )}
       </View>

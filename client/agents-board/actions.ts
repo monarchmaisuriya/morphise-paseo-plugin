@@ -19,3 +19,7 @@ export function descendantStopTargets(parentId: string, agents: readonly { id: s
   }
   return [...found];
 }
+
+export function boardDetailsWidth(requested: number, viewport: number): number {
+  return Math.max(0, Math.min(requested, viewport - 320));
+}
