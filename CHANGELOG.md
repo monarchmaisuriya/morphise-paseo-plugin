@@ -2,6 +2,10 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.116.2 - 2026-12-03
+
+- Botwise alone sets the height of its chat list. Morphise no longer overrides it, so a future Botwise change to that limit takes effect. With Botwise 2.10.10 nothing changes (both used half the window); with older Botwise the list returns to its own 40% limit.
+
 ## 0.116.1 - 2026-12-03
 
 - Bots in its fallback position (outside Morphise's bottom slot) and unslotted external sections may use 60% of the sidebar instead of 30%, so five rows fit on tall windows.
