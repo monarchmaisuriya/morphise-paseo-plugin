@@ -112,7 +112,25 @@ export function accentColor(value: string | undefined): string | null {
   return /^#[0-9a-fA-F]{6}$/.test(value) ? value : null;
 }
 
+/** Presets affect rendering only; stored granular preferences remain the Custom configuration. */
+export function effectiveTimeline(saved: ChatSettings | undefined): ChatSettings | undefined {
+  const mode = saved?.polish?.timelineMode;
+  if (!mode || mode === "custom" || saved?.enabled === false) return saved;
+  if (mode === "simple") return { ...saved, toolCalls: "compact", reasoning: "hide", fold: "always", foldByKind: {}, hideFinished: ["read", "search", "fetch", "other"], notices: true, polish: { ...saved?.polish, merge: true } };
+  if (mode === "standard") return { ...saved, toolCalls: "compact", reasoning: "fold", fold: "finished", foldByKind: {}, hideFinished: [], notices: true, polish: { ...saved?.polish, merge: true } };
+  return { ...saved, toolCalls: "cards", reasoning: "expand", fold: "never", foldByKind: {}, hideFinished: [], notices: true, polish: { ...saved?.polish, merge: false } };
+}
+
+/** A direct edit to a preset-owned choice returns to Custom instead of silently editing hidden values. */
+export function leaveTimelinePresetAfterEdit(before: ChatSettings | undefined, after: ChatSettings): void {
+  const keys = ["toolCalls", "reasoning", "fold", "foldByKind", "hideFinished", "notices"] as const;
+  if (before?.polish?.timelineMode && before.polish.timelineMode !== "custom" && (keys.some((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key])) || before.polish.merge !== after.polish?.merge)) {
+    if (after.polish) { after.polish = { ...after.polish }; delete after.polish.timelineMode; }
+  }
+}
+
 export function chatLook(saved: ChatSettings | undefined): ChatLook {
+  saved = effectiveTimeline(saved);
   return {
     fold: saved?.fold ?? "finished",
     foldByKind: saved?.foldByKind ?? {},
@@ -173,6 +191,7 @@ export interface ChatView {
 // `onPhone`: this app runs on iOS or Android, where "phones: paseo" leaves the chat to Paseo
 // (hidden row types and the plan card still apply, as they are not about looks).
 export function chatView(saved: ChatSettings | undefined, hidden: readonly string[], stepsInChat: boolean, onPhone = false): ChatView {
+  saved = effectiveTimeline(saved);
   // Off, or on a phone set to Paseo's rows: Morphise draws nothing, though hiding still applies.
   const draw = !(saved?.enabled === false || (onPhone && saved?.phones === "paseo"));
   const reasoning = saved?.reasoning ?? "show";

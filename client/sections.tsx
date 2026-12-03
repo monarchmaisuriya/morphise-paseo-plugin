@@ -134,7 +134,7 @@ export function createRowActions(client: PluginClientContext, tasks: Pick<Surfac
     async openDetails(agentId, details) {
       const workspaceId = await workspaceOf(agentId);
       if (!workspaceId) return { ok: false, reason: "this chat's workspace was not found" };
-      detailsStore.set({ workspaceId, ...details });
+      detailsStore.set({ workspaceId, ...details, owner: client });
       client.openPanel(DETAILS_PANEL_ID, { workspaceId, agentId });
       return { ok: true };
     },
@@ -234,6 +234,7 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
         const nextTitle = { paseo: "Paseo's own rows", compact: "lines", cards: "cards" }[next];
         const folded = chat.reasoning === "fold" || chat.reasoning === "expand";
         const items = [
+          ...(["custom", "simple", "standard", "detailed"] as const).map((mode) => ({ id: `morphise-conversation-${mode}`, title: `Morphise conversation detail: ${mode}`, icon: "ListCollapse", keywords: ["conversation", "detail", "steps", mode], run: () => tasks.updateChat((value) => setPolish(value, "timelineMode", mode === "custom" ? undefined : mode)) })),
           { id: "morphise-chat-tools", title: `Chat: show tool calls as ${nextTitle}`, icon: "Rows3", keywords: ["chat", "tool", "calls", "cards", "lines", "compact"], run: () => tasks.updateChat((value) => void (value.toolCalls = next === "paseo" ? undefined : next)) },
           { id: "morphise-chat-thinking", title: folded ? "Chat: show thinking as Paseo does" : "Chat: fold thinking into a row", icon: "Brain", keywords: ["chat", "thinking", "reasoning", "fold"], run: () => tasks.updateChat((value) => void (value.reasoning = folded ? undefined : "fold")) },
           { id: "morphise-chat-switch", title: chat.enabled === false ? "Chat: let Morphise draw chat rows" : "Chat: show every row as Paseo draws it", icon: "MessageSquare", keywords: ["chat", "rows", "off", "on", "paseo"], run: () => tasks.updateChat((value) => void (value.enabled = chat.enabled === false ? undefined : false)) },

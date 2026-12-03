@@ -53,7 +53,7 @@ ${L("snake")} > i { animation: cp-snake var(--cp-loader-duration, 1.35s) linear 
 @keyframes cp-snake { 0% { opacity: 1; } 33% { opacity: 0.35; } 55%, 100% { opacity: 0.12; } }
 ${L("ring")}::before, ${L("dualring")}::before { content: ""; position: absolute; inset: 1px; border: var(--cp-loader-stroke, 1.5px) solid currentColor; border-right-color: transparent; border-radius: 50%; animation: cp-spin var(--cp-loader-duration, 0.9s) linear infinite; }
 ${L("dualring")}::before { border-left-color: transparent; }
-${L("centerring")}::before { content: ""; position: absolute; inset: 1px; border: var(--cp-loader-stroke, 1.5px) solid currentColor; border-top-color: transparent; border-radius: 50%; animation: cp-spin var(--cp-loader-duration, 1s) linear infinite; }
+${L("centerring")}::before { content: ""; position: absolute; inset: 0; border: var(--cp-loader-stroke, 1.5px) solid color-mix(in srgb, currentColor 30%, transparent); border-left-color: currentColor; border-bottom-color: currentColor; border-radius: 50%; animation: cp-spin var(--cp-loader-duration, 1s) linear infinite; }
 ${L("centerring")}::after { content: ""; position: absolute; width: 6px; height: 6px; left: 4px; top: 4px; border-radius: 50%; background: currentColor; }
 ${L("bars")} > i:nth-child(-n+3) { display: block; width: var(--cp-loader-bar, 2px); height: 12px; top: 1px; left: calc(1px + var(--i) * 5px); border-radius: 1px; animation: cp-loader-bars var(--cp-loader-duration, 0.9s) ease-in-out infinite; animation-delay: calc(var(--i) * -0.15s); }
 @keyframes cp-loader-bars { 0%,100% { transform: scaleY(0.35); opacity: 0.4; } 50% { transform: scaleY(1); opacity: 1; } }

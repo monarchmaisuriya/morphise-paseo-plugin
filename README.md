@@ -2,6 +2,12 @@
 
 ## Settings previews and discovery
 
+Conversation detail in Chat settings offers Simple, Standard, Detailed and Custom. Presets apply at render time and preserve granular choices; Custom restores them. The Command Center exposes the same modes. Existing hidden-row and phone/native settings still apply.
+
+On desktop/web, Ctrl/Cmd+Shift+F searches loaded rendered text in the focused conversation pane, including Morphise rows. Native Ctrl/Cmd+F remains untouched. The search is local, does not read unloaded history, and clears its highlights when closed. Details keeps a bounded per-workspace history of blocks explicitly opened, with Previous/Next and Wrap; it does not fetch unloaded timeline blocks merely to populate history.
+
+Morphise HTML pages keep one mounted frame through inline/full-screen changes, preserving inputs and page interaction state. Read errors offer Retry rather than claiming a stored copy is gone; confirmed absent files still show missing. Frame sizing rejects invalid dimensions and pending SVG requests settle during cleanup. Native interactive HTML remains unavailable through the inspected host document-frame contract, which disables scripts; no native-interactive support is claimed.
+
 Search Morphise settings by feature, including `loader`, `spinner`, and `autofix`. **Browse all settings** groups pages into Appearance and layout, Conversations, and Workflow and automation. Page scope labels distinguish profile, host and device preferences; existing save, reset and validation behavior is unchanged.
 
 **Look → Loaders and working animation** shows every style near the top, even while Restyle is off. Selecting a style edits the existing profile setting; The chat loader works independently of Restyle. Color, size, speed, direction, ring stroke, custom color and reset remain available beside the gallery. Reduced motion stops preview animations.

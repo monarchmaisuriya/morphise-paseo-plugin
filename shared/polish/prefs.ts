@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { ChatSettings } from "../chat-view";
+import { effectiveTimeline } from "../chat-view";
 import { sidebarStatusSchema, sidebarIndicatorLayoutSchema, type SidebarIndicatorLayout, type SidebarStatusSettings } from "./sidebar-status";
 
 // Chat Polish's preferences (lthieu96/paseo-chat-polish, MIT, see NOTICE.md), kept in Morphise's
@@ -78,6 +79,7 @@ export const polishSchema = tolerant({
   selectionActions: z.array(z.enum(SELECTION_ACTIONS)).max(SELECTION_ACTIONS.length).optional(),
   // Paseo's own items restyled to Chat Polish's design (web and desktop, experimental).
   restyle: z.boolean().optional(),
+  timelineMode: z.enum(["custom", "simple", "standard", "detailed"]).optional(),
   window: z.enum(["paseo", "flat", "floating"]).optional(),
   loader: z.enum(LOADERS).optional(),
   loaderSize: z.enum(["s", "m", "l"]).optional(),
@@ -229,6 +231,7 @@ export interface Prefs {
 const hidden = (kinds: readonly string[] | undefined): Hideable[] => HIDEABLE.filter((kind) => kinds?.includes(kind));
 
 export function polishPrefs(chat: ChatSettings | undefined): Prefs {
+  chat = effectiveTimeline(chat);
   const polish = chat?.polish ?? {};
   const icon = (kind: IconKind) => (chat?.labels === "label" ? "hide" : polish.rowIcons?.[kind] ?? "show");
   return {

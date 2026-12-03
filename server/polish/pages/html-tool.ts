@@ -456,11 +456,13 @@ async function replacedPage(replaces: unknown): Promise<{ id?: string; error?: s
 const keptDir = () => join(pagesDir(), "kept");
 
 /** A page html_render stored, for the chat when Paseo cut the call's input, or a kept one; null once it's gone. */
-export const readStoredPage = ({ id }: { id: string }): Promise<{ html: string | null }> =>
-  readFile(join(pagesDir(), `${id}.html`), "utf8").then(
-    (html) => ({ html }),
-    () => readFile(join(keptDir(), `${id}.html`), "utf8").then((html) => ({ html }), () => ({ html: null })),
-  );
+export async function readStoredPage({ id }: { id: string }): Promise<{ html: string | null }> {
+  for (const folder of [pagesDir(), keptDir()]) {
+    try { return { html: await readFile(join(folder, `${id}.html`), "utf8") }; }
+    catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+  }
+  return { html: null };
+}
 
 /** Removes kept pages no bookmark holds any more (a bookmark removed elsewhere, pushed out past the limit, or dropped by an older version). */
 export async function pruneKept(held: ReadonlySet<string>): Promise<number> {

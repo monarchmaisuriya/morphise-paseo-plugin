@@ -638,7 +638,7 @@ export function ChatTab(form: Form): ReactNode {
       if (Object.keys(next).length) profile.chat = next;
       else delete profile.chat;
     });
-  const setChat = <Key extends keyof ChatSettings>(key: Key, value: ChatSettings[Key] | undefined) => change((next) => void (next[key] = value));
+  const setChat = <Key extends keyof ChatSettings>(key: Key, value: ChatSettings[Key] | undefined) => change((next) => { next[key] = value; if (["toolCalls", "reasoning", "fold", "foldByKind", "hideFinished", "notices"].includes(key) && next.polish) { next.polish = { ...next.polish }; delete next.polish.timelineMode; } });
   const setLineLimit = (key: "outputLines" | "codeLines", value: number) =>
     change((next) => {
       const limits = withLineLimit(next, key, value);
@@ -684,6 +684,7 @@ export function ChatTab(form: Form): ReactNode {
       </SettingsSection>
       <SettingsSection title="Chat rows" info="Morphise draws tool calls, thinking and notices only where you choose below. Prompts and replies are never redrawn.">
         <SettingsCard>
+          <SelectField label="Conversation detail" value={chat.polish?.timelineMode ?? "custom"} options={[{ value: "custom", label: "Custom (your granular choices)" }, { value: "simple", label: "Simple: results and active work" }, { value: "standard", label: "Standard: compact, folded steps" }, { value: "detailed", label: "Detailed: every step expanded" }]} onChange={(value) => polish.set("timelineMode", value === "custom" ? undefined : value)} hint="Presets leave all granular settings stored. Choose Custom to restore them. Prompts and replies stay native; hidden row types still apply." />
           <SwitchField label="Let Morphise draw chat rows" hint="When this is off, every row stays as Paseo draws it; hidden rows still apply." value={on} onChange={(value) => setChat("enabled", value ? undefined : false)} />
         </SettingsCard>
       </SettingsSection>
@@ -1208,7 +1209,7 @@ const THEME_PRESETS: Record<string, Theme> = {
   // input.background, panel.border, input.placeholderForeground, tab.inactiveForeground.
   "cursor-dark": { name: "Cursor Dark", appearance: "dark", colors: { background: "#141414", foreground: "#f0f0f0", raised: "#232323", control: "#1d1d1d", border: "#242424", accent: "#81a1c1", mutedForeground: "#989898", ring: "#636363" } },
   // Chat Polish's four (see NOTICE.md), with their sidebar colours.
-  ...Object.fromEntries(POLISH_PRESETS.map((preset) => [`polish-${preset.id}`, { name: preset.id === "dusk" ? "Dusk (Chat Polish)" : preset.name === "One Dark Darker Mariana" ? "Mariana" : preset.name, appearance: preset.appearance, colors: { ...preset.colors }, ...(preset.sidebar ? { sidebar: preset.sidebar } : {}) }])),
+  ...Object.fromEntries(POLISH_PRESETS.map((preset) => [`polish-${preset.id}`, { name: preset.id === "dusk" ? "Dusk" : preset.name === "One Dark Darker Mariana" ? "Mariana" : preset.name, appearance: preset.appearance, colors: { ...preset.colors }, ...(preset.sidebar ? { sidebar: preset.sidebar } : {}) }])),
 };
 
 // Primary and secondary normal-size text use the same 4.5:1 minimum.

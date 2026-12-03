@@ -51,6 +51,8 @@ describe("the page frame", () => {
     expect(frameReport({ type: "cp-html-height", height: -1 })).toBeUndefined();
     expect(frameReport({ type: "other", height: 10 })).toBeUndefined();
     expect(frameReport(null)).toBeUndefined();
+    expect(frameReport({ type: "cp-html-height", height: 100, width: Number.NaN })).toBeUndefined();
+    expect(frameReport({ type: "cp-html-height", height: 100, width: -10 })).toBeUndefined();
   });
 
   it("grows at once, never shrinks at the same width, and follows a new width down once the page settles", () => {

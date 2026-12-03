@@ -2,6 +2,15 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.96.0 - 2026-12-03
+
+- Use Morphise product wording in the conversation message dictionaries, appearance help and theme display names, preserving upstream Credits and licence notices and existing setting IDs.
+- Keep one interactive HTML frame through inline/full-screen presentation, retaining its controls and the inline footprint. Add focus entry/return/containment, compact toolbar wrapping, read-error retry and request-bound page/image results. Reject invalid reported widths and settle pending SVG exports during cleanup. Confirmed missing files remain distinct from filesystem failures.
+- Add local loaded-text conversation find on Ctrl/Cmd+Shift+F without taking native Ctrl/Cmd+F. Search is scoped to the chosen split pane and does not fetch history.
+- Add Simple/Standard/Detailed/Custom conversation detail presets without overwriting granular choices. Editing a preset-owned control returns to Custom. Add bounded visited-block Previous/Next and Wrap in Details, scoped to the plugin installation/workspace.
+- Correct Center dot ring to use a filled center, complete dim outer track and brighter rotating arc. White remains selectable, independent of app restyling.
+- This release is the local conversation foundation, not completion of the broader capability roadmap. Translation, automatic-title expansion, provider adapters, native interactive HTML, adaptive/resizable inspectors and other roadmap entries remain pending.
+
 ## 0.95.0 - 2026-12-03
 
 - Make live chat loaders work independently of Restyle Paseo. Give loader tagging, styles, preferences and cleanup an independent installer without applying theme/layout changes.

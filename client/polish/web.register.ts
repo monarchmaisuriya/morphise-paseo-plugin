@@ -26,6 +26,7 @@ import { installSidebarNavigation } from "./web/sidebar-navigation";
 import { installSidebarRail } from "./web/sidebar-rail";
 import { installScreenHeader } from "./web/screen-header";
 import { installLoaders } from "./web/loaders";
+import { installTimelineFind } from "./web/timeline-find";
 import type { WebDocument } from "./web/dom";
 
 declare const document: WebDocument;
@@ -96,6 +97,7 @@ export const registerWeb: PolishPart = ({ client }) => {
   const removeSidebarRail = installSidebarRail();
   const removeScreenHeader = installScreenHeader();
   const removeLoaders = installLoaders();
+  const removeTimelineFind = installTimelineFind();
 
   // The explicit sidebar colour follows the selected Morphise theme independently of message restyling.
   const unpaintSidebar = paintSidebar(
@@ -201,6 +203,7 @@ export const registerWeb: PolishPart = ({ client }) => {
     removeSidebarRail();
     removeScreenHeader();
     removeLoaders();
+    removeTimelineFind();
     unsubscribePrefs();
     unsubscribeProviders();
     unsetCompact();

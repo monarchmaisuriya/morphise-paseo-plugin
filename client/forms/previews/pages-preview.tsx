@@ -19,7 +19,7 @@ export function PagesPreview({ theme, prefs, compact = false }: { theme: PluginT
         {prefs.html === "on" ? null : <PreviewNote theme={theme} text="Pages are off; this is how one would look." />}
         <PreviewNote theme={theme} text={web ? pageHeightNote(prefs.pageHeight) : "Pages preview on desktop and web; phones show the page's name, as below."} />
         <View style={{ padding: compact ? 10 : 16, borderRadius: radius.xl, backgroundColor: theme.colors.surface0, borderWidth: 1, borderColor: theme.colors.border }}>
-          <HtmlItem {...rowProps(theme, compact, HTML_ROW_KIND, { title: "API latency, last 24 hours", html: SAMPLE_PAGE })} />
+          <HtmlItem {...rowProps(theme, compact, HTML_ROW_KIND, { title: "API latency, last 24 hours", html: SAMPLE_PAGE })} preview />
         </View>
       </View>
     </PrefsOverride.Provider>

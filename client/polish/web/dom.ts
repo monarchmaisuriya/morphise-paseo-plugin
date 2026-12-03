@@ -156,7 +156,7 @@ function guarded(run: () => void) {
   try {
     run();
   } catch (error) {
-    console.warn("[chat-polish] DOM watcher failed", error);
+    console.warn("[morphise] DOM watcher failed", error);
   }
 }
 

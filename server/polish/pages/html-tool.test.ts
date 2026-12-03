@@ -53,6 +53,12 @@ afterAll(async () => {
 });
 
 describe("the html_render MCP server", () => {
+  it("does not label a failed stored-page read as a missing page", async () => {
+    const { readStoredPage } = await import("./html-tool");
+    const id = "e".repeat(64);
+    await mkdir(join(cache, "published", `${id}.html`), { recursive: true });
+    await expect(readStoredPage({ id })).rejects.toThrow();
+  });
   it("adds itself to a new agent's config without dropping other servers, preapproved where the base provider allows", async () => {
     const { startHtmlTool, withHtmlTool, baseProvider } = await import("./html-tool");
     const tool = await startHtmlTool();

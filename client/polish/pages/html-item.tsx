@@ -1,5 +1,5 @@
 // Ported from Chat Polish (lthieu96/paseo-chat-polish, MIT, see NOTICE.md): client/views.tsx (HtmlItem and its helpers)
-import type { PluginTheme } from "@getpaseo/plugin";
+import type { PluginTheme, RpcInput, RpcOutput } from "@getpaseo/plugin";
 import { openExternalUrl, type PluginClientContext, useAgent, useRpc, type PluginTimelineItemProps } from "@getpaseo/plugin/client";
 import { copyText, useToast } from "@getpaseo/plugin/client/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -7,7 +7,7 @@ import { ActivityIndicator, Modal, Platform, Text, View } from "react-native";
 import { inlineImages, keepPage, localImages, openHtml, storedPage } from "../../../shared/polish/html";
 import { readPageImage } from "../../../shared/polish/image";
 import { htmlPage } from "../../../shared/polish/page";
-import { Icon, IconButton, type Tokens, useTokens } from "../../ui/kit";
+import { Icon, IconButton, type Tokens, useTokens, tokens } from "../../ui/kit";
 import { cannotHover, downloadFile } from "../../web";
 import type { PolishContext } from "../context";
 import { appendToComposer } from "../selection/actions";
@@ -16,7 +16,7 @@ import { useT } from "../i18n";
 import { usePrefs } from "../prefs";
 import { limitFrameHeight } from "./frame";
 import type { HtmlData } from "./html-rows";
-import { HtmlFrame, lastFrameHeight, type SvgExporter, useEscapeKey, useHovered, useHtmlTheme, usePopoverRef, windowButtonsInset } from "./web/html-frame";
+import { HtmlFrame, lastFrameHeight, pageFootprint, presentPage, type SvgExporter, useEscapeKey, useHovered, useHtmlTheme, usePopoverRef, windowButtonsInset } from "./web/html-frame";
 import { fontSize } from "../../../shared/design/tokens";
 
 // What a page row can do in a chat beyond showing the page: fill the chat's message box (Morphise.ask) and save the page
@@ -44,10 +44,10 @@ export function createHtmlItem(actions: PageActions) {
 }
 
 /** A page an agent published with html_render. Native apps can't run its scripts in a frame, so they name it instead. */
-export function HtmlItem({ item, theme, layout, agentId, actions = null }: PluginTimelineItemProps<HtmlData> & { actions?: ChatPageActions | null }) {
+export function HtmlItem({ item, theme, layout, agentId, actions = null, preview = false }: PluginTimelineItemProps<HtmlData> & { actions?: ChatPageActions | null; preview?: boolean }) {
   const t = useT();
   const compact = layout?.compact ?? false;
-  if (Platform.OS === "web") return item.data.stored === undefined ? <HtmlPage {...item.data} agentId={agentId} theme={theme} compact={compact} actions={actions} /> : <StoredHtmlPage {...item.data} agentId={agentId} theme={theme} compact={compact} actions={actions} />;
+  if (Platform.OS === "web") return preview ? <HtmlPage {...item.data} agentId={agentId} theme={theme} compact={compact} actions={null} services={previewServices} /> : item.data.stored === undefined ? <HostHtmlPage {...item.data} agentId={agentId} theme={theme} compact={compact} actions={actions} /> : <StoredHtmlPage {...item.data} agentId={agentId} theme={theme} compact={compact} actions={actions} />;
   return <Text style={{ color: theme.colors.foregroundMuted, fontSize: fontSize.base, paddingVertical: 4 }}>{t("chat.htmlNative", { title: item.data.title })}</Text>;
 }
 
@@ -55,24 +55,30 @@ export function HtmlItem({ item, theme, layout, agentId, actions = null }: Plugi
 function StoredHtmlPage({ stored, theme, compact, actions, ...data }: HtmlData & { agentId: string; theme: PluginTheme; compact: boolean; actions: ChatPageActions | null }) {
   const t = useT();
   const load = useRpc(storedPage);
-  const [html, setHtml] = useState<string | null>();
+  const [result, setResult] = useState<{ id: string | null | undefined; load: typeof load; html: string | null }>();
+  const html = result?.id === stored && result?.load === load ? result.html : undefined;
+  const [failure, setFailure] = useState<{ id: string | null | undefined; load: typeof load; message: string } | null>(null);
+  const error = failure && failure.id === stored && failure.load === load ? failure.message : null;
+  const [attempt, setAttempt] = useState(0);
   const limit = usePrefs().pageHeight;
   useEffect(() => {
-    if (!stored) return void setHtml(null);
+    if (!stored) return void setResult({ id: stored, load, html: null });
     let alive = true;
+    setResult(undefined); setFailure(null);
     load({ id: stored }).then(
-      (page) => alive && setHtml(page.html),
-      () => alive && setHtml(null),
+      (page) => alive && setResult({ id: stored, load, html: page.html }),
+      (reason: unknown) => { if (alive) setFailure({ id: stored, load, message: reason instanceof Error ? reason.message : String(reason) }); },
     );
     return () => {
       alive = false;
     };
-  }, [stored, load]);
+  }, [stored, load, attempt]);
+  if (error) return <View style={{ gap: 8 }}><Text accessibilityRole="alert" style={{ color: theme.colors.statusDanger }}>{error}</Text><IconButton t={tokens(theme, compact)} icon="RefreshCw" label="Retry page" onPress={() => setAttempt(attempt + 1)} /></View>;
   if (html === undefined) return <PageLoading color={theme.colors.foregroundMuted} height={limitFrameHeight(lastFrameHeight(data.html, data.heights), limit)} />;
   if (html === null) {
     return <Text style={{ color: theme.colors.foregroundMuted, fontSize: fontSize.base, paddingVertical: 4 }}>{t("chat.htmlGone", { title: data.title })}</Text>;
   }
-  return <HtmlPage {...data} html={html} theme={theme} compact={compact} actions={actions} />;
+  return <HostHtmlPage {...data} html={html} theme={theme} compact={compact} actions={actions} />;
 }
 
 /** Stands in for a page while it loads, at the height it will take when that is known. */
@@ -90,44 +96,52 @@ function PageLoading({ color, height }: { color: string; height?: number }) {
  * The page with the local images it names inlined, undefined while they're read; an image that can't be read keeps its path.
  * The daemon serves only images inside the folder of the agent that made the page.
  */
-function useInlinedImages(html: string, agentId: string) {
-  const read = useRpc(readPageImage);
+function useInlinedImages(html: string, agentId: string, read: PageServices["read"]) {
   const paths = useMemo(() => [...new Set(localImages(html).map((image) => image.path))], [html]);
-  const [done, setDone] = useState<{ source: string; html: string }>();
+  const [done, setDone] = useState<{ source: string; agentId: string; read: typeof read; html: string }>();
   useEffect(() => {
     if (!paths.length) return;
     let alive = true;
     void Promise.all(paths.map((path) => read({ path, agentId }).then(({ dataUrl }) => [path, dataUrl] as const, () => undefined))).then((entries) => {
-      if (alive) setDone({ source: html, html: inlineImages(html, new Map(entries.filter((entry) => entry !== undefined))) });
+      if (alive) setDone({ source: html, agentId, read, html: inlineImages(html, new Map(entries.filter((entry) => entry !== undefined))) });
     });
     return () => {
       alive = false;
     };
   }, [html, paths, read, agentId]);
   if (!paths.length) return html;
-  return done?.source === html ? done.html : undefined;
+  return done?.source === html && done.agentId === agentId && done.read === read ? done.html : undefined;
 }
 
 /**
  * The page in the chat, under a strip with its title and its buttons (full screen, save, download, open in browser, copy), each with a tooltip.
- * The strip is always there and the buttons only fade in on hover, so they never cover the page or move it. Full screen is a second frame, so
- * the page starts over there.
+ * The strip is always there and the buttons only fade in on hover, so they never cover the page or move it. Full screen presents the same mounted frame in the top layer, preserving its interaction state.
  */
-function HtmlPage({ html, title, heights, agentId, theme, compact, id, actions }: HtmlData & { agentId: string; theme: PluginTheme; compact: boolean; actions: ChatPageActions | null }) {
-  const page = useInlinedImages(html, agentId);
+type PageProps = HtmlData & { agentId: string; theme: PluginTheme; compact: boolean; actions: ChatPageActions | null };
+type PageServices = { read(input: RpcInput<typeof readPageImage>): Promise<RpcOutput<typeof readPageImage>>; open(input: RpcInput<typeof openHtml>): Promise<RpcOutput<typeof openHtml>>; keep(input: RpcInput<typeof keepPage>): Promise<RpcOutput<typeof keepPage>> };
+const previewServices: PageServices = { read: async () => { throw new Error("Local images are unavailable in settings previews"); }, open: async () => { throw new Error("Open a page from a conversation to use this action"); }, keep: async () => ({ kept: false }) };
+function HostHtmlPage(props: PageProps) {
+  const read = useRpc(readPageImage), open = useRpc(openHtml), keep = useRpc(keepPage);
+  return <HtmlPage {...props} services={{ read, open, keep }} />;
+}
+function HtmlPage({ html, title, heights, agentId, theme, compact, id, actions, services }: PageProps & { services: PageServices }) {
+  const page = useInlinedImages(html, agentId, services.read);
   const c = theme.colors;
   const tk = useTokens(theme, compact);
   const t = useT();
   const css = useHtmlTheme(c);
-  const save = useRpc(openHtml);
+  const save = services.open;
   const toast = useToast();
   const box = useRef<View>(null);
   const hovered = useHovered(box);
   const [full, setFull] = useState(false);
+  const [footprint, setFootprint] = useState<number>();
+  const toggleFull = () => { if (!full) setFootprint(pageFootprint(box.current)); setFull(!full); };
   const limit = usePrefs().pageHeight;
   useEscapeKey(full, () => setFull(false));
   // A native popover, so Escape here only leaves full screen (Paseo would also interrupt the agent).
-  const fullScreen = usePopoverRef();
+  const pageContainer = useRef<View>(null);
+  useEffect(() => full ? presentPage(pageContainer.current, box.current) : undefined, [full]);
   const openInBrowser = () =>
     save({ html: htmlPage(page ?? html, css, true) })
       .then(({ url }) => openExternalUrl(url))
@@ -137,7 +151,7 @@ function HtmlPage({ html, title, heights, agentId, theme, compact, id, actions }
       });
   const copy = () => copyText(html).then(() => toast.show(t("chat.toast.copiedHtml"), { variant: "success" }), () => toast.error(t("chat.toast.copyHtmlFailed")));
   const replaced = useReplaced(id);
-  const keep = useRpc(keepPage);
+  const keep = services.keep;
   const exporter = useRef<SvgExporter["current"]>(null);
   const downloadHtml = () => {
     if (!downloadFile(fileName(title, "html"), htmlPage(page ?? html, css, true), "text/html")) toast.error(t("chat.toast.downloadFailed"));
@@ -162,7 +176,7 @@ function HtmlPage({ html, title, heights, agentId, theme, compact, id, actions }
     if (!actions) return toast.show(t("chat.toast.askInChat"));
     void appendToComposer(actions.composers, agentId, text).catch((error: unknown) => toast.error(error instanceof Error ? error.message : String(error)));
   };
-  const button = (icon: string, label: string, onPress: () => void) => <IconButton key={icon} t={tk} icon={icon} label={label} onPress={onPress} size="sm" />;
+  const button = (icon: string, label: string, onPress: () => void) => <IconButton key={label === t("chat.fullScreen") || label === t("chat.closeFullScreen") ? "page-fullscreen-toggle" : icon} t={tk} icon={icon} label={label} onPress={onPress} size="sm" />;
   const shared = [
     ...(actions && id ? [button("BookmarkPlus", t("chat.savePage"), () => savePage(id, actions))] : []),
     button("Download", t("chat.downloadHtml"), downloadHtml),
@@ -178,37 +192,24 @@ function HtmlPage({ html, title, heights, agentId, theme, compact, id, actions }
         <Text style={{ flex: 1, color: c.foregroundMuted, fontSize: fontSize.base }} numberOfLines={1}>
           {title} · {t("chat.updatedBelow")}
         </Text>
-        {button("Maximize2", t("chat.fullScreen"), () => setFull(true))}
+        {button("Maximize2", t("chat.fullScreen"), toggleFull)}
       </View>
     );
   }
   return (
-    <View ref={box}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, height: compact ? 36 : 28 }}>
+    <View ref={box} style={full ? { minHeight: footprint ?? limitFrameHeight(lastFrameHeight(html, heights), limit) + 40 } : undefined}>
+    <View ref={pageContainer} style={full ? { position: "fixed", inset: 0, zIndex: 2147483000, backgroundColor: c.surface0, padding: compact ? 12 : 24, flexDirection: "column" } as object : undefined}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, minHeight: compact ? 36 : 28 }}>
         <Icon name="AppWindow" size={14} color={c.foregroundMuted} />
         <Text style={{ flex: 1, minWidth: 0, color: c.foregroundMuted, fontSize: fontSize.sm }} numberOfLines={1}>
           {title}
         </Text>
         {/* Hidden, not removed, off hover: the buttons keep their place, so showing them never moves what is under the pointer. */}
-        <View style={{ flexDirection: "row", gap: 2, opacity: hovered || cannotHover() ? 1 : 0 }}>{[button("Maximize2", t("chat.fullScreen"), () => setFull(true)), ...shared]}</View>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 2, opacity: full || hovered || cannotHover() ? 1 : 0 }}>{[button(full ? "X" : "Maximize2", t(full ? "chat.closeFullScreen" : "chat.fullScreen"), toggleFull), ...shared]}</View>
       </View>
       {/* A stand-in at the frame's last size (or the daemon's measured height) while images load, so the chat doesn't move when the page arrives. */}
-      {page === undefined ? <PageLoading color={c.foregroundMuted} height={limitFrameHeight(lastFrameHeight(html, heights), limit)} /> : <HtmlFrame html={page} id={html} title={title} colors={c} compact={compact} heights={heights} onAsk={onAsk} exporter={exporter} />}
-      {full ? (
-        <Modal transparent visible animationType="fade" onRequestClose={() => setFull(false)}>
-          <View ref={fullScreen} style={{ flex: 1, backgroundColor: c.surface0 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6, height: 48, paddingLeft: windowButtonsInset(), paddingRight: 16, borderBottomWidth: 1, borderBottomColor: c.border }}>
-              <Text style={{ flex: 1, color: c.foreground, fontSize: fontSize.base, fontWeight: "500" }} numberOfLines={1}>
-                {title}
-              </Text>
-              {[...shared, button("X", t("chat.closeFullScreen"), () => setFull(false))]}
-            </View>
-            <View style={{ flex: 1, paddingVertical: 24, paddingHorizontal: 32 }}>
-              <HtmlFrame html={page ?? html} title={title} colors={c} compact={compact} fill onEscape={() => setFull(false)} onAsk={onAsk} exporter={replaced ? exporter : undefined} />
-            </View>
-          </View>
-        </Modal>
-      ) : null}
+      {page === undefined ? <PageLoading color={c.foregroundMuted} height={limitFrameHeight(lastFrameHeight(html, heights), limit)} /> : <HtmlFrame html={page} id={html} title={title} colors={c} compact={compact} heights={heights} fill={full} onEscape={() => setFull(false)} onAsk={onAsk} exporter={exporter} />}
+    </View>
     </View>
   );
 }
@@ -221,19 +222,24 @@ export function SavedPageViewer({ id, title, t: tk, onClose }: { id: string; tit
   const colors = tk.c;
   const t = useT();
   const load = useRpc(storedPage);
-  const [html, setHtml] = useState<string | null>();
+  const [result, setResult] = useState<{ id: string; load: typeof load; html: string | null }>();
+  const html = result?.id === id && result?.load === load ? result.html : undefined;
+  const [failure, setFailure] = useState<{ id: string; load: typeof load; message: string } | null>(null);
+  const error = failure && failure.id === id && failure.load === load ? failure.message : null;
+  const [attempt, setAttempt] = useState(0);
   const fullScreen = usePopoverRef();
   useEscapeKey(true, onClose);
   useEffect(() => {
     let alive = true;
+    setResult(undefined); setFailure(null);
     load({ id }).then(
-      (page) => alive && setHtml(page.html),
-      () => alive && setHtml(null),
+      (page) => alive && setResult({ id, load, html: page.html }),
+      (reason: unknown) => { if (alive) setFailure({ id, load, message: reason instanceof Error ? reason.message : String(reason) }); },
     );
     return () => {
       alive = false;
     };
-  }, [id, load]);
+  }, [id, load, attempt]);
   return (
     <Modal transparent visible animationType="fade" onRequestClose={onClose}>
       <View ref={fullScreen} style={{ flex: 1, backgroundColor: colors.surface0 }}>
@@ -244,7 +250,7 @@ export function SavedPageViewer({ id, title, t: tk, onClose }: { id: string; tit
           <IconButton t={tk} icon="X" label={t("chat.closeFullScreen")} onPress={onClose} size="sm" />
         </View>
         <View style={{ flex: 1, paddingVertical: 24, paddingHorizontal: 32 }}>
-          {html === undefined ? <PageLoading color={colors.foregroundMuted} /> : html === null ? (
+          {error ? <View style={{ gap: 8 }}><Text accessibilityRole="alert" style={{ color: colors.statusDanger }}>{error}</Text><IconButton t={tk} icon="RefreshCw" label="Retry page" onPress={() => setAttempt(attempt + 1)} /></View> : html === undefined ? <PageLoading color={colors.foregroundMuted} /> : html === null ? (
             <Text style={{ color: colors.foregroundMuted, fontSize: fontSize.base }}>{t("chat.htmlGone", { title })}</Text>
           ) : Platform.OS === "web" ? (
             <HtmlFrame html={html} title={title} colors={colors} compact={tk.compact} fill onEscape={onClose} />

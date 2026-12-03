@@ -56,6 +56,7 @@ export function frameLink(data: unknown) {
 export function frameReport(data: unknown): { height: number; width: number } | undefined {
   const d = data as { type?: unknown; height?: unknown; width?: unknown } | null;
   if (d?.type !== "cp-html-height" || typeof d.height !== "number" || !Number.isFinite(d.height) || d.height <= 0) return undefined;
+  if (d.width !== undefined && (typeof d.width !== "number" || !Number.isFinite(d.width) || d.width < 0)) return undefined;
   return { height: Math.min(d.height, 20000), width: typeof d.width === "number" ? d.width : 0 };
 }
 

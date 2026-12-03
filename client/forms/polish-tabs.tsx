@@ -40,7 +40,7 @@ export function polishEditor(form: Form) {
       if (Object.keys(chat).length) profile.chat = chat;
       else delete profile.chat;
     });
-  const set = <Key extends keyof PolishSettings>(key: Key, value: PolishSettings[Key]) => change((next) => void (next[key] = value));
+  const set = <Key extends keyof PolishSettings>(key: Key, value: PolishSettings[Key]) => change((next) => { next[key] = value; if (key === "merge") delete next.timelineMode; });
   return { polish, prefs, change, set };
 }
 
@@ -258,7 +258,7 @@ export function PolishLookSettings({ form }: { form: Form }): ReactNode {
           {prefs.headerButtons ? <SelectField label="Space above the buttons" value={String(prefs.headerButtonsTop)} options={[0, 2, 4, 6].map((px) => ({ value: String(px), label: px === 0 ? "None" : `${px} px${px === 2 ? " (default)" : ""}` }))} onChange={(value) => set("headerButtonsTop", value === "2" ? undefined : Number(value) as 0 | 4 | 6)} hint="Moves the header's buttons down a little, away from the window's top edge." /> : null}
         </SettingsCard>
       </SettingsSection>
-      <SettingsSection title="Restyle Paseo (experimental)" info="Chat Polish's design for Paseo's own message box, cards, menus, tool groups and replies, on desktop and web. It works through Paseo's page structure, so a Paseo update can break parts of it.">
+      <SettingsSection title="Restyle Paseo (experimental)" info="Morphise appearance for Paseo's message box, cards, menus, tool groups and replies, on desktop and web. It works through Paseo's page structure, so a Paseo update can break parts of it.">
         <SettingsCard>
           <SwitchField label="Restyle Paseo's items" value={restyled} onChange={(value) => set("restyle", value)} />
           {restyled ? (

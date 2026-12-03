@@ -1,4 +1,5 @@
 import { settingsRpc } from "@getpaseo/plugin";
+import { leaveTimelinePresetAfterEdit, type ChatSettings } from "./shared/chat-view";
 import { registerBranches } from "./client/branches/register";
 import { registerAutoFixClient } from "./client/auto-fix.register";
 import { registerQuickChatClient } from "./client/quick-chat";
@@ -139,7 +140,9 @@ export default function contribute(client: PluginClientContext) {
         if (layout.id !== document.activeLayout) return layout;
         const profile = { ...(layout.profile ?? {}) };
         const chat = { ...((profile.chat ?? {}) as Record<string, unknown>) };
+        const before = JSON.parse(JSON.stringify(chat)) as ChatSettings;
         change(chat);
+        leaveTimelinePresetAfterEdit(before, chat as ChatSettings);
         for (const key of Object.keys(chat)) if (chat[key] === undefined) delete chat[key];
         if (Object.keys(chat).length) profile.chat = chat;
         else delete profile.chat;

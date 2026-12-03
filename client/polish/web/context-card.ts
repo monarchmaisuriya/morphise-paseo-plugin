@@ -87,7 +87,7 @@ function markCompact(card: DomElement, pct: number, meter: DomElement | null) {
       button.setAttribute("disabled", "");
       label.textContent = t("web.compacting");
       compactHandler(id).catch((error: unknown) => {
-        console.warn("[chat-polish] /compact failed", error);
+        console.warn("[morphise] /compact failed", error);
         button.removeAttribute("disabled");
         label.textContent = t("web.tryAgain");
       });

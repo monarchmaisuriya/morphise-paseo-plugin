@@ -22,10 +22,46 @@ declare const window: {
   addEventListener(type: "keydown", listener: (event: KeyListenerEvent) => void): void;
   removeEventListener(type: "keydown", listener: (event: KeyListenerEvent) => void): void;
 };
-declare const document: { activeElement: unknown };
+declare const document: { activeElement: unknown; addEventListener(type: "focusin", listener: (event: { target: unknown }) => void, capture: boolean): void; removeEventListener(type: "focusin", listener: (event: { target: unknown }) => void, capture: boolean): void };
 interface HoverTarget {
   addEventListener(type: "mouseenter" | "mouseleave" | "focusin" | "focusout", listener: () => void): void;
   removeEventListener(type: "mouseenter" | "mouseleave" | "focusin" | "focusout", listener: () => void): void;
+}
+interface PagePresentation {
+  style: { height: string };
+  getBoundingClientRect(): { height: number };
+  querySelectorAll(selector: string): ArrayLike<{ focus(): void }>;
+  contains(target: unknown): boolean;
+  addEventListener(type: string, listener: (event: { key: string; shiftKey: boolean; preventDefault(): void; target: unknown }) => void): void;
+  removeEventListener(type: string, listener: unknown): void;
+}
+
+/** Retains the row footprint and owns keyboard entry/return while its existing frame is presented. */
+export function presentPage(target: unknown, footprint: unknown): () => void {
+  const page = target as PagePresentation | null, row = footprint as PagePresentation | null;
+  if (!page || !row || Platform.OS !== "web") return () => {};
+  const previous = document.activeElement as { focus?(): void; isConnected?: boolean } | null;
+  const height = row.getBoundingClientRect().height;
+  const before = row.style.height;
+  row.style.height = `${height}px`;
+  const hide = showAsPopover(target);
+  const controls = () => Array.from(page.querySelectorAll('button,[role="button"],input,select,textarea,a[href],iframe'));
+  controls()[0]?.focus();
+  const key = (event: { key: string; shiftKey: boolean; preventDefault(): void; target: unknown }) => {
+    if (event.key !== "Tab") return;
+    const items = controls(), first = items[0], last = items.at(-1);
+    if (event.shiftKey && event.target === first) { event.preventDefault(); last?.focus(); }
+    else if (!event.shiftKey && event.target === last) { event.preventDefault(); first?.focus(); }
+  };
+  page.addEventListener("keydown", key);
+  const contain = (event: { target: unknown }) => { if (!page.contains(event.target)) controls()[0]?.focus(); };
+  document.addEventListener("focusin", contain, true);
+  return () => { document.removeEventListener("focusin", contain, true); page.removeEventListener("keydown", key); hide(); row.style.height = before; if (previous?.isConnected) previous.focus?.(); };
+}
+
+export function pageFootprint(target: unknown): number | undefined {
+  const row = target as { getBoundingClientRect?(): { height: number } } | null;
+  return Platform.OS === "web" ? row?.getBoundingClientRect?.().height : undefined;
 }
 declare const KeyboardEvent: new (type: "keydown", init: object) => unknown;
 interface Frame {
@@ -102,7 +138,9 @@ export function HtmlFrame({
   escape.current = onEscape;
   const ask = useRef(onAsk);
   ask.current = onAsk;
-  const pendingSvg = useRef(new Map<string, (svg: string | null) => void>());
+  const pendingSvg = useRef(new Map<string, { resolve(svg: string | null): void; timer: ReturnType<typeof setTimeout> }>());
+  const filling = useRef(fill);
+  filling.current = fill;
   const css = useHtmlTheme(colors, compact);
   const latest = useRef(css);
   latest.current = css;
@@ -116,7 +154,7 @@ export function HtmlFrame({
   const shrink = useRef<ReturnType<typeof setTimeout>>(undefined);
   const resize = (size: { height: number; width: number }) => {
     shown.current = size;
-    if (!fill) lastSizes.set(id, size);
+    if (!filling.current) lastSizes.set(id, size);
     setHeight(size.height);
   };
   const postTheme = () => ref.current?.contentWindow?.postMessage({ type: "cp-html-theme", css: latest.current }, "*");
@@ -139,7 +177,8 @@ export function HtmlFrame({
         return ask.current?.(message.text);
       }
       if (message?.kind === "svg") {
-        pendingSvg.current.get(message.id)?.(message.svg);
+        const pending = pendingSvg.current.get(message.id);
+        if (pending) { clearTimeout(pending.timer); pending.resolve(message.svg); }
         return void pendingSvg.current.delete(message.id);
       }
       if (message?.kind === "link") return void openExternalUrl(message.url).catch((error: unknown) => console.warn("[morphise] Opening a page's link failed", error));
@@ -166,14 +205,16 @@ export function HtmlFrame({
     exporter.current = () =>
       new Promise((resolve) => {
         const request = Math.random().toString(36).slice(2);
-        pendingSvg.current.set(request, resolve);
-        ref.current?.contentWindow?.postMessage({ type: "cp-html-export-svg", id: request }, "*");
-        setTimeout(() => {
+        const timer = setTimeout(() => {
           if (pendingSvg.current.delete(request)) resolve(null);
         }, EXPORT_WAIT_MS);
+        pendingSvg.current.set(request, { resolve, timer });
+        ref.current?.contentWindow?.postMessage({ type: "cp-html-export-svg", id: request }, "*");
       });
     return () => {
       exporter.current = null;
+      for (const pending of pendingSvg.current.values()) { clearTimeout(pending.timer); pending.resolve(null); }
+      pendingSvg.current.clear();
     };
   }, [exporter]);
   return createElement("iframe", {
@@ -183,7 +224,7 @@ export function HtmlFrame({
     // No modals, forms or same-origin access; links reach the chat as messages (see BOOT in shared/polish/page.ts).
     sandbox: FRAME_SANDBOX,
     onLoad: postTheme,
-    style: { display: "block", width: "100%", height: fill ? "100%" : limitFrameHeight(height, limit), border: 0, background: "transparent", colorScheme: /color-scheme:light/.test(css) ? "light" : "dark" },
+    style: { display: "block", width: "100%", height: fill ? "100%" : limitFrameHeight(height, limit), ...(fill ? { flex: "1 1 0%", minHeight: 0 } : {}), border: 0, background: "transparent", colorScheme: /color-scheme:light/.test(css) ? "light" : "dark" },
   });
 }
 

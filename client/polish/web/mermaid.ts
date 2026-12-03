@@ -255,7 +255,7 @@ export function themeMermaid(enabled: () => boolean, pele?: PeleDiagrams) {
         .then(
           (r) => (r ? { ...request, type: "cp-pele-svg", ...r, css: peleCss } : { ...request, type: "cp-pele-svg" }),
           (error: unknown) => {
-            console.warn("[chat-polish] Pele couldn't draw a diagram", error);
+            console.warn("[morphise] Pele couldn't draw a diagram", error);
             return { ...request, type: "cp-pele-svg" };
           },
         )
