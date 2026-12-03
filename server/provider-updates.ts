@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { providerVersions } from "../shared/provider-updates";
 
-const SOURCES = [{ id: "claude", url: "https://registry.npmjs.org/@anthropic-ai%2Fclaude-code/latest", instruction: "Use the installation method documented by Claude Code; Morphise does not install updates." }, { id: "codex", url: "https://registry.npmjs.org/@openai%2Fcodex/latest", instruction: "Use the installation method documented by Codex; Morphise does not install updates." }] as const;
+const SOURCES = [{ id: "claude", url: "https://registry.npmjs.org/@anthropic-ai%2Fclaude-code/latest", instruction: "Use the installation method documented by Claude Code; Morphise does not install updates." }, { id: "codex", url: "https://registry.npmjs.org/@openai%2Fcodex/latest", instruction: "Use the installation method documented by Codex; Morphise does not install updates." }, { id: "opencode", url: "https://registry.npmjs.org/opencode-ai/latest", instruction: "Use the installation method documented by OpenCode; Morphise does not install updates." }] as const;
 export function versionState(installed: string | null, latest: string | null): "current" | "update" | "unknown" | "newer" {
   if (!installed || !latest || !/^\d+\.\d+\.\d+$/.test(installed) || !/^\d+\.\d+\.\d+$/.test(latest)) return "unknown";
   const a = installed.split(".").map(Number), b = latest.split(".").map(Number);

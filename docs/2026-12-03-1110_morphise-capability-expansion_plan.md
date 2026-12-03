@@ -344,6 +344,16 @@ Host gates rechecked against installed plugin SDK 0.18.2: public PaseoAgentHandl
 
 Automatic helper generation remains gated: Claude has deny-list and sandbox options, but no negative runtime trial proving denial of all native and host MCP tools was performed; empty-folder placement is not containment proof. No automatic title setting is offered as working. Native table/gesture integration needs device-run evidence and public host hooks for native Markdown cell selection. Cross-platform editors and additional provider cards remain unimplemented rather than inferred unavailable.
 
+### Executable manual-title streaming slice
+
+- [ ] New manual preview callers request streaming explicitly; existing immediate/preview callers retain their contracts. Create an idle helper, subscribe and await ready before send; stream only assistant text, bounded to the existing title length in the status response. No new automatic helper launch.
+- [ ] Running status adds optional draft text. UI labels it provisional and does not expose Apply until completion. Final provider result remains authoritative; generation failure clears provisional state and does not rename.
+- [ ] Release observation on completion/error/deadline. A failed subscription aborts this helper attempt visibly, not silently falling back to an unobserved stream. Tests cover subscription-before-send, partial status, final result and cleanup/failure. Run title UI and full plugin suite before delivery.
+
+Streaming source check: public SDK timeline docs specify assistant pieces; inspected Claude delta emission (paseo/packages/server/src/server/agent/providers/claude/agent.ts:1412-1419), Codex delta emission (codex-app-server-agent.ts:6393-6419) and OpenCode translator delta tests (opencode/event-translator.test.ts:399-409) agree. Final result stays authoritative. Reconnect/replacement/errors after send fail observation; setup and generation waits race the job deadline and release observers. Archive confirmation has a 15-second limit; unconfirmed archive fails the job and retains worker files instead of deleting under a possibly live helper. Existing startup-create timeout cleanup remains separate. No live provider/title run or automatic title isolation test performed.
+
+Provider update extension: add OpenCode via fixed npm opencode-ai stable metadata and host-verified --version probe. Copilot latest metadata exists, but the inspected documented version command also checks updates; version-only local behavior not yet established, so no Copilot probe added. Manual checks only, no installs or scheduled network requests.
+
 ## Open questions
 
 No routine question is required to finish this planning task. Material proposed decisions remain visible: incremental expansion, explicit translation destination, HTML resource-policy versioning, optional native reply ownership and platform capability gates. Before implementation, turn each into an accepted decision or a verified blocker; do not infer approval from this roadmap's existence. Readiness work is scoped above, not delegated as homework.

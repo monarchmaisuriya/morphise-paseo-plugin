@@ -72,7 +72,7 @@ export default function contribute(server: PluginServerContext) {
       return result.ok ? null : result.error;
     },
   });
-  server.handle(startTitle, ({ agentId, preview }, { paseo }) => titles.start(agentId, paseo as unknown as TitlePaseo, preview));
+  server.handle(startTitle, ({ agentId, preview, stream }, { paseo }) => titles.start(agentId, paseo as unknown as TitlePaseo, preview, stream));
   server.handle(titleStatus, ({ jobId }) => titles.status(jobId));
   server.handle(applyTitle, ({ jobId }, { paseo }) => titles.apply(jobId, paseo as unknown as TitlePaseo));
   server.handle(undoTitle, ({ jobId }, { paseo }) => titles.undo(jobId, paseo as unknown as TitlePaseo));

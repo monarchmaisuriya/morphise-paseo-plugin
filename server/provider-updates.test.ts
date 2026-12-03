@@ -17,11 +17,11 @@ it("returns unknown on failed or malformed registry checks through the registere
   const request = vi.spyOn(globalThis, "fetch");
   try {
     request.mockRejectedValue(new Error("offline"));
-    expect((await handler()).providers).toMatchObject([{ state: "unknown", latest: null }, { state: "unknown", latest: null }]);
+    expect((await handler()).providers).toMatchObject([{ state: "unknown", latest: null }, { state: "unknown", latest: null }, { state: "unknown", latest: null }]);
     request.mockImplementation(async () => new Response("not json"));
     expect((await handler()).providers[0]).toMatchObject({ state: "unknown", latest: null });
     request.mockImplementation(async () => new Response('{"version":"1.2.4"}'));
-    expect((await handler()).providers).toMatchObject([{ state: "update", latest: "1.2.4" }, { state: "update", latest: "1.2.4" }]);
+    expect((await handler()).providers).toMatchObject([{ state: "update", latest: "1.2.4" }, { state: "update", latest: "1.2.4" }, { state: "update", latest: "1.2.4" }]);
     request.mockImplementation(async () => new Response("x", { status: 503 }));
     expect((await handler()).providers[0].state).toBe("unknown");
     request.mockImplementation(async () => new Response("x".repeat(262145)));

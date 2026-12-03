@@ -67,12 +67,14 @@ async function emptyWorkdir(): Promise<Workdir> {
 interface HelperHandle {
   waitForFinish(timeoutMs?: number): Promise<{ status: string; error: string | null; lastMessage: string | null }>;
   archive(): Promise<unknown>;
+  send?(text: string): Promise<void>;
+  timeline?: { subscribe(listener: (update: { event: { type: string; item?: { type?: string; text?: string }; error?: string } }) => void): (() => void) & { ready: Promise<void> } };
 }
 
 export interface TitlePaseo {
   agents: {
     ref(agentId: string): AgentHandle;
-    create(options: { config: { provider: string; modeId?: string; thinkingOptionId?: string; options?: Record<string, unknown>; mcpServers?: Record<string, never> }; env?: Record<string, string>; cwd: string; prompt: string; background: boolean; title: string; metadata: Record<string, boolean> }): Promise<HelperHandle>;
+    create(options: { config: { provider: string; modeId?: string; thinkingOptionId?: string; options?: Record<string, unknown>; mcpServers?: Record<string, never> }; env?: Record<string, string>; cwd: string; prompt?: string; background: boolean; title: string; metadata: Record<string, boolean> }): Promise<HelperHandle>;
   };
   config: { get(): Promise<{ config: { providers?: unknown } }> };
 }
@@ -92,7 +94,7 @@ const textOf = (entry: unknown) => {
 };
 
 /** `deadline` aborts the work between its steps: past it, no helper is started and no title applied, and a helper already started is archived. */
-export async function generateTitle(agentId: string, paseo: TitlePaseo, deps: Pick<TitleDeps, "readSettings" | "rename" | "workdir">, deadline?: AbortSignal, proposal?: (original: string | null) => void): Promise<string> {
+export async function generateTitle(agentId: string, paseo: TitlePaseo, deps: Pick<TitleDeps, "readSettings" | "rename" | "workdir">, deadline?: AbortSignal, proposal?: (original: string | null) => void, progress?: (draft: string) => void): Promise<string> {
   const settings = await deps.readSettings();
   const handle = paseo.agents.ref(agentId);
   await handle.refresh();
@@ -124,7 +126,7 @@ export async function generateTitle(agentId: string, paseo: TitlePaseo, deps: Pi
       config: { provider: model ? `${providerName}/${model}` : providerName, ...(modeId && { modeId }), ...(settings.thinking && { thinkingOptionId: settings.thinking }), ...(lean && { options: lean.options, mcpServers: {} }) },
       ...(lean && { env: lean.env }),
       cwd: workdir.path,
-      prompt: titleRequest(settings.prompt, textOf(first), last ? textOf(last) : ""),
+      ...(!progress && { prompt: titleRequest(settings.prompt, textOf(first), last ? textOf(last) : "") }),
       background: true,
       title: "Morphise title helper",
       metadata: { [TITLE_HELPER]: true },
@@ -134,9 +136,30 @@ export async function generateTitle(agentId: string, paseo: TitlePaseo, deps: Pi
     await workdir.remove();
     throw error;
   }
+  deadline?.removeEventListener("abort", removeLate);
+  let stopStream: (() => void) | undefined;
+  let rejectStream: ((error: Error) => void) | undefined;
+  const streamFailure = new Promise<never>((_, reject) => { rejectStream = reject; });
+  // Attach the rejection observer before a subscription can synchronously report a failure.
+  void streamFailure.catch(() => {});
+  const wait = async <T>(operation: Promise<T>): Promise<T> => {
+    let abort: (() => void) | undefined;
+    const interrupted = new Promise<never>((_, reject) => { if (deadline) { abort = () => reject(deadline.reason); deadline.addEventListener("abort", abort, { once: true }); if (deadline.aborted) abort(); } });
+    try { return await Promise.race([operation, interrupted, streamFailure]); }
+    finally { if (abort) deadline?.removeEventListener("abort", abort); }
+  };
   try {
     deadline?.throwIfAborted();
-    const result = await helper.waitForFinish(HELPER_TIMEOUT_MS);
+    if (progress) {
+      if (!helper.timeline || !helper.send) throw new Error("This host cannot stream a title preview; update the host");
+      let partial = "";
+      const observation = helper.timeline.subscribe(({ event }) => { if (deadline?.aborted) return; if (event.type === "error" || event.type === "replacement" || event.type === "subscription_restored") { rejectStream?.(new Error(event.error ?? "Title preview observation was interrupted; generate another preview")); return; } if (event.type === "timeline" && event.item?.type === "assistant_message" && typeof event.item.text === "string") { partial = (partial + event.item.text).slice(0, 1000); progress(cleanTitle(partial) ?? ""); } });
+      stopStream = observation;
+      await wait(observation.ready);
+      deadline?.throwIfAborted();
+      await wait(helper.send(titleRequest(settings.prompt, textOf(first), last ? textOf(last) : "")));
+    }
+    const result = await wait(helper.waitForFinish(HELPER_TIMEOUT_MS));
     deadline?.throwIfAborted();
     if (result.status !== "idle") throw new Error(result.error ?? `The title helper stopped (${result.status})`);
     const title = cleanTitle(result.lastMessage ?? "");
@@ -148,8 +171,13 @@ export async function generateTitle(agentId: string, paseo: TitlePaseo, deps: Pi
     }
     return title;
   } finally {
+    stopStream?.();
     deadline?.removeEventListener("abort", removeLate);
-    await helper.archive().catch((error: unknown) => console.warn("[morphise] Could not archive the title helper", error));
+    let cleanupTimer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([helper.archive(), new Promise<never>((_, reject) => { cleanupTimer = setTimeout(() => reject(new Error("Title helper archive was not confirmed within 15 seconds")), 15000); })]);
+    } catch (error) { console.warn("[morphise] Could not archive the title helper; worker folder retained for inspection", error); throw error; }
+    finally { clearTimeout(cleanupTimer); }
     await workdir.remove().catch((error: unknown) => console.warn("[morphise] Could not remove the title helper's folder", error));
   }
 }
@@ -189,7 +217,7 @@ export function createTitleJobs(deps: TitleDeps) {
   return {
     apply: (jobId: string, paseo: TitlePaseo) => change(jobId, paseo, false),
     undo: (jobId: string, paseo: TitlePaseo) => change(jobId, paseo, true),
-    start(agentId: string, paseo: TitlePaseo, preview = false): { jobId: string } {
+    start(agentId: string, paseo: TitlePaseo, preview = false, stream = false): { jobId: string } {
       prune();
       if (jobs.size >= 100) throw new Error("Too many recent title jobs; wait for older proposals to expire");
       if ([...jobs.values()].some((entry) => entry.agentId === agentId && entry.job.state === "running")) throw new Error("A title is already being generated for this agent");
@@ -200,7 +228,7 @@ export function createTitleJobs(deps: TitleDeps) {
       const deadline = new AbortController();
       const timer = setTimeout(() => deadline.abort(new Error("The title took too long; start it again")), TITLE_JOB_DEADLINE_MS);
       const late = new Promise<never>((_, reject) => deadline.signal.addEventListener("abort", () => reject(deadline.signal.reason)));
-      void Promise.race([generateTitle(agentId, paseo, deps, deadline.signal, preview ? (original) => { entry.original = original; } : undefined), late])
+      void Promise.race([generateTitle(agentId, paseo, deps, deadline.signal, preview ? (original) => { entry.original = original; } : undefined, stream ? (draft) => { if (entry.job.state === "running" && !deadline.signal.aborted) entry.job = { state: "running", draft }; } : undefined), late])
         .then(
           (title) => { entry.job = { state: "done", title, ...(preview && { preview: true, applied: false }) }; entry.at = now(); },
           (error: unknown) => { entry.job = { state: "failed", error: error instanceof Error ? error.message : String(error) }; entry.at = now(); },

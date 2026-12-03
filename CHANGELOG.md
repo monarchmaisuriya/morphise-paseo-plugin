@@ -2,6 +2,13 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.99.0 - 2026-12-03
+
+- Show provisional text during explicitly requested manual title previews, sampled through existing status polling. Create the helper idle, establish and await its timeline observation before sending; partial text cannot be applied, and final provider output remains authoritative.
+- Fail interrupted/replaced/reconnected observations visibly and release them before helper cleanup. Bound archive confirmation to 15 seconds; retain worker files if archive is unconfirmed instead of deleting under a potentially live helper. Existing job deadline still applies. No automatic title generation or tool-isolation claim.
+- Extend manual stable-channel CLI checks to OpenCode alongside Claude and Codex, using fixed npm metadata and a version-only command. No installs, automatic network checks, dependency or host-minimum change.
+- Verification uses synthetic helper events and rendered controls, not a live provider generation. This remains incremental roadmap delivery; unresolved host/native/automatic capability gates are not marked complete.
+
 ## 0.98.0 - 2026-12-03
 
 - Add selected/whole-table PNG copying on supported web clipboards using plain cell text and selected-column headers, without HTML capture or network resources. Bound rows, columns, text and canvas allocation; show denied/unsupported failures without success claims.

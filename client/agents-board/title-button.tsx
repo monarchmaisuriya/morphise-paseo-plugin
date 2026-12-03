@@ -12,6 +12,7 @@ const POLL_MS = 1500;
 export function GenerateTitleButton({ t, client, agentId }: { t: Tokens; client: PluginClientContext; agentId: string }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
+  const [draft, setDraft] = useState("");
   const [proposal, setProposal] = useState<{ agentId: string; jobId: string; title: string; applied: boolean } | null>(null);
   const operation = useRef(false);
   const generation = useRef(0);
@@ -35,6 +36,7 @@ export function GenerateTitleButton({ t, client, agentId }: { t: Tokens; client:
     if (timer.current) clearTimeout(timer.current);
     setBusy(false);
     setProposal(null);
+    setDraft("");
     operation.current = false;
   }, [agentId]);
   const poll = (jobId: string) => {
@@ -43,7 +45,8 @@ export function GenerateTitleButton({ t, client, agentId }: { t: Tokens; client:
       client.rpc(titleStatus, { jobId }).then(
         (job) => {
           if (following.current !== jobId) return;
-          if (job.state === "running") return poll(jobId);
+          if (job.state === "running") { setDraft(job.draft ?? ""); return poll(jobId); }
+          setDraft("");
           setBusy(false);
           operation.current = false;
           if (job.state === "done") {
@@ -66,9 +69,10 @@ export function GenerateTitleButton({ t, client, agentId }: { t: Tokens; client:
     setBusy(true);
     operation.current = true;
     setProposal(null);
+    setDraft("");
     const forAgent = agentId;
     const started = generation.current;
-    client.rpc(startTitle, { agentId, preview: true }).then(
+    client.rpc(startTitle, { agentId, preview: true, stream: true }).then(
       // The pane may have moved to another agent while the job started; the job still runs on the daemon.
       ({ jobId }) => (forAgent === latestAgent.current && started === generation.current ? poll(jobId) : undefined),
       (error: unknown) => {
@@ -98,6 +102,7 @@ export function GenerateTitleButton({ t, client, agentId }: { t: Tokens; client:
   };
   const selected = proposal?.agentId === agentId ? proposal : null;
   return <View style={{ gap: 8 }}><Button t={t} variant="ghost" icon="Sparkles" label={busy ? "Working on title…" : "Preview a title"} accessibilityLabel="Preview a title with a short background agent (uses tokens); does not rename until Apply" disabled={busy} onPress={start} />
+    {busy && draft ? <Text selectable style={t.text.meta}>Provisional title: {draft}</Text> : null}
     {selected ? <><Text selectable style={t.text.body}>{selected.title}</Text><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}><Button t={t} label={selected.applied ? "Undo title" : "Apply title"} disabled={busy} onPress={() => void change(selected.applied)} /><Button t={t} label="Dismiss title preview" variant="ghost" disabled={busy} onPress={() => setProposal(null)} /></View><Text style={t.text.meta}>Checks the current title before changing it. Avoid renaming elsewhere during Apply or Undo. Preview expires after 10 minutes or a plugin restart.</Text></> : null}
   </View>;
 }

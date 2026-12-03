@@ -93,6 +93,87 @@ describe("title generation", () => {
     await vi.waitFor(() => expect(jobs.status("j1")).toEqual({ state: "done", title: "Raise login timeout" }));
     expect(jobs.status("unknown").state).toBe("failed");
   });
+  it("observes before sending and exposes partial title text without applying it", async () => {
+    const { paseo } = fakePaseo({ status: "idle", error: null, lastMessage: "Final title" });
+    const order: string[] = [];
+    let emit!: (update: { event: { type: string; item?: { type?: string; text?: string } } }) => void;
+    let finish!: () => void;
+    paseo.agents.create = async (options) => { expect(options.prompt).toBeUndefined(); return {
+      archive: async () => { order.push("archive"); },
+      send: async () => { order.push("send"); },
+      timeline: { subscribe: (listener) => { emit = listener; order.push("subscribe"); return Object.assign(() => { order.push("unsubscribe"); }, { ready: Promise.resolve().then(() => { order.push("ready"); }) }); } },
+      waitForFinish: () => new Promise((resolve) => { finish = () => resolve({ status: "idle", error: null, lastMessage: "Final title" }); }),
+    }; };
+    const rename = vi.fn(async () => null);
+    const jobs = createTitleJobs({ readSettings: settings(), rename, newId: () => "stream", workdir: async () => ({ path: "/tmp/title-test", remove: async () => undefined }) });
+    jobs.start("a1", paseo, true, true);
+    await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+    expect(order).toEqual(["subscribe", "ready", "send"]);
+    emit({ event: { type: "timeline", item: { type: "assistant_message", text: "Partial" } } });
+    expect(jobs.status("stream")).toEqual({ state: "running", draft: "Partial" });
+    emit({ event: { type: "timeline", item: { type: "assistant_message", text: " draft" } } });
+    expect(jobs.status("stream")).toEqual({ state: "running", draft: "Partial draft" });
+    expect(rename).not.toHaveBeenCalled();
+    finish();
+    await vi.waitFor(() => expect(jobs.status("stream")).toEqual({ state: "done", title: "Final title", preview: true, applied: false }));
+    expect(order).toEqual(["subscribe", "ready", "send", "unsubscribe", "archive"]);
+  });
+  it("archives and releases a helper when stream setup fails before a prompt is sent", async () => {
+    const { paseo } = fakePaseo({ status: "idle", error: null, lastMessage: "Title" });
+    const archived = vi.fn(async () => undefined), released = vi.fn(), send = vi.fn(async () => undefined);
+    paseo.agents.create = async () => ({ archive: archived, send, waitForFinish: async () => ({ status: "idle", error: null, lastMessage: "Title" }), timeline: { subscribe: () => Object.assign(released, { ready: Promise.reject(new Error("Observation denied")) }) } });
+    const jobs = createTitleJobs({ readSettings: settings(), rename: async () => null, newId: () => "failed-stream", workdir: async () => ({ path: "/tmp/title-test", remove: async () => undefined }) });
+    jobs.start("a1", paseo, true, true);
+    await vi.waitFor(() => expect(jobs.status("failed-stream")).toEqual({ state: "failed", error: "Observation denied" }));
+    expect(send).not.toHaveBeenCalled();
+    expect(archived).toHaveBeenCalledOnce();
+    expect(released).toHaveBeenCalledOnce();
+  });
+  it("fails a post-send interrupted stream and releases the helper rather than applying partial text", async () => {
+    const { paseo } = fakePaseo({ status: "idle", error: null, lastMessage: "Title" });
+    let emit!: (update: { event: { type: string; error?: string } }) => void;
+    let sent = false;
+    const released = vi.fn(), archived = vi.fn(async () => undefined), rename = vi.fn(async () => null);
+    paseo.agents.create = async () => ({ archive: archived, send: async () => { sent = true; }, timeline: { subscribe: (listener) => { emit = listener; return Object.assign(released, { ready: Promise.resolve() }); } }, waitForFinish: () => new Promise(() => {}) });
+    const jobs = createTitleJobs({ readSettings: settings(), rename, newId: () => "interrupted", workdir: async () => ({ path: "/tmp/title-test", remove: async () => undefined }) });
+    jobs.start("a1", paseo, true, true);
+    await vi.waitFor(() => expect(sent).toBe(true));
+    emit({ event: { type: "subscription_restored" } });
+    await vi.waitFor(() => expect(jobs.status("interrupted")).toMatchObject({ state: "failed", error: expect.stringContaining("interrupted") }));
+    expect(released).toHaveBeenCalledOnce();
+    expect(archived).toHaveBeenCalledOnce();
+    expect(rename).not.toHaveBeenCalled();
+  });
+  it("cancels a pending stream observation at the job deadline without sending or renaming", async () => {
+    vi.useFakeTimers();
+    try {
+      const { paseo } = fakePaseo({ status: "idle", error: null, lastMessage: "Title" });
+      const archived = vi.fn(async () => undefined), released = vi.fn(), send = vi.fn(async () => undefined), rename = vi.fn(async () => null);
+      paseo.agents.create = async () => ({ archive: archived, send, waitForFinish: async () => ({ status: "idle", error: null, lastMessage: "Title" }), timeline: { subscribe: () => Object.assign(released, { ready: new Promise<void>(() => {}) }) } });
+      const jobs = createTitleJobs({ readSettings: settings(), rename, newId: () => "deadline-stream", workdir: async () => ({ path: "/tmp/title-test", remove: async () => undefined }) });
+      jobs.start("a1", paseo, true, true);
+      await vi.advanceTimersByTimeAsync(TITLE_JOB_DEADLINE_MS);
+      expect(jobs.status("deadline-stream")).toMatchObject({ state: "failed" });
+      expect(send).not.toHaveBeenCalled();
+      expect(rename).not.toHaveBeenCalled();
+      expect(released).toHaveBeenCalledOnce();
+      expect(archived).toHaveBeenCalledOnce();
+    } finally { vi.useRealTimers(); }
+  });
+  it("fails visibly and retains the worker folder when helper archive confirmation times out", async () => {
+    vi.useFakeTimers();
+    const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const { paseo } = fakePaseo({ status: "idle", error: null, lastMessage: "Title" });
+      paseo.agents.create = async () => ({ archive: () => new Promise(() => {}), waitForFinish: async () => ({ status: "idle", error: null, lastMessage: "Title" }) });
+      const remove = vi.fn(async () => undefined);
+      const jobs = createTitleJobs({ readSettings: settings(), rename: async () => null, newId: () => "archive-timeout", workdir: async () => ({ path: "/tmp/title-test", remove }) });
+      jobs.start("a1", paseo, true);
+      await vi.advanceTimersByTimeAsync(15000);
+      expect(jobs.status("archive-timeout")).toEqual({ state: "failed", error: "Title helper archive was not confirmed within 15 seconds" });
+      expect(remove).not.toHaveBeenCalled();
+    } finally { warning.mockRestore(); vi.useRealTimers(); }
+  });
 
   it("previews a title without renaming, then applies and undoes only its own unchanged title", async () => {
     const { paseo } = fakePaseo({ status: "idle", error: null, lastMessage: "Proposed title" });
