@@ -2,6 +2,12 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.114.0 - 2026-12-03
+
+- Use matching inset rounded, borderless headers for bottom sections: 36px desktop and 44px compact. Remove accordion-title tooltips inside Morphise, retaining shortcut tooltips.
+- Add Sidebar > Bottom sections Move up/down controls with device-saved order. Keyed section slots retain fold state while moving. Preserve missing sections and append newly registered external sections.
+- Support Botwise's optional ordered slot (requires Botwise 2.10.6). Marked external providers can opt into matching slots with cleanup restoration. Standalone/native Botwise placement remains unchanged.
+
 ## 0.113.0 - 2026-12-03
 
 - Make the Morphise sidebar workspace-first, with initially folded Quick Chats, Reminders and visible sidebar Steps in bounded bottom accordions. Preserve existing row actions/settings and workspace scrolling. Steps reports aggregate visible content and retains observation while folded.

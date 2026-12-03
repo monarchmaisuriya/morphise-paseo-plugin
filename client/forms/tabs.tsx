@@ -1,4 +1,5 @@
 import { useSettings } from "@getpaseo/plugin/client";
+import { BottomSectionSettings } from "../sidebar-section-settings";
 import { CURSOR_DARK } from "../../shared/cursor-theme";
 import { statsSettings } from "../../shared/stats";
 import { activitySettings } from "../../shared/activity";
@@ -1152,6 +1153,7 @@ export function SidebarTab(form: Form): ReactNode {
         <SettingsCard>{VIEW_SECTIONS.rows.map((key) => view[key])}</SettingsCard>
       </SettingsSection>
       <SidebarLookSetting />
+      <BottomSectionSettings t={tokens(form.theme, form.compact)} />
       <SidebarFocusSettings />
       <GroupOrderSetting />
       <SettingsSection title="Chats" info="Chats listed under their workspace, and sub-agents under their chat. Turn chats off to list workspaces only.">

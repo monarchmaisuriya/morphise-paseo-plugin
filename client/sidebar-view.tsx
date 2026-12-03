@@ -92,6 +92,8 @@ import { WorkspaceUsage } from "./workspace-usage";
 import { DetailFact } from "./detail-fact";
 import { QuickChatSidebarSection } from "./quick-chat-sidebar";
 import { installSidebarAccordionLayout, SidebarAccordion } from "./sidebar-accordion";
+import { bottomSectionOrder, bottomSectionSettings, DEFAULT_BOTTOM_SECTIONS } from "../shared/sidebar-sections";
+import { externalSidebarSections } from "./sidebar-section-registry";
 
 const MutedContent = createContext<number | null>(null);
 function mutedStyle(opacity: number | null) {
@@ -1928,10 +1930,14 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
   const useRows = config.list === "chats" ? chatRows(config) : workspaceRows(config);
 
   return function MorphiseSidebarView(props: PluginSidebarViewProps) {
-    useEffect(installSidebarAccordionLayout, []);
+    const bottomSettings = useSettings(bottomSectionSettings);
+    const extraSections = useValue(externalSidebarSections);
+    const savedBottomOrder = bottomSettings.status === "ready" ? bottomSettings.values.order : DEFAULT_BOTTOM_SECTIONS;
+    const bottomOrder = bottomSectionOrder(savedBottomOrder, [...DEFAULT_BOTTOM_SECTIONS, ...savedBottomOrder, ...extraSections]);
     const [hasSteps, setHasSteps] = useState(false);
     const [sidebarHeight, setSidebarHeight] = useState(0);
     const t = useTokens(props.theme, TOUCH);
+    useEffect(() => installSidebarAccordionLayout(t.c.surface1, props.layout.compact), [t.c.surface1, props.layout.compact]);
     const reminders = remindersOf(tasksOf(useValue(deps.tasks)));
     // Rows show times, so the clock ticks every minute.
     const now = useReminderClock(reminders.map((entry) => entry.reminder), true);
@@ -2305,9 +2311,13 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
           </Dropdown>
         </View>
         <ScrollView testID="morphise-sidebar-bottom" nestedScrollEnabled style={{ flexGrow: 0, flexShrink: 1, minHeight: 0, maxHeight: "45%" }}>
-          <QuickChatSidebarSection props={props} height={sidebarHeight} now={now} initiallyCollapsed renderRow={(reference, previewVisible) => <QuickChatRow reference={reference} shared={shared} previewVisible={previewVisible} />} />
-          {dueEntries.length ? <SidebarAccordion title="Reminders" count={dueEntries.length} t={t}>{shownReminders.map((entry) => <ReminderRow key={`${entry.taskId}:${entry.reminder.setAt}`} entry={entry} chat={entry.agentId ? dueChats.get(entry.agentId) ?? null : null} shared={shared} />)}{shownReminders.length < dueEntries.length ? <MoreRow icon="ChevronDown" label="Show more" spoken={`Show ${dueEntries.length - shownReminders.length} more reminders`} count={dueEntries.length - shownReminders.length} onPress={() => setExpandedKey(REMINDERS_GROUP, true)} shared={shared} /> : null}{expanded.has(REMINDERS_GROUP) && dueEntries.length > reminderLimit ? <MoreRow icon="ChevronUp" label="Show less" spoken="Show fewer reminders" onPress={() => setExpandedKey(REMINDERS_GROUP, false)} shared={shared} /> : null}</SidebarAccordion> : null}
-          {stepsCards ? <SidebarAccordion title="Steps" t={t} visible={hasSteps} keepMounted>{stepsCards}</SidebarAccordion> : null}
+          {bottomOrder.map((id) => <View key={id} testID={`morphise-bottom-section-${id}`} style={{ minHeight: 0 }}>
+            {id === "quick-chats" ? <QuickChatSidebarSection props={props} height={sidebarHeight} now={now} initiallyCollapsed renderRow={(reference, previewVisible) => <QuickChatRow reference={reference} shared={shared} previewVisible={previewVisible} />} /> : null}
+            {id === "bots" ? <View testID="morphise-bots-slot" style={{ minHeight: 0 }} /> : null}
+            {!DEFAULT_BOTTOM_SECTIONS.includes(id) ? <View testID={`morphise-section-slot-${id}`} style={{ minHeight: 0 }} /> : null}
+            {id === "reminders" && dueEntries.length ? <SidebarAccordion title="Reminders" count={dueEntries.length} t={t}>{shownReminders.map((entry) => <ReminderRow key={`${entry.taskId}:${entry.reminder.setAt}`} entry={entry} chat={entry.agentId ? dueChats.get(entry.agentId) ?? null : null} shared={shared} />)}{shownReminders.length < dueEntries.length ? <MoreRow icon="ChevronDown" label="Show more" spoken={`Show ${dueEntries.length - shownReminders.length} more reminders`} count={dueEntries.length - shownReminders.length} onPress={() => setExpandedKey(REMINDERS_GROUP, true)} shared={shared} /> : null}{expanded.has(REMINDERS_GROUP) && dueEntries.length > reminderLimit ? <MoreRow icon="ChevronUp" label="Show less" spoken="Show fewer reminders" onPress={() => setExpandedKey(REMINDERS_GROUP, false)} shared={shared} /> : null}</SidebarAccordion> : null}
+            {id === "steps" && stepsCards ? <SidebarAccordion title="Steps" t={t} visible={hasSteps} keepMounted>{stepsCards}</SidebarAccordion> : null}
+          </View>)}
         </ScrollView>
         </PopoverHost>
       </View>
