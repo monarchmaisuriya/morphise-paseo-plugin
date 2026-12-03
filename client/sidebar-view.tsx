@@ -2310,7 +2310,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
             <FilterMenu state={state} save={saveState} projects={projects} shared={shared} />
           </Dropdown>
         </View>
-        <ScrollView testID="morphise-sidebar-bottom" nestedScrollEnabled style={{ flexGrow: 0, flexShrink: 1, minHeight: 0, maxHeight: "45%" }}>
+        <ScrollView testID="morphise-sidebar-bottom" nestedScrollEnabled style={{ flexGrow: 0, flexShrink: 1, minHeight: 0, maxHeight: "45%", marginBottom: 8 }}>
           {bottomOrder.map((id) => <View key={id} testID={`morphise-bottom-section-${id}`} style={{ minHeight: 0 }}>
             {id === "quick-chats" ? <QuickChatSidebarSection props={props} height={sidebarHeight} now={now} initiallyCollapsed renderRow={(reference, previewVisible) => <QuickChatRow reference={reference} shared={shared} previewVisible={previewVisible} />} /> : null}
             {id === "bots" ? <View testID="morphise-bots-slot" style={{ minHeight: 0 }} /> : null}

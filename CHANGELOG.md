@@ -2,6 +2,10 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.114.1 - 2026-12-03
+
+- Leave an 8px margin below the shared bottom-section stack so the last accordion does not touch the sidebar edge. Section ordering, header geometry and shortcut tooltips remain unchanged.
+
 ## 0.114.0 - 2026-12-03
 
 - Use matching inset rounded, borderless headers for bottom sections: 36px desktop and 44px compact. Remove accordion-title tooltips inside Morphise, retaining shortcut tooltips.
