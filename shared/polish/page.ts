@@ -80,6 +80,13 @@ const KIT_BASE = [
   "summary::before{content:'';width:6px;height:6px;flex:none;transform:rotate(-45deg);transition:transform .15s ease-out}details[open]>summary::before{transform:rotate(45deg)}",
   "pre{margin:0;overflow:auto}",
   ".stack{display:flex;flex-direction:column;gap:12px}.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}",
+  // Plain blocks in normal flow (the page's body, its lone wrappers and cards, marked by the kit script) get the .stack rhythm as margins,
+  // so a page written without layout classes isn't a wall of touching blocks. A heading sits closer to what it introduces.
+  // Only block elements are spaced, and only after a shown block: inline chips and buttons keep their line, a hidden element adds no space,
+  // and boxes the kit script found out of flow (.mk-out: absolute or fixed) keep their own offsets.
+  ".mk-flow>:where(p,div,section,article,main,header,footer,nav,aside,figure,ul,ol,dl,table,pre,blockquote,details,form,fieldset,hr,h1,h2,h3,h4,h5,h6):not([hidden],.mk-out)~:where(p,div,section,article,main,header,footer,nav,aside,figure,ul,ol,dl,table,pre,blockquote,details,form,fieldset,hr,h1,h2,h3,h4,h5,h6):not(.chip,.mk-out,.mk-tip){margin-top:12px}",
+  ".card.mk-flow>:where(p,div,section,article,main,header,footer,nav,aside,figure,ul,ol,dl,table,pre,blockquote,details,form,fieldset,hr,h1,h2,h3,h4,h5,h6):not([hidden],.mk-out)~:where(p,div,section,article,main,header,footer,nav,aside,figure,ul,ol,dl,table,pre,blockquote,details,form,fieldset,hr,h1,h2,h3,h4,h5,h6):not(.chip,.mk-out,.mk-tip){margin-top:8px}",
+  ".mk-flow>:where(h1,h2,h3,h4,h5,h6):not([hidden])+:where(p,div,section,article,main,header,footer,nav,aside,figure,ul,ol,dl,table,pre,blockquote,details,form,fieldset,hr,h1,h2,h3,h4,h5,h6):not(.chip,.mk-out,.mk-tip){margin-top:8px}",
   // Report rhythm belongs to the layout owner, not margins on arbitrary headings or chart internals.
   ".report,.report-section,.report-heading,.report-data{display:flex;flex-direction:column;min-width:0}",
   ".report{gap:24px;--report-legend-row:8px;--report-legend-column:16px;--report-legend-bottom:12px}.report-section{gap:12px}.report-heading{gap:8px}.report-data{gap:16px}",

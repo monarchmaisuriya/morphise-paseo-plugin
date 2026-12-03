@@ -88,6 +88,7 @@ const INTERACTIVE = `# Interactive pages
 - Charts that follow a control: keep the object Morphise.chart returns and call its update(spec).`;
 
 const MOCKUPS = `# Mock-ups
+- Plain blocks are spaced for you (12px apart, 8px after a heading, 8px inside a .card); don't add margins between them. A container you make flex or grid uses only your gap.
 - Build from the kit: .stack, .row, .grid, .card, .stat (.label, .value), .chip (.chip.good, .warn, .bad or .info add a coloured dot), .muted, .small; buttons (.primary for the main action), inputs, selects and tables are styled.
 - A selected tab or toggle: role="tab" with aria-selected="true", or a button with aria-pressed="true"; the kit draws it selected.
 - The kit draws every element like the chat; write CSS only to arrange them (grid, flex, widths, hiding), never to restyle them.

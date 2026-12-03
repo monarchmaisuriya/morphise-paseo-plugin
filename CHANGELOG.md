@@ -2,6 +2,12 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.118.0 - 2026-12-04
+
+- HTML pages written as plain blocks no longer render as a wall of touching elements. The page's body (and a lone wrapper element it nests everything in) now spaces its blocks 12px apart, with 8px after a heading, and a `.card` spaces its contents 8px apart. Only block elements are spaced: inline chips and buttons stay on their line, hidden elements add no space, and absolutely positioned boxes keep their offsets. A body, wrapper or card the page lays out as flex or grid keeps only its own gap (judged again once the page has loaded, so late layout styles count), a margin the page sets itself still wins, charts and players drawn into an empty mount are untouched, and `.stack` and `.report` layouts are unchanged.
+- Area charts with several series draw every fill beneath every line, with lighter fills, so one series no longer veils another's line and overlaps no longer blend into a muddy colour. A single series keeps its fuller fill.
+- Donut legends show each label and its value as separate parts, the value muted with aligned digits, instead of one run of text such as "A 5 (50%)".
+
 ## 0.117.1 - 2026-12-04
 
 - Closing the last open section in an HTML page no longer leaves a large empty space under it in the chat. The page frame now shrinks back when you close a section, switch a tab or filter, by mouse or keyboard. A page that shrinks on its own (an animation or live readout) still keeps its height, so the chat does not jump while you read. Agent guidance now allows height changes the reader causes and still forbids them for animations.

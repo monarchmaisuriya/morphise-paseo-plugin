@@ -36,6 +36,7 @@ export const KIT_WIDGETS = [
   ".mk-chart{position:relative;width:100%}.mk-chart svg{display:block;overflow:visible}.mk-chart text{font:12px var(--font);fill:var(--muted)}",
   ".mk-legend{display:flex;flex-wrap:wrap;gap:var(--report-legend-row,4px) var(--report-legend-column,12px);margin-bottom:var(--report-legend-bottom,8px);font-size:12px;color:var(--muted)}.mk-legend span{display:inline-flex;align-items:center;gap:5px}",
   ".mk-legend i{display:inline-block;width:8px;height:8px;border-radius:2px}.mk-legend .mk-on{color:var(--fg)}",
+  ".mk-legend .mk-legend-value{margin-left:6px;font-weight:400;font-variant-numeric:tabular-nums}",
   // Legend items are buttons that hide and show a series; reset so neither the kit's nor a page's own button style changes them.
   ".mk-legend button{all:unset;display:inline-flex;align-items:center;gap:5px;cursor:pointer;color:var(--muted);border-radius:4px;padding:1px 3px;font-size:12px}",
   ".mk-legend button:hover{color:var(--fg)}.mk-legend button[aria-pressed=false]{opacity:.45}.mk-legend button:focus-visible{outline:2px solid var(--accent)}",
@@ -271,14 +272,20 @@ function mkDraw(box, spec) {
     mkInteract(box, svg, hits, mkNearestPick(svg, hits.map(function (h) { return h.x; }), "x"), null);
   } else {
     var guide = mkEl("line", { y1: top, y2: top + plotH, stroke: "var(--muted)", "stroke-width": 1, "stroke-dasharray": "3 3" }, svg); guide.style.display = "none";
-    series.forEach(function (s) {
+    var traced = series.map(function (s) {
       var segs = [], cur = [];
       labels.forEach(function (l, i) { var v = s.values[i]; if (typeof v === "number") cur.push([left + band * (i + 0.5), y(v), i, v]); else if (cur.length) { segs.push(cur); cur = []; } });
       if (cur.length) segs.push(cur);
-      segs.forEach(function (pts) {
-        var d = pts.map(function (p, k) { return (k ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1); }).join(" ");
-        if (type === "area") mkEl("path", { d: d + " L" + pts[pts.length - 1][0].toFixed(1) + " " + y(Math.max(lo, 0)) + " L" + pts[0][0].toFixed(1) + " " + y(Math.max(lo, 0)) + " Z", fill: s.color, "fill-opacity": 0.18, stroke: "none" }, svg);
-        mkEl("path", { d: d, fill: "none", stroke: s.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+      return segs.map(function (pts) { return { pts: pts, d: pts.map(function (p, k) { return (k ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1); }).join(" ") }; });
+    });
+    // Every fill goes under every line, so one series' fill never veils another's line; overlapping fills are lighter so they don't mix to mud.
+    if (type === "area") series.forEach(function (s, si) {
+      traced[si].forEach(function (seg) { var pts = seg.pts; mkEl("path", { d: seg.d + " L" + pts[pts.length - 1][0].toFixed(1) + " " + y(Math.max(lo, 0)) + " L" + pts[0][0].toFixed(1) + " " + y(Math.max(lo, 0)) + " Z", fill: s.color, "fill-opacity": series.length > 1 ? 0.08 : 0.18, stroke: "none" }, svg); });
+    });
+    series.forEach(function (s, si) {
+      traced[si].forEach(function (seg) {
+        var pts = seg.pts;
+        mkEl("path", { d: seg.d, fill: "none", stroke: s.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
         var r = pts.length > 40 ? 1.5 : 3;
         pts.forEach(function (p) { var c = mkEl("circle", { cx: p[0], cy: p[1], r: r, "data-r": r, fill: s.color, stroke: "var(--bg)", "stroke-width": 1 }, svg); var h = hits[p[2]]; h.dots.push(c); h.rows.push({ color: s.color, name: s.name || "", value: mkFmt(p[3], unit) }); h.top = Math.min(h.top, p[1]); });
       });
@@ -324,7 +331,9 @@ function mkDonut(box, svg, s, labels, width, height, unit) {
   values.forEach(function (v, i) {
     // A share is added after the value, unless the values already are percentages.
     var l = labels[i] === undefined ? "Item " + (i + 1) : labels[i], pct = total ? Math.round(v / total * 100) : 0, share = unit === "%" ? "" : " (" + pct + "%)";
-    var item = document.createElement("span"); var dot = document.createElement("i"); dot.style.background = mkColor(i); item.appendChild(dot); item.appendChild(document.createTextNode(mkTruncate(l, 28) + "  " + mkFmt(v, unit) + share)); legend.appendChild(item);
+    var item = document.createElement("span"); var dot = document.createElement("i"); dot.style.background = mkColor(i); item.appendChild(dot);
+    var name = document.createElement("span"); name.className = "mk-legend-label"; name.textContent = mkTruncate(l, 28); item.appendChild(name);
+    var amount = document.createElement("b"); amount.className = "mk-legend-value"; amount.textContent = mkFmt(v, unit) + share; item.appendChild(amount); legend.appendChild(item);
     if (!v) return;
     var a1 = a0 + v / total * Math.PI * 2, large = a1 - a0 > Math.PI ? 1 : 0, mid = (a0 + a1) / 2;
     var p = function (a, rr) { return (cx + rr * Math.cos(a)).toFixed(2) + " " + (cy + rr * Math.sin(a)).toFixed(2); };
@@ -571,7 +580,26 @@ window.Morphise = {
   ask: function (text) { if (parent === window) return; parent.postMessage({ type: "cp-html-ask", text: String(text).slice(0, 2000) }, "*"); }
 };
 addEventListener("message", function (e) { var d = e.data; if (e.source === parent && d && d.type === "cp-html-export-svg") parent.postMessage({ type: "cp-html-svg", id: d.id, svg: mkExportSvg() }, "*"); });
+// Which boxes lay their children out in plain flow, for the kit's block rhythm (.mk-flow in ./page.ts): the body and the single wrappers
+// a page often nests everything in, and every card. A box the page made flex or grid keeps its own gap, so nothing is spaced twice.
+// Only plain containers that already hold content are descended into: an empty mount is where a chart, player or script draws later.
+// Marked again at load, so a page whose layout CSS arrives late (a style script) is judged by its final layout.
+function mkIsFlow(el) { return getComputedStyle(el).display === "block"; }
+function mkIsWrapper(el) { return /^(DIV|MAIN|SECTION|ARTICLE)$/.test(el.tagName) && el.children.length > 0 && !/(^|\\s)(mk-[\\w-]+|gallery|scroll)(\\s|$)/.test(el.className); }
+function mkContent(el) { return Array.prototype.filter.call(el.children, function (c) { return !/^(SCRIPT|STYLE|TEMPLATE|LINK|META|NOSCRIPT)$/.test(c.tagName) && !c.hidden && !c.classList.contains("mk-tip"); }); }
+function mkFlow(el) {
+  el.classList.add("mk-flow");
+  Array.prototype.forEach.call(el.children, function (c) { var p = getComputedStyle(c).position; c.classList.toggle("mk-out", p === "absolute" || p === "fixed"); });
+}
+function mkMarkFlow() {
+  Array.prototype.forEach.call(document.querySelectorAll(".mk-flow"), function (el) { el.classList.remove("mk-flow"); });
+  Array.prototype.forEach.call(document.querySelectorAll(".mk-out"), function (el) { el.classList.remove("mk-out"); });
+  for (var el = document.body; el && mkIsFlow(el); ) { mkFlow(el); var kids = mkContent(el); el = kids.length === 1 && mkIsWrapper(kids[0]) ? kids[0] : null; }
+  Array.prototype.forEach.call(document.querySelectorAll(".card"), function (card) { if (mkIsFlow(card)) mkFlow(card); });
+}
+addEventListener("load", mkMarkFlow);
 document.addEventListener("DOMContentLoaded", function () {
+  mkMarkFlow();
   Array.prototype.forEach.call(document.querySelectorAll("table.sortable"), mkSortable);
   Array.prototype.forEach.call(document.querySelectorAll("table"), mkFitTable);
   Array.prototype.forEach.call(document.querySelectorAll(".gallery img"), function (img) { img.tabIndex = 0; img.setAttribute("role", "button"); });
