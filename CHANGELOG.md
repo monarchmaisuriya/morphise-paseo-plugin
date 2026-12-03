@@ -2,6 +2,10 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.114.2 - 2026-12-03
+
+- Hide the Quick Chats count badge when the active filter contains zero chats. Keep the header, shortcuts and empty-filter explanation; restore the badge when a positive count arrives.
+
 ## 0.114.1 - 2026-12-03
 
 - Leave an 8px margin below the shared bottom-section stack so the last accordion does not touch the sidebar edge. Section ordering, header geometry and shortcut tooltips remain unchanged.
