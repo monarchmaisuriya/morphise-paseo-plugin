@@ -16,6 +16,20 @@ export function remoteDetailWidth(): () => void {
 type PressListener = (event: { target: unknown }) => void;
 type PointerListener = (event: { relatedTarget?: unknown }) => void;
 
+export function onReadingScrollIntent(node: unknown, cancel: () => void): () => void {
+  if (Platform.OS !== "web" || !node) return () => {};
+  const element = node as { addEventListener(type: string, listener: () => void, capture: boolean): void; removeEventListener(type: string, listener: () => void, capture: boolean): void };
+  element.addEventListener("wheel", cancel, true);
+  element.addEventListener("keydown", cancel, true);
+  return () => { element.removeEventListener("wheel", cancel, true); element.removeEventListener("keydown", cancel, true); };
+}
+
+export function readingScrollOffset(node: unknown): number | null {
+  if (Platform.OS !== "web" || !node) return null;
+  const y = (node as { scrollTop: number }).scrollTop;
+  return Number.isFinite(y) && y >= 0 ? y : null;
+}
+
 // React Native Web does not activate Pressable radios with Space. Keep DOM listeners at this boundary.
 export function onRadioActivate(node: unknown, activate: () => void): () => void {
   if (Platform.OS !== "web" || !node) return () => {};

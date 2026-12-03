@@ -2,6 +2,11 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.115.0 - 2026-12-03
+
+- Remove Quick Chats Show more/Show less. All age-filter-matching chats are immediately scrollable inside the fixed-height section. The saved count now sets visible row height; rename its setting to Visible chat rows without changing stored values. Workspace-list controls remain unchanged.
+- Remember each retained Details block's Wrap/Markdown choices and independent raw/rendered vertical positions across navigation and panel remount. Keep state within bounded client/workspace history; pause Follow tail on block changes. Restore after delayed content, relinquish restoration after user input, and capture final web position before unmount so delayed scroll events cannot lose it. Text selection/native-device parity remain unverified.
+
 ## 0.114.2 - 2026-12-03
 
 - Hide the Quick Chats count badge when the active filter contains zero chats. Keep the header, shortcuts and empty-filter explanation; restore the badge when a positive count arrives.
