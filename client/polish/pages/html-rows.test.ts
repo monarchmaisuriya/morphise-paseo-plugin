@@ -22,6 +22,11 @@ describe("htmlRowData", () => {
   it("carries explicit mockup styling into inline page source", () => {
     expect(htmlRowData(call("morphise_pages.html_render", { title: "Design", html: "<button>Demo</button>", mode: "mockup" }))?.html).toBe("<!-- morphise-page-mode: mockup-v1 -->\n<button>Demo</button>");
   });
+  it("reconstructs the published policy from output without changing historical calls", () => {
+    const input = { title: "Page", html: "<p>x</p>" };
+    expect(htmlRowData(withOutput("morphise_pages.html_render", input, { content: [{ type: "text", text: "Page resource policy: self-contained-v1" }] }))?.html).toBe("<!-- morphise-resources: self-contained-v1 -->\n<p>x</p>");
+    expect(htmlRowData(withOutput("chat_polish.html_render", input, { output: "Shown." }))?.html).toBe("<p>x</p>");
+  });
   it("reads finished calls from Claude and Codex, and skips running, failed and other tools", () => {
     const page = { title: " Chart ", html: "<p>x</p>" };
     expect(htmlRowData(call("mcp__chat_polish__html_render", page))).toEqual({ title: "Chart", html: "<p>x</p>" });

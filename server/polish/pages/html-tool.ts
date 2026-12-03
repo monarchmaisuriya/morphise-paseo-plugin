@@ -6,6 +6,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { join } from "node:path";
 import { Script } from "node:vm";
 import { HTML_GUIDE_TOOL, HTML_PREVIEW_TOOL, HTML_SERVER, MORPHISE_HTML_SERVER, HTML_TOOL, htmlServerName, heightsLine, localImages, pageMode, pageSource, pageIdLine, replacesLine } from "../../../shared/polish/html";
+import { resourceSource, RESOURCE_POLICY_LINE } from "../../../shared/polish/page-policy";
 import { GUIDE_TOPICS, guideText } from "./guide";
 import { PAGE_POLICY, unbalancedStyles } from "../../../shared/polish/page";
 import { ImageTooLarge, openInFolder } from "../media/image";
@@ -40,7 +41,7 @@ ${WHEN_TO_DRAW}
 Before building one, call ${HTML_GUIDE_TOOL} with the kind of page (${GUIDE_TOPICS.join(", ")}) for its helpers and rules.
 
 Page
-- One self-contained HTML document with inline <style> and <script>. Prefer the built-in helpers (Morphise.chart, table.sortable, .gallery) and inline SVG; load a library from an https CDN only when it saves real work.
+- One self-contained HTML document with inline <style> and <script>. Use the built-in helpers (Morphise.chart, table.sortable, .gallery), inline SVG and bundled code. New pages block remote scripts, styles, fonts and network APIs; do not reference a CDN. Historical pages retain their labelled legacy policy.
 - Local images: absolute paths inside your working folder (PNG, JPEG, GIF or WebP up to 12 MB); nothing else shows.
 - The page sits on the chat background, as wide as the reply column (about 700px on desktop, 360px on phones). No page background, outer card, border or title banner, and no horizontal padding on the outermost element. Fluid widths.
 - Content sets the height. Never use vh units or height:100% on html or body; give charts and canvases fixed pixel heights.
@@ -228,7 +229,7 @@ export async function mcpAnswer(m: RpcMessage, caller: Caller) {
   if (mode !== undefined && mode !== "report" && mode !== "mockup") return text('Expected page mode "report" or "mockup".', true);
   const preview = m.params?.name === PREVIEW.name;
   if ((m.params?.name !== TOOL.name && !preview) || typeof input !== "string" || !input.trim()) return text(preview ? "Pass a complete HTML document." : "Pass a title and a complete HTML document.", true);
-  const html = pageSource(input, mode);
+  const html = resourceSource(pageSource(input, mode));
   if (html.length > 200000) return text("The page is over 200,000 characters; make it smaller.", true);
   const vh = viewportUnit(html);
   const problem = (vh && `The page uses a viewport height unit (${vh}). Let content set the height, or use fixed pixel heights.`) || scriptError(html) || (await imageError(html, caller.folder));
@@ -251,7 +252,7 @@ export async function mcpAnswer(m: RpcMessage, caller: Caller) {
   const replaces = await replacedPage(m.params?.arguments?.replaces);
   if (replaces.error) return text(replaces.error, true);
   const stored = await savePage(html, true).then(pageIdLine, (error: unknown) => console.warn("[morphise] couldn't store the page", error));
-  return text([unchecked ? `${shown} The layout check couldn't run, so it went out unchecked.` : shown, unread, check && heightsLine(check.heights), stored, replaces.id && replacesLine(replaces.id)].filter(Boolean).join("\n\n"));
+  return text([unchecked ? `${shown} The layout check couldn't run, so it went out unchecked.` : shown, RESOURCE_POLICY_LINE, unread, check && heightsLine(check.heights), stored, replaces.id && replacesLine(replaces.id)].filter(Boolean).join("\n\n"));
 }
 
 /**

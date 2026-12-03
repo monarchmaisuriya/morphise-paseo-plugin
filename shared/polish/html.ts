@@ -1,6 +1,7 @@
 // Ported from Chat Polish (lthieu96/paseo-chat-polish, MIT, see NOTICE.md): shared/html.ts
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
+import { resourcePolicy, resourceSource, stripResourcePolicy } from "./page-policy";
 
 /**
  * The MCP server the daemon gives new agents (server/html.ts): one tool shows an HTML page in the chat (client/html.ts), the other only lays
@@ -15,11 +16,13 @@ export const HTML_TOOL = "html_render";
 export const HTML_PREVIEW_TOOL = "html_preview";
 export const HTML_GUIDE_TOOL = "html_guide";
 const MOCKUP_MARKER = "<!-- morphise-page-mode: mockup-v1 -->\n";
-export const pageMode = (html: string): "report" | "mockup" => html.startsWith(MOCKUP_MARKER) ? "mockup" : "report";
+export const pageMode = (html: string): "report" | "mockup" => stripResourcePolicy(html).startsWith(MOCKUP_MARKER) ? "mockup" : "report";
 export function pageSource(html: string, mode?: "report" | "mockup"): string {
   if (mode === undefined) return html;
-  const source = pageMode(html) === "mockup" ? html.slice(MOCKUP_MARKER.length) : html;
-  return mode === "mockup" ? MOCKUP_MARKER + source : source;
+  const content = stripResourcePolicy(html);
+  const source = pageMode(html) === "mockup" ? content.slice(MOCKUP_MARKER.length) : content;
+  const result = mode === "mockup" ? MOCKUP_MARKER + source : source;
+  return resourcePolicy(html) === "self-contained" ? resourceSource(result) : result;
 }
 
 /** The tool as each provider names it: "mcp__server__tool" (Claude CLI), "server.tool" (Codex), the alias an MCP bridge registers for it

@@ -354,6 +354,14 @@ Streaming source check: public SDK timeline docs specify assistant pieces; inspe
 
 Provider update extension: add OpenCode via fixed npm opencode-ai stable metadata and host-verified --version probe. Copilot latest metadata exists, but the inspected documented version command also checks updates; version-only local behavior not yet established, so no Copilot probe added. Manual checks only, no installs or scheduled network requests.
 
+### Executable self-contained HTML policy slice
+
+- [ ] New tool publications/previews use a versioned self-contained resource policy. Keep existing unmarked stored/transcript sources on their original legacy policy; do not rewrite stored files. An output policy line lets transcript reconstruction use exactly the stored source policy, independent of plugin version.
+- [ ] New policy disallows remote script/style/font loads, connections and form submission; bundled inline helpers and data images/fonts remain. No model-controlled opt-out or silent service fallback. Legacy policy remains visibly labelled; explicit per-origin external reopening is a later, separate capability, not an unrestricted new tool argument.
+- [ ] Source prefix composes with mockup marker, keeps one identity through checker/inline/bookmark/export. Test new/legacy prefix parsing, report/mockup composition, storage and transcript agreement, first policy precedence and real-browser network rejection. No claims of complete offline isolation against intentional top-level navigation; this controls subresources and network APIs, not explicit external links.
+
+Policy slice verification: prefix/mockup composition and stored/transcript agreement pass; real Chromium rejects external script/style/font/fetch attempts before routed network delivery, even with an authored permissive CSP, while inline helpers execute. Historical unmarked source still selects legacy policy. Conversation and bookmark toolbars disclose policy from loaded source. Independent source review found missing bookmark disclosure, corrected; authored-CSP precedence regression added. Full suite before these final two corrections: 1,650 passed, 24 skipped; final proving run required below. No native or comprehensive navigation-isolation claim.
+
 ## Open questions
 
 No routine question is required to finish this planning task. Material proposed decisions remain visible: incremental expansion, explicit translation destination, HTML resource-policy versioning, optional native reply ownership and platform capability gates. Before implementation, turn each into an accepted decision or a verified blocker; do not infer approval from this roadmap's existence. Readiness work is scoped above, not delegated as homework.

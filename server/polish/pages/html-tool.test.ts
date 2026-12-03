@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { readPageId, readReplaces } from "../../../shared/polish/html";
 import { PAGE_POLICY } from "../../../shared/polish/page";
+import { resourceSource } from "../../../shared/polish/page-policy";
 
 interface RpcReply {
   result: { isError: boolean; content: Array<{ type: string; text: string }>; tools: Array<{ name: string; description: string }>; serverInfo: { name: string } };
@@ -61,7 +62,7 @@ describe("the html_render MCP server", () => {
     expect(result.result.isError).toBe(false);
     const id = readPageId(result.result);
     expect(id).toMatch(/^[a-f0-9]{64}$/);
-    expect((await readStoredPage({ id: id! })).html).toBe('<!-- morphise-page-mode: mockup-v1 -->\n' + html);
+    expect((await readStoredPage({ id: id! })).html).toBe(resourceSource('<!-- morphise-page-mode: mockup-v1 -->\n' + html));
     const invalid = await mcpAnswer({ id: 2, method: "tools/call", params: { name: "html_render", arguments: { html, mode: "other" } } }, { folder: undefined });
     expect(invalid).toMatchObject({ result: { isError: true, content: [{ text: 'Expected page mode "report" or "mockup".' }] } });
     const report = await mcpAnswer({ id: 3, method: "tools/call", params: { name: "html_render", arguments: { html } } }, { folder: undefined });
@@ -187,7 +188,7 @@ describe("the html_render MCP server", () => {
     // Stored under the id in the answer, for the chat to load when Paseo cuts the call's input; an unknown id is null.
     const id = readPageId(ok)!;
     expect(id).toMatch(/^[0-9a-f]{64}$/);
-    expect(await readStoredPage({ id })).toEqual({ html: "<p>Use 12px, not 100vh or names like ovhd</p>" });
+    expect(await readStoredPage({ id })).toEqual({ html: resourceSource("<p>Use 12px, not 100vh or names like ovhd</p>") });
     expect(await readStoredPage({ id: "0".repeat(64) })).toEqual({ html: null });
     // Save keeps a copy past the 30-day cleanup; a page that isn't stored can't be kept.
     expect(await keepStoredPage({ id, keep: true })).toEqual({ kept: true });

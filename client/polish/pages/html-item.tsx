@@ -7,6 +7,7 @@ import { ActivityIndicator, Modal, Platform, Text, View } from "react-native";
 import { inlineImages, keepPage, localImages, openHtml, storedPage } from "../../../shared/polish/html";
 import { readPageImage } from "../../../shared/polish/image";
 import { htmlPage } from "../../../shared/polish/page";
+import { resourcePolicy } from "../../../shared/polish/page-policy";
 import { Icon, IconButton, type Tokens, useTokens, tokens } from "../../ui/kit";
 import { cannotHover, downloadFile } from "../../web";
 import type { PolishContext } from "../context";
@@ -225,6 +226,7 @@ function HtmlPage({ html, title, heights, agentId, theme, compact, id, actions, 
         <Text style={{ flex: 1, minWidth: 0, color: c.foregroundMuted, fontSize: fontSize.sm }} numberOfLines={1}>
           {title}
         </Text>
+        <Text style={{ color: c.foregroundMuted, fontSize: fontSize.sm }}>{resourcePolicy(html) === "self-contained" ? "Self-contained" : "Legacy external-resource policy"}</Text>
         {/* Hidden, not removed, off hover: the buttons keep their place, so showing them never moves what is under the pointer. */}
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 2, opacity: full || hovered || cannotHover() ? 1 : 0 }}>{[button(full ? "X" : "Maximize2", t(full ? "chat.closeFullScreen" : "chat.fullScreen"), toggleFull), ...shared]}</View>
       </View>
@@ -268,6 +270,7 @@ export function SavedPageViewer({ id, title, t: tk, onClose }: { id: string; tit
           <Text style={{ flex: 1, color: colors.foreground, fontSize: fontSize.base, fontWeight: "500" }} numberOfLines={1}>
             {title}
           </Text>
+          {typeof html === "string" ? <Text style={{ color: colors.foregroundMuted, fontSize: fontSize.sm }}>{resourcePolicy(html) === "self-contained" ? "Self-contained" : "Legacy external-resource policy"}</Text> : null}
           <IconButton t={tk} icon="X" label={t("chat.closeFullScreen")} onPress={onClose} size="sm" />
         </View>
         <View style={{ flex: 1, paddingVertical: 24, paddingHorizontal: 32 }}>

@@ -2,6 +2,7 @@
 import { heading, headingLineHeight, lineHeight, textSize } from "../design/tokens";
 import { KIT_CSS_BASE, KIT_CSS_LOOK, KIT_SCRIPT, KIT_WIDGETS } from "./page-kit";
 import { pageMode } from "./html";
+import { resourcePolicy } from "./page-policy";
 // The page an html_render call published, as the chat frames it: the app's theme, the built-in styles and the boot script. Shared so the
 // daemon can lay a page out the same way when it checks it (server/page-check.ts).
 
@@ -154,6 +155,7 @@ const STANDALONE = "html{background:var(--bg)}body{max-width:1120px;margin:0 aut
  * data out), and workers from blob: URLs, which charting libraries make. Its local images arrive inlined as data URIs.
  */
 export const PAGE_POLICY = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' https:; style-src 'unsafe-inline' https:; font-src https: data:; img-src data: blob:; worker-src blob:; connect-src 'none'; form-action 'none'";
+export const SELF_CONTAINED_POLICY = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; worker-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'";
 
 /**
  * The agent's page after a head of ours: the policy, theme, kit, boot script and the helpers (./page-kit.ts). A meta policy covers only what follows it, so the page comes
@@ -163,10 +165,11 @@ export const PAGE_POLICY = "default-src 'none'; script-src 'unsafe-inline' 'unsa
 export function htmlPage(html: string, theme: string, standalone = false, session?: string) {
   if (session !== undefined && !/^[a-zA-Z0-9-]{1,100}$/.test(session)) throw new Error("Expected a bounded alphanumeric HTML session ID");
   const mockup = pageMode(html) === "mockup";
+  const policy = resourcePolicy(html) === "self-contained" ? SELF_CONTAINED_POLICY : PAGE_POLICY;
   const appearance = `${KIT_LOOK}${KIT_CSS_LOOK}${KIT_WIDGETS}`;
   const envelope = (script: string) => session === undefined ? script : script.replace(/parent\.postMessage\(\{/g, `parent.postMessage({version:1,session:${JSON.stringify(session)},`).replace('e.source===parent&&d&&', `e.source===parent&&d&&d.session===${JSON.stringify(session)}&&d.version===1&&`).replace('e.source === parent && d &&', `e.source === parent && d && d.session === ${JSON.stringify(session)} && d.version === 1 &&`);
   const readiness = session === undefined ? "" : `<script>(function(){function post(state){parent.postMessage({type:"morphise-page-status",version:1,session:${JSON.stringify(session)},state:state},"*");}addEventListener("error",function(){post("error");});addEventListener("unhandledrejection",function(){post("error");});document.addEventListener("DOMContentLoaded",function(){post("ready");});})();</script>`;
-  const head = `<meta http-equiv="Content-Security-Policy" content="${PAGE_POLICY}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style id="cp-theme">${theme}</style><style>@layer kit-base,page;@layer kit-base{${KIT_BASE}${KIT_CSS_BASE}${mockup ? appearance : ""}}${mockup ? "" : appearance}${standalone ? STANDALONE : ""}</style>${readiness}<script>${envelope(BOOT)}</script><script>${envelope(KIT_SCRIPT)}</script>`;
+  const head = `<meta http-equiv="Content-Security-Policy" content="${policy}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style id="cp-theme">${theme}</style><style>@layer kit-base,page;@layer kit-base{${KIT_BASE}${KIT_CSS_BASE}${mockup ? appearance : ""}}${mockup ? "" : appearance}${standalone ? STANDALONE : ""}</style>${readiness}<script>${envelope(BOOT)}</script><script>${envelope(KIT_SCRIPT)}</script>`;
   return `<!doctype html><html><head>${head}</head>${mockup ? html : layerPageStyles(html)}`;
 }
 

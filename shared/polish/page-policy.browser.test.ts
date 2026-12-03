@@ -1,0 +1,11 @@
+import { execFile } from "node:child_process";
+import { expect, it } from "vitest";
+import { htmlPage } from "./page";
+import { resourceSource } from "./page-policy";
+
+it.skipIf(!process.env.PLAYWRIGHT_MODULE)("blocks external subresources while inline helpers still execute", { timeout: 30000 }, async () => {
+  const html = htmlPage(resourceSource('<meta http-equiv="Content-Security-Policy" content="default-src * data: blob:;script-src * \'unsafe-inline\' \'unsafe-eval\';style-src * \'unsafe-inline\';connect-src *"><script src="https://example.invalid/library.js"></script><link rel="stylesheet" href="https://example.invalid/style.css"><style>@font-face{font-family:external;src:url(https://example.invalid/font.woff2)}p{font-family:external}</style><p>Page</p><script>window.inlineWorked=typeof Morphise.chart==="function";fetch("https://example.invalid/api").catch(function(){window.fetchBlocked=true});</script>'), "");
+  const runner = `const{chromium}=require(process.env.PLAYWRIGHT_MODULE),assert=require('node:assert/strict'),fs=require('node:fs');(async()=>{const b=await chromium.launch();try{const p=await b.newPage();const requests=[];await p.route('https://example.invalid/**',route=>{requests.push(route.request().url());return route.abort()});const html=fs.readFileSync(0,'utf8');await p.setContent('<iframe sandbox="allow-scripts"></iframe>');await p.locator('iframe').evaluate((el,source)=>el.srcdoc=source,html);const frame=p.frameLocator('iframe');await frame.locator('p').waitFor();await p.waitForFunction(()=>!!document.querySelector('iframe'));const result=await p.frames()[1].waitForFunction(()=>window.inlineWorked&&window.fetchBlocked);assert.equal(await result.jsonValue(),true);assert.deepEqual(requests,[],'resource policy blocks loads before a network request');console.log('PASS self-contained resource policy')}finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});`;
+  const output = await new Promise<string>((resolve, reject) => { const child = execFile(process.execPath, ["-e", runner], { timeout: 25000 }, (error, out, err) => error ? reject(new Error(out + err)) : resolve(out)); child.stdin!.end(html); });
+  expect(output).toContain("PASS self-contained resource policy");
+});

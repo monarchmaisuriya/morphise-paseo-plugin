@@ -1,6 +1,7 @@
 // Ported from Chat Polish (lthieu96/paseo-chat-polish, MIT, see NOTICE.md): client/html.ts
 import { z } from "zod";
 import { isHtmlTool, pageSource, readHeights, readPageId, readReplaces } from "../../../shared/polish/html";
+import { hasResourcePolicy, resourceSource } from "../../../shared/polish/page-policy";
 import { markReplaced } from "./replaced";
 import type { ToolCallItem } from "../agent-types";
 
@@ -42,5 +43,6 @@ export function htmlRowData(item: ToolCallItem): HtmlData | undefined {
   const replaces = readReplaces(output);
   // The earlier page now shows "Updated below" (./replaced.ts); page ids are content hashes, so this needs no chat.
   if (replaces) markReplaced(replaces);
-  return { title: typeof input.title === "string" && input.title.trim() ? input.title.trim() : "Page", html: pageSource(input.html, input.mode === "mockup" || input.mode === "report" ? input.mode : undefined), ...(heights && { heights }), ...(cut && { stored: id ?? null }), ...(id && { id }), ...(replaces && { replaces }) };
+  const source = pageSource(input.html, input.mode === "mockup" || input.mode === "report" ? input.mode : undefined);
+  return { title: typeof input.title === "string" && input.title.trim() ? input.title.trim() : "Page", html: hasResourcePolicy(output) ? resourceSource(source) : source, ...(heights && { heights }), ...(cut && { stored: id ?? null }), ...(id && { id }), ...(replaces && { replaces }) };
 }

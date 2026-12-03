@@ -2,6 +2,13 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.100.0 - 2026-12-03
+
+- Give new HTML tool publications and previews a versioned self-contained subresource policy: block remote scripts/styles/fonts, fetch connections and form submission; retain bundled inline helpers and data images/fonts. No unrestricted network opt-out is added.
+- Carry the same policy through stored source, transcript reconstruction, checker, bookmarks, inline view and HTML exports. Compose resource and report/mockup markers without changing historical stored files. Unmarked historical pages retain their legacy policy, disclosed in conversation and bookmark toolbars.
+- Verify real-browser subresource rejection even when authored content adds a permissive CSP; inline helpers still run. This restricts subresources/network APIs, not all possible navigation. Explicit external links keep existing behavior. English-only remains; no dependency/minimum host change.
+- The broader roadmap remains in progress. No automatic helper isolation, native gestures/selection, provider-native child API or optional reply-action parity claim is made.
+
 ## 0.99.0 - 2026-12-03
 
 - Show provisional text during explicitly requested manual title previews, sampled through existing status polling. Create the helper idle, establish and await its timeline observation before sending; partial text cannot be applied, and final provider output remains authoritative.
