@@ -8,6 +8,10 @@ Morphise's Quick Chat was independently implemented. Its project-free conversati
 
 The Quick Chat interface refinements and device preferences reuse Morphise's existing components and Paseo-provided runtime APIs. Its native provider artwork is incorporated as described below; it adds no executable dependency.
 
+## Cursor Dark palette
+
+`shared/cursor-theme.ts` maps neutral UI colors and the blue button accent from [cedricverlinden.cursor-dark](https://github.com/CedricVerlinden/cursor-dark), version 2.2.0, `themes/cursor-dark.json`, linked through [VS Code Themes](https://vscodethemes.com/e/cedricverlinden.cursor-dark/cursor-dark). Translucent colors are flattened onto the panel background; secondary text is lifted to maintain readable contrast in Morphise's shared roles. This is a role mapping, not an exact editor or syntax-theme reproduction. Original Cursor visual design credit remains with the Cursor team, as stated by the upstream project. Copyright (c) 2025 Cédric Verlinden; MIT license included in [third-party/cursor-dark/LICENSE](third-party/cursor-dark/LICENSE).
+
 ## Paseo native provider artwork
 
 `client/provider-icons.ts` adapts the SVG geometry from `packages/app/src/components/icons/{antigravity,claude,codex,copilot,kiro,minimax,omp,opencode,pi}-icon.tsx` in [getpaseo/paseo](https://github.com/getpaseo/paseo/tree/5afe6bd9aa7e8572eac29bc9105217f17fb4e828/packages/app/src/components/icons), pinned at commit `5afe6bd9aa7e8572eac29bc9105217f17fb4e828`.

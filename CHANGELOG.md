@@ -2,6 +2,13 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.111.0 - 2026-12-03
+
+- Replace the rejected jade Cursor Dark preset with a role mapping of the requested cedricverlinden.cursor-dark2.2.0: neutral black/gray surfaces and its blue button/link accent. No green-tinted canvas/sidebar/controls. Flatten translucent surfaces and keep secondary text readable; include source credit and MIT license. Reapply Cursor Dark to replace already-saved jade values; unrelated custom palettes are not overwritten.
+- Add direct custom remote-base entry in Remembered bases: select a Git project, enter origin/release or a full remote-tracking ref, and explicitly Save. Validate syntax and locally available refs before revision-checked persistence. Missing refs preserve saved values; no fetch, branch creation or existing-workspace changes.
+- Focused rendered custom-base success/missing-ref and palette neutrality/contrast checks pass. Additional assertions passed first rather than observed behavioral red.
+
+
 ## 0.110.0 - 2026-12-03
 
 - Mark the selected detail mode with a check and include its value in the overflow title. Header still shows value only.
