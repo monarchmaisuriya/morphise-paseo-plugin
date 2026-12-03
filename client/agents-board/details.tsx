@@ -17,7 +17,7 @@ import { type CardFacts, StopButton } from "./card";
 import { type CliActions, useCardLive } from "./data";
 import { GenerateTitleButton } from "./title-button";
 import { fontSize } from "../../shared/design/tokens";
-import { providerVersions } from "../../shared/provider-updates";
+import { lastProviderCheck, providerVersions } from "../../shared/provider-updates";
 
 // The chosen card in full: its request or error, first prompt and last reply, a reply box, sub-agents,
 // properties, usage and activity, with Open, Stop, Clear, Bookmark answer, Archive and Rename. Only what
@@ -255,6 +255,7 @@ export function AgentDetails({
         )}
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
           <Button t={t} label={checkingVersions ? "Checking CLI versions…" : "Check provider CLI versions"} disabled={checkingVersions} onPress={() => { setCheckingVersions(true); void client.rpc(providerVersions, {}).then((result) => setVersions(result.providers.map((entry) => `${entry.id}: ${entry.state}. Installed ${entry.installed ?? "unknown"}; latest ${entry.latest ?? "unknown"}. ${entry.note} ${entry.instruction}`).join("\n\n")), (error: unknown) => setVersions(String(error))).finally(() => setCheckingVersions(false)); }} />
+          <Button t={t} label="Last scheduled version check" disabled={checkingVersions} onPress={() => { setCheckingVersions(true); void client.rpc(lastProviderCheck, {}).then((result) => setVersions(result.attemptedAt === null ? "No scheduled version check recorded. Daily checks are off by default in Agents settings." : `Scheduled attempt: ${new Date(result.attemptedAt).toLocaleString()}. ${result.result ?? "No completed result recorded; the attempt may have been interrupted."}`), (error: unknown) => setVersions(String(error))).finally(() => setCheckingVersions(false)); }} />
           {onOpen ? <Button t={t} icon="MessageSquare" label={request?.answerInChat ? "Open to answer" : "Open chat"} onPress={() => onOpen(agent.id)} /> : null}
           {onStop ? <StopButton t={t} title={agent.title} onStop={onStop} /> : null}
           {onStopGroup ? <Button t={t} icon="ListChecks" label="Review Stop with children" onPress={onStopGroup} /> : null}

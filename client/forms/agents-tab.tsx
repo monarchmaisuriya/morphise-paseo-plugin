@@ -12,6 +12,7 @@ import { PreviewWidth } from "./previews";
 import { DEFAULT_TITLE_PROMPT, type TitleSettings, titleSettings } from "../../shared/agent-titles";
 import { AUTOSAVE_DELAY_MS } from "./autosave";
 import { createPendingSave } from "./pending-save";
+import { ProviderCheckPreferences } from "./provider-checks";
 
 // Settings, Agents: the Workbench's Agents view and what its cards show. A separate host record
 // ("agents-board"), so it saves on its own and older Morphise versions never read it.
@@ -227,6 +228,7 @@ export function AgentsBoardTab(form: SettingsLook): ReactNode {
     <View style={{ gap: 12 }}>
       <AgentsBoardSettingsForm form={form} />
       <TitleSettingsForm form={form} />
+      <ProviderCheckPreferences form={form} />
     </View>
   );
 }

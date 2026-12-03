@@ -7,7 +7,7 @@ import { createPlanInstruction, createPlanTools } from "./server/plan-tools";
 import { createTurnRecap } from "./server/turn-recap";
 import { registerAgentActions } from "./server/agent-actions";
 import { registerEditorTargets } from "./server/editor-targets";
-import { registerProviderUpdates } from "./server/provider-updates";
+import { registerDailyProviderChecks, registerProviderUpdates } from "./server/provider-updates";
 import { createTitleJobs, type TitlePaseo } from "./server/titles";
 import { agentsBoardSettings } from "./shared/agents-board";
 import { applyTitle, startTitle, titleSettings, titleStatus, undoTitle } from "./shared/agent-titles";
@@ -35,7 +35,7 @@ import { bookmarksWatch, profileWatch, tasksWatch } from "./shared/watch";
 
 export default function contribute(server: PluginServerContext) {
   registerEditorTargets(server);
-  registerProviderUpdates(server);
+  const stopProviderChecks = registerDailyProviderChecks(server, registerProviderUpdates(server));
   registerBranches(server);
   const stopAutoFix = registerAutoFixServer(server);
   registerConnections(server);
@@ -106,6 +106,7 @@ export default function contribute(server: PluginServerContext) {
   server.handle(showResult, ({ requestId, ok, message }) => (windows.answer(requestId, ok, message), { ok: true as const }));
   const stopShowTool = server.addHook("agent.open.before", createShowHook({ enabled: showOn, tool: createShowTool({ windows, enabled: showOn, log: console.log }) }));
   return () => {
+    stopProviderChecks();
     stopQuickChat();
     stopWork();
     stopStats();

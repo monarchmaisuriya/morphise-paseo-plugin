@@ -1,6 +1,7 @@
 import { expect, it, vi } from "vitest";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-vi.mock("node:child_process", () => ({ execFile: (_program: string, _args: string[], _options: object, callback: (error: Error | null, stdout: string) => void) => callback(null, "tool 1.2.3") }));
+const processBoundary = vi.hoisted(() => ({ hold: false, callbacks: [] as Array<(error: Error | null, stdout: string) => void> }));
+vi.mock("node:child_process", () => ({ execFile: (_program: string, _args: string[], _options: object, callback: (error: Error | null, stdout: string) => void) => { if (processBoundary.hold) processBoundary.callbacks.push(callback); else callback(null, "tool 1.2.3"); } }));
 import { registerProviderUpdates, versionState } from "./provider-updates";
 
 it("compares numeric stable versions and never calls unknown or prerelease versions current", () => {
@@ -9,6 +10,24 @@ it("compares numeric stable versions and never calls unknown or prerelease versi
   expect(versionState("3.0.0", "2.10.0")).toBe("newer");
   expect(versionState(null, "2.10.0")).toBe("unknown");
   expect(versionState("2.10.0-beta", "2.10.0")).toBe("unknown");
+});
+
+it("does not start registry requests after scheduled consent is revoked during version discovery", async () => {
+  processBoundary.hold = true;
+  processBoundary.callbacks = [];
+  const request = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Unexpected registry request"));
+  try {
+    const check = registerProviderUpdates({ handle: () => {} } as unknown as PluginServerContext);
+    let enabled = true;
+    const pending = check(async () => enabled);
+    enabled = false;
+    processBoundary.callbacks[0]!(null, "tool 1.2.3");
+    processBoundary.callbacks[1]!(null, "tool 1.2.3");
+    processBoundary.callbacks[2]!(null, "tool 1.2.3");
+    const result = await pending;
+    expect(request).not.toHaveBeenCalled();
+    expect(result.providers[0]?.note).toContain("revoked");
+  } finally { processBoundary.hold = false; request.mockRestore(); }
 });
 
 it("returns unknown on failed or malformed registry checks through the registered operation", async () => {

@@ -2,6 +2,13 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.103.0 - 2026-12-03
+
+- Add optional daily Claude/Codex/OpenCode stable-version checks, off by default in Agents settings. Save admission before outbound work, recheck consent immediately before every registry request, and admit at most one scheduled attempt every 24 hours including restart. No software installs or burst catch-up.
+- Persist attempt time/latest result in a bounded local cache. Corrupt/unwritable admission state blocks scheduled networking; interrupted/failed attempts may consume the day. Last scheduled version check reads that cache without networking. Manual checks remain explicit and separate.
+- Release settings observation and hourly due timer on stop; prevent unsent requests after disabling/stopping during version discovery. Existing already-sent requests remain bounded and cannot be recalled. Display actual settings-save errors.
+- Verify scheduler, consent revocation, teardown, real cache persistence and rendered off/opt-in/error states using synthetic network/process boundaries. Installed setting remains off; no live scheduled check trial or install. English-only preserved. Remaining host/native/action-parity work is not declared complete.
+
 ## 0.102.0 - 2026-12-03
 
 - Publish explicit HTML layout-check metadata: passed, unavailable or deliberately bypassed. Failed checks still reject publication. Historical calls without metadata remain Unknown instead of inferring success from source validity, iframe load or missing errors.
