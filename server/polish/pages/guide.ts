@@ -80,7 +80,7 @@ const IMAGES = `# Images
 
 const INTERACTIVE = `# Interactive pages
 - Controls (sliders, selects, buttons) go in a .row above or below the content, in HTML. Readouts are single lines with tabular numbers.
-- Nothing may change the page's height: reserve space for every state (fixed or min-height areas).
+- Animations, timers and live readouts must not change the page's height: reserve space for every state (fixed or min-height areas). Changes the reader makes (opening a section, switching a tab, filtering) may change it; the chat follows the page up and back down.
 - Hints: give any element data-tip="what it means" (an abbreviation, an icon button, a number's definition); it shows in the page's themed tooltip on hover, focus and tap. Don't use the title attribute for this.
 - Secondary detail (method, sources, raw numbers) goes in <details><summary>…</summary>…</details>, which is styled and opens in place; open it by default only if the reader needs it first.
 - Morphise.ask("text") puts a follow-up into the user's message box when they click something; it never sends. Call it only from a click handler, with a short question the user would ask next, e.g. a button "Drill into Q3" → Morphise.ask("Break Q3 down by week"). It does nothing in a downloaded page.

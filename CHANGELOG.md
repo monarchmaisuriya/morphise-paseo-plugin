@@ -2,6 +2,10 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.117.1 - 2026-12-04
+
+- Closing the last open section in an HTML page no longer leaves a large empty space under it in the chat. The page frame now shrinks back when you close a section, switch a tab or filter, by mouse or keyboard. A page that shrinks on its own (an animation or live readout) still keeps its height, so the chat does not jump while you read. Agent guidance now allows height changes the reader causes and still forbids them for animations.
+
 ## 0.117.0 - 2026-12-03
 
 - The Quick Chats header shows live status pills like Bots: an amber "N waiting" pill for chats waiting on a permission request, and a blue count for chats that are working. Counts follow the same rule as each row's status dot and respect the Last active within filter; each pill disappears at zero.

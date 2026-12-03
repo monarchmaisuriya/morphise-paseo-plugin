@@ -53,21 +53,22 @@ export function frameLink(data: unknown) {
   try { const url = new URL(d.url); return /^(https?:)$/.test(url.protocol) && !url.username && !url.password ? d.url : undefined; } catch { return undefined; }
 }
 
-/** The content height (and the frame width it was measured at) a frame reports, if `data` is one. */
-export function frameReport(data: unknown): { height: number; width: number } | undefined {
-  const d = data as { type?: unknown; height?: unknown; width?: unknown } | null;
+/** The content height (and the frame width it was measured at) a frame reports, if `data` is one, and whether the reader's own input changed it. */
+export function frameReport(data: unknown): { height: number; width: number; input: boolean } | undefined {
+  const d = data as { type?: unknown; height?: unknown; width?: unknown; input?: unknown } | null;
   if (d?.type !== "cp-html-height" || typeof d.height !== "number" || !Number.isFinite(d.height) || d.height <= 0) return undefined;
   if (d.width !== undefined && (typeof d.width !== "number" || !Number.isFinite(d.width) || d.width < 0)) return undefined;
-  return { height: Math.min(d.height, 20000), width: typeof d.width === "number" ? d.width : 0 };
+  return { height: Math.min(d.height, 20000), width: typeof d.width === "number" ? d.width : 0, input: d.input === true };
 }
 
 /**
- * The frame's next height for a report. At one width the frame only grows: a page whose animation or live readout changes its height would
- * otherwise resize the frame every cycle, shifting the chat under the reader and, near its end, making Paseo scroll to the bottom. A new
- * width reflows the page, so the frame follows it down too, `later` (once the page settles) so a resize in progress doesn't flicker it.
+ * The frame's next height for a report. At one width a page that shrinks on its own leaves the frame alone: an animation or live readout
+ * would otherwise resize it every cycle, shifting the chat under the reader and, near its end, making Paseo scroll to the bottom. A page the
+ * reader shortened (closing a section, filtering a table, switching a tab: `input`) is followed down at once, so no empty space is left
+ * below it. A new width reflows the page, so the frame follows it down too, `later` (once the page settles) so a resize in progress doesn't flicker it.
  */
-export function fitFrame(current: { height: number; width: number }, report: { height: number; width: number }): { height: number; later: boolean } | undefined {
-  if (report.width === current.width) return report.height > current.height ? { height: report.height, later: false } : undefined;
+export function fitFrame(current: { height: number; width: number }, report: { height: number; width: number; input?: boolean }): { height: number; later: boolean } | undefined {
+  if (report.width === current.width) return report.height > current.height || (report.input && report.height < current.height) ? { height: report.height, later: false } : undefined;
   return { height: report.height, later: report.height < current.height };
 }
 
@@ -106,13 +107,14 @@ export type FrameMessage =
   | { kind: "link"; url: string }
   | { kind: "escape" }
   | { kind: "shortcut"; key: FrameKey }
-  | { kind: "report"; report: { height: number; width: number } }
+  | { kind: "report"; report: { height: number; width: number; input: boolean } }
   | { kind: "ask"; text: string }
   | { kind: "svg"; id: string; svg: string | null };
 
 /**
  * The chat's answer to a message, or undefined to ignore it. Only the page's own frame is heard (`own`). Its script can post whenever
- * it likes, so only a page the reader is using (its frame has focus) opens links or passes keys on; a height report counts either way.
+ * it likes, so only a page the reader is using (its frame has focus) opens links or passes keys on; a height report counts either way, but its
+ * claim that the reader shortened the page (`input`) counts only with focus and the chat's user activation.
  * An ask also needs the chat's own user activation (`activated`: a click in the frame activates the chat around it), so a page can't
  * fill the message box on its own; how often is the caller's to limit (ASK_EVERY_MS). It never sends anything.
  */
@@ -134,7 +136,8 @@ export function frameMessage(data: unknown, from: { own: boolean; focused: boole
     return shortcut && { kind: "shortcut", key: shortcut };
   }
   const report = frameReport(data);
-  return report && { kind: "report", report };
+  // The page's script can claim `input` at any time, so it counts only while the frame has focus and the chat has the reader's activation (a click or key in the frame).
+  return report && { kind: "report", report: { ...report, input: report.input && from.focused && from.activated === true } };
 }
 
 /** A page's source as a short key (its length and FNV-1a hash), so a long-lived map holds no copy of the page. */

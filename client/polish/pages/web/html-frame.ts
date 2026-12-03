@@ -117,7 +117,8 @@ export function HtmlFrame({
   currentSession.current = session;
   const srcDoc = useMemo(() => htmlPage(html, latest.current, false, session), [html, session]);
   // Width -1 until the page reports one, so its first report always sets the frame: up at once, down after SHRINK_AFTER_MS (fitFrame).
-  const shown = useRef(lastSizes.get(id) ?? { height: lastFrameHeight(id, heights), width: -1 });
+  // A remounted row starts at its last height, but the page reloads in its first state (sections closed), so that report decides.
+  const shown = useRef({ height: lastFrameHeight(id, heights), width: -1 });
   const [height, setHeight] = useState(shown.current.height);
   const [pageStatus, setPageStatus] = useState<{ session: string; state: "loading" | "ready" | "error" | "timeout" }>({ session, state: "loading" });
   const status = pageStatus.session === session ? pageStatus.state : "loading";
@@ -133,7 +134,7 @@ export function HtmlFrame({
   const postTheme = () => ref.current?.contentWindow?.postMessage({ type: "cp-html-theme", version: 1, session: currentSession.current, css: latest.current }, "*");
   // The frame's width is known from the commit that inserts it, before it's painted: its measured height there.
   useLayoutEffect(() => {
-    shown.current = lastSizes.get(id) ?? { height: lastFrameHeight(id, heights), width: -1 };
+    shown.current = { height: lastFrameHeight(id, heights), width: -1 };
     setHeight(shown.current.height);
     const width = ref.current?.clientWidth;
     if (!fill && heights && width && !lastSizes.get(id)) resize({ height: heightAt(heights, width), width: -1 });

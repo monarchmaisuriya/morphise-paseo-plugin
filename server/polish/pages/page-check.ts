@@ -250,7 +250,7 @@ async function inspect(html: string, executable: string, folder: string | undefi
     await Promise.race([load, sleep(1500)]);
     const layouts: Array<[number, Layout]> = [];
     const heights = new Map<number, number>();
-    // Heights while animations run, at the first width: the chat's frame only grows, so a page that moves leaves gaps or a jump.
+    // Heights while animations run, at the first width: the chat's frame never shrinks for a page that moves on its own, so one that does leaves gaps or a jump.
     const samples: number[] = [];
     layouts.push([WIDTHS[0], await measure(WIDTHS[0])]);
     for (let i = 0; i < 4; i++) {

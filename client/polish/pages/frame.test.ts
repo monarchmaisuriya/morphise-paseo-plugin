@@ -46,8 +46,10 @@ describe("the page frame", () => {
   });
 
   it("counts only the frame's own height message, capped", () => {
-    expect(frameReport({ type: "cp-html-height", height: 321, width: 728 })).toEqual({ height: 321, width: 728 });
+    expect(frameReport({ type: "cp-html-height", height: 321, width: 728 })).toEqual({ height: 321, width: 728, input: false });
     expect(frameReport({ type: "cp-html-height", height: 1e9, width: 728 })?.height).toBe(20000);
+    expect(frameReport({ type: "cp-html-height", height: 321, width: 728, input: true })?.input).toBe(true);
+    expect(frameReport({ type: "cp-html-height", height: 321, width: 728, input: "yes" })?.input).toBe(false);
     expect(frameReport({ type: "cp-html-height", height: -1 })).toBeUndefined();
     expect(frameReport({ type: "other", height: 10 })).toBeUndefined();
     expect(frameReport(null)).toBeUndefined();
@@ -55,7 +57,7 @@ describe("the page frame", () => {
     expect(frameReport({ type: "cp-html-height", height: 100, width: -10 })).toBeUndefined();
   });
 
-  it("grows at once, never shrinks at the same width, and follows a new width down once the page settles", () => {
+  it("grows at once, never shrinks at the same width on its own, and follows a new width down once the page settles", () => {
     const at = { height: 229, width: 728 };
     expect(fitFrame(at, { height: 300, width: 728 })).toEqual({ height: 300, later: false });
     // An animation cycling 229 → 188 → 229 leaves the frame alone.
@@ -63,6 +65,16 @@ describe("the page frame", () => {
     expect(fitFrame(at, { height: 229, width: 728 })).toBeUndefined();
     expect(fitFrame(at, { height: 150, width: 1200 })).toEqual({ height: 150, later: true });
     expect(fitFrame(at, { height: 400, width: 360 })).toEqual({ height: 400, later: false });
+  });
+
+  it("follows the page down at once when the reader shortened it, at the same width", () => {
+    const at = { height: 1458, width: 728 };
+    // Closing the last open section: the frame returns to the page, leaving no empty space under it.
+    expect(fitFrame(at, { height: 138, width: 728, input: true })).toEqual({ height: 138, later: false });
+    expect(fitFrame(at, { height: 1458, width: 728, input: true })).toBeUndefined();
+    expect(fitFrame(at, { height: 1500, width: 728, input: true })).toEqual({ height: 1500, later: false });
+    // The same shrink with no input in the last two seconds is the page animating: the frame stays.
+    expect(fitFrame(at, { height: 138, width: 728, input: false })).toBeUndefined();
   });
 
   it("stops the frame at the page height limit, and never with no limit", () => {
@@ -81,7 +93,12 @@ describe("the page frame", () => {
     expect(frameMessage(link, focused)).toEqual({ kind: "link", url: "https://paseo.sh" });
     expect(frameMessage(commandCenter, focused)).toEqual({ kind: "shortcut", key: { key: "k", code: "KeyK", metaKey: true, ctrlKey: false, shiftKey: false, altKey: false } });
     expect(frameMessage(escape, focused)).toEqual({ kind: "escape" });
-    expect(frameMessage(height, focused)).toEqual({ kind: "report", report: { height: 300, width: 700 } });
+    expect(frameMessage(height, focused)).toEqual({ kind: "report", report: { height: 300, width: 700, input: false } });
+    // A shrink the page says the reader caused counts only with the chat's own user activation, which a page script cannot create.
+    expect(frameMessage({ ...height, input: true }, { ...focused, activated: true })).toEqual({ kind: "report", report: { height: 300, width: 700, input: true } });
+    expect(frameMessage({ ...height, input: true }, focused)).toEqual({ kind: "report", report: { height: 300, width: 700, input: false } });
+    // Activation from typing elsewhere in the chat is not the reader using this page.
+    expect(frameMessage({ ...height, input: true }, { ...focused, focused: false, activated: true })).toEqual({ kind: "report", report: { height: 300, width: 700, input: false } });
     // Another window (another frame, or the app itself) is never heard, focused or not.
     for (const data of [link, commandCenter, escape, height]) expect(frameMessage(data, { ...focused, own: false })).toBeUndefined();
     // A page's script can post at any time: unfocused, links and keys go nowhere, while its height still counts.
@@ -89,7 +106,7 @@ describe("the page frame", () => {
     expect(frameMessage(link, unfocused)).toBeUndefined();
     expect(frameMessage(commandCenter, unfocused)).toBeUndefined();
     expect(frameMessage(escape, unfocused)).toBeUndefined();
-    expect(frameMessage(height, unfocused)).toEqual({ kind: "report", report: { height: 300, width: 700 } });
+    expect(frameMessage(height, unfocused)).toEqual({ kind: "report", report: { height: 300, width: 700, input: false } });
     // A key that is no allowed shortcut goes nowhere even when focused.
     expect(frameMessage({ type: "cp-html-key", key: "w", code: "KeyW", metaKey: true }, focused)).toBeUndefined();
   });
@@ -99,7 +116,7 @@ describe("the page frame", () => {
     expect(frameMessage(report, from)).toBeUndefined();
     expect(frameMessage({ ...report, version: 1, session: "old" }, from)).toBeUndefined();
     expect(frameMessage({ ...report, version: 2, session: "current" }, from)).toBeUndefined();
-    expect(frameMessage({ ...report, version: 1, session: "current" }, from)).toEqual({ kind: "report", report: { height: 300, width: 700 } });
+    expect(frameMessage({ ...report, version: 1, session: "current" }, from)).toEqual({ kind: "report", report: { height: 300, width: 700, input: false } });
     expect(frameMessage({ type: "morphise-page-status", version: 1, session: "current", state: "ready" }, from)).toEqual({ kind: "status", state: "ready" });
     expect(frameMessage({ type: "morphise-page-status", version: 1, session: "old", state: "error" }, from)).toBeUndefined();
   });

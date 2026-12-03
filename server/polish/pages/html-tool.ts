@@ -69,7 +69,7 @@ Layout rules
 You never see the page you publish, so build it so nothing can overlap, get cut off or move the chat:
 - Put text in normal HTML flow (flex, grid, tables) and let it wrap. Use Morphise.chart for charts rather than placing text at coordinates.
 - In your own SVG and canvas, compute positions from the data in your script, never from hand-picked numbers. Keep at least 8px between labels. Everything must fit a 360px-wide page too.
-- Animations and controls must not change the page's height: reserve space for every state up front.
+- Animations, timers and live readouts must not change the page's height: reserve space for every state up front. A section the reader opens or closes may.
 
 Your reply
 After publishing, write one or two sentences the page doesn't already say: a takeaway, a caveat or a next step. Never say the page is shown, above, ready or rendered, and never reply with only punctuation.`;
