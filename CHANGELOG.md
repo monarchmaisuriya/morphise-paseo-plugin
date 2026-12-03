@@ -2,6 +2,13 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.107.0 - 2026-12-03
+
+- Fix fresh Quick Chat activity being ranked below older chats until the next minute tick. Live snapshot queries evaluate against the current clock, so the active row stays visible with its running/permission/failure/unread/idle indicator. Regression reproduces a running update with a timestamp newer than the display clock.
+
+- Tighten Quick Chats spacing: desktop heading 44px to 32px, row slots 64px to 52px, reduced two-line padding and no redundant host text line. Full host identity remains in row accessibility labels. Touch heading retains 44px.
+- Keep fixed-height Show more, previews, runtime, hover/actions and filtering; preview visibility math follows the compact row size. Browser assertions verify 52px rows, no extra inter-row gap and stable hover height; rendered layout inspected.
+
 ## 0.106.0 - 2026-12-03
 
 - Match Quick Chats to the Bots/workspace sidebar presentation: compact heading/count badge, Plus and open shortcuts, provider artwork, latest reply preview and available recorded workspace runtime. Remove the redundant provider/status text line.

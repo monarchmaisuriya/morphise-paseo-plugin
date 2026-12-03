@@ -151,3 +151,7 @@ Implemented policy, bounded section and independent explicit-save settings. Inde
 ## Open questions
 
 None. Routine choices use the defaults and constraints above under existing best-judgment authorization.
+
+Spacing correction: desktop header 32px (touch 44px), row slots 52px, two-line padding4/gap1; remove duplicate host text line while retaining host-qualified labels/navigation. Preview scroll-range calculations use the same rowHeight as slots. Focused browser checks/typecheck pass; screenshot inspected. No settings change. Additional spacing assertions passed first, no separate mutation probe.
+
+State visibility RCA: agent updates can be newer than the minute display clock. Sorting treated that timestamp as future/unknown, demoting the active row below the default count; age filters could hide it too. Reproduced by changing quick-0 to running with current lastActivityAt, observed row disappearance before fix. Query predicate/comparator now evaluate against max(display clock,current wall clock) on snapshot evaluation; genuinely future data remains invalid. Same row proves running, permission, failed and idle transitions. Recurrence test: no for fresh local activity between minute ticks. Detection gap: earlier fixture deliberately used old timestamps; now includes live-time transition. Spacing and state fix ship together in 0.107.0.
