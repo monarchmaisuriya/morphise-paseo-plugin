@@ -6,6 +6,19 @@ import { promisify } from "node:util";
 import { build } from "esbuild";
 import { expect, it } from "vitest";
 
+it.skipIf(!process.env.PLAYWRIGHT_MODULE || !process.env.MORPHISE_UI_RUNTIME)("orders external live sections below Morphise and restores default order on cleanup", { timeout: 30000 }, async () => {
+  const root = resolve(__dirname, ".."), runtime = process.env.MORPHISE_UI_RUNTIME!;
+  const bundle = await build({ stdin: { contents: `import{installSidebarAccordionLayout}from'${root}/client/sidebar-accordion';window.stopLayout=installSidebarAccordionLayout();`, resolveDir: root, loader: "ts" }, bundle: true, write: false, platform: "browser", format: "iife", jsx: "automatic", plugins: [{ name: "runtime", setup(b) {
+    b.onResolve({ filter: /^(react|react-dom)(\/.*)?$/ }, (a) => ({ path: require.resolve(a.path, { paths: [runtime] }) }));
+    b.onResolve({ filter: /^react-native$/ }, () => ({ path: require.resolve("react-native-web", { paths: [runtime] }) }));
+    b.onResolve({ filter: /^@getpaseo\/plugin\/client\/ui$/ }, () => ({ path: "ui", namespace: "fixture" }));
+    b.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({ contents: "export const Icon=()=>null,TextInput=()=>null,Modal=()=>null;" }));
+  } }] });
+  const runner = `const{chromium}=require(process.env.PLAYWRIGHT_MODULE),assert=require('node:assert/strict'),fs=require('node:fs');(async()=>{const browser=await chromium.launch();try{const p=await browser.newPage({viewport:{width:700,height:700}});const errors=[];p.on('pageerror',e=>errors.push(e.message));await p.setContent('<style>:root{--colors-border:#444}body{margin:0}#host{height:600px;display:flex;flex-direction:column}#main{flex:1;min-height:0}</style><div id="host" data-testid="plugin-sidebar-view"><div id="bots" data-testid="botwise-bot-chats"><button>Bots</button><div id="live">Original</div></div><div id="main"><div data-testid="morphise-sidebar-root"><button>Workspace</button></div></div><div data-morphise-sidebar-section id="future"><button>Future section</button></div></div>');await p.addScriptTag({content:fs.readFileSync(0,'utf8')});assert.deepEqual(await p.locator('#host').evaluate(e=>[...e.children].map(x=>x.id)),['main','bots','future']);assert.ok((await p.locator('#bots').boundingBox()).y>(await p.locator('#main').boundingBox()).y);await p.keyboard.press('Tab');assert.equal(await p.evaluate(()=>document.activeElement.textContent),'Workspace','Keyboard follows workspace-first DOM order');await p.keyboard.press('Tab');assert.equal(await p.evaluate(()=>document.activeElement.textContent),'Bots');await p.evaluate(()=>document.getElementById('live').textContent='Live update');assert.equal(await p.locator('#live').textContent(),'Live update');await p.evaluate(()=>window.stopLayout());assert.deepEqual(await p.locator('#host').evaluate(e=>[...e.children].map(x=>x.id)),['bots','main','future']);assert.equal(await p.locator('#live').textContent(),'Live update');assert.equal(await p.locator('[data-testid="botwise-bot-chats"]').count(),1);assert.deepEqual(errors,[]);console.log('PASS bottom section ordering and restore');}finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});`;
+  const output = await new Promise<string>((done, reject) => { const child = execFile(process.execPath, ["-e", runner], { timeout: 25000 }, (error, out, err) => error ? reject(new Error(out + err)) : done(out)); child.stdin!.on("error", reject); child.stdin!.end(bundle.outputFiles[0]!.text); });
+  expect(output).toContain("PASS bottom section ordering and restore");
+});
+
 it.skipIf(!process.env.PLAYWRIGHT_MODULE)("keeps tiles around empty Botwise anchors without accepting populated unknown slots", { timeout: 60000 }, async () => {
   const temp = await mkdtemp(join(tmpdir(), "morphise-botwise-")), root = resolve(__dirname, "..");
   try {

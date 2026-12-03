@@ -2,6 +2,14 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.113.0 - 2026-12-03
+
+- Make the Morphise sidebar workspace-first, with initially folded Quick Chats, Reminders and visible sidebar Steps in bounded bottom accordions. Preserve existing row actions/settings and workspace scrolling. Steps reports aggregate visible content and retains observation while folded.
+- Adapt existing Botwise/explicitly marked external section siblings below Morphise on desktop/web, without clone/reparent or Botwise source changes. Same-parent order aligns keyboard/visual order; cleanup restores original order. Default/native Botwise remains unchanged. Unknown unmarked external blocks are not automatically classified.
+- Move muting from row ancestors to content text/provider/meta wrappers so state indicators retain color/full opacity. New unread tags retain accent/full opacity even in selected rows. Workspace/Quick Chat content still follows configured mute opacity.
+- Focused integrated layout/state ancestry/New accent and external ordering/lifecycle checks pass; rendered fixture inspected. Physical native-device and exhaustive Steps subscription-transition checks remain unperformed.
+
+
 ## 0.112.0 - 2026-12-03
 
 - Follow agent pagination for Auto-fix header registration instead of stopping at the first 200 agents. Bind older-page reads to subscription generations and preserve intervening live updates/removals; repeated cursors report an error. Git-only eligibility remains unchanged.

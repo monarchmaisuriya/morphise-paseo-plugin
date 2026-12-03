@@ -6,11 +6,11 @@ import { Button, Field, Icon, IconButton, Select, type Tokens, useTokens } from 
 import { screenOpener } from "./dispatch";
 import { useValue } from "./profile-store";
 
-export function QuickChatSidebarSection({ props, height, now, renderRow }: { props: PluginSidebarViewProps; height: number; now: Date; renderRow(reference: AgentRef, previewVisible: boolean): ReactNode }) {
+export function QuickChatSidebarSection({ props, height, now, renderRow, initiallyCollapsed = false }: { props: PluginSidebarViewProps; height: number; now: Date; renderRow(reference: AgentRef, previewVisible: boolean): ReactNode; initiallyCollapsed?: boolean }) {
   const stored = useSettings(quickChatSidebarSettings);
   const openScreen = useValue(screenOpener);
   const t = useTokens(props.theme, props.layout.compact);
-  const [expanded, setExpanded] = useState(false), [collapsed, setCollapsed] = useState(false);
+  const [expanded, setExpanded] = useState(false), [collapsed, setCollapsed] = useState(initiallyCollapsed);
   const [headingHovered, setHeadingHovered] = useState(false), [moreHovered, setMoreHovered] = useState(false);
   const scroll = useRef<ScrollView>(null);
   const [offset, setOffset] = useState(0);
@@ -58,7 +58,7 @@ export function QuickChatSidebarPreferences({ t }: { t: Tokens }) {
     finally { pending.current = false; setBusy(false); }
   };
   return <View style={{ gap: 12, paddingVertical: 20, borderBottomWidth: 1, borderBottomColor: t.c.border }}>
-    <Text style={t.text.heading}>Sidebar · on this device</Text><Text style={t.text.meta}>Quick Chats appear above Morphise's sidebar filters. Show more scrolls inside the same responsive height. Hiding older chats does not archive them. The full Quick Chat screen and rail shortcut stay available.</Text>
+    <Text style={t.text.heading}>Sidebar · on this device</Text><Text style={t.text.meta}>Quick Chats appear in a collapsible bottom section below the workspace list. Show more scrolls inside the same responsive height. Hiding older chats does not archive them. The full Quick Chat screen and rail shortcut stay available.</Text>
     <Button t={t} label={values.enabled ? "Show Quick Chats in sidebar: on" : "Show Quick Chats in sidebar: off"} disabled={disabled} onPress={() => change({ enabled: !values.enabled })} />
     <Field t={t} label="Chats before Show more" accessibilityLabel="Quick Chats before Show more" numeric value={count ?? String(values.count)} onChangeText={(value) => { setCount(value); setFeedback(null); }} disabled={disabled} maxLength={3} hint="1 to 20 chats. Default: 3." />
     <View pointerEvents={disabled ? "none" : "auto"} style={{ gap: 12 }}><Select t={t} label="Quick Chats sort" value={values.sort} options={QUICK_CHAT_SORTS} onChange={(sort) => change({ sort })} /><Select t={t} label="Last active within" value={values.window} options={QUICK_CHAT_WINDOWS} onChange={(window) => change({ window })} /></View>

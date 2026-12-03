@@ -302,10 +302,13 @@ const CHATS_CHECKED = 12;
 
 // The cards the options ask for: the open chat's, or the latest chats of the open workspace that
 // have a plan to show, up to MAX_CARDS of them.
-export function StepsCards({ open, chats, paseo, t, options }: { open: AgentRef | null; chats: readonly AgentRef[]; paseo: Paseo; t: Tokens; options: StepsOptions }) {
+export function StepsCards({ open, chats, paseo, t, options, onShown }: { open: AgentRef | null; chats: readonly AgentRef[]; paseo: Paseo; t: Tokens; options: StepsOptions; onShown?(shown: boolean): void }) {
   // Which chats currently draw a card; the first MAX_CARDS of them, latest first, are shown.
   const [showing, setShowing] = useState<ReadonlySet<string>>(new Set());
-  if (options.scope === "open") return <StepsCard agent={open} paseo={paseo} t={t} options={options} />;
+  const [openShown, setOpenShown] = useState(false);
+  const anyShown = options.scope === "open" ? openShown : chats.slice(0, CHATS_CHECKED).some((chat) => showing.has(chat.id));
+  useEffect(() => { onShown?.(anyShown); }, [anyShown, onShown]);
+  if (options.scope === "open") return <StepsCard agent={open} paseo={paseo} t={t} options={options} onShown={setOpenShown} />;
   const checked = chats.slice(0, CHATS_CHECKED);
   const allowed = new Set(checked.filter((chat) => showing.has(chat.id)).slice(0, MAX_CARDS).map((chat) => chat.id));
   const report = (id: string, shown: boolean) =>

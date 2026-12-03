@@ -21,10 +21,10 @@ import {
 } from "@getpaseo/plugin/client";
 import type { PluginAgentSnapshot, PluginWorkspaceSnapshot } from "@getpaseo/plugin";
 import { copyText, useToast } from "@getpaseo/plugin/client/ui";
-import { type ReactNode, type RefObject, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type ComponentProps, type ReactNode, type RefObject, createContext, useContext, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ProjectFolderIcon } from "./project-folder-icon";
 import { projectIconSource } from "../shared/project-icons";
-import { Animated, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { Animated, Platform, Pressable, ScrollView, Text as NativeText, View } from "react-native";
 import {
   capRows,
   compareWorkspaces,
@@ -69,7 +69,7 @@ import { type AlertEntry, remindersOf } from "./reminder-alerts";
 import { type PickerDeps, ReminderPicker, type ReminderTarget } from "./reminder-picker";
 import { followUpTask, snoozeTime, workspaceTask } from "../shared/task-ops";
 import { type ApplyTaskOperations, type TaskStore, tasksOf } from "./task-store";
-import { Button, Dropdown, Field, Icon, IconButton, MenuItem, PopoverHost, Tag, type Tokens, useTokens } from "./ui/kit";
+import { Button, Dropdown, Field, Icon as KitIcon, IconButton, MenuItem, PopoverHost, Tag, type Tokens, useTokens } from "./ui/kit";
 import { isDarkSurface, PURPLE, statusColor, tileColor, withAlpha } from "./ui/hues";
 import { usePulse } from "./ui/pulse";
 import { SidebarStatusMark } from "./sidebar-status-mark";
@@ -91,6 +91,21 @@ import { providerIconColor, providerIconSvg } from "./provider-icons";
 import { WorkspaceUsage } from "./workspace-usage";
 import { DetailFact } from "./detail-fact";
 import { QuickChatSidebarSection } from "./quick-chat-sidebar";
+import { installSidebarAccordionLayout, SidebarAccordion } from "./sidebar-accordion";
+
+const MutedContent = createContext<number | null>(null);
+function mutedStyle(opacity: number | null) {
+  return opacity === null ? undefined : { opacity, ...(Platform.OS === "web" ? { filter: "grayscale(1)" } : {}) };
+}
+function Text(props: ComponentProps<typeof NativeText>) {
+  const opacity = useContext(MutedContent);
+  const unread = props.accessibilityLabel === "New unread result" || props.children === "New";
+  return <NativeText {...props} style={[props.style, unread ? undefined : mutedStyle(opacity)]}><MutedContent.Provider value={null}>{props.children}</MutedContent.Provider></NativeText>;
+}
+function Icon(props: ComponentProps<typeof KitIcon>) {
+  const opacity = useContext(MutedContent);
+  return <View style={mutedStyle(opacity)}><KitIcon {...props} /></View>;
+}
 
 type ViewConfig = Profile["sidebar"]["view"];
 type Theme = PluginSidebarViewProps["theme"];
@@ -313,18 +328,16 @@ export function RowShell({ selected, checked, child, grandchild, twoLine, action
   return (
     // A plain View, not a Pressable: on web a Pressable becomes a Tab stop even when told not to.
     <View ref={root} onPointerMove={() => shared.hover.mark(key)} style={[styles.row, child ? styles.child : null, grandchild ? styles.grandchild : null, stableHeight ? { minHeight: stableHeight } : null, selected ? styles.selected : hovered ? styles.hovered : null]}>
-      <Pressable accessibilityRole={disabled ? "text" : checked !== undefined ? "checkbox" : "button"} accessibilityState={checked !== undefined ? { checked } : { selected }} accessibilityLabel={label} disabled={disabled} onPress={onPress} onLongPress={onLongPress} style={[styles.rowMain, child || grandchild ? styles.childMain : null, twoLine ? styles.twoLine : null, stableHeight ? { minHeight: stableHeight } : null, dim && !hovered && !focused ? { opacity: styles.mutedRowOpacity, ...(Platform.OS === "web" ? { filter: "grayscale(1)" } : {}) } : null]} {...contextMenu}>
+      <Pressable accessibilityRole={disabled ? "text" : checked !== undefined ? "checkbox" : "button"} accessibilityState={checked !== undefined ? { checked } : { selected }} accessibilityLabel={label} disabled={disabled} onPress={onPress} onLongPress={onLongPress} style={[styles.rowMain, child || grandchild ? styles.childMain : null, twoLine ? styles.twoLine : null, stableHeight ? { minHeight: stableHeight } : null]} {...contextMenu}><MutedContent.Provider value={dim && !hovered && !focused ? styles.mutedRowOpacity : null}>
         {main}
         {actionsShown && !keepTrailing ? null : trailing}
-      </Pressable>
+      </MutedContent.Provider></Pressable>
       {actionsShown ? <View style={[styles.actions, twoLine ? { alignSelf: "flex-start", paddingTop: 4 } : null]}>{actions}</View> : null}
       {stem !== undefined && styles.branch.shown ? <View pointerEvents="none" style={[styles.branchDown, parentStem({ x: stem, inset: styles.row.marginHorizontal, dotFromTop: twoLine ? styles.twoLine.paddingVertical + STATUS_LINE / 2 : null })]} /> : null}
     </View>
   );
 }
 
-
-// "Mute inactive workspaces": an inactive row's text and icons keep their colours at this opacity.
 
 // The height of the line the status mark sits on (a two-line row's title line).
 const STATUS_LINE = 20;
@@ -1049,7 +1062,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
           <View testID={`workspace-title-content-${reference.key}`} style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 6 }}>
           {titleText}
           {pr ? <PullRequestBadge pr={pr} checks={shows.checks} shared={rowShared} /> : null}
-          {indicator === "attention" ? <Text accessibilityLabel="New unread result" style={{ color: workspaceText ?? c.accent, fontSize: 11, fontWeight: "600", flexShrink: 0 }}>New</Text> : null}
+           {indicator === "attention" ? <Text accessibilityLabel="New unread result" style={{ color: c.accent, fontSize: 11, fontWeight: "600", flexShrink: 0 }}>New</Text> : null}
           {pinIcon}
           </View>
           {elapsed ? <Text testID={`workspace-age-${reference.key}`} style={[styles.time, { marginLeft: 0, flexShrink: 0 }]}>{elapsed}</Text> : null}
@@ -1062,7 +1075,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
     <>
       {mark0}
       {titleText}
-      {indicator === "attention" ? <Text accessibilityLabel="New unread result" style={{ color: workspaceText ?? c.accent, fontSize: 11, fontWeight: "600", flexShrink: 0 }}>New</Text> : null}
+       {indicator === "attention" ? <Text accessibilityLabel="New unread result" style={{ color: c.accent, fontSize: 11, fontWeight: "600", flexShrink: 0 }}>New</Text> : null}
       {pr ? <PullRequestBadge pr={pr} checks={shows.checks} shared={rowShared} /> : null}
       {details}
       {pinIcon}
@@ -1252,7 +1265,7 @@ function QuickChatRow({ reference, shared, previewVisible }: { reference: AgentR
   const actionsShown = hovered || focused || menu || TOUCH;
   return <View testID={`quick-chat-row-${reference.key}`}>
     <RowShell rowRef={row} selected={props.active.agent?.key === reference.key} dim={styles.muteInactive && props.active.agent?.key !== reference.key} label={label} onPress={() => props.navigation.openAgent(reference)} onLongPress={() => setMenu(true)} twoLine onHover={setHovered} showActions={menu} shared={rowShared}
-      main={<><View style={{ width: 16, alignItems: "center", gap: 3 }}><StatusMark indicator={indicator} shared={shared} reason={attention?.error || attention?.permission?.title} /><View accessibilityLabel={`Provider: ${chat.provider}${chat.model ? `, ${chat.model}` : ""}`}>{provider ? <Icon icon={{ svg: provider }} size={12} color={providerIconColor(chat.provider, t.c.foregroundMuted)} /> : <Icon name="Cpu" size={12} color={t.c.foregroundMuted} />}</View></View><View style={rowShared.styles.lines}><View style={[styles.line, { gap: 8 }]}><Text style={[styles.label, { flex: 1, minWidth: 0 }]} numberOfLines={1}>{chat.title}</Text>{elapsed && !actionsShown ? <Text style={styles.time}>{elapsed}</Text> : null}</View><View style={[styles.subLine, { gap: 8 }]}><View style={{ flex: 1, minWidth: 0 }}><Text testID={`quick-chat-preview-${reference.key}`} numberOfLines={1} style={styles.secondary}>{preview?.text || (preview?.status === "failed" ? "Preview unavailable" : preview?.status === "loading" ? "Loading preview…" : "No reply yet")}</Text></View><RuntimeStrip value={shared.runtime} hostId={reference.hostId} workspaceId={chat.workspace.id} t={t} /></View></View></>}
+      main={<><View style={{ width: 16, alignItems: "center", gap: 3 }}><StatusMark indicator={indicator} shared={shared} reason={attention?.error || attention?.permission?.title} /><View accessibilityLabel={`Provider: ${chat.provider}${chat.model ? `, ${chat.model}` : ""}`}>{provider ? <Icon icon={{ svg: provider }} size={12} color={providerIconColor(chat.provider, t.c.foregroundMuted)} /> : <Icon name="Cpu" size={12} color={t.c.foregroundMuted} />}</View></View><View style={rowShared.styles.lines}><View style={[styles.line, { gap: 8 }]}><Text testID={`quick-chat-title-${reference.key}`} style={[styles.label, { flex: 1, minWidth: 0 }]} numberOfLines={1}>{chat.title}</Text>{elapsed && !actionsShown ? <Text style={styles.time}>{elapsed}</Text> : null}</View><View style={[styles.subLine, { gap: 8 }]}><View style={{ flex: 1, minWidth: 0 }}><Text testID={`quick-chat-preview-${reference.key}`} numberOfLines={1} style={styles.secondary}>{preview?.text || (preview?.status === "failed" ? "Preview unavailable" : preview?.status === "loading" ? "Loading preview…" : "No reply yet")}</Text></View><RuntimeStrip value={shared.runtime} hostId={reference.hostId} workspaceId={chat.workspace.id} t={t} /></View></View></>}
       actions={<IconButton t={t} size="sm" icon="Ellipsis" label={`Actions for Quick Chat ${chat.title}`} onPress={() => setMenu(!menu)} />} />
     <Dropdown t={t} open={menu} onClose={() => setMenu(false)} anchor={row} width={260}>
       <MenuItem t={t} icon="ArrowUpRight" label="Open chat" onPress={() => { setMenu(false); props.navigation.openAgent(reference); }} />
@@ -1915,6 +1928,8 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
   const useRows = config.list === "chats" ? chatRows(config) : workspaceRows(config);
 
   return function MorphiseSidebarView(props: PluginSidebarViewProps) {
+    useEffect(installSidebarAccordionLayout, []);
+    const [hasSteps, setHasSteps] = useState(false);
     const [sidebarHeight, setSidebarHeight] = useState(0);
     const t = useTokens(props.theme, TOUCH);
     const reminders = remindersOf(tasksOf(useValue(deps.tasks)));
@@ -2207,12 +2222,11 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
 
     const steps = stepsOptions(config.steps);
     // In the chat, the cards are drawn there instead (see the steps.chat section).
-    const stepsCards = config.stepsCard !== false && steps.position !== "chat" ? <StepsCards open={props.active.agent ?? null} chats={workspaceChats} paseo={paseo} t={t} options={steps} /> : null;
+    const stepsCards = config.stepsCard !== false && steps.position !== "chat" ? <StepsCards open={props.active.agent ?? null} chats={workspaceChats} paseo={paseo} t={t} options={steps} onShown={setHasSteps} /> : null;
     return (
-      <View ref={viewRef} style={[styles.scroll, { minHeight: 0 }]} onLayout={(event) => setSidebarHeight(event.nativeEvent.layout.height)}>
+      <View ref={viewRef} testID="morphise-sidebar-root" style={[styles.scroll, { minHeight: 0 }]} onLayout={(event) => setSidebarHeight(event.nativeEvent.layout.height)}>
         <ShowTargets navigation={props.navigation} />
         <PopoverHost bounds={viewRef}>
-        <QuickChatSidebarSection props={props} height={sidebarHeight} now={now} renderRow={(reference, previewVisible) => <QuickChatRow reference={reference} shared={shared} previewVisible={previewVisible} />} />
         {on ? (
           <Header menu={menu} setMenu={setMenu} focus={<SidebarFocusDropdown state={state} counts={tabCounts} select={(focusTab) => saveState({ focusTab })} t={t} />} filters={filters} onNext={source.onNext} headerRef={headerRef} shared={shared} />
         ) : null}
@@ -2228,7 +2242,6 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
             ) : null}
           </View>
         ) : null}
-        {stepsCards && steps.position === "top" ? stepsCards : null}
         <View ref={dragRoot} style={{ flex: 1, minHeight: 0 }}>
       <ScrollView
         testID="morphise-workspace-scroll"
@@ -2250,14 +2263,6 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
         scrollEventThrottle={16}
         scrollEnabled={projectScroll.scrollEnabled && groupScroll.scrollEnabled}
       >
-        {dueEntries.length > 0 ? (
-          <View>
-            <GroupHeading title="Reminders" count={dueEntries.length} collapsed={remindersFolded} onToggle={() => toggleCollapsed(REMINDERS_GROUP)} shared={shared} />
-            {remindersFolded ? null : shownReminders.map((entry) => <ReminderRow key={`${entry.taskId}:${entry.reminder.setAt}`} entry={entry} chat={entry.agentId ? dueChats.get(entry.agentId) ?? null : null} shared={shared} />)}
-            {!remindersFolded && shownReminders.length < dueEntries.length ? <MoreRow icon="ChevronDown" label="Show more" spoken={`Show ${dueEntries.length - shownReminders.length} more reminders`} count={dueEntries.length - shownReminders.length} onPress={() => setExpandedKey(REMINDERS_GROUP, true)} shared={shared} /> : null}
-            {!remindersFolded && expanded.has(REMINDERS_GROUP) && dueEntries.length > reminderLimit ? <MoreRow icon="ChevronUp" label="Show less" spoken="Show fewer reminders" onPress={() => setExpandedKey(REMINDERS_GROUP, false)} shared={shared} /> : null}
-          </View>
-        ) : null}
         {nothing && !ready ? <LoadingRows shared={shared} /> : null}
         {nothing && ready ? <Text style={styles.empty}>{filter.search || filters || filter.statuses.length ? `No ${source.noun} match` : `No ${source.noun} yet`}</Text> : null}
         {source.nested ? (
@@ -2293,13 +2298,17 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
       </ScrollView>
           <DragGhost drag={projectDrag.value}>{(projectKey) => <DragPill title={draggable.flatMap((group) => group.sections).find((section) => section.project === projectKey)?.title ?? "Project"} shared={shared} />}</DragGhost>
           <DragGhost drag={groupDrag.value}>{(groupId) => <DragPill title={draggable.find((group) => group.groupId === groupId)?.title ?? "Group"} shared={shared} />}</DragGhost>
-          {stepsCards && steps.position === "bottom" ? stepsCards : null}
           {ui.selecting && config.list === "workspaces" ? <BulkBar shown={new Map(sections.flatMap((section) => section.items.map((item) => [item.key, item as WorkspaceRef] as const)))} shared={shared} /> : null}
           <Dropdown t={t} open={menu !== null} onClose={() => setMenu(null)} anchor={headerRef} width={420} maxHeight={560} header={menu === "view" ? <ViewMenuHeader t={t} openSettings={() => (setMenu(null), deps.openSidebarSettings())} /> : undefined}>
             <ViewMenu update={updateView} shared={shared} />
             <FilterMenu state={state} save={saveState} projects={projects} shared={shared} />
           </Dropdown>
         </View>
+        <ScrollView testID="morphise-sidebar-bottom" nestedScrollEnabled style={{ flexGrow: 0, flexShrink: 1, minHeight: 0, maxHeight: "45%" }}>
+          <QuickChatSidebarSection props={props} height={sidebarHeight} now={now} initiallyCollapsed renderRow={(reference, previewVisible) => <QuickChatRow reference={reference} shared={shared} previewVisible={previewVisible} />} />
+          {dueEntries.length ? <SidebarAccordion title="Reminders" count={dueEntries.length} t={t}>{shownReminders.map((entry) => <ReminderRow key={`${entry.taskId}:${entry.reminder.setAt}`} entry={entry} chat={entry.agentId ? dueChats.get(entry.agentId) ?? null : null} shared={shared} />)}{shownReminders.length < dueEntries.length ? <MoreRow icon="ChevronDown" label="Show more" spoken={`Show ${dueEntries.length - shownReminders.length} more reminders`} count={dueEntries.length - shownReminders.length} onPress={() => setExpandedKey(REMINDERS_GROUP, true)} shared={shared} /> : null}{expanded.has(REMINDERS_GROUP) && dueEntries.length > reminderLimit ? <MoreRow icon="ChevronUp" label="Show less" spoken="Show fewer reminders" onPress={() => setExpandedKey(REMINDERS_GROUP, false)} shared={shared} /> : null}</SidebarAccordion> : null}
+          {stepsCards ? <SidebarAccordion title="Steps" t={t} visible={hasSteps} keepMounted>{stepsCards}</SidebarAccordion> : null}
+        </ScrollView>
         </PopoverHost>
       </View>
     );

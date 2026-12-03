@@ -42,6 +42,7 @@ export interface DomElement {
   clientHeight: number;
   scrollBy(options: { top: number }): void;
   appendChild(el: DomElement): void;
+  insertBefore(el: DomElement, before: DomElement | null): void;
   insertAdjacentElement(where: "afterend" | "beforeend", el: DomElement): void;
   insertAdjacentHTML(where: "beforeend", html: string): void;
   click(): void;
