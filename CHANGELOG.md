@@ -2,6 +2,13 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.101.0 - 2026-12-03
+
+- Discover fixed VS Code/Zed CLI names on Unix daemon PATH and direct Zed executables on Windows, without batch wrappers or shell execution. Prefer the installed macOS VS Code CLI for line navigation; preserve ordinary macOS application requests.
+- Add optional validated 1-based line targeting in Details; unsupported line navigation reports an error instead of ignoring the requested line. Preserve executable/script reveal-only handling and remote-daemon disclosure. Launch success remains request acknowledgment, not confirmed document display.
+- Fix editor selector popup ownership: the required popup host lives inside expanded Details so top-layer presentation and focus containment include the choices. Clear previous line-validation errors on valid submission.
+- Verify discovery/argument/safety boundaries and the actual expanded selector with invalid-then-valid line input. Actual Linux/Windows GUI delivery remains unverified. English-only retained; no dependency/minimum host change. Broader roadmap remains unfinished.
+
 ## 0.100.0 - 2026-12-03
 
 - Give new HTML tool publications and previews a versioned self-contained subresource policy: block remote scripts/styles/fonts, fetch connections and form submission; retain bundled inline helpers and data images/fonts. No unrestricted network opt-out is added.

@@ -4,7 +4,17 @@ const boundary = vi.hoisted(() => ({ mode: 0, file: true, missing: false, failur
 vi.mock("node:fs/promises", () => ({ access: async () => { if (boundary.missing) throw Object.assign(new Error("missing"), { code: "ENOENT" }); }, stat: async () => ({ mode: boundary.mode, isFile: () => boundary.file }) }));
 vi.mock("node:child_process", () => ({ execFile: (...args: unknown[]) => { boundary.launched.push(args.slice(0, 3)); (args[3] as (error: Error | null) => void)(boundary.failure ? new Error("launch failed") : null); } }));
 vi.mock("./files", () => ({ revealPath: async ({ path }: { path: string }) => { boundary.revealed.push(path); return { ok: true }; } }));
-import { editorArguments, registerEditorTargets } from "./editor-targets";
+import { editorArguments, editorCliArguments, editorExecutable, registerEditorTargets } from "./editor-targets";
+
+it("discovers only fixed executable names and passes a line target as one argument", async () => {
+  expect(await editorExecutable("vscode", "linux", "/usr/bin:/opt/bin", async (path) => path === "/opt/bin/code")).toBe("/opt/bin/code");
+  expect(await editorExecutable("cursor", "linux", "/usr/bin", async () => true)).toBeNull();
+  expect(await editorExecutable("vscode", "win32", "C:\\bin", async () => true)).toBeNull();
+  expect(await editorExecutable("zed", "win32", "C:\\Tools;D:\\Apps", async (path) => path === "D:\\Apps\\zed.exe")).toBe("D:\\Apps\\zed.exe");
+  expect(await editorExecutable("vscode", "linux", ".:relative:/missing", async () => false)).toBeNull();
+  expect(editorCliArguments("vscode", "/work/a b.txt", 42)).toEqual(["--goto", "/work/a b.txt:42"]);
+  expect(editorCliArguments("zed", "/work/a b.txt", 42)).toEqual(["/work/a b.txt:42"]);
+});
 
 it("passes paths as one argument and opens TextEdit documents rather than application arguments", () => {
   expect(editorArguments("textedit", "/work/a b.txt")).toEqual(["-a", "/System/Applications/TextEdit.app", "/work/a b.txt"]);

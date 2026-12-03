@@ -362,6 +362,16 @@ Provider update extension: add OpenCode via fixed npm opencode-ai stable metadat
 
 Policy slice verification: prefix/mockup composition and stored/transcript agreement pass; real Chromium rejects external script/style/font/fetch attempts before routed network delivery, even with an authored permissive CSP, while inline helpers execute. Historical unmarked source still selects legacy policy. Conversation and bookmark toolbars disclose policy from loaded source. Independent source review found missing bookmark disclosure, corrected; authored-CSP precedence regression added. Full suite before these final two corrections: 1,650 passed, 24 skipped; final proving run required below. No native or comprehensive navigation-isolation claim.
 
+### Executable editor targeting slice
+
+- [ ] Discover allowlisted code/zed executables on Unix daemon PATH; fixed bundled macOS VS Code CLI preferred for line navigation, ordinary macOS application opening retained. Windows direct Zed executable only when discoverable; do not introduce cmd.exe or execute .cmd/.bat wrappers. Unknown targets remain unavailable.
+- [ ] UI accepts an optional validated 1-based line number. Use direct argument arrays for CLI navigation and truthful request-sent acknowledgment. Existing executable/script reveal-only rule remains.
+- [ ] Test discovery precedence/absence, ordinary and line-specific argument construction, Windows restrictions, handler safety/failure, and UI line validation. Actual cross-platform editor display is unverified without those platforms; do not claim document delivery from process exit alone. Rollback: existing macOS open/reveal actions and no settings migration.
+
+Editor regression found and fixed missing PopoverHost at Details ownership boundary: choosing an editor previously threw while mounting its selector. Actual compact panel test now covers discovery, invalid line with no RPC and valid line 42 request, in addition to history/remount/expansion. Typecheck and targeted tests pass. Unix fixed CLI discovery/Windows VS Code wrapper refusal covered synthetically. No real Linux/Windows GUI trial or macOS editor display confirmation is claimed.
+
+Independent editor review corrections: popup host moved inside the same expanded container as focus containment, not around the whole panel. Actual expanded-panel test discovers two editors, opens the selector and chooses Zed, then sends line 42. Correcting invalid line clears the previous validation error before a valid request. Source review of discovery/argument-array boundaries found no additional defect. Applied, not independently rechecked. Windows Zed direct executable and ignored relative PATH entries have synthetic discovery coverage.
+
 ## Open questions
 
 No routine question is required to finish this planning task. Material proposed decisions remain visible: incremental expansion, explicit translation destination, HTML resource-policy versioning, optional native reply ownership and platform capability gates. Before implementation, turn each into an accepted decision or a verified blocker; do not infer approval from this roadmap's existence. Readiness work is scoped above, not delegated as homework.
