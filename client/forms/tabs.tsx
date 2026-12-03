@@ -1013,6 +1013,7 @@ function SidebarLookSetting() {
   const [showProjectIcons, setShowProjectIcons, , showProjectIconsFailed] = useDeviceValue(stored, "showProjectIcons", true);
   const [showGitHubAvatars, setShowGitHubAvatars, , showGitHubAvatarsFailed] = useDeviceValue(stored, "showGitHubAvatars", false);
   const [muteInactive, setMuteInactive, , muteInactiveFailed] = useDeviceValue(stored, "muteInactive", false);
+  const [mutedRowOpacity, setMutedRowOpacity, , mutedRowOpacityFailed] = useDeviceValue(stored, "mutedRowOpacity", 75);
   const [recentOnly, setRecentOnly, , recentOnlyFailed] = useDeviceValue(stored, "recentActivityOnly", false);
   const [recentHours, setRecentHours, , recentHoursFailed] = useDeviceValue(stored, "recentActivityHours", 24);
   if (stored.status !== "ready") return <StoredSettingStatus title="Look on this device" label="Sidebar look on this device" stored={stored} />;
@@ -1069,7 +1070,8 @@ function SidebarLookSetting() {
         {showProjectIcons ? (
           <SwitchField label="GitHub avatars" hint="For projects without a folder icon, show the GitHub owner's public avatar. The daemon asks github.com for each owner once a week." value={showGitHubAvatars} onChange={setShowGitHubAvatars} error={showGitHubAvatarsFailed} />
         ) : null}
-        <SwitchField label="Mute inactive workspaces" hint="Active or open workspaces use the full text colour. Inactive rows fade their text and icons without changing icon colours; hover or focus restores them." value={muteInactive} onChange={setMuteInactive} error={muteInactiveFailed} />
+        <SwitchField label="Mute inactive rows" hint="Only the workspace or chat selected on screen stays emphasized. Background running and unread rows are muted too. Hover or keyboard focus temporarily restores them." value={muteInactive} onChange={setMuteInactive} error={muteInactiveFailed} />
+        <SelectField label="Muted row opacity" hint="Shared by workspace and Quick Chat rows on this device. Default: 75%. Web inactive rows are also monochrome." value={String(mutedRowOpacity)} options={[25, 50, 60, 70, 75, 80, 90, 100].map((value) => ({ value: String(value), label: `${value}%${value === 75 ? " (default)" : ""}` }))} onChange={(value) => setMutedRowOpacity(Number(value))} error={mutedRowOpacityFailed} />
         <SwitchField label="Show recent activity first" hint="Fold older chats/workspaces under each group's Show more. Running, waiting, failed, pinned and currently open rows remain visible. Nothing is archived or deleted." value={recentOnly} onChange={setRecentOnly} error={recentOnlyFailed} />
         {recentOnly ? <SelectField label="Recent activity window" value={String(recentHours)} options={[6, 12, 24, 48, 72, 168].map((hours) => ({ value: String(hours), label: hours === 168 ? "7 days" : `${hours} hours${hours === 24 ? " (default)" : ""}` }))} onChange={(value) => setRecentHours(Number(value) as 6 | 12 | 24 | 48 | 72 | 168)} error={recentHoursFailed} hint="Uses recorded activity, updates and workspace use. Show more reveals all older entries in that group." /> : null}
         <SwitchField label="Show background workspaces" hint="Workspaces an agent runs without a tab, as Paseo's Show background." value={showBackground} onChange={setShowBackground} error={showBackgroundFailed} />

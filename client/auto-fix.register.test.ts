@@ -10,7 +10,7 @@ import { registerAutoFixClient } from "./auto-fix.register";
 import type { PluginButton, PluginClientContext } from "@getpaseo/plugin/client";
 
 it("adds and removes Auto-fix headers only as workspace Git eligibility is confirmed", async () => {
-  type Observer = { snapshot(value: { entries: unknown[] }): void; update(value: unknown): void };
+  type Observer = { snapshot(value: { entries: unknown[]; pageInfo?: { nextCursor: string | null } }): void; update(value: unknown): void };
   let agentObserver!: Observer, workspaceObserver!: Observer;
   const shown = new Set<string>();
   const buttons = new Map<string, PluginButton>();
@@ -19,7 +19,7 @@ it("adds and removes Auto-fix headers only as workspace Git eligibility is confi
   const remove = () => {};
   const client = {
     paseo: {
-      agents: { list: async () => ({ subscription: { subscribe: (observer: Observer) => { agentObserver = observer; return remove; }, release: agentRelease } }) },
+      agents: { list: async (options: { page?: { cursor?: string } }) => options.page?.cursor ? { entries: [{ agent: { id: "older", workspaceId: "older-git", background: false } }], pageInfo: { nextCursor: null } } : { subscription: { subscribe: (observer: Observer) => { agentObserver = observer; return remove; }, release: agentRelease } } },
       workspaces: { list: async () => ({ subscription: { subscribe: (observer: Observer) => { workspaceObserver = observer; return remove; }, release: workspaceRelease } }) },
     },
     addHeaderButton: ({ workspaceId, button }: { workspaceId: string; button: PluginButton }) => { shown.add(workspaceId); buttons.set(workspaceId, button); return { remove: () => { shown.delete(workspaceId); buttons.delete(workspaceId); }, update: (button: PluginButton) => buttons.set(workspaceId, button) }; },
@@ -47,6 +47,10 @@ it("adds and removes Auto-fix headers only as workspace Git eligibility is confi
   expect([...shown]).toEqual([]);
   workspaceObserver.update({ type: "workspace_update", payload: { kind: "upsert", workspace: { id: "quick", projectKind: "git" } } });
   expect([...shown]).toEqual(["quick"]);
+  workspaceObserver.update({ type: "workspace_update", payload: { kind: "upsert", workspace: { id: "older-git", projectKind: "git" } } });
+  agentObserver.snapshot({ entries: [{ agent: { id: "q", workspaceId: "quick", background: true, metadata: { "morphise.quick-chat": true } } }], pageInfo: { nextCursor: "older-page" } });
+  await Promise.resolve();
+  expect([...shown]).toEqual(["quick", "older-git"]);
   stop();
   expect([...shown]).toEqual([]);
   expect(agentRelease).toHaveBeenCalledOnce();

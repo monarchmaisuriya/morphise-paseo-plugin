@@ -36,6 +36,7 @@ export const viewStateSettings = defineSettings({
     showGitHubAvatars: z.boolean().default(false),
     // Done workspaces that are not open draw their title in the muted colour, so active ones stand out.
     muteInactive: z.boolean().default(false),
+    mutedRowOpacity: z.int().min(25).max(100).default(75),
     // The lines that hang chats and sub-agents off their workspace, and whether the last one's corner is rounded or square.
     branchLines: z.boolean().default(true),
     branchCorners: z.enum(["rounded", "square"]).default("rounded"),
@@ -67,6 +68,7 @@ export function sidebarLook(look: ViewState, density: "compact" | "comfortable" 
     projectIcons: look.showProjectIcons,
     githubAvatars: look.showProjectIcons && look.showGitHubAvatars,
     muteInactive: look.muteInactive,
+    mutedRowOpacity: look.mutedRowOpacity / 100,
     branchLines: look.branchLines,
     branchRadius: look.branchCorners === "square" ? 0 : radius.md,
     branchMark: look.branchMark,

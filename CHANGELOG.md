@@ -2,6 +2,15 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.112.0 - 2026-12-03
+
+- Follow agent pagination for Auto-fix header registration instead of stopping at the first 200 agents. Bind older-page reads to subscription generations and preserve intervening live updates/removals; repeated cursors report an error. Git-only eligibility remains unchanged.
+
+- Separate screen selection from execution/attention for sidebar muting. Unselected running, waiting, failed and unread workspace/Quick Chat rows remain muted; status indicators retain their independent meaning. Hover/focus temporarily restores emphasis.
+- Add device Muted row opacity customization, default75%, validated25-100%, shared across workspace and Quick Chat rows. Keep existing muting toggle and inactive web grayscale behavior.
+- Update stale settings help/documentation. Browser regressions cover background running/unread, screen selection and live custom opacity.
+
+
 ## 0.111.0 - 2026-12-03
 
 - Replace the rejected jade Cursor Dark preset with a role mapping of the requested cedricverlinden.cursor-dark2.2.0: neutral black/gray surfaces and its blue button/link accent. No green-tinted canvas/sidebar/controls. Flatten translucent surfaces and keep secondary text readable; include source credit and MIT license. Reapply Cursor Dark to replace already-saved jade values; unrelated custom palettes are not overwritten.

@@ -57,11 +57,24 @@ export function registerAutoFixClient(client: PluginClientContext) {
     syncHeaders();
   };
   let stopAgents: (() => void) | undefined;
-  void client.paseo.agents.list({ subscribe: {}, filter: { includeBackground: true }, signal: lifetime.signal }).then(({ subscription }) => {
+  let agentGeneration = 0;
+  const changedAgents = new Set<string>();
+  const loadOlderAgents = async (cursor: string | null | undefined, generation: number) => {
+    const seen = new Set<string>();
+    while (cursor && !lifetime.signal.aborted && generation === agentGeneration) {
+      if (seen.has(cursor)) throw new Error("Auto-fix agent listing repeated its pagination cursor");
+      seen.add(cursor);
+      const page = await client.paseo.agents.list({ filter: { includeBackground: true }, page: { limit: 200, cursor }, signal: lifetime.signal });
+      if (lifetime.signal.aborted || generation !== agentGeneration) return;
+      for (const { agent } of page.entries) if (!changedAgents.has(agent.id)) upsertAgent(agent);
+      cursor = page.pageInfo.nextCursor;
+    }
+  };
+  void client.paseo.agents.list({ subscribe: {}, filter: { includeBackground: true }, page: { limit: 200 }, signal: lifetime.signal }).then(({ subscription }) => {
     if (lifetime.signal.aborted) { void subscription.release(); return; }
     const stop = subscription.subscribe({
-      snapshot: ({ entries }) => { agents.set(new Map()); for (const { agent } of entries) upsertAgent(agent); syncHeaders(); },
-      update: (message) => { if (message.type === "agent_update") { const update = message.payload; if (update.kind === "remove") removeAgent(update.agentId); else upsertAgent(update.agent); } },
+      snapshot: ({ entries, pageInfo }) => { const generation = ++agentGeneration; changedAgents.clear(); agents.set(new Map()); for (const { agent } of entries) upsertAgent(agent); syncHeaders(); void loadOlderAgents(pageInfo?.nextCursor, generation).catch((error) => { if (!lifetime.signal.aborted) console.error("[morphise:auto-fix] agent pagination failed", error); }); },
+      update: (message) => { if (message.type === "agent_update") { const update = message.payload; changedAgents.add(update.kind === "remove" ? update.agentId : update.agent.id); if (update.kind === "remove") removeAgent(update.agentId); else upsertAgent(update.agent); } },
     });
     stopAgents = () => { stop(); void subscription.release().catch((error) => console.error("[morphise:auto-fix] agent observation release failed", error)); };
   }).catch((error) => { if (!lifetime.signal.aborted) console.error("[morphise:auto-fix] agent observation failed", error); });

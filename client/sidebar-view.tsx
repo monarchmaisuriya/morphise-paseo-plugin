@@ -148,6 +148,7 @@ function viewStyles(theme: Theme, config: ViewConfig, look: ReturnType<typeof si
     projectIcons: look.projectIcons,
     githubAvatars: look.githubAvatars,
     muteInactive: look.muteInactive,
+    mutedRowOpacity: look.mutedRowOpacity,
     tileText: { fontSize: fontSize.sm, fontWeight: "600" as const },
     projectText: { color: c.foregroundMuted, fontSize: fontSize.base, flexShrink: 1 },
     row: { minHeight: height, marginHorizontal: 8, paddingLeft: rowPad, paddingRight: 6, borderRadius: radius.lg, flexDirection: "row" as const, alignItems: "center" as const, gap: 2 },
@@ -312,7 +313,7 @@ export function RowShell({ selected, checked, child, grandchild, twoLine, action
   return (
     // A plain View, not a Pressable: on web a Pressable becomes a Tab stop even when told not to.
     <View ref={root} onPointerMove={() => shared.hover.mark(key)} style={[styles.row, child ? styles.child : null, grandchild ? styles.grandchild : null, stableHeight ? { minHeight: stableHeight } : null, selected ? styles.selected : hovered ? styles.hovered : null]}>
-      <Pressable accessibilityRole={disabled ? "text" : checked !== undefined ? "checkbox" : "button"} accessibilityState={checked !== undefined ? { checked } : { selected }} accessibilityLabel={label} disabled={disabled} onPress={onPress} onLongPress={onLongPress} style={[styles.rowMain, child || grandchild ? styles.childMain : null, twoLine ? styles.twoLine : null, stableHeight ? { minHeight: stableHeight } : null, dim && !hovered && !focused ? { opacity: MUTED_ROW, ...(Platform.OS === "web" ? { filter: "grayscale(1)" } : {}) } : null]} {...contextMenu}>
+      <Pressable accessibilityRole={disabled ? "text" : checked !== undefined ? "checkbox" : "button"} accessibilityState={checked !== undefined ? { checked } : { selected }} accessibilityLabel={label} disabled={disabled} onPress={onPress} onLongPress={onLongPress} style={[styles.rowMain, child || grandchild ? styles.childMain : null, twoLine ? styles.twoLine : null, stableHeight ? { minHeight: stableHeight } : null, dim && !hovered && !focused ? { opacity: styles.mutedRowOpacity, ...(Platform.OS === "web" ? { filter: "grayscale(1)" } : {}) } : null]} {...contextMenu}>
         {main}
         {actionsShown && !keepTrailing ? null : trailing}
       </Pressable>
@@ -324,7 +325,6 @@ export function RowShell({ selected, checked, child, grandchild, twoLine, action
 
 
 // "Mute inactive workspaces": an inactive row's text and icons keep their colours at this opacity.
-const MUTED_ROW = 0.5;
 
 // The height of the line the status mark sits on (a two-line row's title line).
 const STATUS_LINE = 20;
@@ -900,10 +900,9 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   const mark = info?.mark ?? null;
   if (!workspace) return null;
   const indicator = effectiveIndicator(workspace.indicator, workspace.since, mark);
-  // "Mute inactive workspaces": a workspace that is open, running, waiting on the user, failed or unread is active and
-  // draws its text in the full text colour; the rest fade (see RowShell's `dim`). Icons keep their own colours in both.
+  // Screen selection owns row emphasis; background execution and attention only own status indicators.
   const muting = styles.muteInactive && !selecting;
-  const active = isOpen || indicator !== "done";
+  const active = isOpen;
   const workspaceText = muting && active ? c.foreground : undefined;
   if (workspaceText) styles = { ...styles, label: { ...styles.label, color: workspaceText }, meta: { ...styles.meta, color: workspaceText }, time: { ...styles.time, color: workspaceText, opacity: 1 }, added: { ...styles.added, color: workspaceText }, removed: { ...styles.removed, color: workspaceText } };
   const rowShared = workspaceText ? { ...shared, styles, workspaceText } : shared;
@@ -1252,7 +1251,7 @@ function QuickChatRow({ reference, shared, previewVisible }: { reference: AgentR
   const rowShared = { ...shared, styles: { ...styles, row: { ...styles.row, minHeight: 52 }, twoLine: { ...styles.twoLine, paddingVertical: 4 }, lines: { ...styles.lines, gap: 1 }, hovered: { backgroundColor: t.c.surface2 } } };
   const actionsShown = hovered || focused || menu || TOUCH;
   return <View testID={`quick-chat-row-${reference.key}`}>
-    <RowShell rowRef={row} selected={props.active.agent?.key === reference.key} dim={styles.muteInactive && indicator === "done" && props.active.agent?.key !== reference.key} label={label} onPress={() => props.navigation.openAgent(reference)} onLongPress={() => setMenu(true)} twoLine onHover={setHovered} showActions={menu} shared={rowShared}
+    <RowShell rowRef={row} selected={props.active.agent?.key === reference.key} dim={styles.muteInactive && props.active.agent?.key !== reference.key} label={label} onPress={() => props.navigation.openAgent(reference)} onLongPress={() => setMenu(true)} twoLine onHover={setHovered} showActions={menu} shared={rowShared}
       main={<><View style={{ width: 16, alignItems: "center", gap: 3 }}><StatusMark indicator={indicator} shared={shared} reason={attention?.error || attention?.permission?.title} /><View accessibilityLabel={`Provider: ${chat.provider}${chat.model ? `, ${chat.model}` : ""}`}>{provider ? <Icon icon={{ svg: provider }} size={12} color={providerIconColor(chat.provider, t.c.foregroundMuted)} /> : <Icon name="Cpu" size={12} color={t.c.foregroundMuted} />}</View></View><View style={rowShared.styles.lines}><View style={[styles.line, { gap: 8 }]}><Text style={[styles.label, { flex: 1, minWidth: 0 }]} numberOfLines={1}>{chat.title}</Text>{elapsed && !actionsShown ? <Text style={styles.time}>{elapsed}</Text> : null}</View><View style={[styles.subLine, { gap: 8 }]}><View style={{ flex: 1, minWidth: 0 }}><Text testID={`quick-chat-preview-${reference.key}`} numberOfLines={1} style={styles.secondary}>{preview?.text || (preview?.status === "failed" ? "Preview unavailable" : preview?.status === "loading" ? "Loading preview…" : "No reply yet")}</Text></View><RuntimeStrip value={shared.runtime} hostId={reference.hostId} workspaceId={chat.workspace.id} t={t} /></View></View></>}
       actions={<IconButton t={t} size="sm" icon="Ellipsis" label={`Actions for Quick Chat ${chat.title}`} onPress={() => setMenu(!menu)} />} />
     <Dropdown t={t} open={menu} onClose={() => setMenu(false)} anchor={row} width={260}>
@@ -1285,6 +1284,7 @@ function ChatRow({ reference, shared }: { reference: AgentRef; shared: Shared })
     <View>
       <RowShell
         selected={selected}
+        dim={styles.muteInactive && !selected}
         label={`Open chat ${chat.name}, ${STATUS_TITLES[indicator]}`}
         onPress={() => props.navigation.openAgent(reference)}
         onLongPress={linksTasks(shared, reference.hostId) ? remind.toggle : undefined}
