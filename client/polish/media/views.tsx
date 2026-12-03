@@ -1,5 +1,5 @@
 // Ported from Chat Polish (lthieu96/paseo-chat-polish, MIT, see NOTICE.md): the image parts of client/views.tsx
-// (Thumbnail, Lightbox, ImageStack, ImagesItem, StackViewerHost). Morphise keeps Chat Polish's own viewer and never
+// (Thumbnail, Lightbox, ImageStack, ImagesItem, StackViewerHost). Morphise keeps the ported viewer and never
 // loads Paseo's internal lightbox.
 import type { PluginTheme } from "@getpaseo/plugin";
 import { useRpc, type PluginTimelineItemProps } from "@getpaseo/plugin/client";

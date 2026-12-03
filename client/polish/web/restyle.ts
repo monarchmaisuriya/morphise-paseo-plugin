@@ -63,7 +63,7 @@ export function setNativeColors(c: AppColors) {
 }
 
 // Where Paseo's web styles keep each theme color: Unistyles puts the theme on :root as --colors-<kebab name> (Paseo 0.16 beta.2's
-// own CSS reads var(--colors-foreground-muted); Chat Polish's CSS reads the rest).
+// own CSS reads var(--colors-foreground-muted); the restyle CSS reads the rest).
 const APP_COLOR_VARS: Record<keyof AppColors, string> = {
   surface0: "--colors-surface0",
   surface1: "--colors-surface1",
@@ -95,7 +95,7 @@ export function normalizeColor(canvas: ColorCanvas, value: string) {
 }
 
 /**
- * The app theme's colors read from Paseo's web styles, or undefined before they are there. Chat Polish got them from its sidebar row's
+ * The app theme's colors read from Paseo's web styles, or undefined before they are there. The original plugin got them from its sidebar row's
  * `theme` prop; Morphise has no row of its own that is always mounted, and these variables follow every theme, Paseo's and plugins'.
  * ponytail: the --colors-* names are Unistyles/Paseo internals; switch to a host theme API once plugins get one outside components.
  */
@@ -163,7 +163,7 @@ function quickMenus(enabled: () => boolean) {
 }
 
 /**
- * Restyles what Paseo still draws itself (tool call groups, user bubbles, markdown) to the Chat Polish design
+ * Restyles what Paseo still draws itself (tool call groups, user bubbles, markdown) to Morphise's chat design
  * while `enabled()`; desktop/web only. Returns cleanup.
  * ponytail: CSS keyed on Paseo's testIDs, its DOM nesting and the data-paseo-markdown-* marks on its markdown;
  * a Paseo layout change can silently stop parts of it applying. Turn it off in Morphise's settings if it misfires.

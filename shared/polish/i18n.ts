@@ -243,7 +243,7 @@ const en = {
   // Theme editor
   "themeEditor.section.appTheme": "App theme",
   "themeEditor.paseoHint": "built in · read only",
-  "themeEditor.chatPolishHint": "editable",
+  "themeEditor.morphiseHint": "editable",
   "themeEditor.newTheme": "New theme",
   "themeEditor.newThemeLabel": "New theme from current colors",
   "themeEditor.themeName": "Theme name",

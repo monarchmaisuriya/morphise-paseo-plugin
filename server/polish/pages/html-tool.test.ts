@@ -33,7 +33,7 @@ const callAs = (url: string, token: string) => async (name: string, html: string
 const LEGACY_NOTE = "Local images were not checked for this chat; a new chat can preview them.";
 
 // Every test here runs against an empty Paseo home, so no headless browser is installed: pages go
-// out unchecked and html_preview is not offered. The checks with the browser are Chat Polish's
+// out unchecked and html_preview is not offered. The checks with the browser are the ported
 // page-check test, which needs the ~100 MB download.
 const home = process.env.PASEO_HOME;
 let cache = "";
@@ -145,7 +145,7 @@ describe("the html_render MCP server", () => {
     const ask = async (id: number, method: string, params?: unknown) => (await (await post({ jsonrpc: "2.0", id, method, params })).json()) as RpcReply;
     expect((await post({ jsonrpc: "2.0", id: 1, method: "initialize" }, "wrong")).status).toBe(403);
     expect((await fetch(tool.url)).status).toBe(405);
-    expect((await ask(1, "initialize", { protocolVersion: "2025-06-18" })).result.serverInfo.name).toBe("chat_polish");
+    expect((await ask(1, "initialize", { protocolVersion: "2025-06-18" })).result.serverInfo.name).toBe("morphise_pages");
     expect((await post({ jsonrpc: "2.0", method: "notifications/initialized" })).status).toBe(202);
     const tools = (await ask(2, "tools/list")).result.tools;
     expect(tools.map((listed) => listed.name)).toEqual(["html_render", "html_guide"]);

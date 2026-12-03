@@ -98,7 +98,7 @@ function createRows(rows: readonly Row[], deps: ActionDeps) {
 
 const json = (value: unknown) => JSON.stringify(value);
 
-// Chat Polish's Command Center switches: [id, title, icon, chat.polish key, value to set].
+// Morphise's chat Command Center switches: [id, title, icon, chat.polish key, value to set].
 // `rows`: Morphise draws tool calls (merging steps does nothing otherwise).
 function polishToggles(prefs: Prefs, rows: boolean): [string, string, string, keyof PolishSettings, PolishSettings[keyof PolishSettings]][] {
   return [
@@ -203,7 +203,7 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
       },
     },
     {
-      // Chat Polish's ported code reads its preferences and theme from these stores (one owner:
+      // The ported chat code reads its preferences and theme from these stores (one owner:
       // the profile); each part follows them through subscribePrefs / subscribeTheme.
       name: "chat.polish",
       key: ({ profile }) => json([profile.chat ?? null, profile.theme]),
@@ -215,7 +215,7 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
     },
     {
       // Every chat row Morphise hides or redraws, from one owner: the Chat settings (hidden row
-      // types, Chat Polish's rows for tool calls, thoughts, merged steps, plans, todo updates and
+      // types, Morphise's rows for tool calls, thoughts, merged steps, plans, todo updates and
       // notices) and the steps card "In the chat". One transformer per row type, so two rules
       // never compete for the same row. Prompts and replies are never redrawn, so Paseo's Fork
       // and Copy on them always stay.
@@ -249,7 +249,7 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
           { id: "morphise-chat-tools", title: `Chat: show tool calls as ${nextTitle}`, icon: "Rows3", keywords: ["chat", "tool", "calls", "cards", "lines", "compact"], run: () => tasks.updateChat((value) => void (value.toolCalls = next === "paseo" ? undefined : next)) },
           { id: "morphise-chat-thinking", title: folded ? "Chat: show thinking as Paseo does" : "Chat: fold thinking into a row", icon: "Brain", keywords: ["chat", "thinking", "reasoning", "fold"], run: () => tasks.updateChat((value) => void (value.reasoning = folded ? undefined : "fold")) },
           { id: "morphise-chat-switch", title: chat.enabled === false ? "Chat: let Morphise draw chat rows" : "Chat: show every row as Paseo draws it", icon: "MessageSquare", keywords: ["chat", "rows", "off", "on", "paseo"], run: () => tasks.updateChat((value) => void (value.enabled = chat.enabled === false ? undefined : false)) },
-          // Chat Polish's switches (see NOTICE.md), each naming what selecting it does.
+          // Morphise's chat switches, each naming what selecting it does.
           ...polishToggles(polishPrefs(chat), style !== "paseo").map(([id, title, icon, key, value]) => ({ id: `morphise-polish-${id}`, title, icon, keywords: ["chat", "polish", "toggle"], run: () => tasks.updateChat((next) => setPolish(next, key, value)) })),
         ];
         for (const item of items) track(client.addCommandCenterItem({ id: item.id, title: item.title, icon: item.icon, keywords: item.keywords, context: "global", onSelect: item.run }));

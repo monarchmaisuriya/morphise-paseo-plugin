@@ -28,7 +28,7 @@ const MARKDOWN_STYLES: Record<Exclude<Prefs["markdownStyle"], "paseo">, string[]
 
 // The Chat settings' "Experimental (web)" choices as CSS; empty when none is set. Every value was
 // checked when saved (colours as #rrggbb, fonts as plain names, sizes as numbers in range). `look`
-// adds the system font and a reply reading style from Chat Polish's options.
+// adds the system font and a reply reading style from Morphise's chat options.
 export function buildChatWebCss(web: ChatWebSettings | undefined, look?: Pick<Prefs, "uiFont" | "markdownStyle">): string {
   const rules: string[] = [];
   if (look && look.markdownStyle !== "paseo") rules.push(...MARKDOWN_STYLES[look.markdownStyle]);

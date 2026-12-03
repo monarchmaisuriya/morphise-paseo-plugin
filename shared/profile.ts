@@ -300,7 +300,7 @@ export const profileSchema = z.strictObject({
       images: z.boolean().optional(),
       recap: z.boolean().optional(),
       phones: z.enum(["same", "paseo"]).optional(),
-      // Chat Polish's options that Morphise had no key for (see shared/polish/prefs.ts).
+      // Chat options that Morphise had no key for (see shared/polish/prefs.ts).
       polish: polishSchema.optional().catch(undefined),
       // Web and desktop only, through Paseo's page structure; may break when Paseo changes.
       web: z

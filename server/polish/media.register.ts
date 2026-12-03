@@ -7,7 +7,7 @@ import { loadIconSet } from "./media/icons";
 import { readImageFile, readImageInFolder } from "./media/image";
 import type { ProfileReader } from "./profile-reader";
 
-// The daemon side of images, diagrams and icon sets (ported from Chat Polish, see NOTICE.md). Each
+// The daemon side of images, diagrams and icon sets (ported code, credits in NOTICE.md). Each
 // is opt-in on the client: it asks only while its option is on. sharp and Pele load on first use
 // from Morphise's node_modules; an icon set downloads from npm the first time it is picked.
 export function registerMedia(server: PluginServerContext, _profile: ProfileReader): () => void {

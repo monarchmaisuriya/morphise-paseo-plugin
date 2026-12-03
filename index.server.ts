@@ -90,7 +90,7 @@ export default function contribute(server: PluginServerContext) {
   const stopPlanTools = server.addHook("agent.open.before", createPlanTools(profile));
   // ...and each new one is asked to keep that plan, since Claude Code only lists the tools by name.
   const stopPlanInstruction = server.addHook("agent.create.before", createPlanInstruction(profile));
-  // The daemon side of the parts ported from Chat Polish (see NOTICE.md).
+  // The daemon side of Morphise's chat rows, pages and media (ported code, credits in NOTICE.md).
   const stopPolish = [registerMedia, (polish: PluginServerContext, reader: typeof profile) => registerPages(polish, reader, bookmarks), registerUpdate].map((register) => register(server, profile));
   // Shell commands the user runs from a chat (/run, Run buttons), ported from Shell Yeah (see NOTICE.md).
   const stopRun = registerRun(server);

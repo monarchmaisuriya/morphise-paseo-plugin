@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { relativePath, shellProgram, TOOL_KINDS, toolKind } from "../../../shared/chat-view";
 import { imageType } from "../../../shared/files";
+import { LEGACY_HTML_SERVER, MORPHISE_HTML_SERVER } from "../../../shared/polish/html"
 import { translate, type Language, type MessageKey } from "../../../shared/polish/i18n";
 import type { AgentTimelineItem, ToolCallDetail } from "../agent-types";
 import { diffLines } from "./diff";
@@ -140,7 +141,7 @@ export function mcpTool(name: string) {
   const m = /^mcp__(.+?)__(.+)$/.exec(name) ?? /^([\w-]+)\.([\w.-]+)$/.exec(name);
   if (!m) return undefined;
   const leaf = m[2]!.toLowerCase();
-  if (!/^paseo/i.test(m[1]!)) return { server: m[1]!, tool: readable(m[2]!), icon: "Blocks" };
+  if (!/^paseo/i.test(m[1]!)) return { server: m[1] === LEGACY_HTML_SERVER ? MORPHISE_HTML_SERVER : m[1]!, tool: readable(m[2]!), icon: "Blocks" };
   return { server: undefined, tool: readable(m[2]!), icon: PASEO_ICONS.find(([re]) => re.test(leaf))?.[1] ?? "Blocks" };
 }
 // Built-in tools that reach the client without a typed detail: icon, verb while running, verb once done. Keyed by name without separators.
@@ -453,7 +454,7 @@ function toolRow(item: Item<"tool_call">, lang: Language): ToolData {
 }
 
 /** What a row names: a file tool's path in full, or from the workspace folder (Chat settings, File paths); a path outside it, or in a
- * chat whose folder is not known, keeps Chat Polish's short form. */
+ * chat whose folder is not known, keeps the short form. */
 export function shownTarget(data: Pick<ToolData, "path" | "target">, paths: "relative" | "absolute", folder: string | null) {
   if (!data.path) return data.target;
   if (paths === "absolute") return data.path;
@@ -495,7 +496,7 @@ const LEVEL = { info: ["muted", "Info"], warning: ["warning", "TriangleAlert"], 
 
 export function noticeData(item: Item<"error"> | Item<"compaction"> | Item<"notification">, lang: Language = "en") {
   if (item.type === "error") return { variant: "inline", tone: "danger", icon: "CircleAlert", text: item.message, pulsing: false } as const;
-  // Paseo's own notices (Morphise drew them before Chat Polish's rows): inline, in their level's colour.
+  // Paseo's own notices (Morphise drew them before these rows): inline, in their level's colour.
   if (item.type === "notification") return { variant: "inline", tone: LEVEL[item.level][0], icon: LEVEL[item.level][1], text: item.message, pulsing: false } as const;
   if (item.status === "loading") return { variant: "divider", tone: "muted", icon: "Minimize2", text: translate(lang, "notice.compacting"), pulsing: true } as const;
   const tokens = item.preTokens ? translate(lang, "notice.tokens", { n: Math.round(item.preTokens / 1000) }) : "";

@@ -89,7 +89,7 @@ addEventListener("message", ({ source, data: m }) => {
 parent.postMessage({ type: "bridgeReady" }, "*");
 <\/script></body></html>`;
 let peleCss = "";
-// The last mermaid document Paseo gave a diagram frame, for a settings preview. Chat Polish also read it out of Paseo's
+// The last mermaid document Paseo gave a diagram frame, for a settings preview. The original plugin also read it out of Paseo's
 // bundle before any chat drew one (app-script.ts); Morphise does not load Paseo's scripts (M, 2026-11-12).
 let paseoMermaidDoc = "";
 // How long a frame reloaded as the plugin unloads gets to load Paseo's mermaid and ask for its request.

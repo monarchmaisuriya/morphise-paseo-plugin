@@ -1,7 +1,7 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import type { RowActions } from "../chat-rows";
 
-// What the ported Chat Polish and Quote parts get from Morphise. Each part's `register` takes it
+// What the ported chat parts get from Morphise. Each part's `register` takes it
 // once at startup and follows preference changes through `subscribePrefs` (client/polish/prefs.ts).
 export interface PolishContext {
   client: PluginClientContext;

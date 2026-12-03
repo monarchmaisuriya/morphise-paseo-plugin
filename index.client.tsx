@@ -220,7 +220,7 @@ export default function contribute(client: PluginClientContext) {
   // Row renderers first and synchronously, before any setting arrives (client/renderers.ts says why).
   const stopRenderers = registerRenderers(client, { tasks: surfaces, steps: () => stepsOptions(profileOf(store.get()).sidebar.view.steps) });
   const reconciler = createReconciler(createSections(client, deps, surfaces, switchLayout), (list) => problems.set(list));
-  // The parts ported from Chat Polish and Quote (see NOTICE.md); each follows the profile's chat
+  // The ported chat parts (credits in NOTICE.md); each follows the profile's chat
   // settings through client/polish/prefs.ts, fed by the "chat.polish" section.
   const polish: PolishContext = {
     client,

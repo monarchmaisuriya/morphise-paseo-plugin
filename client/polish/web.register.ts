@@ -30,8 +30,8 @@ import type { WebDocument } from "./web/dom";
 
 declare const document: WebDocument;
 
-// Chat Polish's restyle of Paseo's own page (lthieu96/paseo-chat-polish, MIT, see NOTICE.md), wired
-// as its index.client.tsx wired it. Unlike Chat Polish, everything that changes Paseo's own look
+// Morphise's restyle of Paseo's own page (ported code, credits in NOTICE.md), wired
+// as the original index.client.tsx wired it. Unlike the original, everything that changes Paseo's own look
 // (the restyle, the sidebar colour, the icon set, the control font fix) runs only while `nativeStyle`
 // is "design"; the plugin views' transitions and the prompt keys run regardless.
 
@@ -57,7 +57,7 @@ export function rootChoices(p: Prefs): Record<string, string> {
     stackopen: p.imageStackOpen,
     steps: p.steps,
     density: p.density === "normal" ? "a" : p.density,
-    // Unlike Chat Polish, no window tags while the restyle is off: they only feed its stylesheet.
+    // Unlike the original, no window tags while the restyle is off: they only feed its stylesheet.
     window: design && p.windowStyle !== "paseo" ? p.windowStyle : "a",
     "icon-steps": p.rowIcons.steps === "hide" ? "hide" : "a",
     "icon-tool": p.rowIcons.tool === "hide" ? "hide" : "a",
@@ -84,7 +84,7 @@ export const registerWeb: PolishPart = ({ client }) => {
   setLanguage("en");
   // Copy and cell selection on Paseo's tables, while "Tables" (Messages) is on.
   const unwatchTables = watchTables(client);
-  // Run buttons on shell code blocks (Settings, Messages, Commands); not a Chat Polish part.
+  // Run buttons on shell code blocks (Settings, Messages, Commands); not a ported part.
   const removeRunButtons = installRunButtons(client);
   const removeSidebarStatus = installSidebarStatus();
   const removeSidebarNavigation = installSidebarNavigation();

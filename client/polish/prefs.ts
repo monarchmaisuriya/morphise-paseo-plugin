@@ -1,8 +1,8 @@
 import { createContext, useContext, useSyncExternalStore } from "react";
 import { type Prefs, polishPrefs } from "../../shared/polish/prefs";
 
-// Chat Polish's preferences store (lthieu96/paseo-chat-polish, MIT, see NOTICE.md), fed from
-// Morphise's profile instead of Chat Polish's own settings document. Transformers read
+// Morphise's chat preferences store (ported code, credits in NOTICE.md), fed from
+// Morphise's profile instead of a settings document of its own. Transformers read
 // `currentPrefs()` when they run; components subscribe with `usePrefs()`.
 
 let prefs: Prefs = polishPrefs(undefined);

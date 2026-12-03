@@ -109,6 +109,7 @@ describe("tool rows", () => {
     expect([unknown("mcp__paseo__create_agent").target, unknown("mcp__paseo__create_agent").icon]).toEqual(["Create agent", "Bot"]);
     expect([unknown("mcp__paseo__browser_reload").icon, unknown("paseo.capture_terminal").icon, unknown("mcp__paseo__create_schedule").icon]).toEqual(["AppWindow", "SquareTerminal", "CalendarClock"]);
     expect(unknown("github.create_issue").target).toBe("github › Create issue");
+    expect(unknown("mcp__chat_polish__html_render").target).toBe("morphise_pages › Html render");
     const ask = unknown("AskUserQuestion", { description: "Pick one\nmore" }, null, { status: "running" });
     expect([ask.verb, ask.target, ask.icon]).toEqual(["Asking", "Pick one", "MessageCircleQuestion"]);
     const speak = unknown("speak", "Hello there");

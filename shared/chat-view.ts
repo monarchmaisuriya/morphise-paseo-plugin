@@ -1,5 +1,5 @@
 // How Morphise reshapes chat rows: which rows stay as Paseo draws them, which it hides, and which
-// it redraws in Chat Polish's design (tool calls, thoughts, merged steps, plans, todo updates,
+// it redraws in Morphise's chat design (tool calls, thoughts, merged steps, plans, todo updates,
 // notices). Pure rules, so both the timeline transformers and tests use them. Paseo's own rows are
 // the default for everything.
 

@@ -36,7 +36,7 @@ On desktop/web, Ctrl/Cmd+Shift+F searches loaded rendered text in the focused co
 
 Morphise HTML pages keep one mounted frame through inline/full-screen changes, preserving inputs and page interaction state. Read errors offer Retry rather than claiming a stored copy is gone; confirmed absent files still show missing. Frame sizing rejects invalid dimensions and pending SVG requests settle during cleanup. Native interactive HTML remains unavailable through the inspected host document-frame contract, which disables scripts; no native-interactive support is claimed.
 
-New agents receive the page tools under `morphise_pages`. Stored agents with `chat_polish` retain that registration and their folder-bound token when recreated. Both transcript name forms render the same pages; cache paths and saved page IDs are unchanged. Configurations containing both names keep only the canonical Morphise registration.
+New agents receive the page tools under `morphise_pages`. Stored agents created before that name keep their original registration and folder-bound token when recreated, so a resumed chat keeps the tool names in its history. Both transcript name forms render the same pages; cache paths and saved page IDs are unchanged. Configurations containing both names keep only the canonical Morphise registration.
 
 Page tools accept `mode: "report"` (default) or `mode: "mockup"`. Reports retain theme-enforced component styling. Mockups permit authored component CSS inside the same sandbox, without extra network or file permissions. A versioned marker in the saved source carries mockup appearance through checks, inline display, bookmarks and HTML exports; existing report sources and IDs are unchanged. Force is not needed to choose mockup appearance.
 

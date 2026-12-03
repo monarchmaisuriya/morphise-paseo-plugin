@@ -1,7 +1,7 @@
 // Ported from Chat Polish (lthieu96/paseo-chat-polish, MIT, see NOTICE.md): test/web.test.mjs
 // Runs the restyle in headless Chrome against a page shaped like Paseo's markup. Off unless
-// MORPHISE_BROWSER_TESTS=1 (it starts a browser); Chrome is found as Chat Polish found it.
-// Left out from Chat Polish's test: the prompt clamp, image stacks, and reading Paseo's bundle
+// MORPHISE_BROWSER_TESTS=1 (it starts a browser); Chrome is found as the ported test found it.
+// Left out from the ported test: the prompt clamp, image stacks, and reading Paseo's bundle
 // (Morphise doesn't port those, or another part owns them).
 import { execFile } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
@@ -80,7 +80,7 @@ const html = `<!doctype html><html><head><title>pending</title><style>${THEME_VA
   <script src="/web.js"></script>
   <script>
     (async () => {
-      localStorage.removeItem('chat-polish:context-card-heights');
+      localStorage.removeItem('morphise:context-card-heights');
       const restyle = web.restyleNative(() => true);
       checks.appColorsFromTheme = document.documentElement.style.getPropertyValue('--cp-fg') === '#abb2bf' && document.documentElement.style.getPropertyValue('--cp-ok') === '#98c379';
       await wait(); checks.observerSettles = !capped;
@@ -117,7 +117,7 @@ const html = `<!doctype html><html><head><title>pending</title><style>${THEME_VA
       turn.innerHTML = '<div data-history-row-id="t1"><div><div data-testid="turn-summary" id="ts"><button><div><div><div style="transform: rotate(90deg);"><svg><path d="m9 18 6-6-6-6"></path></svg></div></div><div>Ran 2 commands</div></div></button></div><div id="tail"></div></div></div>'
         + '<div data-history-row-id="t2"><div><div id="rail"><div data-testid="tool-call-badge"><button></button></div></div></div></div>'
         + '<div data-history-row-id="t3"><div><div id="railView"><div style="display: contents;"></div></div></div></div>'
-        + '<div data-history-row-id="paseo-chat-polish/x"><div><div style="display: contents;" id="view"><div></div></div></div></div>'
+        + '<div data-history-row-id="morphise/x"><div><div style="display: contents;" id="view"><div></div></div></div></div>'
         + '<div data-history-row-id="t4"><div><div id="wrap"><div data-cp-part="footer"></div></div></div></div>';
       document.body.appendChild(turn); await wait();
       const summary = document.getElementById('ts');
@@ -151,7 +151,7 @@ const html = `<!doctype html><html><head><title>pending</title><style>${THEME_VA
       const card = document.querySelector('[data-testid="context-window-details"]');
       const usage = card.lastElementChild;
       usage.style.height = '40px'; usage.appendChild(document.createElement('span')); await wait();
-      const heights = JSON.parse(localStorage.getItem('chat-polish:context-card-heights'));
+      const heights = JSON.parse(localStorage.getItem('morphise:context-card-heights'));
       checks.heightShrinks = heights[''] < 180 && !card.style.minHeight;
       usage.remove(); card.appendChild(document.createElement('span')); await wait();
       checks.placeholder = !!card.style.minHeight;

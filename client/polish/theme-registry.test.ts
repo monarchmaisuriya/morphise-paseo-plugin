@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { currentTheme, setCurrentTheme, sixDigitHex } from "./theme-registry";
 
-describe("the profile theme in Chat Polish's shape", () => {
+describe("the profile theme in the ported code's shape", () => {
   it("reads every colour form the profile accepts", () => {
     expect(sixDigitHex("#ABC")).toBe("#aabbcc");
     expect(sixDigitHex("#11223344")).toBe("#112233");

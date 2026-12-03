@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { expect, it } from "vitest";
 import { translate } from "./polish/i18n";
 
@@ -18,3 +18,20 @@ it("keeps upstream names only in credits and source provenance in current settin
   expect(tabs).not.toContain('"Dusk (Chat Polish)"');
   expect(readFileSync(resolve(root, "NOTICE.md"), "utf8")).toContain("## Chat Polish");
 });
+
+// The upstream plugin's name appears only in credits (NOTICE, README and OVERVIEW tables, Settings credits),
+// in each ported file's first-line provenance comment, and as the legacy identifiers older agents and browsers still hold.
+it("names the product Morphise in source outside credits, provenance and legacy identifiers", () => {
+  const root = resolve(__dirname, "..")
+  const upstream = /chat[ _-]?polish/i
+  const allowed = [
+    /^\/\/ Ported from Chat Polish \(lthieu96\/paseo-chat-polish, MIT, see NOTICE\.md\)/,
+    /name: "Chat Polish", author: "Hieu Le"/,
+    /^export const LEGACY_HTML_SERVER = "chat_polish"/,
+    /^const LEGACY_KEY = "chat-polish\.phoneChat"/,
+  ]
+  const files = (dir: string): string[] => readdirSync(join(root, dir), { withFileTypes: true }).flatMap((entry) => entry.isDirectory() ? files(join(dir, entry.name)) : /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name) ? [join(dir, entry.name)] : [])
+  const offenders = ["client", "server", "shared", "index.client.tsx", "index.server.ts"].flatMap((path) => path.includes(".") ? [path] : files(path)).flatMap((file) =>
+    readFileSync(join(root, file), "utf8").split("\n").flatMap((line, index) => upstream.test(line) && !allowed.some((rule) => rule.test(line.trim())) ? [`${file}:${index + 1}`] : []))
+  expect(offenders).toEqual([])
+})

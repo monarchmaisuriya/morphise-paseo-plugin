@@ -57,7 +57,7 @@ describe("chat rows in the timeline", () => {
     stop();
   });
 
-  it("leaves tool calls to Paseo by default (transforming only HTML pages), and draws them as Chat Polish's rows with cards or lines", () => {
+  it("leaves tool calls to Paseo by default (transforming only HTML pages), and draws them as Morphise's rows with cards or lines", () => {
     const plain = register(undefined);
     expect(plain.transformers.size).toBe(1);
     expect(plain.run("tool_call", call({ type: "shell", command: "ls", output: "a" }))).toBeUndefined();

@@ -11,7 +11,7 @@ describe("pagesOn", () => {
   });
 });
 
-describe("Chat Polish preferences from Morphise's profile", () => {
+describe("chat preferences from Morphise's profile", () => {
   it("reads loader variants and customization while rejecting unsafe custom colors", () => {
     const chat = profileSchema.parse({ chat: { polish: { loader: "dualring", loaderSpeed: "fast", loaderDirection: "reverse", loaderWeight: "bold", loaderColor: "white", loaderCustomColor: "#ffffff" } } }).chat;
     expect(polishPrefs(chat)).toMatchObject({ loader: "dualring", loaderSpeed: "fast", loaderDirection: "reverse", loaderWeight: "bold", loaderColor: "white", loaderCustomColor: "#ffffff" });

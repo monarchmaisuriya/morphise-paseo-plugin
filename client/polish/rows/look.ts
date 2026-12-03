@@ -3,12 +3,12 @@ import { type ChatLook, chatLook } from "../../../shared/chat-view";
 import type { RowActions } from "../../chat-rows";
 
 // Morphise's own chat options for the rows (fold rules, long output, sizes, paths, accent, time)
-// and what rows can do (files, Details), which Chat Polish's preferences have no place for.
+// and what rows can do (files, Details), which the ported preferences have no place for.
 // Renderers read them here; the chat.timeline section sets them, the settings preview overrides
 // them with unsaved choices and no actions.
 
 export interface RowLook extends ChatLook {
-  // Tool calls as "cards" (Chat Polish's spacing) or "compact" (tighter rows).
+  // Tool calls as "cards" (the original spacing) or "compact" (tighter rows).
   style: "cards" | "compact";
 }
 

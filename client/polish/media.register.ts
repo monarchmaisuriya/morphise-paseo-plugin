@@ -7,12 +7,12 @@ import { styleStackCards } from "./media/web/stack-cards";
 import { currentPrefs, subscribePrefs } from "./prefs";
 import type { Prefs } from "../../shared/polish/prefs";
 
-// Images (ported from Chat Polish, see NOTICE.md): the image-only reply row as thumbnails, and on
+// Images (ported code, credits in NOTICE.md): the image-only reply row as thumbnails, and on
 // web, stacks of images in replies Paseo draws itself. The rows part turns image-only replies into
 // IMAGES_ROW_KIND rows (imageRowData); the stack viewer shows through StackViewerHost (views.tsx),
 // which an always-mounted component mounts. Returns cleanup.
 
-// Like Chat Polish, stacks in Paseo's own replies need Restyle (their sizes and colours are its variables).
+// As in the original, stacks in Paseo's own replies need Restyle (their sizes and colours are its variables).
 const stackMode = (prefs: Prefs) => (prefs.images !== "native" && prefs.nativeStyle === "design" && prefs.imageStacks === "on" ? prefs.imageStackOpen : undefined);
 
 export const registerMedia: PolishPart = ({ client }) => {

@@ -18,7 +18,7 @@ import { HEADER_BUILTINS, PLUGIN_BUTTON, seenPluginHeaderButtons } from "../poli
 import { ColorSetting } from "./color-field";
 import { LoaderGallery } from "./previews/loader-gallery";
 
-// Settings for the features ported from Chat Polish and Quote (see NOTICE.md). They live in the
+// Settings for the features ported chat parts (credits in NOTICE.md). They live in the
 // profile's `chat.polish`; a value equal to its default is removed, so older Morphise versions
 // can still read an unchanged profile.
 

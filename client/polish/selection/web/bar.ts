@@ -1,5 +1,5 @@
-// Ported from Quote (keefeere/paseo-quote, MIT, see NOTICE.md): client/web.ts, with Chat Polish's
-// (lthieu96/paseo-chat-polish, MIT) client/web/selection-copy.ts "Copy Text / Markdown" in the same
+// Ported from Quote (keefeere/paseo-quote, MIT, see NOTICE.md): client/web.ts, with the
+// ported client/web/selection-copy.ts (credits in NOTICE.md) "Copy Text / Markdown" in the same
 // bar and Morphise's Bookmark added.
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { copyText } from "@getpaseo/plugin/client/ui";

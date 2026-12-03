@@ -33,7 +33,7 @@ describe("chat view rules", () => {
     expect(skippedStep(call({ type: "read", filePath: "a.ts" }, "running"), merged)).toBe(false);
   });
 
-  it("draws calls as Chat Polish's rows, merged between replies unless merging is off; compact means tighter rows", () => {
+  it("draws calls as Morphise's rows, merged between replies unless merging is off; compact means tighter rows", () => {
     const view = chatView({ toolCalls: "compact" }, [], false);
     expect(view.toolCalls).toBe("compact");
     expect(view.merge).toBe(true);
@@ -280,7 +280,7 @@ describe("0.15 chat rules", () => {
     expect(accentColor("nope")).toBeNull();
   });
 
-  it("hands Chat Polish's rows the options they share with Morphise's", () => {
+  it("hands Morphise's rows the options they share with Morphise's", () => {
     const prefs = polishPrefs({ wrap: false, commandColors: false, labels: "label", strength: "dim", density: "compact", phones: "paseo", reasoning: "expand", polish: { rowIcons: { thought: "hide" } } });
     expect([prefs.diffWrap, prefs.commandColors, prefs.steps, prefs.density, prefs.phoneChat, prefs.reasoning]).toEqual(["off", "expanded", "dim", "compact", "off", "expanded"]);
     // "A label": no icons on any row.

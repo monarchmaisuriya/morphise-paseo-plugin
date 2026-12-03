@@ -3,9 +3,9 @@ import type { ChatSettings } from "../chat-view";
 import { effectiveTimeline } from "../chat-view";
 import { sidebarStatusSchema, sidebarIndicatorLayoutSchema, type SidebarIndicatorLayout, type SidebarStatusSettings } from "./sidebar-status";
 
-// Chat Polish's preferences (lthieu96/paseo-chat-polish, MIT, see NOTICE.md), kept in Morphise's
+// Morphise's chat preferences (ported code, credits in NOTICE.md), kept in Morphise's
 // profile. Options Morphise already had keep their Morphise key (one owner each); the rest live in
-// `chat.polish`. `polishPrefs` gives the ported code Chat Polish's `Prefs` shape.
+// `chat.polish`. `polishPrefs` gives the ported code its `Prefs` shape.
 
 // Pages (html_render) are on unless turned off: a profile stores no key for on (the default, removed when saved) and
 // `false` for off. The one rule every reader of the switch uses.
@@ -77,7 +77,7 @@ export const polishSchema = tolerant({
   // The bar over text selected in a chat (web and desktop); unset shows every action.
   selection: z.boolean().optional(),
   selectionActions: z.array(z.enum(SELECTION_ACTIONS)).max(SELECTION_ACTIONS.length).optional(),
-  // Paseo's own items restyled to Chat Polish's design (web and desktop, experimental).
+  // Paseo's own items restyled to Morphise's chat design (web and desktop, experimental).
   restyle: z.boolean().optional(),
   timelineMode: z.enum(["custom", "simple", "standard", "detailed"]).optional(),
   window: z.enum(["paseo", "flat", "floating"]).optional(),
@@ -147,7 +147,7 @@ export type PolishSettings = z.output<typeof polishSchema>;
 // they do not know, so an unchanged profile carries none).
 export const POLISH_DEFAULTS: Partial<Record<keyof PolishSettings, unknown>> = { mergeMin: 2, diffLineNumbers: true, thoughtFirstLine: false, barButtons: "both", barPosition: "above", sideModel: "", thumbCorners: "rounded", replyWidth: "paseo", floatingRadius: 10, floatingGap: 8, loaderColor: "paseo", loaderSpeed: "normal", loaderDirection: "normal", loaderWeight: "regular", loaderCustomColor: "", pageHeight: 0, uiFont: "paseo", markdownStyle: "paseo", hoverPreviews: false, hoverDelay: 1, previewWrap: true, previewLineNumbers: true, previewStripes: false, tableCopy: false, runButtons: true, runOutput: "block", runLines: 15, runPanelButtons: "icons", runCard: "line", runShell: "block", merge: true, failedOpen: true, images: "native", imageStacks: false, imageStackOpen: "hover", selection: true, restyle: false, window: "paseo", loader: "dots", loaderSize: "s", diagrams: "mermaid", iconSet: "lucide", html: true, syntax: "one-dark-darker-mariana" };
 
-// Chat Polish's Prefs, as its ported code reads them.
+// The chat Prefs, as the ported code reads them.
 export interface Prefs {
   sidebarStatus?: SidebarStatusSettings;
   sidebarIndicatorLayout?: SidebarIndicatorLayout;

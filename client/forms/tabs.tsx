@@ -1210,7 +1210,7 @@ const THEME_PRESETS: Record<string, Theme> = {
   // *.infoForeground Gray7 is 2.9:1), *.infoForeground Gray7 for faint text.
   "jetbrains-dark": { name: "JetBrains Dark", appearance: "dark", colors: { background: "#2b2d30", foreground: "#dfe1e5", raised: "#393b40", control: "#393b40", border: "#43454a", accent: "#6b9bfa", mutedForeground: "#868a91", ring: "#6f737a" } },
   "cursor-dark": CURSOR_DARK,
-  // Chat Polish's four (see NOTICE.md), with their sidebar colours.
+  // Morphise's four (credits in NOTICE.md), with their sidebar colours.
   ...Object.fromEntries(POLISH_PRESETS.map((preset) => [`polish-${preset.id}`, { name: preset.id === "dusk" ? "Dusk" : preset.name === "One Dark Darker Mariana" ? "Mariana" : preset.name, appearance: preset.appearance, colors: { ...preset.colors }, ...(preset.sidebar ? { sidebar: preset.sidebar } : {}) }])),
 };
 

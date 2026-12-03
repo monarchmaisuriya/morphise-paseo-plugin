@@ -1,5 +1,6 @@
 import { defineSettings } from "@getpaseo/plugin";
 import { z } from "zod";
+import { chatIndicator, type ChatStatusFields } from "./chat-status";
 import { QUICK_CHAT_KEY } from "./quick-chat";
 
 export const quickChatSidebarSettings = defineSettings({ id: "quick-chat-sidebar", scope: "device", version: 1, schema: z.object({
@@ -38,4 +39,11 @@ export function compareSidebarQuickChats(sort: QuickChatSidebarOptions["sort"], 
     if (validA !== validB) return validA ? -1 : 1;
     return (validA && validB ? (sort === "recent" ? b - a : a - b) : 0) || tie();
   };
+}
+
+// What a Quick Chat adds to the header's live counts, by the same rule as its row's indicator. Paseo's plugin
+// snapshots carry no permission requests, so the caller passes the attention store's answer.
+export function quickChatActivity(chat: ChatStatusFields, waitingForPermission: boolean): "waiting" | "working" | null {
+  const indicator = waitingForPermission ? "needs_input" : chatIndicator(chat);
+  return indicator === "needs_input" ? "waiting" : indicator === "running" ? "working" : null;
 }

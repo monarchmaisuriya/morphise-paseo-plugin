@@ -12,7 +12,8 @@ export const isPhone = (os: string, width: number) => os === "ios" || os === "an
 export const polishesChat = (prefs: Pick<Prefs, "phoneChat">, phone: boolean) => !phone || prefs.phoneChat === "on";
 
 declare const localStorage: { getItem(key: string): string | null; setItem(key: string, value: string): void } | undefined;
-const KEY = "chat-polish.phoneChat";
+const KEY = "morphise.phoneChat"
+const LEGACY_KEY = "chat-polish.phoneChat";
 
 /**
  * The last saved choice in this browser, so a phone-width window skips the transformers from the start instead of dropping them when the
@@ -21,7 +22,7 @@ const KEY = "chat-polish.phoneChat";
  */
 export function rememberedPhoneChat(): Prefs["phoneChat"] | undefined {
   try {
-    const v = typeof localStorage === "undefined" ? null : localStorage.getItem(KEY);
+    const v = typeof localStorage === "undefined" ? null : localStorage.getItem(KEY) ?? localStorage.getItem(LEGACY_KEY);
     return v === "on" || v === "off" ? v : undefined;
   } catch {
     return undefined;

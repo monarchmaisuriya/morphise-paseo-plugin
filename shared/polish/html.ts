@@ -7,10 +7,10 @@ import { resourcePolicy, resourceSource, stripResourcePolicy } from "./page-poli
  * The MCP server the daemon gives new agents (server/html.ts): one tool shows an HTML page in the chat (client/html.ts), the other only lays
  * one out for the agent to look at.
  */
-export const HTML_SERVER = "chat_polish";
+export const LEGACY_HTML_SERVER = "chat_polish";
 export const MORPHISE_HTML_SERVER = "morphise_pages";
 export function htmlServerName(servers: Record<string, unknown> | undefined): string {
-  return servers?.[MORPHISE_HTML_SERVER] || !servers?.[HTML_SERVER] ? MORPHISE_HTML_SERVER : HTML_SERVER;
+  return servers?.[MORPHISE_HTML_SERVER] || !servers?.[LEGACY_HTML_SERVER] ? MORPHISE_HTML_SERVER : LEGACY_HTML_SERVER;
 }
 export const HTML_TOOL = "html_render";
 export const HTML_PREVIEW_TOOL = "html_preview";
@@ -34,7 +34,7 @@ export const isHtmlTool = (name: string) => {
     .replace(/[^a-z0-9]+/gu, "_")
     .replace(/^_+|_+$/gu, "")
     .replace(/^mcpx?_/u, "");
-  const targets = [HTML_SERVER, MORPHISE_HTML_SERVER].map((server) => `${server}_${HTML_TOOL}`);
+  const targets = [LEGACY_HTML_SERVER, MORPHISE_HTML_SERVER].map((server) => `${server}_${HTML_TOOL}`);
   // A bridge picks the alias, so drop the suffix by its digit rather than its alphabet: the tool's own last word ("render") has none.
   return targets.includes(words) || targets.includes(words.replace(/_[a-z0-9]*\d[a-z0-9]*$/u, ""));
 };

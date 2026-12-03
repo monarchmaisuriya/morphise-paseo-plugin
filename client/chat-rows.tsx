@@ -6,7 +6,7 @@ import { shortPath } from "./polish/rows/model";
 import { alpha, Expand, Row, useDisclosure, useIndent, useSpacing, useStyles } from "./polish/rows/row";
 
 // What Morphise's chat rows can do beyond drawing, and the turn recap row. The rows themselves are
-// Chat Polish's design (client/polish/rows/); prompts and replies are never drawn here, so Paseo's
+// Morphise's chat design (client/polish/rows/); prompts and replies are never drawn here, so Paseo's
 // Fork and Copy on them always stay.
 
 // Read files on the daemon, open the Details panel, and know the chat's workspace folder (for

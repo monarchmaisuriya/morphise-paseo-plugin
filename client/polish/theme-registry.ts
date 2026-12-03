@@ -1,6 +1,6 @@
 // Ported from Chat Polish (lthieu96/paseo-chat-polish, MIT, see NOTICE.md): client/theme-registry.ts.
 // Morphise contributes the profile's theme itself (client/sections.tsx, section "theme"); this keeps
-// the same theme, in Chat Polish's shape, for the sidebar painter and code highlighting.
+// the same theme, in the ported code's shape, for the sidebar painter and code highlighting.
 import { useSyncExternalStore } from "react";
 import { PRESETS, themeSchema, type ThemeDraft } from "../../shared/polish/theme";
 
@@ -23,7 +23,7 @@ export function useCurrentTheme() {
   return useSyncExternalStore(subscribeTheme, currentTheme);
 }
 
-// The profile takes #rgb, #rrggbb and #rrggbbaa; Chat Polish's code reads #rrggbb, so short forms
+// The profile takes #rgb, #rrggbb and #rrggbbaa; the ported code reads #rrggbb, so short forms
 // are expanded and transparency is dropped.
 export function sixDigitHex(color: string): string {
   const hex = color.slice(1);

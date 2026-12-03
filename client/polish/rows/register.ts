@@ -1,6 +1,6 @@
 // Ported from Chat Polish (lthieu96/paseo-chat-polish, MIT, see NOTICE.md): index.client.tsx (timeline transformers and renderers)
 // Which rows Morphise hides or redraws comes from the Chat settings (shared/chat-view.ts); this file
-// turns those rules into Paseo transformers and adds Chat Polish's merged steps, which follow the
+// turns those rules into Paseo transformers and adds Morphise's merged steps, which follow the
 // timelines of open agents. Prompts and replies are never redrawn (Paseo's Fork and Copy stay):
 // only tool calls, thoughts, todo updates, plans, notices, image-only replies, and replies folded
 // into a merged run under Paseo's Collapse turns.

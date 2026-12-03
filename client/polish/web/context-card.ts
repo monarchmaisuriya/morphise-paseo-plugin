@@ -45,7 +45,7 @@ export function setCompactHandler(handler: (agentId: string) => Promise<void>) {
 // Paseo loads the card's account section (usage-report-*) after it opens, so the card grows by ~170px and jumps up a
 // frame later. Remember its full height per agent and open at that height next time.
 // The min-height is only a loading placeholder: once usage arrives the card sizes naturally, including when it shrinks.
-const HEIGHTS_KEY = "chat-polish:context-card-heights";
+const HEIGHTS_KEY = "morphise:context-card-heights";
 let cardHeights: Map<string, number> | undefined;
 function keepCardHeight(card: DomElement, id: string) {
   // Only reached from tagParts, which runs on web; read lazily so importing this module never touches localStorage.

@@ -5,7 +5,7 @@ import { chmod, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/pr
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { join } from "node:path";
 import { Script } from "node:vm";
-import { HTML_GUIDE_TOOL, HTML_PREVIEW_TOOL, HTML_SERVER, MORPHISE_HTML_SERVER, HTML_TOOL, htmlServerName, heightsLine, localImages, pageMode, pageSource, pageIdLine, replacesLine, checkStatusLine } from "../../../shared/polish/html";
+import { HTML_GUIDE_TOOL, HTML_PREVIEW_TOOL, LEGACY_HTML_SERVER, MORPHISE_HTML_SERVER, HTML_TOOL, htmlServerName, heightsLine, localImages, pageMode, pageSource, pageIdLine, replacesLine, checkStatusLine } from "../../../shared/polish/html";
 import { resourceSource, RESOURCE_POLICY_LINE } from "../../../shared/polish/page-policy";
 import { GUIDE_TOPICS, guideText } from "./guide";
 import { PAGE_POLICY, unbalancedStyles } from "../../../shared/polish/page";
@@ -213,7 +213,7 @@ export async function mcpAnswer(m: RpcMessage, caller: Caller) {
   if (m.id === undefined) return undefined;
   const result = (value: unknown) => ({ jsonrpc: "2.0", id: m.id, result: value });
   const text = (value: string, isError = false) => result({ content: [{ type: "text", text: value }], isError });
-  if (m.method === "initialize") return result({ protocolVersion: m.params?.protocolVersion ?? "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: HTML_SERVER, version: "1" } });
+  if (m.method === "initialize") return result({ protocolVersion: m.params?.protocolVersion ?? "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: MORPHISE_HTML_SERVER, version: "1" } });
   if (m.method === "ping") return result({});
   // html_preview while the headless shell is installed; without it pages go out unchecked and there's nothing to preview them in.
   if (m.method === "tools/list") return result({ tools: headlessShell() ? [TOOL, GUIDE, PREVIEW] : [TOOL, GUIDE] });
@@ -299,9 +299,9 @@ export function baseProvider(provider: string, providers: unknown = {}): string 
 export function withHtmlTool(config: AgentConfig, { url, token }: { url: string; token: string }, base = config.provider): AgentConfig {
   const server = htmlServerName(config.mcpServers);
   const added = Boolean(config.mcpServers?.[server]);
-  const others = (config.toolPolicy?.preapproved ?? []).filter((entry) => entry.server !== HTML_SERVER && entry.server !== MORPHISE_HTML_SERVER);
+  const others = (config.toolPolicy?.preapproved ?? []).filter((entry) => entry.server !== LEGACY_HTML_SERVER && entry.server !== MORPHISE_HTML_SERVER);
   const servers = { ...config.mcpServers };
-  delete servers[server === HTML_SERVER ? MORPHISE_HTML_SERVER : HTML_SERVER];
+  delete servers[server === LEGACY_HTML_SERVER ? MORPHISE_HTML_SERVER : LEGACY_HTML_SERVER];
   return {
     ...config,
     mcpServers: { ...servers, [server]: { type: "http", url, headers: { Authorization: `Bearer ${token}` }, alwaysLoad: true } },
@@ -419,7 +419,7 @@ function localServer() {
  */
 export const localServerUsedBefore = () => stat(addressFile()).then(() => true, () => false);
 
-/** Where agents reach the chat_polish MCP server (html_render, and html_preview while the headless browser is installed). */
+/** Where agents reach the morphise_pages MCP server (html_render, and html_preview while the headless browser is installed). */
 export const startHtmlTool = () => localServer().then(({ port, token }) => ({ url: `http://127.0.0.1:${port}${MCP_PATH}`, token }));
 
 // Saved pages older than this are deleted when another is saved, so the cache does not only grow.

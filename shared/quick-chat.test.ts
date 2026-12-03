@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { compareSidebarQuickChats, quickChatSidebarSettings, sidebarQuickChat } from "./quick-chat-sidebar";
+import { compareSidebarQuickChats, quickChatActivity, quickChatSidebarSettings, sidebarQuickChat } from "./quick-chat-sidebar";
 import { QUICK_CHAT_KEY, countedQuickChat, filteredQuickChats, quickChatAgentChange, quickChatHandoffBlock, quickChatTargetMatches, quickChatPreferences, quickChatPrepare, quickChatSettings, quickChatStart, restoredQuickChatModel, visibleQuickChatAgent } from "./quick-chat";
 
 it("requires exactly one existing or new workspace destination", () => {
@@ -105,4 +105,15 @@ it("includes owned quick chats without leaking hidden helpers into updates", () 
   expect(visibleQuickChatAgent({ background: true, internal: true, metadata: { [QUICK_CHAT_KEY]: true } })).toBe(false);
   expect(visibleQuickChatAgent({ background: true, labels: { "paseo.parent-agent-id": "parent" }, metadata: { [QUICK_CHAT_KEY]: true } })).toBe(false);
   expect(quickChatAgentChange({ type: "agent_update", payload: { kind: "upsert", agent: { id: "helper", background: true } } })).toEqual({ type: "agent_update", payload: { kind: "remove", agentId: "helper" } });
+});
+
+it("counts a Quick Chat in the header as waiting on a permission request or working while it runs", () => {
+  const idle = { status: "idle" as const, requiresAttention: false, attentionReason: null };
+  expect(quickChatActivity({ ...idle, status: "running" }, false)).toBe("working");
+  expect(quickChatActivity({ ...idle, status: "initializing" }, false)).toBe("working");
+  expect(quickChatActivity({ ...idle, status: "running", requiresAttention: true, attentionReason: "permission" }, false)).toBe("waiting");
+  expect(quickChatActivity({ ...idle, status: "running" }, true)).toBe("waiting");
+  expect(quickChatActivity(idle, false)).toBeNull();
+  expect(quickChatActivity({ ...idle, requiresAttention: true, attentionReason: "finished" }, false)).toBeNull();
+  expect(quickChatActivity({ ...idle, requiresAttention: true, attentionReason: "error" }, false)).toBeNull();
 });

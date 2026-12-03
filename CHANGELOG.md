@@ -2,6 +2,11 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.117.0 - 2026-12-03
+
+- The Quick Chats header shows live status pills like Bots: an amber "N waiting" pill for chats waiting on a permission request, and a blue count for chats that are working. Counts follow the same rule as each row's status dot and respect the Last active within filter; each pill disappears at zero.
+- Morphise names its own features everywhere. HTML page tool rows from older agents now read "morphise_pages › Html render", the pages server introduces itself as morphise_pages, and settings, comments and browser storage keys use Morphise names. The original plugin is named only in the credits, NOTICE.md and each ported file's provenance line. Older agents keep their stored tool registration and token, and the phone rows choice saved under the old key is still read. A test now fails if the old name appears anywhere else in the source.
+
 ## 0.116.2 - 2026-12-03
 
 - Botwise alone sets the height of its chat list. Morphise no longer overrides it, so a future Botwise change to that limit takes effect. With Botwise 2.10.10 nothing changes (both used half the window); with older Botwise the list returns to its own 40% limit.
@@ -1029,7 +1034,7 @@ From a review of the whole codebase:
   - "mon 5pm" on a Monday morning sets today's 5pm.
 - **Workbench and Agents:** with "What needs you", Tasks opens for due reminders, overdue and due-today cards, not reminders later today. The phone lane falls back to a listed one when Archived is hidden. A reconnect no longer brings back an agent removed meanwhile.
 - **Chat rows:** steps whose text repeats in another turn or agent are drawn unmerged instead of hiding a run; finished tool calls are no longer held back while another agent works; merged rows no longer go blank when their agent is no longer followed, and on phones a follow loop with four or more chats is gone; overlapping timeline loads no longer drop live steps; long outputs no longer slow each redraw. Turn recaps count every line of large edits and keep long paths apart.
-- **Chat polish (web):** diagrams no longer go blank when the plugin unloads; Paseo's Copy code button stays after Redraw; the selection bar no longer fires a copy event on every scroll; quoted inline code with backticks keeps its text; several listeners and styles are released when the plugin stops.
+- **Chat rows (web):** diagrams no longer go blank when the plugin unloads; Paseo's Copy code button stays after Redraw; the selection bar no longer fires a copy event on every scroll; quoted inline code with backticks keeps its text; several listeners and styles are released when the plugin stops.
 - **Other:** auto-archive no longer treats a workspace of unknown kind as safe to archive; two clicks on Update no longer start two updates; a title job gives up after three minutes.
 
 ## 0.21.3 - 2026-11-13
@@ -1151,7 +1156,7 @@ Better Paseo's options and board, rebuilt in Morphise (credit in NOTICE.md). Eve
 - **Hover previews** (desktop and web, off by default): rest on a folded tool or thought row to read its content in a floating preview; delay, wrap, line numbers and shading are yours to set. Escape, scrolling or moving away closes it.
 - **Tables** (desktop and web, off by default): a copy button copies a table as Markdown; double-click a cell or drag across cells (Cmd or Ctrl adds more), then Copy or Add to chat.
 - **Phone-width previews:** a Desktop / Phone switch above every settings preview.
-- **Safer settings:** a Chat Polish option this version cannot read (from a newer or older Morphise, or a hand edit) now falls back to its default on its own, and options it does not know are kept, so the rest of your settings still apply.
+- **Safer settings:** a chat option this version cannot read (from a newer or older Morphise, or a hand edit) now falls back to its default on its own, and options it does not know are kept, so the rest of your settings still apply.
 - **Not possible:** inline code colour on phones. Paseo draws replies there and plugins cannot restyle them.
 
 ## 0.18.2 - 2026-11-12
@@ -1198,13 +1203,13 @@ Better Paseo's options and board, rebuilt in Morphise (credit in NOTICE.md). Eve
 
 Every feature of Chat Polish (lthieu96/chat-polish) and Quote (keefeere/quote), ported with their MIT notices (NOTICE.md), except Chat Polish's writes to Paseo's own settings (fonts, sizes, theme picker) and its loading of Paseo's internal image viewer. Prompts and replies stay Paseo's own, with Fork and Copy. Restyling Paseo, downloads, thumbnails, diagrams by Pele and HTML pages are off until you turn them on. On by default: the new chat rows' look once you choose Morphise's rows (Chat, Tool calls), the selection bar (turn it off under Messages), and ⌥⌘↑ / ⌥⌘↓ to jump between prompts.
 
-- **Chat rows in Chat Polish's design.** Tool calls, plans, thinking, to-do updates and notices as single rows with a verb (Running, Ran, Edited), the command or file and a short detail; the steps between two replies merged into one row that opens to each step; code colours for commands, diffs and JSON (pick a palette under Look). Every 0.15 chat option still applies (folding, long output, paths, labels, accent, strength, sizes, MCP cards, Details, Show in Finder, pictures). New: merged steps, icons per row type, and whether failed calls start open (Chat, Steps).
+- **Chat rows in Morphise's design.** Tool calls, plans, thinking, to-do updates and notices as single rows with a verb (Running, Ran, Edited), the command or file and a short detail; the steps between two replies merged into one row that opens to each step; code colours for commands, diffs and JSON (pick a palette under Look). Every 0.15 chat option still applies (folding, long output, paths, labels, accent, strength, sizes, MCP cards, Details, Show in Finder, pictures). New: merged steps, icons per row type, and whether failed calls start open (Chat, Steps).
 - **Selection bar (Messages tab):** select text in a chat on desktop or web to Quote it into that chat's message box, Reply to it in place (Enter sends, Ctrl or Cmd+Enter adds to the message box, Esc cancels), ask a Side chat (a sub-agent with the same model, in a side panel, that can open as a tab), Copy it as text or Markdown, or Bookmark it to the Workbench.
 - **Pictures and diagrams (Messages tab):** thumbnails for replies that are only images (made on the daemon), image stacks that spread into a row with a viewer, mermaid diagrams by Paseo's mermaid or Pele, and three or four styles each for quotes, tables, code, inline code, headings, lists, callouts and rules.
-- **Restyle Paseo (Look tab, experimental):** Chat Polish's design for Paseo's own items, a flat or floating window, seven working indicators in three sizes, Untitled UI or Hugeicons icons, a provider rail in the model picker, a context card with a Compact button, hover cards that glide, and the theme's sidebar colour.
+- **Restyle Paseo (Look tab, experimental):** Morphise's design for Paseo's own items, a flat or floating window, seven working indicators in three sizes, Untitled UI or Hugeicons icons, a provider rail in the model picker, a context card with a Compact button, hover cards that glide, and the theme's sidebar colour.
 - **⌥⌘↑ / ⌥⌘↓** jump to the previous or next prompt in the open chat, also through prompts Paseo has not drawn yet (and the Command Center's prompt items). Not while you type in Paseo's code editor.
 - **HTML pages (Pages tab, experimental):** agents created while it is on can draw interactive pages in the chat; an optional headless browser (Download and Remove there) checks each page's layout.
-- **Themes:** Chat Polish's Mariana, Ivory, Parchment and Dusk as starting points, contrast warnings, and an optional sidebar colour.
+- **Themes:** Mariana, Ivory, Parchment and Dusk as starting points, contrast warnings, and an optional sidebar colour.
 - **Update available:** Settings, General checks for a newer Morphise and installs it.
 - **Workbench cards:** a status icon, a lighter title, the request or error on the second line (not "Finished" again under the "Finished" heading), the workspace with its project colour, and Clear and Open on hover.
 - **Settings save when you leave too:** a change made just before leaving a settings tab is saved instead of lost.

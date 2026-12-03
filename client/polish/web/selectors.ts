@@ -1,7 +1,7 @@
 // Ported from Chat Polish (lthieu96/paseo-chat-polish, MIT, see NOTICE.md): client/web/selectors.ts
 /** Paseo's DOM as the restyle knows it: testIDs, markdown marks and the parts tagParts tags. One place to fix when Paseo's markup moves. */
 
-export const TAG = "data-chat-polish";
+export const TAG = "data-morphise-popover";
 // Assistant replies, plus the plan body Paseo renders with the same markdown (tagged in tagParts: a positional pseudo-class here
 // would be tested on every ancestor of every markdown node).
 export const MSG = ':is([data-testid="assistant-message"], [data-cp-plan-md])';
