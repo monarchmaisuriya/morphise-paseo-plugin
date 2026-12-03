@@ -53,6 +53,35 @@ afterAll(async () => {
 });
 
 describe("the html_render MCP server", () => {
+  it("stores explicit mockup appearance with its source and rejects unknown modes", async () => {
+    const { mcpAnswer, readStoredPage } = await import("./html-tool");
+    const html = '<style>button{background:red!important}</style><button>Demo</button>';
+    const response = await mcpAnswer({ id: 1, method: "tools/call", params: { name: "html_render", arguments: { html, mode: "mockup" } } }, { folder: undefined });
+    const result = response as { result: { isError: boolean; content: { text: string }[] } };
+    expect(result.result.isError).toBe(false);
+    const id = readPageId(result.result);
+    expect(id).toMatch(/^[a-f0-9]{64}$/);
+    expect((await readStoredPage({ id: id! })).html).toBe('<!-- morphise-page-mode: mockup-v1 -->\n' + html);
+    const invalid = await mcpAnswer({ id: 2, method: "tools/call", params: { name: "html_render", arguments: { html, mode: "other" } } }, { folder: undefined });
+    expect(invalid).toMatchObject({ result: { isError: true, content: [{ text: 'Expected page mode "report" or "mockup".' }] } });
+    const report = await mcpAnswer({ id: 3, method: "tools/call", params: { name: "html_render", arguments: { html } } }, { folder: undefined });
+    expect(report).toMatchObject({ result: { isError: true } });
+  });
+  it("uses Morphise naming for new configurations and retains a single legacy registration on renewal", async () => {
+    const { withHtmlTool } = await import("./html-tool");
+    const tool = { url: "http://127.0.0.1:1234/mcp", token: "dummy" };
+    const fresh = withHtmlTool({ provider: "claude", cwd: "/w" }, tool);
+    expect(Object.keys(fresh.mcpServers ?? {})).toEqual(["morphise_pages"]);
+    expect(fresh.toolPolicy?.preapproved?.[0]).toEqual({ kind: "mcp", server: "morphise_pages", tool: "html_render" });
+    const legacy = withHtmlTool({ provider: "claude", cwd: "/w", systemPrompt: "Saved rules", mcpServers: { chat_polish: { type: "http", url: "old" } } }, tool);
+    expect(Object.keys(legacy.mcpServers ?? {})).toEqual(["chat_polish"]);
+    expect(legacy.systemPrompt).toBe("Saved rules");
+    expect(legacy.mcpServers?.chat_polish).toMatchObject({ url: tool.url, headers: { Authorization: "Bearer dummy" } });
+    expect(withHtmlTool(fresh, tool)).toEqual(fresh);
+    const dual = withHtmlTool({ ...fresh, mcpServers: { ...fresh.mcpServers, chat_polish: { type: "http", url: "old" }, other: { type: "http", url: "other" } }, toolPolicy: { preapproved: [{ kind: "mcp", server: "chat_polish", tool: "html_render" }, { kind: "mcp", server: "other", tool: "read" }] } }, tool);
+    expect(Object.keys(dual.mcpServers ?? {})).toEqual(["morphise_pages", "other"]);
+    expect(dual.toolPolicy?.preapproved).toEqual([{ kind: "mcp", server: "other", tool: "read" }, { kind: "mcp", server: "morphise_pages", tool: "html_render" }, { kind: "mcp", server: "morphise_pages", tool: "html_guide" }, { kind: "mcp", server: "morphise_pages", tool: "html_preview" }]);
+  });
   it("does not label a failed stored-page read as a missing page", async () => {
     const { readStoredPage } = await import("./html-tool");
     const id = "e".repeat(64);
@@ -64,12 +93,12 @@ describe("the html_render MCP server", () => {
     const tool = await startHtmlTool();
     expect(tool.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/mcp$/);
     const config = withHtmlTool({ provider: "claude", cwd: "/w", systemPrompt: "Base", mcpServers: { other: { type: "http", url: "x" } } }, tool);
-    expect(Object.keys(config.mcpServers ?? {})).toEqual(["other", "chat_polish"]);
-    expect(config.mcpServers?.chat_polish).toEqual({ type: "http", url: tool.url, headers: { Authorization: `Bearer ${tool.token}` }, alwaysLoad: true });
+    expect(Object.keys(config.mcpServers ?? {})).toEqual(["other", "morphise_pages"]);
+    expect(config.mcpServers?.morphise_pages).toEqual({ type: "http", url: tool.url, headers: { Authorization: `Bearer ${tool.token}` }, alwaysLoad: true });
     expect(config.toolPolicy?.preapproved).toEqual([
-      { kind: "mcp", server: "chat_polish", tool: "html_render" },
-      { kind: "mcp", server: "chat_polish", tool: "html_guide" },
-      { kind: "mcp", server: "chat_polish", tool: "html_preview" },
+      { kind: "mcp", server: "morphise_pages", tool: "html_render" },
+      { kind: "mcp", server: "morphise_pages", tool: "html_guide" },
+      { kind: "mcp", server: "morphise_pages", tool: "html_preview" },
     ]);
     expect(config.systemPrompt).toMatch(/^Base\n\n# HTML pages\nYou have an html_render tool/);
     // Proactive: agents draw without being asked when a page is clearer, for each kind of content, and keep text for short answers.
@@ -83,7 +112,7 @@ describe("the html_render MCP server", () => {
     // Paseo refuses to create an agent on a provider without exact-tool preapprovals that has a toolPolicy.
     const omp = withHtmlTool({ provider: "omp", cwd: "/w" }, tool);
     expect(omp.toolPolicy).toBeUndefined();
-    expect(omp.mcpServers?.chat_polish?.type).toBe("http");
+    expect(omp.mcpServers?.morphise_pages?.type).toBe("http");
     // A configured provider gets its base's contract through a chain of extends; a custom ACP one gets none.
     const providers = { "claude-mobile": { extends: "claude" }, work: { extends: "claude-mobile" }, mine: { extends: "acp" }, loop: { extends: "loop" }, omp: {} };
     expect(["claude-mobile", "work", "mine", "loop", "omp", "codex"].map((id) => baseProvider(id, providers))).toEqual(["claude", "claude", "acp", "loop", "omp", "codex"]);
@@ -96,7 +125,7 @@ describe("the html_render MCP server", () => {
     const once = withHtmlTool({ provider: "claude", cwd: "/w", systemPrompt: "Base", toolPolicy: { preapproved: [{ kind: "mcp", server: "other", tool: "x" }] } }, tool);
     expect(withHtmlTool(once, tool)).toEqual(once);
     const renewed = withHtmlTool(once, { url: tool.url, token: "renewed" });
-    expect(renewed).toEqual({ ...once, mcpServers: { chat_polish: { ...once.mcpServers!.chat_polish!, headers: { Authorization: "Bearer renewed" } } } });
+    expect(renewed).toEqual({ ...once, mcpServers: { morphise_pages: { ...once.mcpServers!.morphise_pages!, headers: { Authorization: "Bearer renewed" } } } });
   });
 
   it("answers MCP over HTTP: lists the tool, rejects broken pages, publishes and stores a good one", async () => {

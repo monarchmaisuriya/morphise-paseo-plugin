@@ -52,6 +52,7 @@ import { GroupBox, GroupFooter, GroupList } from "../ui/grouped-list";
 import { statusColor } from "../ui/hues";
 import { observeOnScreen, onBoardKeys } from "./web";
 import { fontSize } from "../../shared/design/tokens";
+import { descendantStopTargets, restoreBoardAgent } from "./actions";
 
 // The Workbench's Agents view: every agent on the host by status (Waiting, To review, Running, Done,
 // Archived), as a grouped list or as lanes, with filters, search, sort, keys on the web, and a details
@@ -317,6 +318,21 @@ export function AgentsBoardView({ client, workspaces, theme, compact, navigation
         ),
     );
   const stop = (agent: BoardAgent) => run(agent.id, `stop ${agent.title}`, () => cli.stop(agent.id));
+  const restore = (agent: BoardAgent) => run(agent.id, `restore ${agent.title}`, () => restoreBoardAgent(client, agent.id).then(() => ({ ok: true as const }), (error: unknown) => ({ ok: false as const, error: message(error) })));
+  const [stopReview, setStopReview] = useState<{ id: string; title: string }[] | null>(null);
+  const [stopResults, setStopResults] = useState<string[]>([]), [stoppingGroup, setStoppingGroup] = useState(false);
+  const stopGroup = async () => {
+    if (!stopReview || stoppingGroup) return;
+    setStoppingGroup(true);
+    const outcomes: string[] = [];
+    for (const target of [...stopReview].reverse()) {
+      const result = await cli.stop(target.id);
+      outcomes.push(`${target.title}: ${result.ok ? "stop acknowledged" : result.error}`);
+      setStopResults([...outcomes]);
+    }
+    setStoppingGroup(false);
+    setStopReview(null);
+  };
   const answer = (agent: BoardAgent, behavior: "allow" | "deny") => {
     const request = summarizePermission(agent.pendingPermissions[agent.pendingPermissions.length - 1]);
     if (!request) return;
@@ -631,6 +647,8 @@ export function AgentsBoardView({ client, workspaces, theme, compact, navigation
         setSelected(agentId);
       }}
       onArchive={canArchive(current) ? () => archive(current) : null}
+      onRestore={current.archivedAt ? () => restore(current) : null}
+      onStopGroup={cli.available && (childrenOf.get(current.id)?.length ?? 0) > 0 ? () => { setStopResults([]); setStopReview(descendantStopTargets(current.id, [...byId.values()]).map((id) => ({ id, title: byId.get(id)?.title ?? id }))); } : null}
       onStop={canStop(current) ? () => stop(current) : null}
       onClear={canClear(current) ? () => clear([current]) : null}
       clearing={inbox.saving}
@@ -645,6 +663,7 @@ export function AgentsBoardView({ client, workspaces, theme, compact, navigation
 
   return (
     <PopoverHost>
+      {stopReview || stopResults.length ? <View style={{ padding: 12, gap: 8, backgroundColor: t.c.surface1 }}><Text style={t.text.heading}>{stopReview ? `Review Stop for ${stopReview.length} loaded agents` : "Stop results"}</Text>{stopReview ? <><Text style={t.text.meta}>Only this captured list is affected. New children are not added. Provider-native children are not separate host agents and are not included.</Text>{stopReview.map((target) => <Text key={target.id} style={t.text.body}>{target.title}</Text>)}<Button t={t} disabled={stoppingGroup} label={stoppingGroup ? "Stopping…" : "Stop reviewed agents"} onPress={() => void stopGroup()} /><Button t={t} disabled={stoppingGroup} label="Cancel group Stop" onPress={() => setStopReview(null)} /></> : <Button t={t} label="Dismiss Stop results" onPress={() => setStopResults([])} />}{stopResults.map((result, index) => <Text key={index} style={t.text.meta}>{result}</Text>)}</View> : null}
       <View ref={root} style={{ flex: 1, flexDirection: "row", backgroundColor: theme.colors.surface0 }} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
         {details && !sideDetails ? (
           <View style={{ flex: 1 }}>{details}</View>

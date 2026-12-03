@@ -7,9 +7,20 @@ import { z } from "zod";
  * one out for the agent to look at.
  */
 export const HTML_SERVER = "chat_polish";
+export const MORPHISE_HTML_SERVER = "morphise_pages";
+export function htmlServerName(servers: Record<string, unknown> | undefined): string {
+  return servers?.[MORPHISE_HTML_SERVER] || !servers?.[HTML_SERVER] ? MORPHISE_HTML_SERVER : HTML_SERVER;
+}
 export const HTML_TOOL = "html_render";
 export const HTML_PREVIEW_TOOL = "html_preview";
 export const HTML_GUIDE_TOOL = "html_guide";
+const MOCKUP_MARKER = "<!-- morphise-page-mode: mockup-v1 -->\n";
+export const pageMode = (html: string): "report" | "mockup" => html.startsWith(MOCKUP_MARKER) ? "mockup" : "report";
+export function pageSource(html: string, mode?: "report" | "mockup"): string {
+  if (mode === undefined) return html;
+  const source = pageMode(html) === "mockup" ? html.slice(MOCKUP_MARKER.length) : html;
+  return mode === "mockup" ? MOCKUP_MARKER + source : source;
+}
 
 /** The tool as each provider names it: "mcp__server__tool" (Claude CLI), "server.tool" (Codex), the alias an MCP bridge registers for it
  * (omp's "mcp_server__tool_<alias>"), or the human label a host publishes in its place ("server / tool"). Only the words are compared, so a
@@ -20,9 +31,9 @@ export const isHtmlTool = (name: string) => {
     .replace(/[^a-z0-9]+/gu, "_")
     .replace(/^_+|_+$/gu, "")
     .replace(/^mcpx?_/u, "");
-  const target = `${HTML_SERVER}_${HTML_TOOL}`;
+  const targets = [HTML_SERVER, MORPHISE_HTML_SERVER].map((server) => `${server}_${HTML_TOOL}`);
   // A bridge picks the alias, so drop the suffix by its digit rather than its alphabet: the tool's own last word ("render") has none.
-  return words === target || words.replace(/_[a-z0-9]*\d[a-z0-9]*$/u, "") === target;
+  return targets.includes(words) || targets.includes(words.replace(/_[a-z0-9]*\d[a-z0-9]*$/u, ""));
 };
 
 // The page's height at each width the daemon laid it out at, on the last line of html_render's answer: the chat reads it back from the

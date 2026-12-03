@@ -6,9 +6,11 @@ import { watchSettings } from "./server/settings-watch";
 import { createPlanInstruction, createPlanTools } from "./server/plan-tools";
 import { createTurnRecap } from "./server/turn-recap";
 import { registerAgentActions } from "./server/agent-actions";
+import { registerEditorTargets } from "./server/editor-targets";
+import { registerProviderUpdates } from "./server/provider-updates";
 import { createTitleJobs, type TitlePaseo } from "./server/titles";
 import { agentsBoardSettings } from "./shared/agents-board";
-import { startTitle, titleSettings, titleStatus } from "./shared/agent-titles";
+import { applyTitle, startTitle, titleSettings, titleStatus, undoTitle } from "./shared/agent-titles";
 import { createTaskKeeper } from "./server/task-keeper";
 import { createShowHook, createShowTool, createShowWindows, readShowSetting } from "./server/show";
 import { registerMedia } from "./server/polish/media.register";
@@ -32,6 +34,8 @@ import { taskSettings } from "./shared/tasks";
 import { bookmarksWatch, profileWatch, tasksWatch } from "./shared/watch";
 
 export default function contribute(server: PluginServerContext) {
+  registerEditorTargets(server);
+  registerProviderUpdates(server);
   registerBranches(server);
   const stopAutoFix = registerAutoFixServer(server);
   registerConnections(server);
@@ -68,8 +72,10 @@ export default function contribute(server: PluginServerContext) {
       return result.ok ? null : result.error;
     },
   });
-  server.handle(startTitle, ({ agentId }, { paseo }) => titles.start(agentId, paseo as unknown as TitlePaseo));
+  server.handle(startTitle, ({ agentId, preview }, { paseo }) => titles.start(agentId, paseo as unknown as TitlePaseo, preview));
   server.handle(titleStatus, ({ jobId }) => titles.status(jobId));
+  server.handle(applyTitle, ({ jobId }, { paseo }) => titles.apply(jobId, paseo as unknown as TitlePaseo));
+  server.handle(undoTitle, ({ jobId }, { paseo }) => titles.undo(jobId, paseo as unknown as TitlePaseo));
   server.handle(readImage, readImageFile);
   server.handle(readText, readTextFile);
   server.handle(revealFile, revealPath);

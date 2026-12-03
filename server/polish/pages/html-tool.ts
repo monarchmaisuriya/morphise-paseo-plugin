@@ -5,7 +5,7 @@ import { chmod, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/pr
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { join } from "node:path";
 import { Script } from "node:vm";
-import { HTML_GUIDE_TOOL, HTML_PREVIEW_TOOL, HTML_SERVER, HTML_TOOL, heightsLine, localImages, pageIdLine, replacesLine } from "../../../shared/polish/html";
+import { HTML_GUIDE_TOOL, HTML_PREVIEW_TOOL, HTML_SERVER, MORPHISE_HTML_SERVER, HTML_TOOL, htmlServerName, heightsLine, localImages, pageMode, pageSource, pageIdLine, replacesLine } from "../../../shared/polish/html";
 import { GUIDE_TOPICS, guideText } from "./guide";
 import { PAGE_POLICY, unbalancedStyles } from "../../../shared/polish/page";
 import { ImageTooLarge, openInFolder } from "../media/image";
@@ -47,6 +47,7 @@ Page
 - Reports and dashboards: use .report (24px between sections), .report-section (12px heading-group to data), .report-heading (8px heading to takeaway), and .report-data (16px chart to supporting content). Keep each supporting table inside a plain div so its filter stays with it. Put KPI grids before the sections. These are layout defaults, not extra cards or outer padding; html_guide charts/tables includes the full example. Existing custom layouts remain authoritative.
 
 Theme
+Use mode: "report" (default) for themed reports; mode: "mockup" for a deliberate interface design whose own CSS must control component appearance. Mockup styling stays inside the same sandbox and network policy. Layout, script and local-image checks still apply.
 CSS variables that follow the user's theme live; use only them for color: --fg, --muted, --bg, --surface, --surface-2, --border, --accent, --accent-fg, --success, --warning, --danger, --chart-1 to --chart-6, --radius, --font, --mono. Built-in classes: .stack, .row, .grid, .card, .stat (.stat is a tile: a .label then a .value), .chip, .muted, .small, .num (.num right-aligns numbers in table cells; elsewhere it only lines digits up), .scroll; buttons (.primary), inputs, selects, range sliders, tables, details, links, code and kbd are styled. data-tip="…" on any element gives it a themed hover and focus hint. Charts, tables and galleries are interactive and fit the width on their own: tooltips, keyboard, legend toggles, tables that scroll sideways in their box.
 Don't style text, headings, links, lists, quotes, code, tables, chips, cards, stats, buttons or inputs: the kit draws them like the chat's own replies, and a page's own styles for them are ignored. Write CSS only for layout (grid, flex, widths, positions, hiding) and for drawings (SVG, canvas). Status words in tables are plain text; use .chip.good, .warn, .bad or .info elsewhere. Show a selected button or tab with aria-pressed or aria-selected. A cell's inline background (a heatmap) is kept.
 
@@ -83,6 +84,7 @@ const TOOL = {
     properties: {
       title: { type: "string", description: "Short name for the page" },
       html: { type: "string", description: "A complete, self-contained HTML document" },
+      mode: { type: "string", enum: ["report", "mockup"], description: "Report uses Morphise appearance; mockup permits page-authored component styling inside the sandbox" },
       force: { type: "boolean", description: "Publish without the layout check. Only when a check reported problems you made on purpose." },
       replaces: { type: "string", description: "The page id (from an earlier answer's 'Page id:' line) of a page in this chat this one updates" },
     },
@@ -99,7 +101,7 @@ const GUIDE = {
 const PREVIEW = {
   name: HTML_PREVIEW_TOOL,
   description: `Lay an HTML page out exactly as ${HTML_TOOL} would, without publishing it, and get back what ${HTML_TOOL}'s checks would reject, its console output, its height and, once it passes them, a screenshot at 700px wide. Optional: ${HTML_TOOL} runs the same checks itself, and previewing means writing the page twice. Use it for what the checks can't judge (canvas drawings, dense SVG, a look you need to see), then publish the page with ${HTML_TOOL}.`,
-  inputSchema: { type: "object", properties: { html: { type: "string", description: "A complete, self-contained HTML document" } }, required: ["html"] },
+  inputSchema: { type: "object", properties: { html: { type: "string", description: "A complete, self-contained HTML document" }, mode: { type: "string", enum: ["report", "mockup"] } }, required: ["html"] },
   annotations: { title: "Preview HTML", readOnlyHint: true },
 };
 // The frame grows to fit the page, so a size that follows the viewport grows it again and again. Only stylesheets and style attributes are
@@ -199,7 +201,7 @@ interface Caller {
 interface RpcMessage {
   id?: unknown;
   method?: unknown;
-  params?: { protocolVersion?: unknown; name?: unknown; arguments?: { html?: unknown; force?: unknown; replaces?: unknown; topic?: unknown } };
+  params?: { protocolVersion?: unknown; name?: unknown; arguments?: { html?: unknown; mode?: unknown; force?: unknown; replaces?: unknown; topic?: unknown } };
 }
 
 /**
@@ -221,16 +223,19 @@ export async function mcpAnswer(m: RpcMessage, caller: Caller) {
     const guide = guideText(m.params?.arguments?.topic);
     return text(guide.text, !guide.known);
   }
-  const html = m.params?.arguments?.html;
+  const input = m.params?.arguments?.html;
+  const mode = m.params?.arguments?.mode;
+  if (mode !== undefined && mode !== "report" && mode !== "mockup") return text('Expected page mode "report" or "mockup".', true);
   const preview = m.params?.name === PREVIEW.name;
-  if ((m.params?.name !== TOOL.name && !preview) || typeof html !== "string" || !html.trim()) return text(preview ? "Pass a complete HTML document." : "Pass a title and a complete HTML document.", true);
+  if ((m.params?.name !== TOOL.name && !preview) || typeof input !== "string" || !input.trim()) return text(preview ? "Pass a complete HTML document." : "Pass a title and a complete HTML document.", true);
+  const html = pageSource(input, mode);
   if (html.length > 200000) return text("The page is over 200,000 characters; make it smaller.", true);
   const vh = viewportUnit(html);
   const problem = (vh && `The page uses a viewport height unit (${vh}). Let content set the height, or use fixed pixel heights.`) || scriptError(html) || (await imageError(html, caller.folder));
   // The chat still shows the page's images inside its folder; the agent should know nothing here looked at them.
   const unread = !caller.folder && localImages(html).length > 0 && "Local images were not checked for this chat; a new chat can preview them.";
   // Forceable, and found from the source, so they hold whether or not the layout check can run.
-  const looks = ownLookProblems(html);
+  const looks = pageMode(html) === "mockup" ? unbalancedStyles(html).slice(0, 1).map(() => "A <style> block has unbalanced braces; fix the CSS.") : ownLookProblems(html);
   if (preview) return result(previewAnswer(problem, await checkPage(html, caller.folder), unread || undefined, looks));
   if (problem) return text(problem, true);
   const forced = m.params?.arguments?.force === true;
@@ -291,13 +296,16 @@ export function baseProvider(provider: string, providers: unknown = {}): string 
  * its saved config) only gets the new address and token.
  */
 export function withHtmlTool(config: AgentConfig, { url, token }: { url: string; token: string }, base = config.provider): AgentConfig {
-  const added = Boolean(config.mcpServers?.[HTML_SERVER]);
-  const others = (config.toolPolicy?.preapproved ?? []).filter((entry) => entry.server !== HTML_SERVER);
+  const server = htmlServerName(config.mcpServers);
+  const added = Boolean(config.mcpServers?.[server]);
+  const others = (config.toolPolicy?.preapproved ?? []).filter((entry) => entry.server !== HTML_SERVER && entry.server !== MORPHISE_HTML_SERVER);
+  const servers = { ...config.mcpServers };
+  delete servers[server === HTML_SERVER ? MORPHISE_HTML_SERVER : HTML_SERVER];
   return {
     ...config,
-    mcpServers: { ...config.mcpServers, [HTML_SERVER]: { type: "http", url, headers: { Authorization: `Bearer ${token}` }, alwaysLoad: true } },
+    mcpServers: { ...servers, [server]: { type: "http", url, headers: { Authorization: `Bearer ${token}` }, alwaysLoad: true } },
     ...(PREAPPROVES.has(base) && {
-      toolPolicy: { ...config.toolPolicy, preapproved: [...others, ...[HTML_TOOL, HTML_GUIDE_TOOL, HTML_PREVIEW_TOOL].map((tool) => ({ kind: "mcp" as const, server: HTML_SERVER, tool }))] },
+      toolPolicy: { ...config.toolPolicy, preapproved: [...others, ...[HTML_TOOL, HTML_GUIDE_TOOL, HTML_PREVIEW_TOOL].map((tool) => ({ kind: "mcp" as const, server, tool }))] },
     }),
     systemPrompt: added ? config.systemPrompt : [config.systemPrompt, headlessShell() ? SYSTEM_PROMPT.replace("\n\nYour reply", `\n${PREVIEW_RULE}\n\nYour reply`) : SYSTEM_PROMPT].filter(Boolean).join("\n\n"),
   };

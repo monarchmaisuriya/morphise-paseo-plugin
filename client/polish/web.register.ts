@@ -4,7 +4,6 @@ import { getIconSet } from "../../shared/polish/icons";
 import { POLISH_DEFAULTS, type Prefs } from "../../shared/polish/prefs";
 import { selectedSidebarColor } from "../../shared/polish/sidebar-color";
 import type { PolishPart } from "./context";
-import { languageFor } from "./i18n";
 import { currentPrefs, subscribePrefs } from "./prefs";
 import { currentTheme, subscribeTheme } from "./theme-registry";
 import { setCompactHandler } from "./web/context-card";
@@ -82,12 +81,7 @@ const nativeIcons = () => (currentPrefs().nativeStyle === "design" ? currentPref
 export const registerWeb: PolishPart = ({ client }) => {
   if (Platform.OS !== "web") return () => {};
 
-  // The few strings the injected CSS words itself follow Paseo's language. The runtime Paseo
-  // passes can be subscribed to, though the public type does not say so.
-  const i18n = client.i18n as typeof client.i18n & { subscribe?(listener: () => void): () => void };
-  const showLanguage = () => setLanguage(languageFor(i18n.locale));
-  showLanguage();
-  const unfollowLanguage = i18n.subscribe?.(showLanguage) ?? (() => {});
+  setLanguage("en");
   // Copy and cell selection on Paseo's tables, while "Tables" (Messages) is on.
   const unwatchTables = watchTables(client);
   // Run buttons on shell code blocks (Settings, Messages, Commands); not a Chat Polish part.
@@ -213,7 +207,6 @@ export const registerWeb: PolishPart = ({ client }) => {
     unstylePluginViews();
     unrestyle();
     unpaintSidebar();
-    unfollowLanguage();
     markRoot(currentPrefs(), true);
   };
 };

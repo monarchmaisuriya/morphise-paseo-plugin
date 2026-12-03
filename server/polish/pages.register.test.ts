@@ -29,13 +29,13 @@ const profile = (html?: boolean) => {
 const context = (providers: unknown = {}) =>
   ({ paseo: { config: { get: async () => ({ requestId: "1", config: { providers } }) } }, signal: new AbortController().signal }) as unknown as PluginHookContext;
 const request = (config: Record<string, unknown> = {}) => ({ request: { config: { provider: "claude", cwd: "/w", ...config }, metadata: {}, workspaceId: null } });
-const tokenOf = (config: { mcpServers?: Record<string, unknown> } | undefined) => (config?.mcpServers?.chat_polish as { headers: { Authorization: string } }).headers.Authorization.replace(/^Bearer /, "");
+const tokenOf = (config: { mcpServers?: Record<string, unknown> } | undefined) => ((config?.mcpServers?.morphise_pages ?? config?.mcpServers?.chat_polish) as { headers: { Authorization: string } }).headers.Authorization.replace(/^Bearer /, "");
 const savedTokens = async () => Object.keys(JSON.parse(await readFile(join(pagesCacheDir(), "agent-folders.json"), "utf8")) as object).length;
 
 describe("HTML page tools for new agents", () => {
-  it("adds the chat_polish server while the option is on, preapproved through the provider's base", async () => {
+  it("adds the Morphise server while the option is on, preapproved through the provider's base", async () => {
     const result = await addHtmlTools(profile(true))(request(), context());
-    expect(result?.config.mcpServers?.chat_polish?.type).toBe("http");
+    expect(result?.config.mcpServers?.morphise_pages?.type).toBe("http");
     expect(result?.config.toolPolicy?.preapproved).toHaveLength(3);
     expect(result?.metadata).toEqual({});
     const derived = await addHtmlTools(profile(true))(request({ provider: "work" }), context({ work: { extends: "claude" } }));
@@ -55,6 +55,11 @@ describe("HTML page tools for new agents", () => {
     const recreated = await addHtmlTools(profile(true))({ request: { config: created, metadata: {}, workspaceId: null } }, context());
     expect(tokenOf(recreated?.config)).toBe(tokenOf(created));
     expect(recreated?.config).toEqual(created);
+    expect(await savedTokens()).toBe(saved);
+    const legacy = { ...created, mcpServers: { chat_polish: created.mcpServers!.morphise_pages! } };
+    const legacyResult = await addHtmlTools(profile(true))({ request: { config: legacy, metadata: {}, workspaceId: null } }, context());
+    expect(tokenOf(legacyResult?.config)).toBe(tokenOf(created));
+    expect(Object.keys(legacyResult!.config.mcpServers!)).toEqual(["chat_polish"]);
     expect(await savedTokens()).toBe(saved);
     // The same token for another folder, or the shared token of an agent created before per-agent tokens: a new token for this folder.
     const moved = await addHtmlTools(profile(true))({ request: { config: { ...created, cwd: "/elsewhere" }, metadata: {}, workspaceId: null } }, context());
@@ -78,7 +83,7 @@ describe("HTML page tools for new agents", () => {
   });
 
   it("adds them by default, leaves agents alone while the option is off, and never touches internal agents", async () => {
-    expect((await addHtmlTools(profile())(request(), context()))?.config.mcpServers?.chat_polish?.type).toBe("http");
+    expect((await addHtmlTools(profile())(request(), context()))?.config.mcpServers?.morphise_pages?.type).toBe("http");
     expect(await addHtmlTools(profile(false))(request(), context())).toBeUndefined();
     expect(await addHtmlTools(profile(true))(request({ internal: true }), context())).toBeUndefined();
   });
@@ -92,7 +97,7 @@ describe("HTML page tools for new agents", () => {
     const helper = request({ cwd: join(process.env.PASEO_HOME!, "plugin-data", "contextualise", "workers") });
     expect(await addHtmlTools(profile(true))(helper, context())).toBeUndefined();
     const quickChat = request({ cwd: join(process.env.PASEO_HOME!, "plugin-data", "morphise", "quick-chat", "workspaces", "t-1") });
-    expect((await addHtmlTools(profile(true))(quickChat, context()))?.config.mcpServers?.chat_polish?.type).toBe("http");
+    expect((await addHtmlTools(profile(true))(quickChat, context()))?.config.mcpServers?.morphise_pages?.type).toBe("http");
   });
 
   it("creates the agent as Paseo would when the profile cannot be read", async () => {
@@ -106,6 +111,6 @@ describe("HTML page tools for new agents", () => {
   it("gives the tools only to providers that support them, judging an unresolvable one by its own id", async () => {
     const failing = { paseo: { config: { get: async () => Promise.reject(new Error("rpc")) } }, signal: new AbortController().signal } as unknown as PluginHookContext;
     expect(await addHtmlTools(profile(true))(request({ provider: "work" }), failing)).toBeUndefined();
-    expect((await addHtmlTools(profile(true))(request({ provider: "claude" }), failing))?.config.mcpServers?.chat_polish).toBeDefined();
+    expect((await addHtmlTools(profile(true))(request({ provider: "claude" }), failing))?.config.mcpServers?.morphise_pages).toBeDefined();
   });
 });

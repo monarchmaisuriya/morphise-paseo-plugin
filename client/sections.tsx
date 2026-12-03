@@ -39,6 +39,7 @@ import { setPrefs } from "./polish/prefs";
 import { setCurrentTheme } from "./polish/theme-registry";
 import { addStatsHeaderButton, createStatsPanel, STATS_PANEL_ID, statsReader } from "./stats/session-stats";
 import { startStatsStrip } from "./stats/strip";
+import { timelineModeButton } from "./timeline-mode-button";
 
 
 export interface Applied {
@@ -520,6 +521,16 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
             onSelect: ({ openPanel }) => openPanel(STATS_PANEL_ID),
           }),
         );
+      },
+    },
+    {
+      name: "composer.conversation-detail",
+      key: ({ profile, directory }) => json([profile.chat?.polish?.timelineMode, profile.chat?.enabled, directory.agents]),
+      register({ profile, directory }, track) {
+        for (const agent of directory.agents) {
+          const pill = client.addComposerPill({ id: "morphise-conversation-detail", workspaceId: agent.workspaceId, agentId: agent.id, button: timelineModeButton(profile.chat, tasks.updateChat) });
+          track(() => pill.remove());
+        }
       },
     },
     {

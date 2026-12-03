@@ -1,5 +1,7 @@
 Morphise reshapes Paseo's interface from settings forms, adds a status-aware sidebar, and gives you a kanban task board with reminders that bring you back to the right chat at the right time. Change something under Settings, Plugins, Morphise and it saves on its own; every connected Paseo app updates within a moment, without a reload.
 
+Morphise's interface is English-only, regardless of the Paseo app language. User content and provider output retain their original language. No translation service is included.
+
 ## What you can change
 
 Settings include feature search and a grouped directory, current-choice summaries, local visual samples and execution-free behavior explanations. Look has a selectable loader gallery near the top with color, size, speed, direction, ring stroke, custom color and reset. Previews do not run commands, connect services, create chats or enable automation. Existing settings and save behavior are preserved; profile previews follow drafts and immediate-save pages show confirmed values.

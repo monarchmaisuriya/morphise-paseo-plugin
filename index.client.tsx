@@ -26,7 +26,6 @@ import { AGENTS_SETTINGS_TAB } from "./client/agents-board/board";
 import { type ActionDeps, EDITOR_SCREEN_ID, JSON_SCREEN_ID } from "./client/run-action";
 import { createRowActions, createSections } from "./client/sections";
 import type { PolishContext } from "./client/polish/context";
-import { followLocale } from "./client/polish/i18n";
 import { registerMedia } from "./client/polish/media.register";
 import { registerPages } from "./client/polish/pages.register";
 import { registerSelection } from "./client/polish/selection.register";
@@ -230,8 +229,6 @@ export default function contribute(client: PluginClientContext) {
     bookmarkPage: (input) => bookmarkPage(bookmarkCapture, input),
     rowActions: createRowActions(client, surfaces),
   };
-  // Ported strings (chat rows, page restyle) follow Paseo's language: Chinese for zh-*, else English.
-  const unfollowLocale = followLocale(client.i18n, () => {});
   const stopPolish = [registerSelection, registerWeb, registerMedia, registerPages].map((register) => register(polish));
   // /run and the run cards, ported from Shell Yeah (see NOTICE.md).
   const stopRun = registerRun(client);
@@ -492,6 +489,5 @@ export default function contribute(client: PluginClientContext) {
     stopPolish.forEach((stop) => stop());
     stopRun();
     stopRenderers();
-    unfollowLocale();
   };
 }

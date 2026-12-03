@@ -50,6 +50,14 @@ describe("the page's own styles", () => {
 });
 
 describe("the document a published page runs in", () => {
+  it("lets explicitly versioned mockups override kit appearance without changing the sandbox policy", () => {
+    const source = '<!-- morphise-page-mode: mockup-v1 -->\n<style>button{background:red!important}</style><button>Demo</button>';
+    const page = htmlPage(source, "");
+    expect(page).toContain('@layer kit-base{');
+    expect(page).toContain('<style>button{background:red!important}</style><button>Demo</button>');
+    expect(page).not.toContain('@layer page{button{background:red!important}}');
+    expect(POLICY.exec(page)?.[1]).toBe(POLICY.exec(htmlPage("<p>Report</p>", ""))?.[1]);
+  });
   it("provides separate overridable gaps for report sections, headings and supporting data", () => {
     const page = htmlPage('<main class="report"></main>', "");
     const base = page.slice(page.indexOf("@layer kit-base{"), page.indexOf("html,body{font:"));

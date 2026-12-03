@@ -115,6 +115,9 @@ export function attachPreview(preview: unknown, row: unknown, on: { enter(): voi
     position: "fixed",
     right: "auto",
     overflow: "auto",
+    resize: "both",
+    "min-width": "240px",
+    "min-height": "100px",
     // Scrolling to the end of the preview does not carry on into the chat (which would close it).
     "overscroll-behavior": "contain",
     // Above the chat when the browser has no top layer.

@@ -8,7 +8,7 @@ afterEach(() => setPrefs(polishPrefs(undefined)));
 describe("image-only reply rows", () => {
   it("take a reply that is only images, with a default alt text", () => {
     expect(imagesOf("![login](/tmp/a.png)\n\n![](file:///tmp/b.png)")).toEqual({ images: [{ alt: "login", url: "/tmp/a.png" }, { alt: "Image", url: "file:///tmp/b.png" }] });
-    expect(imagesOf("![](/tmp/a.png)", "zh")).toEqual({ images: [{ alt: "图片", url: "/tmp/a.png" }] });
+    expect(imagesOf("![](/tmp/a.png)", "en")).toEqual({ images: [{ alt: "Image", url: "/tmp/a.png" }] });
   });
 
   it("leave replies with text, or with no images, to Paseo", () => {

@@ -1,12 +1,26 @@
 # morphise
 
+Morphise's interface is English-only, independent of Paseo's app language. Translation services and full localization are not included. User-written text, filenames and provider output keep their original language.
+
 ## Settings previews and discovery
 
-Conversation detail in Chat settings offers Simple, Standard, Detailed and Custom. Presets apply at render time and preserve granular choices; Custom restores them. The Command Center exposes the same modes. Existing hidden-row and phone/native settings still apply.
+Conversation detail in Chat settings offers Simple, Standard, Detailed and Custom. Presets apply at render time and preserve granular choices; Custom restores them. The Command Center and each agent's Detail composer menu expose the same active-layout modes. Existing hidden-row and phone/native settings still apply.
+
+Agent details offers **Preview a title** using a short background helper (uses the selected provider's tokens). The proposal does not rename until Apply. Undo restores the original nonempty title only while the proposal's title still matches. Both actions check current state and reject a changed title; the host rename command has no atomic comparison, so avoid renaming elsewhere during an operation. Proposals expire after 10 minutes or a plugin restart. Generation is manual; no automatic title helper is enabled.
+
+Details offers expanded web presentation, raw/rendered Markdown for content blocks and opt-in Follow tail. Pointer hover previews can be resized; touch clients can long-press a folded row for a preview sheet. Native-device gesture behavior has not yet been exercised. The image viewer adds bounded wheel/button zoom with Reset; native pinch and pointer-anchored zoom are not claimed.
+
+Archived agents expose **Unarchive agent**, which reloads the saved provider session and verifies that the archive flag cleared. **Review Stop with children** captures the loaded host-agent descendants, displays that exact list and reports each result. It does not discover unloaded or provider-native children. Device-only Clear remains distinct from host Mark as read, which is not exposed through the inspected public plugin SDK.
+
+**Choose editor** discovers supported macOS applications on the daemon and opens a selected file only on request. Executables and script extensions are revealed instead. Other hosts retain Reveal; editor discovery does not run commands supplied by a page or provider. **Check provider CLI versions** explicitly reads Claude/Codex versions from daemon PATH and compares the npm stable channel. This contacts fixed npm registry endpoints without transcript text or credentials, never installs anything, and reports unknown versions/errors rather than Current. It does not identify custom provider binaries or run automatic checks.
 
 On desktop/web, Ctrl/Cmd+Shift+F searches loaded rendered text in the focused conversation pane, including Morphise rows. Native Ctrl/Cmd+F remains untouched. The search is local, does not read unloaded history, and clears its highlights when closed. Details keeps a bounded per-workspace history of blocks explicitly opened, with Previous/Next and Wrap; it does not fetch unloaded timeline blocks merely to populate history.
 
 Morphise HTML pages keep one mounted frame through inline/full-screen changes, preserving inputs and page interaction state. Read errors offer Retry rather than claiming a stored copy is gone; confirmed absent files still show missing. Frame sizing rejects invalid dimensions and pending SVG requests settle during cleanup. Native interactive HTML remains unavailable through the inspected host document-frame contract, which disables scripts; no native-interactive support is claimed.
+
+New agents receive the page tools under `morphise_pages`. Stored agents with `chat_polish` retain that registration and their folder-bound token when recreated. Both transcript name forms render the same pages; cache paths and saved page IDs are unchanged. Configurations containing both names keep only the canonical Morphise registration.
+
+Page tools accept `mode: "report"` (default) or `mode: "mockup"`. Reports retain theme-enforced component styling. Mockups permit authored component CSS inside the same sandbox, without extra network or file permissions. A versioned marker in the saved source carries mockup appearance through checks, inline display, bookmarks and HTML exports; existing report sources and IDs are unchanged. Force is not needed to choose mockup appearance.
 
 Search Morphise settings by feature, including `loader`, `spinner`, and `autofix`. **Browse all settings** groups pages into Appearance and layout, Conversations, and Workflow and automation. Page scope labels distinguish profile, host and device preferences; existing save, reset and validation behavior is unchanged.
 

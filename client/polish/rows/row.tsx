@@ -356,7 +356,8 @@ export function Row(p: RowProps) {
       {...ROW_HOVER}
       ref={hover.row}
       disabled={!p.onToggle}
-      onPress={p.onToggle}
+       onPress={p.onToggle}
+       onLongPress={p.preview ? hover.longPress : undefined}
       onHoverIn={() => {
         setHovered(true);
         hover.enterRow();
@@ -452,4 +453,3 @@ export function Scroll({ children, nowrap = false }: { children: ReactNode; nowr
     </ScrollView>
   );
 }
-

@@ -1,6 +1,6 @@
 // Ported from Chat Polish (lthieu96/paseo-chat-polish, MIT, see NOTICE.md): client/html.ts
 import { z } from "zod";
-import { isHtmlTool, readHeights, readPageId, readReplaces } from "../../../shared/polish/html";
+import { isHtmlTool, pageSource, readHeights, readPageId, readReplaces } from "../../../shared/polish/html";
 import { markReplaced } from "./replaced";
 import type { ToolCallItem } from "../agent-types";
 
@@ -33,7 +33,7 @@ export function htmlRowData(item: ToolCallItem): HtmlData | undefined {
   if (item.status !== "completed" || !isHtmlTool(item.name)) return undefined;
   // The call's own shape, whatever detail type the provider chose for a tool it doesn't recognise.
   const { detail } = item;
-  const input = ("input" in detail ? detail.input : undefined) as { title?: unknown; html?: unknown } | null | undefined;
+  const input = ("input" in detail ? detail.input : undefined) as { title?: unknown; html?: unknown; mode?: unknown } | null | undefined;
   const output = ("output" in detail ? detail.output : undefined) as { isError?: unknown } | null | undefined;
   if (typeof input?.html !== "string" || output?.isError === true) return undefined;
   const heights = readHeights(output);
@@ -42,5 +42,5 @@ export function htmlRowData(item: ToolCallItem): HtmlData | undefined {
   const replaces = readReplaces(output);
   // The earlier page now shows "Updated below" (./replaced.ts); page ids are content hashes, so this needs no chat.
   if (replaces) markReplaced(replaces);
-  return { title: typeof input.title === "string" && input.title.trim() ? input.title.trim() : "Page", html: input.html, ...(heights && { heights }), ...(cut && { stored: id ?? null }), ...(id && { id }), ...(replaces && { replaces }) };
+  return { title: typeof input.title === "string" && input.title.trim() ? input.title.trim() : "Page", html: pageSource(input.html, input.mode === "mockup" || input.mode === "report" ? input.mode : undefined), ...(heights && { heights }), ...(cut && { stored: id ?? null }), ...(id && { id }), ...(replaces && { replaces }) };
 }

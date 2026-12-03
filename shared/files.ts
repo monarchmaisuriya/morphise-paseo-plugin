@@ -40,3 +40,6 @@ export const revealFile = defineRpc({
   input: z.object({ path }),
   output: z.discriminatedUnion("ok", [z.object({ ok: z.literal(true) }), z.object({ ok: z.literal(false), reason: z.string() })]),
 });
+
+export const editorTargets = defineRpc({ name: "files.editors", input: z.object({}), output: z.object({ targets: z.array(z.object({ id: z.string(), label: z.string() })), location: z.literal("daemon") }) });
+export const openInEditor = defineRpc({ name: "files.editor.open", input: z.object({ path, target: z.enum(["vscode", "cursor", "zed", "textedit"]), line: z.number().int().min(1).max(10000000).optional() }), output: z.object({ opened: z.boolean(), revealed: z.boolean() }) });

@@ -3,7 +3,7 @@ import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { PluginHookContext, PluginHookPayload, PluginHookResult, PluginServerContext } from "@getpaseo/plugin/server";
 import { bookmarkDocumentSchema } from "../../shared/bookmarks";
 import { activeProfile } from "../../shared/document";
-import { browserStatus, HTML_SERVER, installBrowser, keepPage, openHtml, removeBrowser, storedPage } from "../../shared/polish/html";
+import { browserStatus, htmlServerName, installBrowser, keepPage, openHtml, removeBrowser, storedPage } from "../../shared/polish/html";
 import { polishPrefs } from "../../shared/polish/prefs";
 import { folderOfToken, issueAgentToken, loadAgentFolders } from "./pages/agent-folders";
 import { installHeadlessShell, removeHeadlessShell, shellStatus, staleShell } from "./pages/headless-shell";
@@ -14,7 +14,7 @@ import type { ProfileReader } from "./profile-reader";
 type CreateHook = (payload: PluginHookPayload<"agent.create.before">, context: PluginHookContext) => Promise<PluginHookResult<"agent.create.before">>;
 
 // HTML pages (on unless turned off; Settings, Chat, HTML pages): while the option is on, new agents (and stored ones Paseo
-// re-creates) get the chat_polish MCP server (html_render, html_guide, and html_preview while the headless browser is
+// re-creates) get the Morphise page tools (html_render, html_guide, and html_preview while the headless browser is
 // installed). Off, or with an unreadable profile, agents are created as Paseo would.
 async function htmlPagesOn(profile: ProfileReader) {
   try {
@@ -31,7 +31,7 @@ const htmlTool = () => startHtmlTool().catch((error: unknown) => (console.error(
 // The agent's own token, which tells the tool server whose folder a page's images may come from: the one a stored agent Paseo re-creates
 // already holds when it was issued for this folder, otherwise a new one, saved before it is handed out.
 async function agentToken(config: AgentConfig) {
-  const server = config.mcpServers?.[HTML_SERVER];
+  const server = config.mcpServers?.[htmlServerName(config.mcpServers)];
   const held = server && "headers" in server ? /^Bearer (.+)$/.exec(server.headers?.Authorization ?? "")?.[1] : undefined;
   if (held && (await folderOfToken(held)) === resolve(config.cwd)) return held;
   return issueAgentToken(config.cwd);

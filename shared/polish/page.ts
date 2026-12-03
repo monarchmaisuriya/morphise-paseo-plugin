@@ -1,6 +1,7 @@
 // Ported from Chat Polish (lthieu96/paseo-chat-polish, MIT, see NOTICE.md): shared/page.ts
 import { heading, headingLineHeight, lineHeight, textSize } from "../design/tokens";
 import { KIT_CSS_BASE, KIT_CSS_LOOK, KIT_SCRIPT, KIT_WIDGETS } from "./page-kit";
+import { pageMode } from "./html";
 // The page an html_render call published, as the chat frames it: the app's theme, the built-in styles and the boot script. Shared so the
 // daemon can lay a page out the same way when it checks it (server/page-check.ts).
 
@@ -160,8 +161,10 @@ export const PAGE_POLICY = "default-src 'none'; script-src 'unsafe-inline' 'unsa
  * the root and drops its doctype and <head> tag.
  */
 export function htmlPage(html: string, theme: string, standalone = false) {
-  const head = `<meta http-equiv="Content-Security-Policy" content="${PAGE_POLICY}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style id="cp-theme">${theme}</style><style>@layer kit-base,page;@layer kit-base{${KIT_BASE}${KIT_CSS_BASE}}${KIT_LOOK}${KIT_CSS_LOOK}${KIT_WIDGETS}${standalone ? STANDALONE : ""}</style><script>${BOOT}</script><script>${KIT_SCRIPT}</script>`;
-  return `<!doctype html><html><head>${head}</head>${layerPageStyles(html)}`;
+  const mockup = pageMode(html) === "mockup";
+  const appearance = `${KIT_LOOK}${KIT_CSS_LOOK}${KIT_WIDGETS}`;
+  const head = `<meta http-equiv="Content-Security-Policy" content="${PAGE_POLICY}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style id="cp-theme">${theme}</style><style>@layer kit-base,page;@layer kit-base{${KIT_BASE}${KIT_CSS_BASE}${mockup ? appearance : ""}}${mockup ? "" : appearance}${standalone ? STANDALONE : ""}</style><script>${BOOT}</script><script>${KIT_SCRIPT}</script>`;
+  return `<!doctype html><html><head>${head}</head>${mockup ? html : layerPageStyles(html)}`;
 }
 
 // The page's own <style> elements (not those inside scripts, templates, text areas or comments, and not a closing tag that never comes).

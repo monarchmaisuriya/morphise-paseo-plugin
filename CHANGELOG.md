@@ -2,6 +2,16 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.97.0 - 2026-12-03
+
+- Make Morphise English-only: remove Chinese product dictionaries, locale-following subscriptions and translated CSS labels. User content and provider output are unchanged. Translation services and whole-product localization are excluded.
+- Add the active-layout conversation detail menu above composers, preserving Custom values.
+- Add manual title proposals with explicit Apply/Undo, current-title checks, duplicate-request protection, bounded retention and a thinking-option setting. External concurrent renames remain a non-atomic host limitation; automatic and streamed titles are not included.
+- Name new HTML tool configurations morphise_pages; keep historical calls and stored legacy registrations/tokens working without duplicate tools. Add explicit report/mockup appearance with a versioned source marker and unchanged sandbox/network policy.
+- Add expanded web Details, raw/Markdown content view and opt-in Follow tail. Add pointer-preview resizing and a long-press preview sheet; native-device gestures remain unverified.
+- Add archived-agent restoration and captured-list Stop review for loaded host descendants. Add manual Claude/Codex stable-channel checks without installs and macOS editor selection with reveal-only executable/script handling. Launcher acknowledgment does not establish that an editor displayed the file.
+- Add bounded wheel/button image zoom and Reset. Native pinch, pointer anchoring, provider-native child adapters, optional full reply rendering and other tracker entries remain unfinished. This is not a full-parity release.
+
 ## 0.96.0 - 2026-12-03
 
 - Use Morphise product wording in the conversation message dictionaries, appearance help and theme display names, preserving upstream Credits and licence notices and existing setting IDs.

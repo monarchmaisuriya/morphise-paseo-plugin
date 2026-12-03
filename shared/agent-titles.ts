@@ -18,6 +18,7 @@ export const titleSettings = defineSettings({
   schema: z.object({
     provider: z.string().max(80).catch(""),
     model: z.string().max(120).catch(""),
+    thinking: z.string().max(80).optional(),
     prompt: z.string().trim().min(1).max(8000).catch(DEFAULT_TITLE_PROMPT),
   }),
 });
@@ -26,13 +27,15 @@ export type TitleSettings = z.infer<typeof titleSettings.schema>;
 // A title takes longer than one RPC may wait, so it runs as a job the app polls.
 export const titleJobSchema = z.discriminatedUnion("state", [
   z.object({ state: z.literal("running") }),
-  z.object({ state: z.literal("done"), title: z.string() }),
+  z.object({ state: z.literal("done"), title: z.string(), preview: z.boolean().optional(), applied: z.boolean().optional() }),
   z.object({ state: z.literal("failed"), error: z.string() }),
 ]);
 export type TitleJob = z.infer<typeof titleJobSchema>;
 
-export const startTitle = defineRpc({ name: "titles.start", input: z.object({ agentId: z.string().min(1).max(200) }), output: z.object({ jobId: z.string() }) });
+export const startTitle = defineRpc({ name: "titles.start", input: z.object({ agentId: z.string().min(1).max(200), preview: z.boolean().optional() }), output: z.object({ jobId: z.string() }) });
 export const titleStatus = defineRpc({ name: "titles.status", input: z.object({ jobId: z.string().min(1).max(100) }), output: titleJobSchema });
+export const applyTitle = defineRpc({ name: "titles.apply", input: z.object({ jobId: z.string().min(1).max(100) }), output: titleJobSchema });
+export const undoTitle = defineRpc({ name: "titles.undo", input: z.object({ jobId: z.string().min(1).max(100) }), output: titleJobSchema });
 
 /** The helper's reply as a title: its first non-empty line, without quotes or Markdown marks, at most MAX_TITLE characters; null if nothing is left. */
 export function cleanTitle(reply: string): string | null {

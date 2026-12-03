@@ -112,6 +112,16 @@ function Lightbox({ images, index, onIndex, onClose }: { images: Images; index: 
   const win = useWindowDimensions();
   const [natural, setNatural] = useState<{ w: number; h: number }>();
   const [zoomed, setZoomed] = useState(false);
+  const [magnification, setMagnification] = useState(1);
+  const zoomSurface = useRef<View>(null);
+  useEffect(() => { setMagnification(1); }, [index, uri]);
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    const element = zoomSurface.current as unknown as { addEventListener(type: string, callback: (event: { deltaY: number; preventDefault(): void }) => void, options?: object): void; removeEventListener(type: string, callback: (event: { deltaY: number; preventDefault(): void }) => void): void } | null;
+    const wheel = (event: { deltaY: number; preventDefault(): void }) => { event.preventDefault(); setMagnification((value) => Math.max(0.25, Math.min(8, value * Math.exp(-event.deltaY * 0.002)))); };
+    element?.addEventListener("wheel", wheel, { passive: false });
+    return () => element?.removeEventListener("wheel", wheel);
+  }, []);
   const many = images.length > 1;
   const go = useCallback((step: number) => (setZoomed(false), onIndex((index + step + images.length) % images.length)), [index, images.length, onIndex]);
   // The previous size stays until the next image is measured, so the frame doesn't collapse between images.
@@ -136,7 +146,7 @@ function Lightbox({ images, index, onIndex, onClose }: { images: Images; index: 
   // Zoomed: actual size, or twice the fitted size for an image already shown whole, so a click always magnifies.
   const room = { w: win.width - (many ? 160 : 64), h: win.height - 136 };
   const fit = natural ? Math.min(Math.max(1, 320 / Math.max(natural.w, natural.h)), room.w / natural.w, room.h / natural.h) : 1;
-  const scale = zoomed ? Math.max(1, fit * 2) : fit;
+  const scale = (zoomed ? Math.max(1, fit * 2) : fit) * magnification;
   const shown = natural ? { width: Math.round(natural.w * scale), height: Math.round(natural.h * scale) } : { width: Math.min(room.w, 640), height: Math.min(room.h, 400) };
   const chrome = { color: "#ffffff", fontSize: fontSize.base } as const;
   // A native popover, so Escape here only closes the viewer (Paseo would also interrupt the agent).
@@ -155,9 +165,12 @@ function Lightbox({ images, index, onIndex, onClose }: { images: Images; index: 
           </View>
           {natural && fit < 1 ? <Text style={[chrome, { fontSize: fontSize.sm, opacity: 0.55, fontVariant: ["tabular-nums"] }]}>{`${Math.round(scale * 100)}%`}</Text> : null}
           <LightboxButton icon={zoomed ? "ZoomOut" : "ZoomIn"} label={zoomed ? t("chat.fitToWindow") : t("chat.zoomIn")} onPress={() => setZoomed((z) => !z)} />
+          <LightboxButton icon="Minus" label="Zoom image out" onPress={() => setMagnification((value) => Math.max(0.25, value / 1.25))} />
+          <LightboxButton icon="Plus" label="Zoom image in" onPress={() => setMagnification((value) => Math.min(8, value * 1.25))} />
+          <LightboxButton icon="RotateCcw" label="Reset image zoom" onPress={() => { setZoomed(false); setMagnification(1); }} />
           <LightboxButton icon="X" label={t("chat.close")} onPress={onClose} />
         </View>
-        <ScrollView style={{ flex: 1 }} horizontal={false} contentContainerStyle={{ flexGrow: 1 }}>
+        <View ref={zoomSurface} style={{ flex: 1 }}><ScrollView style={{ flex: 1 }} horizontal={false} contentContainerStyle={{ flexGrow: 1 }}>
           <ScrollView horizontal contentContainerStyle={{ flexGrow: 1 }}>
             {/* The scroll area covers the backdrop, so it closes on a press itself; the image's own press zooms instead. */}
             <Pressable
@@ -179,6 +192,7 @@ function Lightbox({ images, index, onIndex, onClose }: { images: Images; index: 
             </Pressable>
           </ScrollView>
         </ScrollView>
+        </View>
         {many ? (
           <>
             <View pointerEvents="box-none" style={{ position: "absolute", left: 20, top: 0, bottom: 0, justifyContent: "center" }}>

@@ -10,6 +10,18 @@ const call = (name: string, input: unknown, extra: Record<string, unknown> = {})
 const withOutput = (name: string, input: unknown, output: unknown) => call(name, input, { detail: { type: "unknown", input, output } });
 
 describe("htmlRowData", () => {
+  it("reads Morphise page tools without losing historical server names", () => {
+    const page = { title: "Chart", html: "<p>x</p>" };
+    expect(htmlRowData(call("mcp__morphise_pages__html_render", page))).toEqual(page);
+    expect(htmlRowData(call("morphise_pages.html_render", page))).toEqual(page);
+    expect(htmlRowData(call("mcp_morphise_pages__html_render_53e28128e555", page))).toEqual(page);
+    expect(htmlRowData(call("morphise_pages / html_render", page))).toEqual(page);
+    expect(htmlRowData(call("chat_polish.html_render", page))).toEqual(page);
+    expect(htmlRowData(call("other_morphise_pages.html_render", page))).toBeUndefined();
+  });
+  it("carries explicit mockup styling into inline page source", () => {
+    expect(htmlRowData(call("morphise_pages.html_render", { title: "Design", html: "<button>Demo</button>", mode: "mockup" }))?.html).toBe("<!-- morphise-page-mode: mockup-v1 -->\n<button>Demo</button>");
+  });
   it("reads finished calls from Claude and Codex, and skips running, failed and other tools", () => {
     const page = { title: " Chart ", html: "<p>x</p>" };
     expect(htmlRowData(call("mcp__chat_polish__html_render", page))).toEqual({ title: "Chart", html: "<p>x</p>" });

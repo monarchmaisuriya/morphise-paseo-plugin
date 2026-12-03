@@ -94,6 +94,56 @@ describe("title generation", () => {
     expect(jobs.status("unknown").state).toBe("failed");
   });
 
+  it("previews a title without renaming, then applies and undoes only its own unchanged title", async () => {
+    const { paseo } = fakePaseo({ status: "idle", error: null, lastMessage: "Proposed title" });
+    let title = "Original title";
+    const current = paseo.agents.ref("a1").current()!;
+    paseo.agents.ref = () => ({ refresh: async () => undefined, current: () => ({ ...current, title }), timeline: { refetch: async () => ({ entries: [{ item: { type: "user_message", text: "Fix login" } }] }) } });
+    const rename = vi.fn(async (_id: string, next: string) => { title = next; return null; });
+    const jobs = createTitleJobs({ readSettings: settings(), rename, newId: () => "proposal", workdir: async () => ({ path: "/tmp/title-test", remove: async () => undefined }) });
+    jobs.start("a1", paseo, true);
+    await vi.waitFor(() => expect(jobs.status("proposal")).toEqual({ state: "done", title: "Proposed title", preview: true, applied: false }));
+    expect(title).toBe("Original title");
+    expect(rename).not.toHaveBeenCalled();
+    await jobs.apply("proposal", paseo);
+    expect(title).toBe("Proposed title");
+    expect(jobs.status("proposal")).toMatchObject({ applied: true });
+    await expect(jobs.apply("proposal", paseo)).rejects.toThrow("already applied");
+    title = "Edited after apply";
+    await expect(jobs.undo("proposal", paseo)).rejects.toThrow("changed");
+    expect(title).toBe("Edited after apply");
+    title = "Proposed title";
+    await jobs.undo("proposal", paseo);
+    expect(title).toBe("Original title");
+    expect(jobs.status("proposal")).toMatchObject({ applied: false });
+    title = "Manual title";
+    await expect(jobs.apply("proposal", paseo)).rejects.toThrow("changed");
+    expect(title).toBe("Manual title");
+  });
+
+  it("rejects duplicate generation for the same agent while its helper is pending", async () => {
+    const { paseo } = fakePaseo({ status: "idle", error: null, lastMessage: "Title" });
+    let finish!: () => void;
+    paseo.agents.create = async () => ({ waitForFinish: () => new Promise((resolve) => { finish = () => resolve({ status: "idle", error: null, lastMessage: "Title" }); }), archive: async () => undefined });
+    const jobs = createTitleJobs({ readSettings: settings(), rename: async () => null, newId: () => "pending", workdir: async () => ({ path: "/tmp/title-test", remove: async () => undefined }) });
+    jobs.start("a1", paseo, true);
+    expect(() => jobs.start("a1", paseo, true)).toThrow("already being generated");
+    await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+    finish();
+    await vi.waitFor(() => expect(jobs.status("pending").state).toBe("done"));
+  });
+
+  it("expires proposals when polled and refuses an expired apply", async () => {
+    const { paseo } = fakePaseo({ status: "idle", error: null, lastMessage: "Title" });
+    let clock = 0;
+    const jobs = createTitleJobs({ readSettings: settings(), rename: async () => null, newId: () => "expired", now: () => clock, workdir: async () => ({ path: "/tmp/title-test", remove: async () => undefined }) });
+    jobs.start("a1", paseo, true);
+    await vi.waitFor(() => expect(jobs.status("expired").state).toBe("done"));
+    clock = 600001;
+    expect(jobs.status("expired")).toMatchObject({ state: "failed" });
+    await expect(jobs.apply("expired", paseo)).rejects.toThrow("unavailable");
+  });
+
   it("fails a job that is still running at its deadline, and a helper created after it is archived without renaming", async () => {
     vi.useFakeTimers();
     try {

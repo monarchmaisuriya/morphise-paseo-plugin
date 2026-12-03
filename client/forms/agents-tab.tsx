@@ -208,11 +208,12 @@ function TitleSettingsForm({ form }: { form: SettingsLook }) {
     setDraft({ ...values, ...patch });
   };
   return (
-    <SettingsSection title="Generate a title" info="An agent's details offer Generate a title: a short background agent reads the chat's first message and latest reply and writes a title of up to 60 characters, then the agent is renamed. It runs on your provider's login and uses tokens. A title is only written when you ask for one.">
+    <SettingsSection title="Generate a title" info="An agent's details offer Preview a title: a short background agent reads the first message and latest reply and proposes a title of up to 60 characters. Apply renames it; Undo checks the current title before restoring it. Uses your provider's tokens, only when explicitly requested.">
       <SettingsExample theme={form.theme} title="Title generation preview">A deliberate Generate a title action uses {values.provider || "the chat's provider"} and {values.model || "the chat's model or provider default"}. Example result: Fix the login redirect. Instructions below configure that request; this example never starts an agent or spends tokens.</SettingsExample>
       <SettingsCard>
         <TextField form={form} label="Provider" hint="Empty: the chat's own provider. Otherwise a provider id such as claude or codex." placeholder="The chat's own" value={values.provider} error={null} onChange={(provider) => set({ provider: provider.trim() })} />
         <TextField form={form} label="Model" hint="Empty: the chat's own model (or the provider's default when a provider is named). A small, fast model is enough." placeholder="The chat's own" value={values.model} error={null} onChange={(model) => set({ model: model.trim() })} />
+        <TextField form={form} label="Thinking option" hint="Optional provider-supported thinking option ID. Empty uses the provider default; unsupported IDs report a generation error." placeholder="Provider default" value={values.thinking ?? ""} error={null} onChange={(thinking) => set({ thinking: thinking.trim() || undefined })} />
         {/* Starts with the default written out; the box keeps its own text, so trimming the saved copy never moves the cursor. */}
         {multiline(form, "Instructions (empty puts back the default)", values.prompt, (prompt) => set({ prompt: prompt.trim() || DEFAULT_TITLE_PROMPT }), null, 120, true)}
       </SettingsCard>

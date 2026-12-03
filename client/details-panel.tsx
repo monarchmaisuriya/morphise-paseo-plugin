@@ -1,12 +1,13 @@
 import type { PluginClientContext, PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
-import { copyText, useToast } from "@getpaseo/plugin/client/ui";
-import { useEffect, useState } from "react";
+import { copyText, Markdown, useToast } from "@getpaseo/plugin/client/ui";
+import { useEffect, useRef, useState } from "react";
 import { Platform, ScrollView, Text, View } from "react-native";
-import { readText } from "../shared/files";
+import { editorTargets, openInEditor, readText } from "../shared/files";
 import { createValueStore, type ValueStore, useValue } from "./profile-store";
-import { Button, Icon, useTokens } from "./ui/kit";
+import { Button, Icon, Select, useTokens } from "./ui/kit";
 import { fontSize } from "../shared/design/tokens";
 import { createBlockHistory } from "./block-history";
+import { presentPage, useEscapeKey } from "./polish/web/presentation";
 
 // The Details tab: a tool row's whole output, diff or content, or a file it touched read from the
 // daemon, with line numbers. Opened from a row's Details or Open file; it shows the latest one.
@@ -49,6 +50,12 @@ export function createDetailsPanel(client: PluginClientContext) {
     useEffect(() => { if (ownStored?.workspaceId === workspaceId && !consumed.has(ownStored)) { consumed.add(ownStored); history.open(ownStored); } }, [ownStored, workspaceId, history]);
     const details = visited.entries[visited.index] ?? (ownStored?.workspaceId === workspaceId ? ownStored : null);
     const [wrap, setWrap] = useState(true);
+    const [editors, setEditors] = useState<{ id: string; label: string }[] | null>(null), [editor, setEditor] = useState(""), [editorError, setEditorError] = useState<string | null>(null);
+    const discoverEditors = async () => { try { const result = await client.rpc(editorTargets, {}); setEditors(result.targets); setEditor(result.targets[0]?.id ?? ""); setEditorError(null); } catch (error) { setEditorError(String(error)); } };
+    const [full, setFull] = useState(false), [rendered, setRendered] = useState(false), [follow, setFollow] = useState(false);
+    const container = useRef<View>(null), footprint = useRef<View>(null), scroll = useRef<ScrollView>(null);
+    useEscapeKey(full, () => setFull(false));
+    useEffect(() => full ? presentPage(container.current, footprint.current) : undefined, [full]);
     const [file, setFile] = useState<{ path: string; text: string; truncated: boolean } | { path: string; reason: string } | null>(null);
     useEffect(() => {
       if (!details?.path || details.body) return setFile(null);
@@ -77,7 +84,7 @@ export function createDetailsPanel(client: PluginClientContext) {
     const lines = allLines.slice(0, DETAILS_MAX_LINES);
     const numberWidth = String(lines.length).length * 8 + 12;
     return (
-      <View style={{ flex: 1, backgroundColor: theme.colors.surface0 }}>
+      <View ref={footprint} style={{ flex: 1 }}><View ref={container} style={full ? { position: "fixed", inset: 0, zIndex: 2147483000, backgroundColor: theme.colors.surface0 } as object : { flex: 1, backgroundColor: theme.colors.surface0 }}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: t.c.border }}>
           <Text style={{ flex: 1, fontSize: fontSize.base, color: t.c.foreground, fontFamily: MONO }} numberOfLines={1}>
             {details.title}
@@ -86,12 +93,17 @@ export function createDetailsPanel(client: PluginClientContext) {
           <Button t={t} size="sm" label="Previous block" disabled={visited.index <= 0} onPress={() => history.move(-1)} />
           <Button t={t} size="sm" label="Next block" disabled={visited.index >= visited.entries.length - 1} onPress={() => history.move(1)} />
           <Button t={t} size="sm" label={wrap ? "Unwrap" : "Wrap"} onPress={() => setWrap(!wrap)} />
+          {details.bodyKind === "content" ? <Button t={t} size="sm" label={rendered ? "Show raw" : "Render Markdown"} onPress={() => setRendered(!rendered)} /> : null}
+          <Button t={t} size="sm" label={follow ? "Pause follow" : "Follow tail"} onPress={() => { setFollow(!follow); if (!follow) scroll.current?.scrollToEnd({ animated: false }); }} />
+          {Platform.OS === "web" ? <Button t={t} size="sm" label={full ? "Close expanded details" : "Expand details"} onPress={() => setFull(!full)} /> : null}
         </View>
+        {details.path ? <View style={{ padding: 8, gap: 8 }}><Text style={t.text.meta}>Editor opens on the selected daemon's computer, not necessarily this device.</Text>{editors === null ? <Button t={t} label="Choose editor" onPress={() => void discoverEditors()} /> : editors.length ? <><Select t={t} label="File editor" value={editor} options={editors.map((target) => ({ value: target.id, label: target.label }))} onChange={setEditor} /><Button t={t} label="Open in selected editor" onPress={() => { if (!["vscode", "cursor", "zed", "textedit"].includes(editor)) return; void client.rpc(openInEditor, { path: details.path!, target: editor as "vscode" | "cursor" | "zed" | "textedit" }).then((result) => toast.show(result.revealed ? "Executable file revealed instead of opened" : "Editor request sent to daemon computer"), (error: unknown) => setEditorError(String(error))); }} /></> : <Text style={t.text.meta}>No supported editor discovered. Discovery currently supports macOS only; use the existing Reveal action on other hosts.</Text>}{editorError ? <Text accessibilityRole="alert" style={t.text.danger}>{editorError}</Text> : null}</View> : null}
         {currentFile && "reason" in currentFile ? <Text style={[t.text.danger, { padding: 12 }]}>Could not read {currentFile.path}: {currentFile.reason}</Text> : null}
         {!text && details.path && !currentFile ? <Text style={[t.text.small, { padding: 12 }]}>Reading {details.path}...</Text> : null}
         {currentFile && "truncated" in currentFile && currentFile.truncated ? <Text style={[t.text.small, { paddingHorizontal: 12, paddingTop: 8 }]}>Showing the first 1 MB.</Text> : null}
         {allLines.length > DETAILS_MAX_LINES ? <Text style={[t.text.small, { paddingHorizontal: 12, paddingTop: 8 }]}>Showing the first {DETAILS_MAX_LINES.toLocaleString()} of {allLines.length.toLocaleString()} lines; Copy copies all of them.</Text> : null}
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingVertical: 8 }}>
+        <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={{ paddingVertical: 8 }} onContentSizeChange={() => { if (follow) scroll.current?.scrollToEnd({ animated: false }); }}>
+          {rendered && details.bodyKind === "content" ? <View style={{ paddingHorizontal: 12 }}><Markdown>{text}</Markdown></View> : <>
           <ScrollView horizontal={!wrap} contentContainerStyle={wrap ? { flexGrow: 1 } : undefined}>
             <View style={wrap ? { flex: 1, minWidth: 0 } : undefined}>
               {text
@@ -110,8 +122,9 @@ export function createDetailsPanel(client: PluginClientContext) {
                 : null}
             </View>
           </ScrollView>
+          </>}
         </ScrollView>
-      </View>
+      </View></View>
     );
   };
 }

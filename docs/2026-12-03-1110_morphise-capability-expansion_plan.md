@@ -1,7 +1,7 @@
 # Morphise conversation, agent and HTML rendering expansion
 
 - Date: 2026-12-03 11:10
-- Status: in progress (terminology foundation); full because this roadmap spans presentation, persisted preferences, outbound translation, helper agents and HTML isolation. Not an approved implementation plan for every part.
+- Status: in progress (0.96.0 local foundation delivered; remaining capabilities authorized). Full because this roadmap spans presentation, persisted preferences, helper agents and HTML isolation. English-only interface: remove Chinese dictionaries and app-locale following. Translation services and full-product localization are excluded. User content stays unchanged. Capability gates still apply.
 - Repo: morphise. Baseline: released 0.95.0; re-read the baseline before implementation.
 - Files: existing owners and proposed new modules listed under Parts. No application edits in this planning task.
 - Subagents: independent plan check only; implementation delegation not selected.
@@ -106,7 +106,7 @@ Proposed new paths below are **new design names**, not claims that those files e
 
 | Gap / requested improvement | Target and preservation rule | Existing owner / proposed modules | Done condition |
 | --- | --- | --- | --- |
-| Content translation | Selections, whole replies/thoughts, table selection with headers, detail sections; show original/result and cancel; preserve code/URLs; explicit destination disclosure | new shared/translation.ts, client/translation/, server/translation/ | No request before explicit Translate; fixtures preserve code; keys never returned/logged; cancelled/stale host results ignored |
+| Content translation | Excluded from remaining scope | No new translation modules or services | No translation networking added |
 | Adaptive block details | Drawer/floating/side presentation, previous/next, full screen, wrap/raw/render, follow-tail with resume; reuse one selected-block owner | client/details-panel.tsx, new client/block-session.ts | Same block/scroll/selection survives size changes; controls keyboard accessible; removed history block reported |
 | Resizable/touch previews | Move/resize/maximize where pointer-capable, long-press read-only preview on touch, live checklist window and Markdown/raw fence preview | client/polish/rows/hover-preview.tsx; new preview-shell modules | No hover-only dependence on touch; changing view does not invoke a tool or wake finished agents solely for preview |
 | Timeline find | Loaded rendered content search, count/highlight and next/previous; distinguish unloaded history and native find | new client/polish/web/timeline-find.ts | Correct focused split pane; keyboard routing restores host behavior on disable/unload; no hidden transcript/network scan |
@@ -120,7 +120,7 @@ Proposed new paths below are **new design names**, not claims that those files e
 | Specialized cards | Paginated question transcripts, recorded answers/raw fallback; typed provider hub/GitHub/system notices | shared/chat-view.ts; polish/rows/model.ts/tool-row.tsx; new provider adapters | Unsupported payload stays visible as generic text/raw, never becomes an actionable permission button |
 | Optional reply/prompt rendering | Morphise Markdown and prompt presentation, turn-detail footer, explicit custom typography/mobile inline code | new client/conversation-rendering/; existing native renderer remains default | Preserve supported attachments; hand unsupported items to host; clearly mark any unavailable native Fork/rewind before enabling; cannot claim exact parity until verified |
 | Board refinements | Unarchive, explicit parent-only vs parent+children stop, supported host mark-read, adaptive/resizable detail panels | agents-board/board.tsx/details.tsx; shared/agent-actions.ts | Review immutable target set, per-target outcomes; retain device Clear with distinct label; unsupported host actions remain disabled with reason |
-| Localization | Follow app/English/Simplified Chinese consistently, including settings/board/errors/toasts/accessibility | client/polish/i18n.ts; shared/polish/i18n.ts; new shared/messages/ | Coverage checks catch literal product labels; dynamic user/provider/error text remains unchanged |
+| Localization | English-only interface | Remove non-English dictionaries and app-locale subscriptions | English messages regardless of Paseo locale; user content unchanged |
 | Morphise vocabulary | Rename feature explanations/theme labels/tool presentation; isolate upstream references to credit/provenance | forms/tabs.tsx/polish-tabs.tsx; README.md/OVERVIEW.md; new terminology test | Rendered normal settings contain no upstream brand outside Credits; required notices unchanged |
 | HTML interaction continuity | One logical page instance across inline/full-screen, retained filters/player state, clear replaced-page navigation | html-item.tsx; web/html-frame.ts; new client/pages/session.ts | Change filter/type text -> full screen -> back preserves state and focus without hidden second script execution |
 | HTML loading/recovery | Loading, ready, missing, read-error, script-error, unsupported separated; Retry/Reload source/Copy raw available where safe | html-item.tsx; storedPage contract | Network failure is not labelled missing; stale loads ignored; retry does not mutate stored source |
@@ -222,10 +222,10 @@ Last verified baseline from this conversation is v0.95.0; re-read actual install
 | HTML session/render quality | Needs bounded prototype | Single-frame full-screen/state retention and check-policy versioning verified before renderer edits |
 | Titles/board actions | Needs exact host contract refresh | Canonical first-turn, unarchive, attention and child stop APIs verified; automatic title helpers additionally require provider-specific enforceable tool denial or demonstrated containment with negative tests. Existing empty-folder/no-tools-prompt behavior is not proof; unsupported providers remain blocked for automatic titles |
 | Provider child/update adapters | Needs source contracts | Supported provider facts/version sources verified; no guessed CLI flags |
-| Translation | Needs exact destination/secret contract | Service and storage/network policy recorded; default stays off; no request during planning |
+| Translation | Excluded | No service, credentials or translation requests added |
 | Native tables/images/fonts | Needs platform capability run | Native event/clipboard/decoder APIs demonstrated; otherwise explicit blocker |
 | Optional full conversation renderer | Blocked on native-action parity | Attachment/Fork/rewind behavior table and fallback verified |
-| Localization and settings | Ready after stable feature messages | Complete glossary/key inventory and scope semantics |
+| Localization | English-only | Remove Chinese product messages and locale-following wiring; retain English message lookup |
 | Integration/release | Blocked until required part gates | Corpus/test matrix and independent check with no unresolved unsafe behavior |
 
 ### File scope
@@ -267,10 +267,10 @@ Last verified baseline from this conversation is v0.95.0; re-read actual install
 - [ ] Add board action refinements and provider children/update checks through verified APIs. Done: immutable target list/outcomes, Unknown facts and no auto-install; each adapter has real contract fixtures.
 
 ### Translation, media, rendering and localization
-- [ ] Select and record translation service/network/secret contract before code. Done: origin binding, cancellation, size/time caps and no-send-until-request tests.
+- Translation service implementation excluded; no endpoint or credential work.
 - [ ] Add native media/table/editor refinements after capability gate. Done: native runs for native claims; unsupported contexts reported honestly.
 - [ ] Optional conversation-renderer trial and parity review. Done: native actions/attachments documented and preserved or item falls back; default stays native.
-- [ ] Complete language/settings previews and glossary. Done: both locales and accessibility labels in changed surfaces; no saved values/secrets in search/previews.
+- [ ] Keep changed settings discoverable with safe previews and accessible English labels. Remove Chinese product dictionaries and app-locale subscriptions. Done: English-only regression passes, no translation service or localization controls, user text remains untouched.
 
 ### Ship verification
 - [ ] For each part: adjacent tests first failing for behavior, then fixed; run actual registered components with instrumented host/settings/RPC boundaries. Done: print exact VERIFY commands/results; import/setup failure never counted as behavioral red.
@@ -283,11 +283,48 @@ Source reference for browser isolation: [MDN iframe reference](https://developer
 
 independent: present as a planning roadmap, 2 must-verify fixes applied not re-checked; 2 notes fixed. Review confirmed all 15 gap families covered and existing owners correctly identified. (1) Added exact SDK DocumentFrame capability to native feasibility gate; declaration is not runtime support proof. (2) Added enforceable provider-specific title-helper isolation/containment gate with negative tests; automatic titles blocked without it. (3) Narrowed ADR to one session-ownership decision; naming/network policy remain separate proposed work, not accepted by that ADR. (4) Added persisted-store recovery/loss budgets and pre-implementation approval/test gate. Rubric violations in accuracy, architecture, recovery, feasibility, quality and ADR scope/evidence addressed, applied not re-checked. No blocking finding; unresolved capabilities remain named entry gates, not delivered behavior.
 
-This roadmap is not a fully detailed implementation authorization. The first terminology slice has explicit files/preservation/tests; later readiness trials must produce day-sized executable plans before code changes.
+Remaining implementation and delivery are authorized with localization excluded. Each gated capability still requires source-backed contracts, a bounded task and proving tests before implementation. No unavailable host feature is counted as delivered.
+
+### Next executable slice: canonical page-tool names
+
+Reason: new agents should receive Morphise-named tools without breaking old transcripts or recreating stored agents with duplicate servers.
+
+- [ ] Read both canonical `morphise_pages` and legacy `chat_polish` transcript names, including bridge aliases; reject unrelated names. Owner: shared/polish/html.ts and existing html-rows parser. Unit and parser tests must fail before implementation.
+- [ ] New configurations get only canonical server; legacy configurations keep their existing server name, refreshed token/address and preapprovals. A dual-name configuration is normalized to one canonical server. Owner: server/polish/pages/html-tool.ts. Preserve unrelated servers/policies and system prompt; renewal is idempotent.
+- [ ] Token reuse reads whichever existing name is selected and keeps the folder-ownership check. Owner: server/polish/pages.register.ts. Tests cover stored legacy configuration and wrong-folder token.
+- [ ] Document compatibility, run targeted tests/typecheck/full plugin suite, and retain historical transcript fixtures. Rollback: legacy reader and old configurations remain valid; no token/cache/path migration occurs.
+
+Test list: canonical and legacy parser names; bridge aliases; unrelated-server rejection; fresh/legacy/canonical/dual config; unrelated policy preservation; repeated renewal; legacy token reuse and folder mismatch. All tests use local synthetic configuration and local tool server only.
+
+### Next executable slice: detail control and manual title proposals
+
+- [ ] Add a composer detail menu through the existing directory/reconciler and profile writer. The label follows the active layout, Custom removes only the mode override, and disabled Morphise rows disable the control. No new setting or save owner.
+- [ ] Add an optional preview request to the existing title job; old callers retain explicit immediate application. New UI requests a proposal, shows it, and requires Apply. Generation never renames during preview. Keep helper cost disclosure and existing cleanup/deadline.
+- [ ] Bind proposals to agent ID and original title. Apply refreshes the title and rejects a changed value. Undo refreshes and restores only when the applied proposal still matches. Serialize Morphise title mutations for an agent and reject duplicates. Existing host CLI rename has no compare-and-set contract, so unrelated concurrent host writes between refresh and rename remain an explicit limitation; no atomic conflict-prevention claim.
+- [ ] Tests: preview performs no rename, apply/undo outcomes, changed original/applied title rejection, duplicate/concurrent clicks, stale jobs and helper failure/deadline. Existing manual generation contract remains compatible. Automatic generation and streamed helper output remain gated separately; a completed proposal is not labelled a streaming preview.
+- [ ] Document behavior, typecheck and run affected tests. Rollback uses the old explicit title contract; proposals are memory-only and expire with existing bounded job retention or process restart.
+
+### Next executable slice: explicit page appearance mode
+
+- [ ] Add optional report/mockup input to render and preview tools. Report remains default and existing sources remain byte-identical. Mockup allows author styling within the sandbox, not app styling.
+- [ ] Persist mockup mode using a versioned source-prefix marker so stored pages, bookmarks, checker, inline frames and HTML exports share one appearance identity without a parallel metadata store. Only an exact leading marker opts into mockup. Existing hash IDs remain unchanged for report pages.
+- [ ] Move kit appearance defaults into the overridable base layer only for mockups; retain report restrictions. Keep source-size, script-syntax, image-folder, viewport-height, sandbox and content-security restrictions unchanged. Reject unsupported mode values.
+- [ ] Prove report compatibility, explicit mockup authored styling, unchanged security policy, saved/inline mode agreement and invalid-mode rejection with tests. Rollback: existing pages continue as report; newer mockup pages require this version to preserve their appearance.
+
+### Next executable slice: block inspection presentation
+
+- [ ] Reuse the mounted Details panel for expanded presentation on web using the existing page-presentation boundary. No cloned contents/file reads. Native keeps the host panel presentation until its own capability trial passes.
+- [ ] Add rendered Markdown for content blocks, keep raw line-numbered diff/output default, explicit raw/render toggle only for content; Copy always copies original text. Follow-tail stays off until requested and scrolls only on updates while active.
+- [ ] Keep scroll position through raw full-screen expansion; preserve wrap, selected block and history. Tests exercise compact and wide rendered controls, close/focus return and no duplicate content. No claim of arbitrary unloaded-timeline navigation.
+- [ ] Reuse existing hover preview shell for pointer resize where supported. Touch preview requires a separate native event trial, not a web hover assertion.
 
 ## Changes made
 
-Initial implementation batch: Morphise visible terminology, one-frame HTML full screen with retained footprint/focus and read-error retry, strict finite width validation, export cleanup, local split-pane loaded-text find, read-time conversation presets and visited-block Details history/wrap. No release or registry update yet.
+Released 0.96.0: Morphise visible terminology, one-frame HTML full screen with retained footprint/focus and read-error retry, finite width validation, export cleanup, local loaded-text find, read-time conversation presets and visited-block history/wrap.
+
+Current uncommitted batch: English-only interface, canonical Morphise page-tool writer plus historical reader/token reuse, composer detail menu, manual title proposal/apply/undo and thinking option, explicit report/mockup source mode, expanded/raw/Markdown/follow-tail inspector, resizable pointer previews and long-press preview sheet, board restore/reviewed loaded-descendant Stop, manual Claude/Codex npm-version check, macOS editor targets and bounded wheel/button image zoom. Targeted and full plugin tests run; native-device behavior and independent review remain required before native claims.
+
+Remaining implementation, not delivered: automatic/streamed titles with enforceable helper isolation, provider-native child adapters, host Mark as read, arbitrary loaded-timeline navigation beyond visited blocks, movable previews/resizable board details, native table selection and table image copy, pinch/anchored image gestures, cross-platform editor adapters, specialized question/provider cards, optional reply renderer/action parity, strict HTML session/readiness/resource-policy work and native fallback. Translation service and whole-product localization are removed from scope; English-only product messages replace the earlier preservation decision.
 
 ## Open questions
 

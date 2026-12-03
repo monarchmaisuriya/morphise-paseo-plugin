@@ -42,7 +42,7 @@ interface TimelinePage {
 
 interface AgentHandle {
   refresh(): Promise<unknown>;
-  current(): { provider?: string; model?: string | null; cwd?: string } | null;
+  current(): { provider?: string; model?: string | null; cwd?: string; title?: string | null } | null;
   timeline: { refetch(options: { direction: "tail"; limit: number } | { direction: "before"; cursor: { epoch: string; seq: number }; limit: number }): Promise<TimelinePage> };
 }
 
@@ -72,7 +72,7 @@ interface HelperHandle {
 export interface TitlePaseo {
   agents: {
     ref(agentId: string): AgentHandle;
-    create(options: { config: { provider: string; modeId?: string; options?: Record<string, unknown>; mcpServers?: Record<string, never> }; env?: Record<string, string>; cwd: string; prompt: string; background: boolean; title: string; metadata: Record<string, boolean> }): Promise<HelperHandle>;
+    create(options: { config: { provider: string; modeId?: string; thinkingOptionId?: string; options?: Record<string, unknown>; mcpServers?: Record<string, never> }; env?: Record<string, string>; cwd: string; prompt: string; background: boolean; title: string; metadata: Record<string, boolean> }): Promise<HelperHandle>;
   };
   config: { get(): Promise<{ config: { providers?: unknown } }> };
 }
@@ -92,13 +92,14 @@ const textOf = (entry: unknown) => {
 };
 
 /** `deadline` aborts the work between its steps: past it, no helper is started and no title applied, and a helper already started is archived. */
-export async function generateTitle(agentId: string, paseo: TitlePaseo, deps: Pick<TitleDeps, "readSettings" | "rename" | "workdir">, deadline?: AbortSignal): Promise<string> {
+export async function generateTitle(agentId: string, paseo: TitlePaseo, deps: Pick<TitleDeps, "readSettings" | "rename" | "workdir">, deadline?: AbortSignal, proposal?: (original: string | null) => void): Promise<string> {
   const settings = await deps.readSettings();
   const handle = paseo.agents.ref(agentId);
   await handle.refresh();
   deadline?.throwIfAborted();
   const agent = handle.current();
   if (!agent?.provider) throw new Error("Paseo does not know this agent");
+  proposal?.(agent.title ?? null);
   const tail = await handle.timeline.refetch({ direction: "tail", limit: TAIL });
   const head = tail.hasOlder && tail.epoch && tail.window ? await handle.timeline.refetch({ direction: "before", cursor: { epoch: tail.epoch, seq: tail.window.minSeq + HEAD }, limit: HEAD }) : tail;
   const isPrompt = (entry: unknown) => (entry as TimelineEntry).item?.type === "user_message" && textOf(entry).trim() !== "";
@@ -120,7 +121,7 @@ export async function generateTitle(agentId: string, paseo: TitlePaseo, deps: Pi
   try {
     deadline?.throwIfAborted();
     helper = await paseo.agents.create({
-      config: { provider: model ? `${providerName}/${model}` : providerName, ...(modeId && { modeId }), ...(lean && { options: lean.options, mcpServers: {} }) },
+      config: { provider: model ? `${providerName}/${model}` : providerName, ...(modeId && { modeId }), ...(settings.thinking && { thinkingOptionId: settings.thinking }), ...(lean && { options: lean.options, mcpServers: {} }) },
       ...(lean && { env: lean.env }),
       cwd: workdir.path,
       prompt: titleRequest(settings.prompt, textOf(first), last ? textOf(last) : ""),
@@ -141,8 +142,10 @@ export async function generateTitle(agentId: string, paseo: TitlePaseo, deps: Pi
     const title = cleanTitle(result.lastMessage ?? "");
     if (!title) throw new Error("The title helper gave no title");
     deadline?.throwIfAborted();
-    const failed = await deps.rename(agentId, title);
-    if (failed) throw new Error(failed);
+    if (!proposal) {
+      const failed = await deps.rename(agentId, title);
+      if (failed) throw new Error(failed);
+    }
     return title;
   } finally {
     deadline?.removeEventListener("abort", removeLate);
@@ -153,30 +156,60 @@ export async function generateTitle(agentId: string, paseo: TitlePaseo, deps: Pi
 
 /** Title jobs the app starts and then polls, since a title takes longer than one request may wait. */
 export function createTitleJobs(deps: TitleDeps) {
-  const jobs = new Map<string, { job: TitleJob; at: number }>();
+  const jobs = new Map<string, { job: TitleJob; at: number; agentId: string; original: string | null }>();
+  const changing = new Set<string>();
   const now = deps.now ?? Date.now;
   const newId = deps.newId ?? (() => `title-${now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);
   const prune = () => {
     for (const [id, entry] of jobs) if (entry.job.state !== "running" && now() - entry.at > KEEP_MS) jobs.delete(id);
   };
+  async function change(jobId: string, paseo: TitlePaseo, undo: boolean): Promise<TitleJob> {
+    prune();
+    const entry = jobs.get(jobId);
+    if (!entry || entry.job.state !== "done" || !entry.job.preview) throw new Error("This title proposal is unavailable; generate another preview");
+    if (changing.has(entry.agentId)) throw new Error("A title change is already in progress for this agent");
+    if (!!entry.job.applied !== undo) throw new Error(undo ? "This proposal is not currently applied" : "This proposal is already applied");
+    if (undo && !entry.original) throw new Error("The original title was empty; use Rename to choose a replacement");
+    changing.add(entry.agentId);
+    try {
+      const handle = paseo.agents.ref(entry.agentId);
+      await handle.refresh();
+      const current = handle.current();
+      if (!current) throw new Error("This agent is no longer available");
+      if (current.title === undefined) throw new Error("This host did not report the current title; refresh the agent before applying a proposal");
+      const expected = undo ? entry.job.title : entry.original;
+      if ((current.title ?? null) !== expected) throw new Error("The title changed elsewhere; keep the current title or generate another preview");
+      const failed = await deps.rename(entry.agentId, undo ? entry.original! : entry.job.title);
+      if (failed) throw new Error(failed);
+      entry.job = { ...entry.job, applied: !undo };
+      entry.at = now();
+      return entry.job;
+    } finally { changing.delete(entry.agentId); }
+  }
   return {
-    start(agentId: string, paseo: TitlePaseo): { jobId: string } {
+    apply: (jobId: string, paseo: TitlePaseo) => change(jobId, paseo, false),
+    undo: (jobId: string, paseo: TitlePaseo) => change(jobId, paseo, true),
+    start(agentId: string, paseo: TitlePaseo, preview = false): { jobId: string } {
       prune();
+      if (jobs.size >= 100) throw new Error("Too many recent title jobs; wait for older proposals to expire");
+      if ([...jobs.values()].some((entry) => entry.agentId === agentId && entry.job.state === "running")) throw new Error("A title is already being generated for this agent");
       const jobId = newId();
-      jobs.set(jobId, { job: { state: "running" }, at: now() });
+      const entry = { job: { state: "running" } as TitleJob, at: now(), agentId, original: null as string | null };
+      jobs.set(jobId, entry);
       // A step that never answers (a stuck refresh or create) would keep the job running for good, and prune skips running jobs.
       const deadline = new AbortController();
       const timer = setTimeout(() => deadline.abort(new Error("The title took too long; start it again")), TITLE_JOB_DEADLINE_MS);
       const late = new Promise<never>((_, reject) => deadline.signal.addEventListener("abort", () => reject(deadline.signal.reason)));
-      void Promise.race([generateTitle(agentId, paseo, deps, deadline.signal), late])
+      void Promise.race([generateTitle(agentId, paseo, deps, deadline.signal, preview ? (original) => { entry.original = original; } : undefined), late])
         .then(
-          (title) => jobs.set(jobId, { job: { state: "done", title }, at: now() }),
-          (error: unknown) => jobs.set(jobId, { job: { state: "failed", error: error instanceof Error ? error.message : String(error) }, at: now() }),
+          (title) => { entry.job = { state: "done", title, ...(preview && { preview: true, applied: false }) }; entry.at = now(); },
+          (error: unknown) => { entry.job = { state: "failed", error: error instanceof Error ? error.message : String(error) }; entry.at = now(); },
         )
         .finally(() => clearTimeout(timer));
       return { jobId };
     },
     status(jobId: string): TitleJob {
+      prune();
       return jobs.get(jobId)?.job ?? { state: "failed", error: "This title job is no longer known; start it again" };
     },
   };

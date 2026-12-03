@@ -17,6 +17,7 @@ import { type CardFacts, StopButton } from "./card";
 import { type CliActions, useCardLive } from "./data";
 import { GenerateTitleButton } from "./title-button";
 import { fontSize } from "../../shared/design/tokens";
+import { providerVersions } from "../../shared/provider-updates";
 
 // The chosen card in full: its request or error, first prompt and last reply, a reply box, sub-agents,
 // properties, usage and activity, with Open, Stop, Clear, Bookmark answer, Archive and Rename. Only what
@@ -142,6 +143,8 @@ export function AgentDetails({
   onOpen,
   onSelect,
   onArchive,
+  onRestore,
+  onStopGroup,
   onStop,
   onClear,
   clearing,
@@ -158,6 +161,8 @@ export function AgentDetails({
   onOpen: ((agentId: string) => void) | null;
   onSelect(agentId: string): void;
   onArchive: (() => void) | null;
+  onRestore?: (() => void) | null;
+  onStopGroup?: (() => void) | null;
   onStop: (() => void) | null;
   // Marks a finished agent seen on this device; null when it is not finished-unread.
   onClear: (() => void) | null;
@@ -166,6 +171,7 @@ export function AgentDetails({
 }) {
   const { agent, indicator } = facts;
   const toast = useToast();
+  const [versions, setVersions] = useState<string | null>(null), [checkingVersions, setCheckingVersions] = useState(false);
   const history = useHistory(client, agent.id, agent.updatedAt);
   const live = useCardLive(client, { id: agent.id, updatedAt: agent.updatedAt, running: indicator === "running", busy: indicator === "running" || agent.pendingPermissions.length > 0, archived: !!agent.archivedAt }, { onScreen: true, usage: true, plan: false });
   const usage = live?.usage ?? null;
@@ -248,14 +254,18 @@ export function AgentDetails({
           </View>
         )}
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+          <Button t={t} label={checkingVersions ? "Checking CLI versions…" : "Check provider CLI versions"} disabled={checkingVersions} onPress={() => { setCheckingVersions(true); void client.rpc(providerVersions, {}).then((result) => setVersions(result.providers.map((entry) => `${entry.id}: ${entry.state}. Installed ${entry.installed ?? "unknown"}; latest ${entry.latest ?? "unknown"}. ${entry.note} ${entry.instruction}`).join("\n\n")), (error: unknown) => setVersions(String(error))).finally(() => setCheckingVersions(false)); }} />
           {onOpen ? <Button t={t} icon="MessageSquare" label={request?.answerInChat ? "Open to answer" : "Open chat"} onPress={() => onOpen(agent.id)} /> : null}
           {onStop ? <StopButton t={t} title={agent.title} onStop={onStop} /> : null}
+          {onStopGroup ? <Button t={t} icon="ListChecks" label="Review Stop with children" onPress={onStopGroup} /> : null}
+          {onRestore ? <Button t={t} icon="ArchiveRestore" label="Unarchive agent" onPress={onRestore} /> : null}
           {onClear ? <Button t={t} variant="ghost" icon="CheckCheck" label="Clear" accessibilityLabel={`Clear ${agent.title}, to Done`} disabled={clearing} onPress={onClear} /> : null}
           {history.status === "ready" && history.last ? <Button t={t} variant="ghost" icon="Bookmark" label="Bookmark answer" onPress={onBookmark} /> : null}
           {onArchive ? <Button t={t} variant="ghost" icon="Archive" label="Archive" onPress={onArchive} /> : null}
           {cli.available && renaming === null && !agent.archivedAt ? <Button t={t} variant="ghost" icon="Pencil" label="Rename" onPress={() => setRenaming(agent.title)} /> : null}
           {cli.available && renaming === null && !agent.archivedAt ? <GenerateTitleButton t={t} client={client} agentId={agent.id} /> : null}
         </View>
+        {versions ? <Text selectable style={t.text.meta}>{versions}</Text> : null}
       </View>
 
       {request ? (
