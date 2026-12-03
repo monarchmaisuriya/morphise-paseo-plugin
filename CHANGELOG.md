@@ -2,6 +2,11 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.116.1 - 2026-12-03
+
+- Bots in its fallback position (outside Morphise's bottom slot) and unslotted external sections may use 60% of the sidebar instead of 30%, so five rows fit on tall windows.
+- Details keeps a block's reading position when you move to another block right after scrolling. A delayed scroll event from the closed reader could reset it to the top.
+
 ## 0.116.0 - 2026-12-03
 
 - Quick Chats always shows five rows before scrolling. Remove the Visible chat rows setting; the stored value is kept for older clients but no longer read. Filters and sorting are unchanged. Allow a 50% sidebar-height section budget and 60% shared bottom-stack budget on constrained windows.

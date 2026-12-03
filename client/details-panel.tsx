@@ -23,7 +23,7 @@ const blockKey = (item: Details) => `${item.title}\0${item.path ?? ""}\0${item.b
 
 function ReadingScroll({ children, position, ready, follow, scroll, save }: { children: ReactNode; position: number; ready: boolean; follow: boolean; scroll: RefObject<ScrollView | null>; save(y: number): void }) {
   const target = useRef(Number.isFinite(position) && position > 0 ? position : 0);
-  const pending = useRef(target.current > 0), viewport = useRef(0), content = useRef(0);
+  const pending = useRef(target.current > 0), viewport = useRef(0), content = useRef(0), mounted = useRef(true);
   const restore = () => {
     if (!ready || !viewport.current || !content.current) return;
     if (pending.current) scroll.current?.scrollTo({ y: Math.min(target.current, Math.max(0, content.current - viewport.current)), animated: false });
@@ -33,7 +33,9 @@ function ReadingScroll({ children, position, ready, follow, scroll, save }: { ch
   useEffect(() => onReadingScrollIntent(scroll.current?.getScrollableNode(), cancel), []);
   useLayoutEffect(() => {
     const node = scroll.current?.getScrollableNode();
-    return () => { const y = readingScrollOffset(node); if (!pending.current && y !== null) save(y); };
+    mounted.current = true;
+    // The unmount offset is final: React Native Web delivers a delayed scroll-end from the detached node, which reads 0.
+    return () => { mounted.current = false; const y = readingScrollOffset(node); if (!pending.current && y !== null) save(y); };
   }, []);
   useEffect(restore, [ready]);
   return <ScrollView ref={scroll} testID="details-reading-scroll" style={{ flex: 1 }} contentContainerStyle={{ paddingVertical: 8 }} scrollEventThrottle={16}
@@ -42,7 +44,7 @@ function ReadingScroll({ children, position, ready, follow, scroll, save }: { ch
     onContentSizeChange={(_, height) => { content.current = height; restore(); }}
     onScroll={(event) => {
       const y = event.nativeEvent.contentOffset.y;
-      if (!ready || !Number.isFinite(y) || y < 0) return;
+      if (!mounted.current || !ready || !Number.isFinite(y) || y < 0) return;
       if (pending.current) {
         const expected = Math.min(target.current, Math.max(0, content.current - viewport.current));
         if (!viewport.current || !content.current || Math.abs(y - expected) > 2) return;

@@ -4,7 +4,7 @@ import { QUICK_CHAT_KEY } from "./quick-chat";
 
 export const quickChatSidebarSettings = defineSettings({ id: "quick-chat-sidebar", scope: "device", version: 1, schema: z.object({
   enabled: z.boolean().default(true),
-  // Retain the legacy preference for older clients; current viewport height is automatic.
+  // No longer read: the viewport is fixed at five rows. Kept so older clients still parse saved settings.
   count: z.int().min(1).max(20).default(3),
   sort: z.enum(["recent", "oldest", "title"]).default("recent"),
   window: z.enum(["all", "24h", "48h", "7d", "30d"]).default("all"),
