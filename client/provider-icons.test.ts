@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { findSvgIconProblem } from "@getpaseo/plugin";
-import { providerIconSvg } from "./provider-icons";
+import { providerIconColor, providerIconSvg } from "./provider-icons";
 
 it.each([
   ["antigravity", "M89.6992 93.695"],
@@ -31,4 +31,10 @@ it("preserves custom provider artwork", () => {
 
 it.each(["unknown", "", "constructor", "__proto__"])("leaves unknown provider %s to the existing generic fallback", (provider) => {
   expect(providerIconSvg(provider)).toBeUndefined();
+});
+
+it("keeps provider accents consistent and unknown providers theme-owned", () => {
+  expect(providerIconColor("claude", "#aaaaaa")).toBe("#dca285");
+  expect(providerIconColor("codex", "#aaaaaa")).toBe("#79c9b5");
+  expect(providerIconColor("unknown", "#aaaaaa")).toBe("#aaaaaa");
 });

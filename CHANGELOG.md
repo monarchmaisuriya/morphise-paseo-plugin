@@ -2,6 +2,23 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.110.0 - 2026-12-03
+
+- Mark the selected detail mode with a check and include its value in the overflow title. Header still shows value only.
+- Refine Cursor Dark preset with charcoal/jade surfaces, warm text and stronger muted-text contrast; saved custom palettes remain unchanged until the preset is reapplied.
+- Share provider-specific presentation accents across workspace and Quick Chat icons; inactive muted rows stay grayscale on web.
+
+- Desktop/web muted inactive workspace and Quick Chat rows are monochrome, including branch/diff/icon colors. Shared row-shell hover/focus restores normal color; active rows remain colored. Native keeps existing opacity behavior; grayscale is web-only.
+
+- Apply the existing Mute inactive setting to Quick Chats through the shared row shell: idle unselected chats fade; hover, keyboard focus and active/selected chats retain visibility. Browser regression observed failing before implementation and passing after.
+
+- Replace the oversized custom Auto-fix popover with a compact native menu: bounded chat titles, explicit off/live status and per-chat panel actions. Preserve Git-only visibility and no automatic enable.
+
+- Show only the selected conversation-detail value in the header (Custom/Simple/Standard/Detailed); retain the descriptive tooltip, icon and dropdown choices.
+
+- Use existing shared GitHub/Jira service marks in the Create new chooser, with the Task icon at the same18px size in a shared20px column. Left-align option text with uniform44px minimum rows; creation/confirmation behavior unchanged.
+
+
 ## 0.109.0 - 2026-12-03
 
 - Hide Auto-fix unless the workspace metadata confirms a Git project; unknown/non-Git workspaces do not register it. Live workspace updates remove/add eligibility and teardown releases observation. Behavioral registration test covers those transitions.

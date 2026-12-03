@@ -1,5 +1,5 @@
 // Adapted from RoryDotGG/paseo-auto-fix, MIT, commit ad71f823b58ec1dc72511d9a0e7a4adf5d414c9a. See NOTICE.md.
-import type { PluginButtonRegistration, PluginClientContext } from "@getpaseo/plugin/client";
+import type { PluginButton, PluginButtonRegistration, PluginClientContext } from "@getpaseo/plugin/client";
 import { createAutoFixSurfaces } from "./auto-fix/panel";
 import { AutofixSettingsScreen } from "./auto-fix/settings";
 import { createAutoFixState } from "./auto-fix/state";
@@ -9,8 +9,8 @@ import { TIMELINE_KIND, TIMELINE_VERSION, TimelineDataSchema } from "../shared/a
 import { PrUrlSchema } from "../shared/auto-fix/types";
 import { visibleQuickChatAgent } from "../shared/quick-chat";
 import { withSettingsDirectory } from "./settings-directory";
-import { Pressable, Text, View } from "react-native";
-import { createValueStore, useValue } from "./profile-store";
+import { createValueStore } from "./profile-store";
+import { statusHint } from "./auto-fix/format";
 import { reduceWorkspaceInfo, type WorkspaceList } from "./workspaces";
 
 export function autoFixGitWorkspace(workspace: { projectKind: string | null } | undefined): boolean {
@@ -19,7 +19,7 @@ export function autoFixGitWorkspace(workspace: { projectKind: string | null } | 
 
 export function registerAutoFixClient(client: PluginClientContext) {
   const store = createAutoFixState();
-  const { Panel, PillIcon } = createAutoFixSurfaces(store);
+  const { Panel } = createAutoFixSurfaces(store);
   const lifetime = new AbortController();
   const removers: (() => void)[] = [];
   const agents = createValueStore<ReadonlyMap<string, { id: string; workspaceId: string; title?: string | null }>>(new Map());
@@ -28,13 +28,18 @@ export function registerAutoFixClient(client: PluginClientContext) {
   const syncHeaders = () => {
     const eligible = new Set([...agents.get().values()].filter((agent) => autoFixGitWorkspace(workspaces.get(agent.workspaceId))).map((agent) => agent.workspaceId));
     for (const [id, header] of headers) if (!eligible.has(id)) { header.remove(); headers.delete(id); }
-    for (const workspaceId of eligible) if (!headers.has(workspaceId)) {
-      headers.set(workspaceId, client.addHeaderButton({ id: "auto-fix", workspaceId, button: { title: "Auto-fix: choose a chat", label: "Auto-fix", icon: "Wrench", behavior: { kind: "popover", Content: ({ theme, layout, host, close }) => {
-        const entries = useValue(agents);
-        return <View style={{ padding: 8, gap: 4 }}>{[...entries.values()].filter((agent) => agent.workspaceId === workspaceId).map((agent) => <Pressable key={agent.id} accessibilityRole="button" accessibilityLabel={`Open Auto-fix for ${agent.title || agent.id}`} onPress={() => { close(); client.openPanel("auto-fix", { workspaceId, agentId: agent.id }); }} style={({ pressed }) => ({ minHeight: layout.compact ? 44 : 36, paddingHorizontal: 10, borderRadius: 6, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: pressed ? theme.colors.surface2 : "transparent" })}><PillIcon theme={theme} layout={layout} host={host} context="agent" workspaceId={workspaceId} agentId={agent.id} size={16} color={theme.colors.foregroundMuted} /><Text numberOfLines={1} style={{ color: theme.colors.foreground, fontSize: 13, flexShrink: 1 }}>{agent.title || "Chat"}</Text></Pressable>)}</View>;
-      } } } }));
+    for (const workspaceId of eligible) {
+      const button: PluginButton = { title: "Auto-fix: open chat controls", label: "Auto-fix", icon: "Wrench", behavior: { kind: "menu", items: [...agents.get().values()].filter((agent) => agent.workspaceId === workspaceId).map((agent) => {
+        const state = store.get(agent.id);
+        const title = agent.title || "Untitled chat";
+        return { kind: "item", id: agent.id, title: `${title.length > 52 ? `${title.slice(0, 51)}…` : title} · ${statusHint(state)}`, icon: state?.enabled ? "CircleCheck" : "Wrench", behavior: { kind: "action", onPress: () => client.openPanel("auto-fix", { workspaceId, agentId: agent.id }) } };
+      }) } };
+      const existing = headers.get(workspaceId);
+      if (existing) existing.update(button);
+      else headers.set(workspaceId, client.addHeaderButton({ id: "auto-fix", workspaceId, button }));
     }
   };
+  removers.push(store.subscribe(syncHeaders));
   let stopWorkspaces: (() => void) | undefined;
   void client.paseo.workspaces.list({ subscribe: {} }).then(({ subscription }) => {
     if (lifetime.signal.aborted) { void subscription.release(); return; }

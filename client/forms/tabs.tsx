@@ -1204,10 +1204,8 @@ const THEME_PRESETS: Record<string, Theme> = {
   // separatorColor Gray4, Link.activeForeground Blue9 (Blue6 #3574F0 is 3.2:1 here), List.Tag.foreground Gray8 (its
   // *.infoForeground Gray7 is 2.9:1), *.infoForeground Gray7 for faint text.
   "jetbrains-dark": { name: "JetBrains Dark", appearance: "dark", colors: { background: "#2b2d30", foreground: "#dfe1e5", raised: "#393b40", control: "#393b40", border: "#43454a", accent: "#6b9bfa", mutedForeground: "#868a91", ring: "#6f737a" } },
-  // Cursor "Cursor Dark" (Cursor 3.24, extensions/theme-cursor/themes/cursor-dark-color-theme.json): sideBar/panel/titleBar
-  // .background, foreground, button.background; its translucent whites blended onto the panel colour: list.hoverBackground,
-  // input.background, panel.border, input.placeholderForeground, tab.inactiveForeground.
-  "cursor-dark": { name: "Cursor Dark", appearance: "dark", colors: { background: "#141414", foreground: "#f0f0f0", raised: "#232323", control: "#1d1d1d", border: "#242424", accent: "#81a1c1", mutedForeground: "#989898", ring: "#636363" } },
+  // Cursor-inspired charcoal with warmer text and a restrained jade accent, not an exact IDE copy.
+  "cursor-dark": { name: "Cursor Dark", appearance: "dark", colors: { background: "#151719", foreground: "#eeeae3", raised: "#252b2d", control: "#202527", border: "#3b4548", accent: "#8ed5bb", mutedForeground: "#afb4b2", ring: "#89938f" }, sidebar: "#101416" },
   // Chat Polish's four (see NOTICE.md), with their sidebar colours.
   ...Object.fromEntries(POLISH_PRESETS.map((preset) => [`polish-${preset.id}`, { name: preset.id === "dusk" ? "Dusk" : preset.name === "One Dark Darker Mariana" ? "Mariana" : preset.name, appearance: preset.appearance, colors: { ...preset.colors }, ...(preset.sidebar ? { sidebar: preset.sidebar } : {}) }])),
 };
