@@ -1,15 +1,21 @@
 import { expect, it } from "vitest";
-import { timelineModeButton } from "./timeline-mode-button";
+import { detailWorkspaces, timelineModeButton } from "./timeline-mode-button";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 it("places conversation detail once per workspace in the header rather than the composer", () => {
   const source = readFileSync(resolve(__dirname, "sections.tsx"), "utf8");
-  const section = source.slice(source.indexOf('name: "header.conversation-detail"'), source.indexOf('name: "composer.pills"'));
-  expect(section).toContain("directory.workspaces");
+  const section = source.slice(source.indexOf('name: "header.conversation-detail"'), source.indexOf('name: "theme"'));
+  expect(section).toContain("detailWorkspaces(directory)");
   expect(section).toContain("client.addHeaderButton");
   expect(section).not.toContain("addComposerPill");
-  expect(section).not.toContain("directory.agents");
+  expect(source.indexOf('name: "header.conversation-detail"')).toBeLessThan(source.indexOf('name: "tasks.surfaces"'));
+});
+
+it("covers agent-only Quick Chat workspaces without duplicate controls or agent-order churn", () => {
+  expect(detailWorkspaces({ workspaces: ["normal"], agents: [{ workspaceId: "quick" }, { workspaceId: "normal" }, { workspaceId: "quick" }] })).toEqual(["normal", "quick"]);
+  expect(detailWorkspaces({ workspaces: [], agents: [{ workspaceId: "quick" }] })).toEqual(["quick"]);
+  expect(detailWorkspaces({ workspaces: [], agents: [] })).toEqual([]);
 });
 
 it("places Auto-fix in a workspace header picker while preserving explicit chat targets", () => {
@@ -18,6 +24,8 @@ it("places Auto-fix in a workspace header picker while preserving explicit chat 
   expect(source).toContain('kind: "popover"');
   expect(source).toContain('client.openPanel("auto-fix", { workspaceId, agentId: agent.id })');
   expect(source).not.toContain("addComposerPill");
+  expect(source).toContain("includeBackground: true");
+  expect(source).toContain("autoFixGitWorkspace(workspaces.get(agent.workspaceId))");
 });
 
 it("offers all conversation modes and changes only the saved mode on explicit selection", async () => {

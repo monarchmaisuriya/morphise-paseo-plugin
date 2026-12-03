@@ -2,6 +2,16 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.109.0 - 2026-12-03
+
+- Hide Auto-fix unless the workspace metadata confirms a Git project; unknown/non-Git workspaces do not register it. Live workspace updates remove/add eligibility and teardown releases observation. Behavioral registration test covers those transitions.
+- Final serial browser-enabled regression: 1,685 passed, 11 skipped; typecheck/whitespace clean. Earlier concurrent run had nine browser timeouts; no timeout increases or assertion skips applied.
+
+- Register Detail for the deduplicated union of workspace and agent-owned workspace IDs, covering Quick Chats absent from the normal workspace directory. Register it before secondary Morphise header controls; ignore agent-order churn in its reconciliation key.
+- Include background-workspace agents in Auto-fix header observation while admitting owned Quick Chats and excluding hidden helpers through the existing visibility policy.
+- Header overflow is host-owned (first three controls on wide windows, one on narrow); the public API cannot guarantee always-visible placement against other plugins. No private host UI changes or claimed overflow override.
+
+
 ## 0.108.0 - 2026-12-03
 
 - Move conversation Detail from the composer to one labelled header dropdown per workspace. Preserve all four modes, disabled behavior and active-layout persistence.

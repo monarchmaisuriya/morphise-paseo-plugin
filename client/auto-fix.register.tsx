@@ -7,9 +7,15 @@ import { AutofixEventCard } from "./auto-fix/timeline";
 import { changesSubscription, checkNowRpc, disableRpc, enableRpc, listRpc } from "../shared/auto-fix/rpc";
 import { TIMELINE_KIND, TIMELINE_VERSION, TimelineDataSchema } from "../shared/auto-fix/timeline";
 import { PrUrlSchema } from "../shared/auto-fix/types";
+import { visibleQuickChatAgent } from "../shared/quick-chat";
 import { withSettingsDirectory } from "./settings-directory";
 import { Pressable, Text, View } from "react-native";
 import { createValueStore, useValue } from "./profile-store";
+import { reduceWorkspaceInfo, type WorkspaceList } from "./workspaces";
+
+export function autoFixGitWorkspace(workspace: { projectKind: string | null } | undefined): boolean {
+  return workspace?.projectKind === "git";
+}
 
 export function registerAutoFixClient(client: PluginClientContext) {
   const store = createAutoFixState();
@@ -18,25 +24,35 @@ export function registerAutoFixClient(client: PluginClientContext) {
   const removers: (() => void)[] = [];
   const agents = createValueStore<ReadonlyMap<string, { id: string; workspaceId: string; title?: string | null }>>(new Map());
   const headers = new Map<string, PluginButtonRegistration>();
+  let workspaces: WorkspaceList = new Map();
   const syncHeaders = () => {
-    const workspaces = new Set([...agents.get().values()].map((agent) => agent.workspaceId));
-    for (const [id, header] of headers) if (!workspaces.has(id)) { header.remove(); headers.delete(id); }
-    for (const workspaceId of workspaces) if (!headers.has(workspaceId)) {
+    const eligible = new Set([...agents.get().values()].filter((agent) => autoFixGitWorkspace(workspaces.get(agent.workspaceId))).map((agent) => agent.workspaceId));
+    for (const [id, header] of headers) if (!eligible.has(id)) { header.remove(); headers.delete(id); }
+    for (const workspaceId of eligible) if (!headers.has(workspaceId)) {
       headers.set(workspaceId, client.addHeaderButton({ id: "auto-fix", workspaceId, button: { title: "Auto-fix: choose a chat", label: "Auto-fix", icon: "Wrench", behavior: { kind: "popover", Content: ({ theme, layout, host, close }) => {
         const entries = useValue(agents);
         return <View style={{ padding: 8, gap: 4 }}>{[...entries.values()].filter((agent) => agent.workspaceId === workspaceId).map((agent) => <Pressable key={agent.id} accessibilityRole="button" accessibilityLabel={`Open Auto-fix for ${agent.title || agent.id}`} onPress={() => { close(); client.openPanel("auto-fix", { workspaceId, agentId: agent.id }); }} style={({ pressed }) => ({ minHeight: layout.compact ? 44 : 36, paddingHorizontal: 10, borderRadius: 6, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: pressed ? theme.colors.surface2 : "transparent" })}><PillIcon theme={theme} layout={layout} host={host} context="agent" workspaceId={workspaceId} agentId={agent.id} size={16} color={theme.colors.foregroundMuted} /><Text numberOfLines={1} style={{ color: theme.colors.foreground, fontSize: 13, flexShrink: 1 }}>{agent.title || "Chat"}</Text></Pressable>)}</View>;
       } } } }));
     }
   };
+  let stopWorkspaces: (() => void) | undefined;
+  void client.paseo.workspaces.list({ subscribe: {} }).then(({ subscription }) => {
+    if (lifetime.signal.aborted) { void subscription.release(); return; }
+    const stop = subscription.subscribe({
+      snapshot: (snapshot) => { workspaces = reduceWorkspaceInfo(workspaces, { snapshot: snapshot.entries }); syncHeaders(); },
+      update: (message) => { workspaces = reduceWorkspaceInfo(workspaces, { message }); syncHeaders(); },
+    });
+    stopWorkspaces = () => { stop(); void subscription.release().catch((error) => console.error("[morphise:auto-fix] workspace observation release failed", error)); };
+  }).catch((error) => { if (!lifetime.signal.aborted) console.error("[morphise:auto-fix] Git workspace observation failed", error); });
   const removeAgent = (id: string) => { const next = new Map(agents.get()); next.delete(id); agents.set(next); syncHeaders(); };
-  const upsertAgent = (agent: { id: string; title?: string | null; workspaceId?: string | null; archivedAt?: string | null; background?: boolean }) => {
+  const upsertAgent = (agent: { id: string; title?: string | null; workspaceId?: string | null; archivedAt?: string | null; background?: boolean; internal?: boolean; metadata?: Record<string, unknown>; labels?: Record<string, unknown> }) => {
     if (lifetime.signal.aborted) return;
-    if (!agent.workspaceId || agent.archivedAt || agent.background) return removeAgent(agent.id);
+    if (!agent.workspaceId || agent.archivedAt || !visibleQuickChatAgent(agent)) return removeAgent(agent.id);
     agents.set(new Map(agents.get()).set(agent.id, { id: agent.id, workspaceId: agent.workspaceId, title: agent.title }));
     syncHeaders();
   };
   let stopAgents: (() => void) | undefined;
-  void client.paseo.agents.list({ subscribe: {}, signal: lifetime.signal }).then(({ subscription }) => {
+  void client.paseo.agents.list({ subscribe: {}, filter: { includeBackground: true }, signal: lifetime.signal }).then(({ subscription }) => {
     if (lifetime.signal.aborted) { void subscription.release(); return; }
     const stop = subscription.subscribe({
       snapshot: ({ entries }) => { agents.set(new Map()); for (const { agent } of entries) upsertAgent(agent); syncHeaders(); },
@@ -66,7 +82,7 @@ export function registerAutoFixClient(client: PluginClientContext) {
   removers.push(client.addTimelineRenderer({ kind: TIMELINE_KIND, version: TIMELINE_VERSION, schema: TimelineDataSchema, Component: AutofixEventCard }));
   removers.push(client.addSettingsScreen({ id: "auto-fix", title: "Auto-fix", icon: "Wrench", Component: withSettingsDirectory(AutofixSettingsScreen, "auto-fix", (id) => client.openSettings(id)) }));
   return () => {
-    lifetime.abort(); changes(); stopAgents?.(); removers.forEach((remove) => remove());
+    lifetime.abort(); changes(); stopAgents?.(); stopWorkspaces?.(); removers.forEach((remove) => remove());
     headers.forEach((header) => header.remove()); headers.clear(); agents.set(new Map());
     store.clear();
   };

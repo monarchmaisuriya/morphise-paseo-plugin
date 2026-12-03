@@ -39,7 +39,7 @@ import { setPrefs } from "./polish/prefs";
 import { setCurrentTheme } from "./polish/theme-registry";
 import { addStatsHeaderButton, createStatsPanel, STATS_PANEL_ID, statsReader } from "./stats/session-stats";
 import { startStatsStrip } from "./stats/strip";
-import { timelineModeButton } from "./timeline-mode-button";
+import { detailWorkspaces, timelineModeButton } from "./timeline-mode-button";
 
 
 export interface Applied {
@@ -152,6 +152,16 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
   const ChatPopover = createChatPopover(tasks);
   const remindButton: PluginButton = { title: "Remind me", icon: "AlarmClock", behavior: { kind: "popover", Content: ChatPopover } };
   return [
+    {
+      name: "header.conversation-detail",
+      key: ({ profile, directory }) => json([profile.chat?.polish?.timelineMode, profile.chat?.enabled, detailWorkspaces(directory)]),
+      register({ profile, directory }, track) {
+        for (const workspaceId of detailWorkspaces(directory)) {
+          const registration = client.addHeaderButton({ id: "morphise-conversation-detail", workspaceId, button: timelineModeButton(profile.chat, tasks.updateChat) });
+          track(() => registration.remove());
+        }
+      },
+    },
     {
       name: "theme",
       key: ({ profile }) => json(profile.theme),
@@ -521,16 +531,6 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
             onSelect: ({ openPanel }) => openPanel(STATS_PANEL_ID),
           }),
         );
-      },
-    },
-    {
-      name: "header.conversation-detail",
-      key: ({ profile, directory }) => json([profile.chat?.polish?.timelineMode, profile.chat?.enabled, directory.workspaces]),
-      register({ profile, directory }, track) {
-        for (const workspaceId of directory.workspaces) {
-          const registration = client.addHeaderButton({ id: "morphise-conversation-detail", workspaceId, button: timelineModeButton(profile.chat, tasks.updateChat) });
-          track(() => registration.remove());
-        }
       },
     },
     {
