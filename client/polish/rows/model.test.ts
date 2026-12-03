@@ -126,6 +126,21 @@ describe("tool rows", () => {
 });
 
 describe("Morphise's additions to tool rows", () => {
+  it("summarizes explicit provider records read-only while retaining raw input and result", () => {
+    const hub = toolData(tool({ type: "unknown", input: { op: "jobs" }, output: { details: { jobs: [{ id: "job-1", status: "completed" }] } } }, { name: "hub" }));
+    expect(hub.detail).toMatchObject({ kind: "provider-summary", title: "Recorded Hub result", rows: [{ label: "job 1", value: "id: job-1 · status: completed" }] });
+    expect(detailBody(hub.detail).body).toContain('"job-1"');
+    const github = toolData(tool({ type: "unknown", input: { op: "pr_view", repo: "synthetic/project", pr: 42 }, output: "Recorded PR" }, { name: "github" }));
+    expect(github.detail).toMatchObject({ kind: "provider-summary", title: "GitHub: pr view", rows: [{ label: "repo", value: "synthetic/project" }, { label: "pr", value: "42" }], output: "Recorded PR" });
+    expect(toolSchema.safeParse(hub).success).toBe(true);
+    expect(toolData(tool({ type: "unknown", input: {}, output: { jobs: [{ status: "done" }] } }, { name: "unrelated" })).detail?.kind).toBe("io");
+    expect(toolData(tool({ type: "unknown", input: {}, output: { jobs: [{ status: { wrong: true } }] } }, { name: "hub" })).detail?.kind).toBe("io");
+    expect(toolData(tool({ type: "unknown", input: {}, output: { jobs: [{ id: "valid", status: { wrong: true } }] } }, { name: "hub" })).detail?.kind).toBe("io");
+    expect(toolData(tool({ type: "unknown", input: { op: "pr_view", repo: "valid/project", pr: "x".repeat(2001) }, output: "result" }, { name: "github" })).detail?.kind).toBe("io");
+    expect(toolData(tool({ type: "unknown", input: {}, output: { jobs: Array.from({ length: 100 }, (_, id) => ({ id, name: "x".repeat(500) })) } }, { name: "hub" })).detail?.kind).toBe("io");
+    expect(toolData(tool({ type: "unknown", input: {}, output: { jobs: Array.from({ length: 101 }, () => ({ id: "x" })) } }, { name: "hub" })).detail?.kind).toBe("io");
+    expect(toolData(tool({ type: "plain_text", label: "file_read src/a.ts", text: "export const x = 1" }, { name: "github" })).detail).toMatchObject({ kind: "provider-summary", title: "GitHub: file read", rows: [{ label: "path", value: "src/a.ts" }], output: "export const x = 1" });
+  });
   it("reads bounded question transcripts and keeps unsupported input as raw IO", () => {
     const call = tool({ type: "unknown", input: { questions: [{ question: "Pick one", header: "Choice", options: [{ label: "A" }, { label: "B" }] }] }, output: { Choice: "B" } }, { name: "AskUserQuestion" });
     const result = toolData(call);

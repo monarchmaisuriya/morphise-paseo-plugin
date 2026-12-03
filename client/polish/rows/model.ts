@@ -8,6 +8,7 @@ import { imageType } from "../../../shared/files";
 import { translate, type Language, type MessageKey } from "../../../shared/polish/i18n";
 import type { AgentTimelineItem, ToolCallDetail } from "../agent-types";
 import { diffLines } from "./diff";
+import { providerSummary } from "./provider-summary";
 
 type Item<T extends AgentTimelineItem["type"]> = Extract<AgentTimelineItem, { type: T }>;
 type Phase = "streaming" | "complete";
@@ -30,6 +31,7 @@ const detail = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("prose"), text: z.string() }),
   z.object({ kind: z.literal("io"), input: z.string(), output: z.string() }),
   z.object({ kind: z.literal("questions"), questions: z.array(z.object({ question: z.string(), header: z.string(), options: z.array(z.string()) })), raw: z.string(), result: z.string() }),
+  z.object({ kind: z.literal("provider-summary"), title: z.string(), rows: z.array(z.object({ label: z.string(), value: z.string() })), input: z.string(), output: z.string() }),
   /** A file's content, as read or written. */
   z.object({ kind: z.literal("file"), text: z.string() }),
 ]);
@@ -346,6 +348,11 @@ function describe(d: ToolCallDetail, name: string, running: boolean, lang: Langu
     }
     case "plain_text": {
       const text = d.text ? { kind: "text" as const, text: clipLines(d.text) } : undefined;
+      if (name === "github" && d.label && /^[a-z_]{1,80}(?:\s|$)/.test(d.label)) {
+        const [op, ...subject] = d.label.split(/\s+/);
+        const summary = d.label.length <= 2000 && d.text !== undefined && d.text.length <= MAX_CHARS && d.text.split("\n").length <= MAX_LINES && d.text === d.text.trimEnd() ? providerSummary(name, { op, ...(subject.length && { path: subject.join(" ") }) }, d.text) : undefined;
+        if (summary) return { icon: "Github", verb: "GitHub", target: summary.title, mono: false, detail: { kind: "provider-summary", ...summary, input: `Provider label: ${d.label}`, output: text?.text ?? "" } };
+      }
       const known = named(name);
       // The label is the subject (a skill's name, a command, an ACP title), never the verb.
       const target = d.label && d.label !== name ? firstLine(d.label) : known && d.text ? firstLine(d.text) : undefined;
@@ -362,6 +369,8 @@ function describe(d: ToolCallDetail, name: string, running: boolean, lang: Langu
           ? { kind: "io" as const, input: clipLines(stringify(d.input)), output: clipLines(stringify(d.output)) }
           : undefined;
       const input = d.type === "unknown" ? d.input : undefined;
+      const summary = d.type === "unknown" ? providerSummary(name, input, d.output) : undefined;
+      if (summary && io) return { icon: name === "github" ? "Github" : "Network", verb: name === "github" ? "GitHub" : "Hub", target: summary.title, mono: false, detail: { kind: "provider-summary", ...summary, input: io.input, output: io.output } };
       const known = named(name);
       if (known) {
         // speak's input is the spoken text itself; its output is empty.
@@ -467,6 +476,7 @@ export function detailBody(detail: ToolDetailData | undefined): { body: string; 
     case "list":
       return { body: detail.items.map((i) => i.text).join("\n"), bodyKind: "output" };
     case "io":
+    case "provider-summary":
       return { body: [detail.input && `Input\n${detail.input}`, detail.output && `Result\n${detail.output}`].filter(Boolean).join("\n\n"), bodyKind: "output" };
     case "questions":
       return { body: [detail.raw, detail.result].filter(Boolean).join("\n\n"), bodyKind: "content" };

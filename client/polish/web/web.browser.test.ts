@@ -104,7 +104,7 @@ const html = `<!doctype html><html><head><title>pending</title><style>${THEME_VA
         && document.getElementById('sa14row').dataset.cpPart === 'att-files' && document.querySelector('#sa14 > div > div').hasAttribute('data-cp-attach');
       sent.remove(); await wait();
       // Paseo 0.14's chat display setting, with the tool call display it replaced as the fallback.
-      const realNow = Date.now; let clock = 0; Date.now = () => (clock += 5000);
+      const realNow = Date.now; let clock = realNow(); Date.now = () => (clock += 5000);
       const display = (settings) => (localStorage.setItem('@paseo:app-settings', JSON.stringify(settings)), web.readHostAppearance().chatDisplay);
       checks.chatDisplaySetting = display({ chatDisplay: 'collapseTurns' }) === 'collapseTurns' && display({ chatDisplay: 'full', toolCallDetailLevel: 'overview' }) === 'full'
         && display({ toolCallDetailLevel: 'overview' }) === 'collapseToolCalls' && display({ compactToolCalls: true }) === 'collapseToolCalls' && display({}) === 'full';
@@ -121,6 +121,7 @@ const html = `<!doctype html><html><head><title>pending</title><style>${THEME_VA
         + '<div data-history-row-id="t4"><div><div id="wrap"><div data-cp-part="footer"></div></div></div></div>';
       document.body.appendChild(turn); await wait();
       const summary = document.getElementById('ts');
+      await new Promise((resolve, reject) => { const deadline = performance.now() + 2000; function settled(){if(summary.hasAttribute('data-cp-open') && getComputedStyle(summary.firstElementChild).opacity === '1')return resolve();if(performance.now()>deadline)return reject(Error('Open summary did not settle to full opacity'));requestAnimationFrame(settled);}settled(); });
       const openedTagged = summary.hasAttribute('data-cp-open') && getComputedStyle(summary.firstElementChild).opacity === '1';
       summary.querySelector('[style]').style.transform = 'rotate(0deg)'; await wait();
       checks.turnSummaryOpen = openedTagged && !summary.hasAttribute('data-cp-open');
@@ -270,9 +271,13 @@ it.skipIf(!enabled)("restyles Paseo's markup, opens and closes rows smoothly, an
     });
     await new Promise<void>((resolve) => server!.listen(0, "127.0.0.1", resolve));
     const port = (server.address() as { port: number }).port;
-    const result = await promisify(execFile)(chrome!, ["--headless=new", "--no-sandbox", "--disable-gpu", "--no-first-run", "--disable-background-networking", `--user-data-dir=${join(temp, "chrome")}`, "--dump-dom", `http://127.0.0.1:${port}`], { encoding: "utf8", timeout: 20000, maxBuffer: 8 * 1024 * 1024 });
+    const runner = `const{chromium}=require(process.env.PLAYWRIGHT_MODULE);(async()=>{const browser=await chromium.launch();try{const page=await browser.newPage();await page.goto(process.argv[1],{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>document.title.startsWith('{'),{},{timeout:20000});console.log(await page.content());}finally{await browser.close()}})().catch(error=>{console.error(error);process.exitCode=1});`;
+    const result = process.env.PLAYWRIGHT_MODULE
+      ? await promisify(execFile)(process.execPath, ["-e", runner, `http://127.0.0.1:${port}`], { encoding: "utf8", timeout: 25000, maxBuffer: 8 * 1024 * 1024 })
+      : await promisify(execFile)(chrome!, ["--headless=new", "--no-sandbox", "--disable-gpu", "--no-first-run", "--disable-background-networking", `--user-data-dir=${join(temp, "chrome")}`, "--dump-dom", `http://127.0.0.1:${port}`], { encoding: "utf8", timeout: 20000, maxBuffer: 8 * 1024 * 1024 });
     const title = /<title>([\s\S]*?)<\/title>/.exec(result.stdout)?.[1];
     expect(title, "browser test did not finish").not.toBe("pending");
+    expect(title, `browser returned no completion title: ${result.stderr}`).toBeDefined();
     const report = JSON.parse(title!.replaceAll("&amp;", "&").replaceAll("&lt;", "<").replaceAll("&gt;", ">")) as { error?: string; errors?: string[]; checks: Record<string, boolean> };
     expect(report.error).toBeUndefined();
     expect(report.errors).toEqual([]);

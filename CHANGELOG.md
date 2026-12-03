@@ -2,6 +2,13 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.104.0 - 2026-12-03
+
+- Add bounded, read-only summaries for recognized Hub jobs/peers/receipts and explicit GitHub operation records, including supported host plain-text labels. Keep recorded output and raw input/result accessible; malformed known fields, oversized records and unsupported shapes retain generic display. No payload-controlled actions, permission responses or networking.
+- Accept summaries only when complete raw data fits existing presentation limits; do not call clipped tails a complete raw record. Preserve existing generic clipping bounds.
+- Reconcile the capability tracker with releases and distinguish delivered web behavior from incomplete work, public API gaps and unverified native/device behavior. Translation and full localization remain excluded; Morphise stays English-only.
+- Repair optional browser-test completion/fake-clock/animation-settle harness defects without weakening product assertions. Browser-enabled full verification: 1,677 passed, 11 skipped; typecheck/whitespace clean. Provider-summary review corrections applied with focused regressions, not independently rechecked. Broader roadmap remains in progress.
+
 ## 0.103.0 - 2026-12-03
 
 - Add optional daily Claude/Codex/OpenCode stable-version checks, off by default in Agents settings. Save admission before outbound work, recheck consent immediately before every registry request, and admit at most one scheduled attempt every 24 hours including restart. No software installs or burst catch-up.
