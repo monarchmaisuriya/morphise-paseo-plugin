@@ -2,7 +2,7 @@ import { type AgentRef, type PluginSidebarViewProps, useAgents, useSettings } fr
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { QUICK_CHAT_SORTS, QUICK_CHAT_WINDOWS, compareSidebarQuickChats, quickChatSidebarSettings, sidebarQuickChat, type QuickChatSidebarOptions } from "../shared/quick-chat-sidebar";
-import { Button, Field, Icon, IconButton, Select, type Tokens, useTokens } from "./ui/kit";
+import { Button, Icon, IconButton, Select, type Tokens, useTokens } from "./ui/kit";
 import { screenOpener } from "./dispatch";
 import { useValue } from "./profile-store";
 
@@ -18,12 +18,12 @@ export function QuickChatSidebarSection({ props, height, now, renderRow, initial
   const eligible = useAgents({ where: (chat) => !!options?.enabled && sidebarQuickChat(chat, "all", +now) });
   // Snapshot queries rerun between display-clock ticks; new activity must use the current clock.
   const chats = useAgents({ where: (chat) => !!options?.enabled && sidebarQuickChat(chat, options.window, Math.max(+now, Date.now())), orderBy: (left, right) => compareSidebarQuickChats(options?.sort ?? "recent", Math.max(+now, Date.now()))(left, right) });
-  useEffect(() => { setOffset(0); scroll.current?.scrollTo({ y: 0, animated: false }); }, [collapsed, options?.count, options?.sort, options?.window]);
+  useEffect(() => { setOffset(0); scroll.current?.scrollTo({ y: 0, animated: false }); }, [collapsed, options?.sort, options?.window]);
   if (!ready || !options?.enabled || !eligible.length) return null;
   const headerHeight = props.layout.compact ? 44 : 36;
   const rowHeight = 52;
   const controls = headerHeight + 4;
-  const budget = Math.max(0, Math.min(options.count * rowHeight + controls, height * 0.35));
+  const budget = Math.max(0, Math.min(5 * rowHeight + controls, height * 0.5));
   const windowLabel = QUICK_CHAT_WINDOWS.find((item) => item.value === options.window)!.label;
   if (budget < 44) return null;
   if (budget < controls + 44) return <View testID="quick-chat-sidebar-section" accessibilityLabel="Quick Chats: sidebar is too short for the list. Use the Quick Chat shortcut or increase the window height." style={{ height: 44, flexShrink: 0, paddingHorizontal: 16, justifyContent: "center" }}><Text numberOfLines={1} style={t.text.meta}>Quick Chats · {chats.length} · increase window height</Text></View>;
@@ -37,7 +37,7 @@ export function QuickChatSidebarSection({ props, height, now, renderRow, initial
 
 export function QuickChatSidebarPreferences({ t }: { t: Tokens }) {
   const stored = useSettings(quickChatSidebarSettings);
-  const [draft, setDraft] = useState<Partial<QuickChatSidebarOptions> | null>(null), [count, setCount] = useState<string | null>(null);
+  const [draft, setDraft] = useState<Partial<QuickChatSidebarOptions> | null>(null);
   const [error, setError] = useState<string | null>(null), [feedback, setFeedback] = useState<string | null>(null), [busy, setBusy] = useState(false);
   const pending = useRef(false);
   if (stored.status !== "ready") return <View style={{ paddingVertical: 20 }}><Text style={t.text.heading}>Sidebar · on this device</Text><Text accessibilityRole={stored.status === "loading" ? undefined : "alert"} style={t.text.meta}>{stored.status === "loading" ? "Loading sidebar preferences…" : "Sidebar preferences are unavailable. Existing values have not been overwritten."}</Text></View>;
@@ -45,20 +45,17 @@ export function QuickChatSidebarPreferences({ t }: { t: Tokens }) {
   const change = (patch: Partial<QuickChatSidebarOptions>) => { if (disabled) return; setDraft({ ...draft, ...patch }); setFeedback(null); };
   const save = async () => {
     if (pending.current || disabled) return;
-    const text = count ?? String(values.count);
-    if (!/^\d+$/.test(text) || Number(text) < 1 || Number(text) > 20) { setError("Choose a visible row count from 1 to 20."); return; }
     pending.current = true; setBusy(true); setError(null); setFeedback(null);
     try {
-      const ok = await stored.save({ ...stored.values, ...draft, count: Number(text) }, stored.revision);
+      const ok = await stored.save({ ...stored.values, ...draft }, stored.revision);
       if (!ok) setError("Sidebar preferences were not saved. Review the current settings and try again.");
-      else { setDraft(null); setCount(null); setFeedback("Sidebar preferences saved on this device."); }
+      else { setDraft(null); setFeedback("Sidebar preferences saved on this device."); }
     } catch (error) { setError(String(error)); }
     finally { pending.current = false; setBusy(false); }
   };
   return <View style={{ gap: 12, paddingVertical: 20, borderBottomWidth: 1, borderBottomColor: t.c.border }}>
     <Text style={t.text.heading}>Sidebar · on this device</Text><Text style={t.text.meta}>Quick Chats appear in a collapsible bottom section below the workspace list. All matching chats are available by scrolling inside the fixed responsive height. Filtering older chats does not archive them. The full Quick Chat screen and rail shortcut stay available.</Text>
     <Button t={t} label={values.enabled ? "Show Quick Chats in sidebar: on" : "Show Quick Chats in sidebar: off"} disabled={disabled} onPress={() => change({ enabled: !values.enabled })} />
-    <Field t={t} label="Visible chat rows" accessibilityLabel="Quick Chats visible rows" numeric value={count ?? String(values.count)} onChangeText={(value) => { setCount(value); setFeedback(null); }} disabled={disabled} maxLength={3} hint="Height for 1 to 20 rows, capped to fit the sidebar. Default: 3. Scroll for all matching chats." />
     <View pointerEvents={disabled ? "none" : "auto"} style={{ gap: 12 }}><Select t={t} label="Quick Chats sort" value={values.sort} options={QUICK_CHAT_SORTS} onChange={(sort) => change({ sort })} /><Select t={t} label="Last active within" value={values.window} options={QUICK_CHAT_WINDOWS} onChange={(window) => change({ window })} /></View>
     <View style={{ alignSelf: "flex-start" }}><Button t={t} label="Save sidebar preferences" disabled={disabled} onPress={() => void save()} /></View>
     {feedback ? <Text accessibilityLiveRegion="polite" style={t.text.meta}>{feedback}</Text> : null}{error ? <Text accessibilityRole="alert" style={t.text.danger}>{error}</Text> : null}

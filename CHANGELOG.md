@@ -2,6 +2,11 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.116.0 - 2026-12-03
+
+- Quick Chats always shows five rows before scrolling. Remove the Visible chat rows setting; the stored value is kept for older clients but no longer read. Filters and sorting are unchanged. Allow a 50% sidebar-height section budget and 60% shared bottom-stack budget on constrained windows.
+- Increase shared secondary accordion body allowance to 260px (five standard 52px rows). Remove the old 180px Bots clamp; its measured five-row viewport may use up to half the window. Registered external sections receive bounded scrolling. Keep bottom margin, header geometry, shortcuts and full-list scrolling.
+
 ## 0.115.0 - 2026-12-03
 
 - Remove Quick Chats Show more/Show less. All age-filter-matching chats are immediately scrollable inside the fixed-height section. The saved count now sets visible row height; rename its setting to Visible chat rows without changing stored values. Workspace-list controls remain unchanged.
