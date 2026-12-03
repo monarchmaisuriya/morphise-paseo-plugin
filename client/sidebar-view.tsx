@@ -90,6 +90,7 @@ import { RuntimeDetails, RuntimeStrip, useSidebarRuntime, type SidebarRuntime } 
 import { providerIconSvg } from "./provider-icons";
 import { WorkspaceUsage } from "./workspace-usage";
 import { DetailFact } from "./detail-fact";
+import { QuickChatSidebarSection } from "./quick-chat-sidebar";
 
 type ViewConfig = Profile["sidebar"]["view"];
 type Theme = PluginSidebarViewProps["theme"];
@@ -1882,6 +1883,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
   const useRows = config.list === "chats" ? chatRows(config) : workspaceRows(config);
 
   return function MorphiseSidebarView(props: PluginSidebarViewProps) {
+    const [sidebarHeight, setSidebarHeight] = useState(0);
     const t = useTokens(props.theme, TOUCH);
     const reminders = remindersOf(tasksOf(useValue(deps.tasks)));
     // Rows show times, so the clock ticks every minute.
@@ -2175,9 +2177,10 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     // In the chat, the cards are drawn there instead (see the steps.chat section).
     const stepsCards = config.stepsCard !== false && steps.position !== "chat" ? <StepsCards open={props.active.agent ?? null} chats={workspaceChats} paseo={paseo} t={t} options={steps} /> : null;
     return (
-      <View ref={viewRef} style={styles.scroll}>
+      <View ref={viewRef} style={[styles.scroll, { minHeight: 0 }]} onLayout={(event) => setSidebarHeight(event.nativeEvent.layout.height)}>
         <ShowTargets navigation={props.navigation} />
         <PopoverHost bounds={viewRef}>
+        <QuickChatSidebarSection props={props} height={sidebarHeight} now={now} />
         {on ? (
           <Header menu={menu} setMenu={setMenu} focus={<SidebarFocusDropdown state={state} counts={tabCounts} select={(focusTab) => saveState({ focusTab })} t={t} />} filters={filters} onNext={source.onNext} headerRef={headerRef} shared={shared} />
         ) : null}
@@ -2194,8 +2197,9 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
           </View>
         ) : null}
         {stepsCards && steps.position === "top" ? stepsCards : null}
-        <View ref={dragRoot} style={{ flex: 1 }}>
+        <View ref={dragRoot} style={{ flex: 1, minHeight: 0 }}>
       <ScrollView
+        testID="morphise-workspace-scroll"
         ref={scrollRef}
         style={styles.scroll}
         contentContainerStyle={{ paddingBottom: 12 }}

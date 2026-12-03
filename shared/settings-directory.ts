@@ -13,7 +13,7 @@ export const SETTINGS_DIRECTORY = [
   { id: "commands", title: "Commands", scope: "Profile: shared slash commands and workspace presets", topics: "slash command center shortcuts presets" },
   { id: "prompts", title: "Prompts", scope: "Host document: saved prompts shared across layouts", topics: "saved prompts templates" },
   { id: "profile", title: "Advanced", scope: "Host document: complete profiles and prompts; excludes device records", topics: "advanced json validation profile errors" },
-  { id: "quick-chat", title: "Quick Chat", scope: "Mixed: host availability; model memory and appearance on this device", topics: "quick chat remember model forget scratch privacy" },
+  { id: "quick-chat", title: "Quick Chat", scope: "Mixed: host availability; model memory, appearance and sidebar list on this device", topics: "quick chat remember model forget scratch privacy sidebar show more count recent recency last active 24h 48h 7d 30d" },
   { id: "auto-fix", title: "Auto-fix", scope: "Host: PR watching preferences; enabling remains per agent", topics: "autofix auto fix pull request ci reviews comments conflicts polling attempts notifications" },
   { id: "branch-bases", title: "Remembered bases", scope: "Host: remote base choices per project", topics: "git branch plus worktree remote origin main base remember reset" },
   { id: "branch-cleanup", title: "Branch cleanup", scope: "Host: explicit local Git branch deletion", topics: "git branch plus cleanup stale merged unpushed delete worktree" },

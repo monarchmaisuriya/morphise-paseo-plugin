@@ -2,6 +2,13 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.105.0 - 2026-12-03
+
+- Add a live Quick Chats section above Morphise's sidebar filters while preserving the existing rail shortcut and native conversations. Default 3 chats; device customization supports 1-20, newest/oldest activity or title sorting, and All time/24h/48h/7d/30d last-active filtering.
+- Show more uses the same fixed-height vertical scrolling area, capped responsively at 35% of the sidebar. Very short sidebars show a compact notice instead of a zero-height list; the full Quick Chat shortcut remains available. Age-excluded chats are never revealed by Show more or archived/deleted.
+- Keep sidebar preferences in a separate explicit-save device record with validation and save-error feedback. Use host-qualified navigation, exact ownership/top-level filtering and live snapshots, without new polling, transcript reads or prompts.
+- Browser-tested default/expanded counts, scrolling, age filtering, native-navigation routing, settings controls/errors and short/narrow layouts; preserve existing Quick Chat/handoff behavior. Physical native-device verification remains outstanding. Internal-agent visibility follows host public snapshot filtering. Review allocation correction applied with regression, not independently rechecked. Broader capability roadmap remains in progress.
+
 ## 0.104.0 - 2026-12-03
 
 - Add bounded, read-only summaries for recognized Hub jobs/peers/receipts and explicit GitHub operation records, including supported host plain-text labels. Keep recorded output and raw input/result accessible; malformed known fields, oversized records and unsupported shapes retain generic display. No payload-controlled actions, permission responses or networking.

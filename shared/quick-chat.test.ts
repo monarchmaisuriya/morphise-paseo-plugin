@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { compareSidebarQuickChats, quickChatSidebarSettings, sidebarQuickChat } from "./quick-chat-sidebar";
 import { QUICK_CHAT_KEY, countedQuickChat, filteredQuickChats, quickChatAgentChange, quickChatHandoffBlock, quickChatTargetMatches, quickChatPreferences, quickChatPrepare, quickChatSettings, quickChatStart, restoredQuickChatModel, visibleQuickChatAgent } from "./quick-chat";
 
 it("requires exactly one existing or new workspace destination", () => {
@@ -6,6 +7,45 @@ it("requires exactly one existing or new workspace destination", () => {
   expect(quickChatPrepare.input.safeParse({ agentId: "source", newWorkspace: { projectId: "project", mode: "worktree", baseRef: "main" } }).success).toBe(true);
   expect(quickChatPrepare.input.safeParse({ agentId: "source" }).success).toBe(false);
   expect(quickChatPrepare.input.safeParse({ agentId: "source", workspaceId: "existing", newWorkspace: { projectId: "project", mode: "directory" } }).success).toBe(false);
+});
+
+it("confines sidebar Quick Chats to marked roots and the selected activity window", () => {
+  const now = Date.parse("2026-12-03T12:00:00Z");
+  const chat = { id: "one", hostId: "local", workspaceId: "scratch", parentAgentId: null, metadata: { [QUICK_CHAT_KEY]: true }, title: "Idea", provider: "fake", lastActivityAt: "2026-12-02T12:00:00Z" };
+  expect(sidebarQuickChat(chat, "24h", now)).toBe(true);
+  expect(sidebarQuickChat({ ...chat, lastActivityAt: "2026-12-02T11:59:59.999Z" }, "24h", now)).toBe(false);
+  expect(sidebarQuickChat({ ...chat, metadata: {} }, "all", now)).toBe(false);
+  expect(sidebarQuickChat({ ...chat, parentAgentId: "parent" }, "all", now)).toBe(false);
+  expect(sidebarQuickChat({ ...chat, workspaceId: "" }, "all", now)).toBe(false);
+  expect(sidebarQuickChat({ ...chat, metadata: { [QUICK_CHAT_KEY]: "true" } }, "all", now)).toBe(false);
+  expect(sidebarQuickChat({ ...chat, lastActivityAt: "invalid" }, "24h", now)).toBe(false);
+  expect(sidebarQuickChat({ ...chat, lastActivityAt: "2026-12-04T12:00:00Z" }, "24h", now)).toBe(false);
+  expect(sidebarQuickChat({ ...chat, lastActivityAt: "invalid" }, "all", now)).toBe(true);
+  expect(sidebarQuickChat({ ...chat, lastActivityAt: "2026-12-01T12:00:00Z" }, "48h", now)).toBe(true);
+  expect(sidebarQuickChat({ ...chat, lastActivityAt: "2026-12-01T11:59:59Z" }, "48h", now)).toBe(false);
+  expect(sidebarQuickChat({ ...chat, lastActivityAt: "2026-11-26T12:00:00Z" }, "7d", now)).toBe(true);
+  expect(sidebarQuickChat({ ...chat, lastActivityAt: "2026-11-26T11:59:59Z" }, "7d", now)).toBe(false);
+  expect(sidebarQuickChat({ ...chat, lastActivityAt: "2026-11-03T12:00:00Z" }, "30d", now)).toBe(true);
+  expect(sidebarQuickChat({ ...chat, lastActivityAt: "2026-11-03T11:59:59Z" }, "30d", now)).toBe(false);
+});
+
+it("sorts sidebar activity deterministically with unknown dates last and host-qualified ties", () => {
+  const now = Date.parse("2026-12-03T12:00:00Z");
+  const base = { id: "same", hostId: "local", workspaceId: "w", parentAgentId: null, metadata: { [QUICK_CHAT_KEY]: true }, title: "Alpha", provider: "fake", lastActivityAt: "2026-12-02T12:00:00Z" };
+  const chats = [{ ...base, hostId: "remote" }, { ...base, id: "unknown", title: "Beta", lastActivityAt: "invalid" }, { ...base, id: "new", title: "Zeta", lastActivityAt: "2026-12-03T11:00:00Z" }, base];
+  expect([...chats].sort(compareSidebarQuickChats("recent", now)).map((chat) => `${chat.hostId}:${chat.id}`)).toEqual(["local:new", "local:same", "remote:same", "local:unknown"]);
+  expect([...chats].sort(compareSidebarQuickChats("oldest", now)).map((chat) => `${chat.hostId}:${chat.id}`)).toEqual(["local:same", "remote:same", "local:new", "local:unknown"]);
+  expect([...chats].sort(compareSidebarQuickChats("title", now)).map((chat) => chat.title)).toEqual(["Alpha", "Alpha", "Beta", "Zeta"]);
+});
+
+it("defaults sidebar display independently and rejects invalid row budgets", () => {
+  expect(quickChatSidebarSettings.schema.parse({})).toEqual({ enabled: true, count: 3, sort: "recent", window: "all" });
+  expect(quickChatSidebarSettings.scope).toBe("device");
+  expect(quickChatSidebarSettings.schema.safeParse({ count: 0 }).success).toBe(false);
+  expect(quickChatSidebarSettings.schema.safeParse({ count: -1 }).success).toBe(false);
+  expect(quickChatSidebarSettings.schema.safeParse({ count: 1.5 }).success).toBe(false);
+  expect(quickChatSidebarSettings.schema.safeParse({ count: 21 }).success).toBe(false);
+  expect(quickChatSidebarSettings.schema.parse({ count: 20 }).count).toBe(20);
 });
 
 it("finds project workspaces independently of generated worktree names", () => {
