@@ -12,6 +12,7 @@ import { QuickChatState } from "./quick-chat-state";
 import { screenOpener } from "./dispatch";
 import { onRadioActivate, useTooltip } from "./web";
 import { QUICK_CHAT_SETTINGS_PAGE, QuickChatPreferencesScreen } from "./quick-chat-preferences";
+import { lendScreenOpener } from "./dispatch";
 
 const SCREEN = "quick-chat";
 const describe = (error: unknown) => error instanceof Error ? error.message : String(error);
@@ -254,6 +255,7 @@ export function QuickChatScreen({ client, theme, layout, navigation, params, hos
 }
 
 export function QuickChatSidebarItem({ openScreen, currentScreen, host, theme }: PluginSidebarItemProps) {
+  useEffect(() => lendScreenOpener(openScreen), [openScreen]);
   const count = useAgents({ hosts: [host.id], where: (agent) => countedQuickChat(agent, host.id) }).length;
   return <SidebarRow icon="MessageSquarePlus" label="Quick Chat" active={currentScreen?.screenId === SCREEN} onPress={() => openScreen({ screenId: SCREEN })} trailing={count > 0 ? <Text testID="quick-chat-state-count" accessibilityLabel={`${count} Quick Chats active or needing attention`} style={{ color: theme.colors.foregroundMuted, fontSize: 12, paddingRight: 8 }}>{count}</Text> : null} />;
 }

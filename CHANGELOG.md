@@ -2,6 +2,13 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.106.0 - 2026-12-03
+
+- Match Quick Chats to the Bots/workspace sidebar presentation: compact heading/count badge, Plus and open shortcuts, provider artwork, latest reply preview and available recorded workspace runtime. Remove the redundant provider/status text line.
+- Reuse the workspace RowShell, shared state/permission indicators, hover fill and keyboard action reveal. Row menus remain open after pointer exit and offer native Open chat/Open workspace, Copy title and same-host Continue in project. Plus opens the existing model/start screen without automatically creating a chat.
+- Preserve count/sort/age filtering and fixed-height Show more. Reset scroll on count/filter/expansion changes. Preview reads use bounded tail100 and at most 12 nearby visible-row subscriptions, released on scroll/filter/collapse/unmount; no off-screen timeline fan-out, polling, prompt or wake.
+- Browser parity checks cover header destinations, preview, provider/state changes, hover fill/action traversal, keyboard focus, stable row height and menu lifetime. Actual rendered layout inspected with provider artwork. Independent static review partial; subscription-bound correction applied with regression, not independently rechecked. Physical native-device behavior remains unverified.
+
 ## 0.105.0 - 2026-12-03
 
 - Add a live Quick Chats section above Morphise's sidebar filters while preserving the existing rail shortcut and native conversations. Default 3 chats; device customization supports 1-20, newest/oldest activity or title sorting, and All time/24h/48h/7d/30d last-active filtering.

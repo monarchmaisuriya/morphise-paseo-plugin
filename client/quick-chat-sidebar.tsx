@@ -1,32 +1,24 @@
-import { type AgentRef, type PluginSidebarViewProps, useAgent, useAgents, useHosts, useSettings } from "@getpaseo/plugin/client";
-import { useEffect, useRef, useState } from "react";
+import { type AgentRef, type PluginSidebarViewProps, useAgents, useSettings } from "@getpaseo/plugin/client";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { QUICK_CHAT_SORTS, QUICK_CHAT_WINDOWS, compareSidebarQuickChats, quickChatSidebarSettings, sidebarQuickChat, type QuickChatSidebarOptions } from "../shared/quick-chat-sidebar";
-import { chatIndicator } from "../shared/chat-status";
-import { formatElapsed } from "../shared/time-text";
-import { STATUS_TITLES } from "../shared/arrange";
-import { SidebarStatusMark } from "./sidebar-status-mark";
-import { Button, Field, Icon, Select, type Tokens, useTokens } from "./ui/kit";
+import { Button, Field, Icon, IconButton, Select, type Tokens, useTokens } from "./ui/kit";
+import { screenOpener } from "./dispatch";
+import { useValue } from "./profile-store";
 
-function QuickChatSidebarRow({ reference, props, now, hostLabel, t }: { reference: AgentRef; props: PluginSidebarViewProps; now: Date; hostLabel: string | null; t: Tokens }) {
-  const chat = useAgent(reference, (agent) => ({ title: agent.title, provider: agent.provider, lastActivityAt: agent.lastActivityAt, status: agent.status, requiresAttention: agent.requiresAttention, attentionReason: agent.attentionReason }));
-  if (!chat) return null;
-  const title = chat.title || "Quick Chat", indicator = chatIndicator(chat);
-  const at = Date.parse(chat.lastActivityAt), elapsed = Number.isFinite(at) && at <= +now ? formatElapsed(chat.lastActivityAt, now) : null;
-  return <Pressable accessibilityRole="button" accessibilityLabel={`Open Quick Chat: ${title}${hostLabel ? ` on ${hostLabel}` : ""}`} accessibilityState={{ selected: props.active.agent?.key === reference.key }} onPress={() => props.navigation.openAgent(reference)} style={({ pressed }) => ({ height: 64, flexShrink: 0, marginHorizontal: 8, paddingHorizontal: 8, justifyContent: "center", gap: 4, borderRadius: 8, backgroundColor: pressed || props.active.agent?.key === reference.key ? t.c.surface2 : "transparent" })}>
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><SidebarStatusMark indicator={indicator} colors={t.c} now={+now} /><Text numberOfLines={1} style={[t.text.body, { flex: 1, minWidth: 0 }]}>{title}</Text>{elapsed ? <Text style={t.text.meta}>{elapsed}</Text> : null}</View>
-    <Text numberOfLines={1} style={[t.text.meta, { paddingLeft: 22 }]}>{chat.provider} · {STATUS_TITLES[indicator]}{hostLabel ? ` · ${hostLabel}` : ""}</Text>
-  </Pressable>;
-}
-
-export function QuickChatSidebarSection({ props, height, now }: { props: PluginSidebarViewProps; height: number; now: Date }) {
-  const stored = useSettings(quickChatSidebarSettings), hosts = useHosts();
+export function QuickChatSidebarSection({ props, height, now, renderRow }: { props: PluginSidebarViewProps; height: number; now: Date; renderRow(reference: AgentRef, previewVisible: boolean): ReactNode }) {
+  const stored = useSettings(quickChatSidebarSettings);
+  const openScreen = useValue(screenOpener);
   const t = useTokens(props.theme, props.layout.compact);
   const [expanded, setExpanded] = useState(false), [collapsed, setCollapsed] = useState(false);
+  const [headingHovered, setHeadingHovered] = useState(false), [moreHovered, setMoreHovered] = useState(false);
+  const scroll = useRef<ScrollView>(null);
+  const [offset, setOffset] = useState(0);
   const ready = stored.status === "ready", options = ready ? stored.values : null;
   const eligible = useAgents({ where: (chat) => !!options?.enabled && sidebarQuickChat(chat, "all", +now) });
   const chats = useAgents({ where: (chat) => !!options?.enabled && sidebarQuickChat(chat, options.window, +now), orderBy: compareSidebarQuickChats(options?.sort ?? "recent", +now) });
   useEffect(() => setExpanded(false), [options?.count, options?.sort, options?.window, options?.enabled]);
+  useEffect(() => { setOffset(0); scroll.current?.scrollTo({ y: 0, animated: false }); }, [expanded, collapsed, options?.count, options?.sort, options?.window]);
   if (!ready || !options?.enabled || !eligible.length) return null;
   const shown = expanded ? chats : chats.slice(0, options.count), more = chats.length > options.count;
   const controls = more ? 88 : 44;
@@ -35,10 +27,10 @@ export function QuickChatSidebarSection({ props, height, now }: { props: PluginS
   if (budget < 44) return null;
   if (budget < controls + 44) return <View testID="quick-chat-sidebar-section" accessibilityLabel="Quick Chats: sidebar is too short for the list. Use the Quick Chat shortcut or increase the window height." style={{ height: 44, flexShrink: 0, paddingHorizontal: 16, justifyContent: "center" }}><Text numberOfLines={1} style={t.text.meta}>Quick Chats · {chats.length} · increase window height</Text></View>;
   return <View testID="quick-chat-sidebar-section" style={{ height: collapsed ? Math.min(44, budget) : budget, minHeight: 0, flexShrink: 0, overflow: "hidden" }}>
-    <Pressable accessibilityRole="button" accessibilityLabel={`${collapsed ? "Expand" : "Collapse"} Quick Chats`} accessibilityState={{ expanded: !collapsed }} onPress={() => setCollapsed(!collapsed)} style={{ height: 44, flexShrink: 0, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 16 }}><Icon name={collapsed ? "ChevronRight" : "ChevronDown"} size={14} color={t.c.foregroundMuted} /><Text style={[t.text.label, { flexShrink: 1 }]}>Quick Chats</Text><Text style={t.text.meta}>{chats.length}</Text>{options.window !== "all" ? <Text numberOfLines={1} style={[t.text.meta, { flexShrink: 1, marginLeft: "auto" }]}>{windowLabel}</Text> : null}</Pressable>
-    {!collapsed ? <><ScrollView testID="quick-chat-sidebar-scroll" accessibilityLabel="Quick Chats list" nestedScrollEnabled style={{ flex: 1, minHeight: 0 }}>
-      {shown.length ? shown.map((reference) => <QuickChatSidebarRow key={reference.key} reference={reference} props={props} now={now} hostLabel={hosts.length > 1 ? hosts.find((host) => host.serverId === reference.hostId)?.label ?? reference.hostId : null} t={t} />) : <Text style={[t.text.meta, { paddingHorizontal: 16, paddingVertical: 8 }]}>No Quick Chats active in the last {windowLabel.toLowerCase()}. Older chats remain in Quick Chat.</Text>}
-    </ScrollView>{more ? <Pressable accessibilityRole="button" accessibilityLabel={expanded ? "Show fewer Quick Chats" : `Show ${chats.length - options.count} more Quick Chats`} accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={{ height: 44, flexShrink: 0, flexDirection: "row", alignItems: "center", paddingHorizontal: 16, gap: 8 }}><Icon name={expanded ? "ChevronUp" : "ChevronDown"} size={14} color={t.c.foregroundMuted} /><Text style={t.text.meta}>{expanded ? "Show less" : `Show more · ${chats.length - options.count}`}</Text></Pressable> : null}</> : null}
+    <View style={{ height: 44, flexShrink: 0, flexDirection: "row", alignItems: "center", gap: 2, paddingHorizontal: 8 }}><Pressable accessibilityRole="button" accessibilityLabel={`${collapsed ? "Expand" : "Collapse"} Quick Chats`} accessibilityState={{ expanded: !collapsed }} onHoverIn={() => setHeadingHovered(true)} onHoverOut={() => setHeadingHovered(false)} onPress={() => setCollapsed(!collapsed)} style={({ pressed }) => ({ flex: 1, minWidth: 0, height: props.layout.compact ? 44 : 32, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 8, borderRadius: 6, backgroundColor: pressed || headingHovered ? t.c.surface2 : "transparent" })}><Icon name={collapsed ? "ChevronRight" : "ChevronDown"} size={12} color={t.c.foregroundMuted} /><Text style={{ color: t.c.foregroundMuted, fontSize: 12, fontWeight: "600", letterSpacing: 0.2 }}>Quick Chats</Text><View testID="quick-chat-sidebar-count" style={{ minWidth: 18, height: 16, paddingHorizontal: 5, borderRadius: 8, backgroundColor: t.c.surface2, alignItems: "center", justifyContent: "center" }}><Text style={{ color: t.c.foregroundMuted, fontSize: 10, fontWeight: "600" }}>{chats.length}</Text></View>{options.window !== "all" ? <Text numberOfLines={1} style={[t.text.meta, { flexShrink: 1, marginLeft: "auto" }]}>{windowLabel}</Text> : null}</Pressable><IconButton t={t} size="sm" icon="Plus" label="New Quick Chat" disabled={!openScreen} onPress={() => openScreen?.({ screenId: "quick-chat", params: { intent: "new" } })} /><IconButton t={t} size="sm" icon="ArrowUpRight" label="Open Quick Chat" disabled={!openScreen} onPress={() => openScreen?.({ screenId: "quick-chat" })} /></View>
+    {!collapsed ? <><ScrollView ref={scroll} testID="quick-chat-sidebar-scroll" accessibilityLabel="Quick Chats list" nestedScrollEnabled scrollEventThrottle={16} onScroll={(event) => setOffset(Math.max(0, event.nativeEvent.contentOffset.y))} style={{ flex: 1, minHeight: 0 }}>
+      {shown.length ? shown.map((reference, index) => <View key={reference.key} style={{ height: 64 }}>{renderRow(reference, index >= Math.floor(offset / 64) && index < Math.floor(offset / 64) + Math.min(12, Math.ceil((budget - controls) / 64) + 1))}</View>) : <Text style={[t.text.meta, { paddingHorizontal: 16, paddingVertical: 8 }]}>No Quick Chats active in the last {windowLabel.toLowerCase()}. Older chats remain in Quick Chat.</Text>}
+    </ScrollView>{more ? <Pressable accessibilityRole="button" accessibilityLabel={expanded ? "Show fewer Quick Chats" : `Show ${chats.length - options.count} more Quick Chats`} accessibilityState={{ expanded }} onHoverIn={() => setMoreHovered(true)} onHoverOut={() => setMoreHovered(false)} onPress={() => setExpanded(!expanded)} style={{ height: 44, flexShrink: 0, flexDirection: "row", alignItems: "center", paddingHorizontal: 8, marginHorizontal: 8, borderRadius: 8, gap: 8, backgroundColor: moreHovered ? t.c.surface2 : "transparent" }}><Icon name={expanded ? "ChevronUp" : "ChevronDown"} size={14} color={t.c.foregroundMuted} /><Text style={t.text.meta}>{expanded ? "Show less" : `Show more · ${chats.length - options.count}`}</Text></Pressable> : null}</> : null}
   </View>;
 }
 

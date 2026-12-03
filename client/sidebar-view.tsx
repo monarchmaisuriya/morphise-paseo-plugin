@@ -1232,6 +1232,38 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
 }
 
 // One chat in the Chats list.
+function QuickChatRow({ reference, shared, previewVisible }: { reference: AgentRef; shared: Shared; previewVisible: boolean }) {
+  const { props, styles, t, now } = shared;
+  const toast = useToast();
+  const chat = useAgent(reference, (item) => ({ title: item.title || "Quick Chat", provider: item.provider, model: item.model, indicator: chatIndicator(item), workspace: item.workspace, last: item.lastActivityAt }));
+  const preview = useSidebarMessage(previewVisible ? reference : null);
+  const openScreen = useValue(screenOpener);
+  const row = useRef<View>(null);
+  const [menu, setMenu] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const focused = useFocusWithin(row);
+  if (!chat) return null;
+  const attention = shared.attentionOf(reference.hostId).get(reference.id);
+  const indicator = withPermission(chat.indicator, shared.attentionOf(reference.hostId), reference.id);
+  const provider = providerIconSvg(chat.provider);
+  const elapsed = sidebarTime(indicator, null, chat.last, now, false);
+  const host = shared.hosts.length > 1 ? shared.hosts.find((host) => host.serverId === reference.hostId)?.label ?? reference.hostId : null;
+  const label = `Open Quick Chat: ${chat.title}${host ? ` on ${host}` : ""}`;
+  const rowShared = { ...shared, styles: { ...styles, row: { ...styles.row, minHeight: 64 }, hovered: { backgroundColor: t.c.surface2 } } };
+  const actionsShown = hovered || focused || menu || TOUCH;
+  return <View testID={`quick-chat-row-${reference.key}`}>
+    <RowShell rowRef={row} selected={props.active.agent?.key === reference.key} label={label} onPress={() => props.navigation.openAgent(reference)} onLongPress={() => setMenu(true)} twoLine onHover={setHovered} showActions={menu} shared={rowShared}
+      main={<><View style={{ width: 16, alignItems: "center", gap: 3 }}><StatusMark indicator={indicator} shared={shared} reason={attention?.error || attention?.permission?.title} /><View accessibilityLabel={`Provider: ${chat.provider}${chat.model ? `, ${chat.model}` : ""}`}>{provider ? <Icon icon={{ svg: provider }} size={12} color={t.c.foregroundMuted} /> : <Icon name="Cpu" size={12} color={t.c.foregroundMuted} />}</View></View><View style={styles.lines}><View style={[styles.line, { gap: 8 }]}><Text style={[styles.label, { flex: 1, minWidth: 0 }]} numberOfLines={1}>{chat.title}</Text>{elapsed && !actionsShown ? <Text style={styles.time}>{elapsed}</Text> : null}</View><View style={[styles.subLine, { gap: 8 }]}><View style={{ flex: 1, minWidth: 0 }}><Text testID={`quick-chat-preview-${reference.key}`} numberOfLines={1} style={styles.secondary}>{preview?.text || (preview?.status === "failed" ? "Preview unavailable" : preview?.status === "loading" ? "Loading preview…" : "No reply yet")}</Text></View><RuntimeStrip value={shared.runtime} hostId={reference.hostId} workspaceId={chat.workspace.id} t={t} /></View>{host ? <Text numberOfLines={1} style={styles.secondary}>{host}</Text> : null}</View></>}
+      actions={<IconButton t={t} size="sm" icon="Ellipsis" label={`Actions for Quick Chat ${chat.title}`} onPress={() => setMenu(!menu)} />} />
+    <Dropdown t={t} open={menu} onClose={() => setMenu(false)} anchor={row} width={260}>
+      <MenuItem t={t} icon="ArrowUpRight" label="Open chat" onPress={() => { setMenu(false); props.navigation.openAgent(reference); }} />
+      <MenuItem t={t} icon="Folder" label="Open workspace" onPress={() => { setMenu(false); props.navigation.openWorkspace(chat.workspace); }} />
+      <MenuItem t={t} icon="Copy" label="Copy chat title" onPress={() => { setMenu(false); void copyText(chat.title).then(() => toast.show("Chat title copied"), (error: unknown) => toast.error(String(error))); }} />
+      {reference.hostId === shared.taskHost && openScreen ? <MenuItem t={t} icon="FolderInput" label="Continue in project" onPress={() => { setMenu(false); openScreen({ screenId: "quick-chat", params: { agentId: reference.id } }); }} /> : null}
+    </Dropdown>
+  </View>;
+}
+
 function ChatRow({ reference, shared }: { reference: AgentRef; shared: Shared }) {
   const { props, styles, config, now } = shared;
   const chat = useAgent(reference, (item) => ({
@@ -2180,7 +2212,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
       <View ref={viewRef} style={[styles.scroll, { minHeight: 0 }]} onLayout={(event) => setSidebarHeight(event.nativeEvent.layout.height)}>
         <ShowTargets navigation={props.navigation} />
         <PopoverHost bounds={viewRef}>
-        <QuickChatSidebarSection props={props} height={sidebarHeight} now={now} />
+        <QuickChatSidebarSection props={props} height={sidebarHeight} now={now} renderRow={(reference, previewVisible) => <QuickChatRow reference={reference} shared={shared} previewVisible={previewVisible} />} />
         {on ? (
           <Header menu={menu} setMenu={setMenu} focus={<SidebarFocusDropdown state={state} counts={tabCounts} select={(focusTab) => saveState({ focusTab })} t={t} />} filters={filters} onNext={source.onNext} headerRef={headerRef} shared={shared} />
         ) : null}
