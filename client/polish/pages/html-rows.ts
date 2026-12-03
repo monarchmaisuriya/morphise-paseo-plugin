@@ -1,6 +1,6 @@
 // Ported from Chat Polish (lthieu96/paseo-chat-polish, MIT, see NOTICE.md): client/html.ts
 import { z } from "zod";
-import { isHtmlTool, pageSource, readHeights, readPageId, readReplaces } from "../../../shared/polish/html";
+import { isHtmlTool, pageSource, readHeights, readPageId, readReplaces, readCheckStatus } from "../../../shared/polish/html";
 import { hasResourcePolicy, resourceSource } from "../../../shared/polish/page-policy";
 import { markReplaced } from "./replaced";
 import type { ToolCallItem } from "../agent-types";
@@ -20,6 +20,7 @@ export const htmlSchema = z.object({
   // The id html_render stored the page under, and the earlier page it updates (both absent on older pages).
   id: z.string().optional(),
   replaces: z.string().optional(),
+  checkStatus: z.enum(["passed", "unavailable", "bypassed"]).optional(),
 });
 export type HtmlData = z.output<typeof htmlSchema>;
 
@@ -41,8 +42,9 @@ export function htmlRowData(item: ToolCallItem): HtmlData | undefined {
   const cut = CUT.test(input.html);
   const id = readPageId(output);
   const replaces = readReplaces(output);
+  const checkStatus = readCheckStatus(output);
   // The earlier page now shows "Updated below" (./replaced.ts); page ids are content hashes, so this needs no chat.
   if (replaces) markReplaced(replaces);
   const source = pageSource(input.html, input.mode === "mockup" || input.mode === "report" ? input.mode : undefined);
-  return { title: typeof input.title === "string" && input.title.trim() ? input.title.trim() : "Page", html: hasResourcePolicy(output) ? resourceSource(source) : source, ...(heights && { heights }), ...(cut && { stored: id ?? null }), ...(id && { id }), ...(replaces && { replaces }) };
+  return { title: typeof input.title === "string" && input.title.trim() ? input.title.trim() : "Page", html: hasResourcePolicy(output) ? resourceSource(source) : source, ...(heights && { heights }), ...(cut && { stored: id ?? null }), ...(id && { id }), ...(replaces && { replaces }), ...(checkStatus && { checkStatus }) };
 }

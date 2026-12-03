@@ -27,6 +27,12 @@ describe("htmlRowData", () => {
     expect(htmlRowData(withOutput("morphise_pages.html_render", input, { content: [{ type: "text", text: "Page resource policy: self-contained-v1" }] }))?.html).toBe("<!-- morphise-resources: self-contained-v1 -->\n<p>x</p>");
     expect(htmlRowData(withOutput("chat_polish.html_render", input, { output: "Shown." }))?.html).toBe("<p>x</p>");
   });
+  it("distinguishes unavailable and bypassed checks without inferring historical success", () => {
+    const input = { title: "Page", html: "<p>x</p>" };
+    expect(htmlRowData(withOutput("morphise_pages.html_render", input, { output: "Page layout check: unavailable" }))?.checkStatus).toBe("unavailable");
+    expect(htmlRowData(withOutput("morphise_pages.html_render", input, { output: "Page layout check: bypassed" }))?.checkStatus).toBe("bypassed");
+    expect(htmlRowData(withOutput("chat_polish.html_render", input, { output: "Shown." }))?.checkStatus).toBeUndefined();
+  });
   it("reads finished calls from Claude and Codex, and skips running, failed and other tools", () => {
     const page = { title: " Chart ", html: "<p>x</p>" };
     expect(htmlRowData(call("mcp__chat_polish__html_render", page))).toEqual({ title: "Chart", html: "<p>x</p>" });

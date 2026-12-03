@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { inlineImages, localImages } from "./html";
+import { inlineImages, localImages, readCheckStatus } from "./html";
 
 const paths = (html: string) => localImages(html).map((image) => image.path);
+
+it("reads one exact status line from response text, not diagnostics or malformed markers", () => {
+  expect(readCheckStatus({ diagnostic: "Page layout check: passed", content: [{ type: "text", text: "Page layout check: unavailable" }] })).toBe("unavailable");
+  expect(readCheckStatus({ output: "Page layout check: passed-invalid" })).toBeUndefined();
+  expect(readCheckStatus({ output: "Page layout check: passed\nPage layout check: unavailable" })).toBeUndefined();
+  expect(readCheckStatus({ output: "Page layout check: passed" })).toBe("passed");
+});
 
 describe("local images a page names", () => {
   it("finds absolute paths in quotes, in CSS url(), as file:// URLs and as Windows paths, scripts included", () => {

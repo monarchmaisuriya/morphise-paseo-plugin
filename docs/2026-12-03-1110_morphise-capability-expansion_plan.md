@@ -372,6 +372,14 @@ Editor regression found and fixed missing PopoverHost at Details ownership bound
 
 Independent editor review corrections: popup host moved inside the same expanded container as focus containment, not around the whole panel. Actual expanded-panel test discovers two editors, opens the selector and chooses Zed, then sends line 42. Correcting invalid line clears the previous validation error before a valid request. Source review of discovery/argument-array boundaries found no additional defect. Applied, not independently rechecked. Windows Zed direct executable and ignored relative PATH entries have synthetic discovery coverage.
 
+### Executable page layout-status slice
+
+- [ ] Add backward-compatible output metadata for published layout status: passed, unavailable or bypassed. Failed pages remain rejected tool calls, not published successful pages. Historical calls without metadata stay Unknown.
+- [ ] Reconstruct status in existing typed HTML row and show it separately from document readiness/resource policy. Never infer Passed from missing errors, source validity or iframe load. Preview wording says source-only when runtime checker cannot run.
+- [ ] Test output/parser agreement for unavailable/bypassed/passed and historical unknown; actual component label plus existing script/read/full-screen regressions. Bookmarks without saved check metadata stay honestly unlabelled/unknown rather than inferred Passed. No change to sandbox or force permission semantics.
+
+Check-status review follow-ups: exact full-line status accepted only from supported string/output/text-content envelopes, never arbitrary diagnostic properties. Duplicate or malformed markers produce Unknown. A controlled checker result runs through the actual publication handler and row parser to prove Passed; checker problems remain rejected. Actual component displays Unavailable; historical calls remain Unknown. Source-only preview test corrected from its earlier misleading universal-success assertion. Targeted tests/typecheck pass; full release run required.
+
 ## Open questions
 
 No routine question is required to finish this planning task. Material proposed decisions remain visible: incremental expansion, explicit translation destination, HTML resource-policy versioning, optional native reply ownership and platform capability gates. Before implementation, turn each into an accepted decision or a verified blocker; do not infer approval from this roadmap's existence. Readiness work is scoped above, not delegated as homework.

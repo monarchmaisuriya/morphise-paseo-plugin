@@ -5,7 +5,7 @@ import { chmod, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/pr
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { join } from "node:path";
 import { Script } from "node:vm";
-import { HTML_GUIDE_TOOL, HTML_PREVIEW_TOOL, HTML_SERVER, MORPHISE_HTML_SERVER, HTML_TOOL, htmlServerName, heightsLine, localImages, pageMode, pageSource, pageIdLine, replacesLine } from "../../../shared/polish/html";
+import { HTML_GUIDE_TOOL, HTML_PREVIEW_TOOL, HTML_SERVER, MORPHISE_HTML_SERVER, HTML_TOOL, htmlServerName, heightsLine, localImages, pageMode, pageSource, pageIdLine, replacesLine, checkStatusLine } from "../../../shared/polish/html";
 import { resourceSource, RESOURCE_POLICY_LINE } from "../../../shared/polish/page-policy";
 import { GUIDE_TOPICS, guideText } from "./guide";
 import { PAGE_POLICY, unbalancedStyles } from "../../../shared/polish/page";
@@ -252,7 +252,7 @@ export async function mcpAnswer(m: RpcMessage, caller: Caller) {
   const replaces = await replacedPage(m.params?.arguments?.replaces);
   if (replaces.error) return text(replaces.error, true);
   const stored = await savePage(html, true).then(pageIdLine, (error: unknown) => console.warn("[morphise] couldn't store the page", error));
-  return text([unchecked ? `${shown} The layout check couldn't run, so it went out unchecked.` : shown, RESOURCE_POLICY_LINE, unread, check && heightsLine(check.heights), stored, replaces.id && replacesLine(replaces.id)].filter(Boolean).join("\n\n"));
+  return text([unchecked ? `${shown} The layout check couldn't run, so it went out unchecked.` : shown, checkStatusLine(forced ? "bypassed" : check ? "passed" : "unavailable"), RESOURCE_POLICY_LINE, unread, check && heightsLine(check.heights), stored, replaces.id && replacesLine(replaces.id)].filter(Boolean).join("\n\n"));
 }
 
 /**
@@ -267,7 +267,7 @@ function previewAnswer(problem: string | undefined, check: PageCheck | undefined
     check
       ? `Laid out as the chat would show it, at 700px and 360px wide. The page wasn't published.${problems.length ? " The screenshot comes once these are fixed." : " The screenshot is at 700px."}`
       : `The page couldn't be laid out (${headlessShell() ? "the check failed" : "the headless browser isn't installed"}), so only its source was checked. The page wasn't published.`,
-    problems.length ? `${HTML_TOOL} would reject it for:\n- ${problems.join("\n- ")}` : `${HTML_TOOL}'s checks pass.`,
+    problems.length ? `${HTML_TOOL} would reject it for:\n- ${problems.join("\n- ")}` : check ? `${HTML_TOOL}'s checks pass.` : "Source checks pass; runtime layout check unavailable.",
     ...(unread ? [unread] : []),
     ...(check ? [check.console.length ? `Console:\n${check.console.join("\n")}` : "Console: nothing logged.", ...heights] : []),
     `When it looks right, publish it with ${HTML_TOOL}.`,

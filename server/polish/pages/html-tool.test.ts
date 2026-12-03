@@ -54,6 +54,14 @@ afterAll(async () => {
 });
 
 describe("the html_render MCP server", () => {
+  it("reports unavailable and bypassed layout checks explicitly without a browser", async () => {
+    const { mcpAnswer } = await import("./html-tool");
+    const unchecked = await mcpAnswer({ id: 1, method: "tools/call", params: { name: "html_render", arguments: { html: "<p>Source only</p>" } } }, { folder: undefined });
+    expect(JSON.stringify(unchecked)).toContain("Page layout check: unavailable");
+    expect(JSON.stringify(unchecked)).not.toContain("Page layout check: passed");
+    const forced = await mcpAnswer({ id: 2, method: "tools/call", params: { name: "html_render", arguments: { html: "<p>Deliberately bypassed</p>", force: true } } }, { folder: undefined });
+    expect(JSON.stringify(forced)).toContain("Page layout check: bypassed");
+  });
   it("stores explicit mockup appearance with its source and rejects unknown modes", async () => {
     const { mcpAnswer, readStoredPage } = await import("./html-tool");
     const html = '<style>button{background:red!important}</style><button>Demo</button>';
@@ -322,7 +330,7 @@ describe("which local images a tool call may open", () => {
     expect(touched.filter((asked) => asked.startsWith(base) || asked.startsWith("/nope"))).toEqual([]);
     expect(published.isError).toBe(false);
     expect(published.content[0]!.text).toContain(LEGACY_NOTE);
-    expect(previewed.content[0]!.text).toContain("html_render's checks pass.");
+    expect(previewed.content[0]!.text).toContain("Source checks pass; runtime layout check unavailable.");
     expect(previewed.content[0]!.text).toContain(LEGACY_NOTE);
     // Without local images there is nothing to note.
     expect((await call("html_render", "<p>x</p>")).content[0]!.text).not.toContain(LEGACY_NOTE);

@@ -58,6 +58,19 @@ export const readPageId = (output: unknown) => PAGE_ID.exec(JSON.stringify(outpu
 const REPLACES = /Replaces: ([0-9a-f]{64})/;
 export const replacesLine = (id: string) => `Replaces: ${id}`;
 export const readReplaces = (output: unknown) => REPLACES.exec(JSON.stringify(output) ?? "")?.[1];
+export type PageCheckStatus = "passed" | "unavailable" | "bypassed";
+export const checkStatusLine = (status: PageCheckStatus) => `Page layout check: ${status}`;
+export function readCheckStatus(output: unknown): PageCheckStatus | undefined {
+  const textOf = (value: unknown): string[] => {
+    if (typeof value === "string") return [value];
+    if (!value || typeof value !== "object") return [];
+    const envelope = value as { output?: unknown; content?: unknown };
+    if (typeof envelope.output === "string") return [envelope.output];
+    return Array.isArray(envelope.content) ? envelope.content.flatMap((block: unknown) => block && typeof block === "object" && "type" in block && block.type === "text" && "text" in block && typeof block.text === "string" ? [block.text] : []) : [];
+  };
+  const matches = textOf(output).flatMap((text) => text.split(/\r?\n/).flatMap((line) => { const match = /^Page layout check: (passed|unavailable|bypassed)$/.exec(line); return match ? [match[1] as PageCheckStatus] : []; }));
+  return matches.length === 1 ? matches[0] : undefined;
+}
 /** A page html_render stored, by its id; null once it's gone from the plugin's cache. */
 export const storedPage = defineRpc({ name: "polish.html.page", input: z.object({ id: z.string().regex(/^[0-9a-f]{64}$/) }), output: z.object({ html: z.string().nullable() }) });
 /** Keeps a stored page past the 30-day cleanup while a bookmark holds it (Save), or lets it go (the bookmark removed). `kept`: whether a copy is kept now. */

@@ -2,6 +2,13 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.102.0 - 2026-12-03
+
+- Publish explicit HTML layout-check metadata: passed, unavailable or deliberately bypassed. Failed checks still reject publication. Historical calls without metadata remain Unknown instead of inferring success from source validity, iframe load or missing errors.
+- Parse one exact metadata line only from supported response-text envelopes; ignore diagnostic properties, duplicates and malformed values. Display layout outcome separately from resource policy and document readiness.
+- Correct preview wording when the browser/checker is unavailable: source checks can pass without a runtime layout-check success. Verify the Passed branch through a controlled checker, publication output and actual row parser; preserve existing recovery/session/full-screen behavior.
+- English-only, theme, loader and attribution unchanged. No dependency/minimum host change. This does not complete the remaining automatic/native/provider/action-parity roadmap.
+
 ## 0.101.0 - 2026-12-03
 
 - Discover fixed VS Code/Zed CLI names on Unix daemon PATH and direct Zed executables on Windows, without batch wrappers or shell execution. Prefer the installed macOS VS Code CLI for line navigation; preserve ordinary macOS application requests.

@@ -145,7 +145,7 @@ function HostHtmlPage(props: PageProps) {
   const read = useRpc(readPageImage), open = useRpc(openHtml), keep = useRpc(keepPage);
   return <HtmlPage {...props} services={{ read, open, keep }} />;
 }
-function HtmlPage({ html, title, heights, agentId, theme, compact, id, actions, services }: PageProps & { services: PageServices }) {
+function HtmlPage({ html, title, heights, agentId, theme, compact, id, actions, services, checkStatus }: PageProps & { services: PageServices }) {
   const owner = useMemo(() => ({ agentId, id, read: services.read, open: services.open, keep: services.keep }), [agentId, id, services.read, services.open, services.keep]);
   const page = useInlinedImages(html, agentId, services.read);
   const c = theme.colors;
@@ -227,6 +227,7 @@ function HtmlPage({ html, title, heights, agentId, theme, compact, id, actions, 
           {title}
         </Text>
         <Text style={{ color: c.foregroundMuted, fontSize: fontSize.sm }}>{resourcePolicy(html) === "self-contained" ? "Self-contained" : "Legacy external-resource policy"}</Text>
+        <Text style={{ color: c.foregroundMuted, fontSize: fontSize.sm }}>Layout check: {checkStatus ?? "unknown (historical page)"}</Text>
         {/* Hidden, not removed, off hover: the buttons keep their place, so showing them never moves what is under the pointer. */}
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 2, opacity: full || hovered || cannotHover() ? 1 : 0 }}>{[button(full ? "X" : "Maximize2", t(full ? "chat.closeFullScreen" : "chat.fullScreen"), toggleFull), ...shared]}</View>
       </View>
