@@ -2,6 +2,12 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.119.0 - 2026-12-04
+
+- Agents follow seven design rules when they draw a page, served in the page tool's description so existing chats get them too: open with the answer and put dates, sources and file paths last; no h1 in reports (the chat already shows the title); say each number once; stat tiles hold a number with its unit, not a phrase; colour only for state, actions and information, always with words; no private codes that need a key; and empty results that say what was checked. Published pages often opened with a metadata line, put phrases like "Yes, widely" in stat tiles or used codes such as "nf" in tables.
+- A new `reports` page guide gives the report shape top to bottom: the answer, one section per question with a heading that states the point, supporting detail in folded sections, and method last. The mock-ups guide adds a short list of styles that make a mock-up look generated. The description stays under 5,900 characters, checked by a test.
+- The Quick Chats sidebar browser test runs on a fixed clock at its fixture date, so it no longer starts failing the day after its sample chats.
+
 ## 0.118.0 - 2026-12-04
 
 - HTML pages written as plain blocks no longer render as a wall of touching elements. The page's body (and a lone wrapper element it nests everything in) now spaces its blocks 12px apart, with 8px after a heading, and a `.card` spaces its contents 8px apart. Only block elements are spaced: inline chips and buttons stay on their line, hidden elements add no space, and absolutely positioned boxes keep their offsets. A body, wrapper or card the page lays out as flex or grid keeps only its own gap (judged again once the page has loaded, so late layout styles count), a margin the page sets itself still wins, charts and players drawn into an empty mount are untouched, and `.stack` and `.report` layouts are unchanged.

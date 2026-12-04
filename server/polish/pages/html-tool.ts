@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { Script } from "node:vm";
 import { HTML_GUIDE_TOOL, HTML_PREVIEW_TOOL, LEGACY_HTML_SERVER, MORPHISE_HTML_SERVER, HTML_TOOL, htmlServerName, heightsLine, localImages, pageMode, pageSource, pageIdLine, replacesLine, checkStatusLine } from "../../../shared/polish/html";
 import { resourceSource, RESOURCE_POLICY_LINE } from "../../../shared/polish/page-policy";
-import { GUIDE_TOPICS, guideText } from "./guide";
+import { DESIGN_RULES, GUIDE_TOPICS, guideText } from "./guide";
 import { PAGE_POLICY, unbalancedStyles } from "../../../shared/polish/page";
 import { ImageTooLarge, openInFolder } from "../media/image";
 import { folderOfToken } from "./agent-folders";
@@ -45,12 +45,14 @@ Page
 - Local images: absolute paths inside your working folder (PNG, JPEG, GIF or WebP up to 12 MB); nothing else shows.
 - The page sits on the chat background, as wide as the reply column (about 700px on desktop, 360px on phones). No page background, outer card, border or title banner, and no horizontal padding on the outermost element. Fluid widths.
 - Content sets the height. Never use vh units or height:100% on html or body; give charts and canvases fixed pixel heights.
-- Reports and dashboards: use .report (24px between sections), .report-section (12px heading-group to data), .report-heading (8px heading to takeaway), and .report-data (16px chart to supporting content). Keep each supporting table inside a plain div so its filter stays with it. Put KPI grids before the sections. These are layout defaults, not extra cards or outer padding; html_guide charts/tables includes the full example. Existing custom layouts remain authoritative.
+- Reports and dashboards: use .report (24px between sections), .report-section (12px heading-group to data), .report-heading (8px heading to takeaway), and .report-data (16px chart to supporting content). Keep each supporting table inside a plain div so its filter stays with it. Put KPI grids before the sections. These are layout defaults, not extra cards or outer padding; html_guide reports includes the full example. Existing custom layouts remain authoritative.
 
 Theme
 Use mode: "report" (default) for themed reports; mode: "mockup" for a deliberate interface design whose own CSS must control component appearance. Mockup styling stays inside the same sandbox and network policy. Layout, script and local-image checks still apply.
 CSS variables that follow the user's theme live; use only them for color: --fg, --muted, --bg, --surface, --surface-2, --border, --accent, --accent-fg, --success, --warning, --danger, --chart-1 to --chart-6, --radius, --font, --mono. Built-in classes: .stack, .row, .grid, .card, .stat (.stat is a tile: a .label then a .value), .chip, .muted, .small, .num (.num right-aligns numbers in table cells; elsewhere it only lines digits up), .scroll; buttons (.primary), inputs, selects, range sliders, tables, details, links, code and kbd are styled. data-tip="…" on any element gives it a themed hover and focus hint. Charts, tables and galleries are interactive and fit the width on their own: tooltips, keyboard, legend toggles, tables that scroll sideways in their box.
 Don't style text, headings, links, lists, quotes, code, tables, chips, cards, stats, buttons or inputs: the kit draws them like the chat's own replies, and a page's own styles for them are ignored. Write CSS only for layout (grid, flex, widths, positions, hiding) and for drawings (SVG, canvas). Status words in tables are plain text; use .chip.good, .warn, .bad or .info elsewhere. Show a selected button or tab with aria-pressed or aria-selected. A cell's inline background (a heatmap) is kept.
+
+${DESIGN_RULES}
 
 The tool lays the page out at 700 and 360px before showing it; when it finds script errors, overlapping or cut-off text, overflow, a moving height or styles that restyle what the kit draws, it shows nothing and returns them for you to fix.`;
 

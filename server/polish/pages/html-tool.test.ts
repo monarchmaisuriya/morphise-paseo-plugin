@@ -150,7 +150,7 @@ describe("the html_render MCP server", () => {
     const tools = (await ask(2, "tools/list")).result.tools;
     expect(tools.map((listed) => listed.name)).toEqual(["html_render", "html_guide"]);
     // Every guide topic is offered in both descriptions, explainers included.
-    for (const topic of ["charts", "tables", "diagrams", "images", "interactive", "mockups", "explainers"]) {
+    for (const topic of ["reports", "charts", "tables", "diagrams", "images", "interactive", "mockups", "explainers"]) {
       expect(tools[0]!.description).toContain(topic);
       expect(tools[1]!.description).toContain(topic);
     }
@@ -159,6 +159,11 @@ describe("the html_render MCP server", () => {
     // The same guidance reaches chats created before a change, since this description is read live from the tool server.
     expect(tools[0]!.description).toMatch(/When to use it\nDraw a page without being asked whenever it would be clearer than text/);
     expect(tools[0]!.description).toContain("- Choices:");
+    // Design rules reach every chat through the live description, within a fixed budget, since every chat pays for its length.
+    expect(tools[0]!.description).toMatch(/\nDesign\n- Answer first/);
+    expect(tools[0]!.description).toContain("html_guide reports includes the full example");
+    expect(tools[0]!.description).not.toContain("charts/tables includes");
+    expect(tools[0]!.description.length).toBeLessThanOrEqual(5900);
     const chartsGuide = (await ask(20, "tools/call", { name: "html_guide", arguments: { topic: "charts" } })).result;
     expect(chartsGuide.isError).toBe(false);
     expect(chartsGuide.content[0].text).toMatch(/Morphise\.chart/);

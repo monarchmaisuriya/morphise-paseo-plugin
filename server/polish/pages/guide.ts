@@ -2,8 +2,33 @@
 // the instructions every chat carries stay short (as Claude's own visuals load a module per kind). The helpers they
 // describe are in shared/polish/page-kit.ts.
 
-export const GUIDE_TOPICS = ["charts", "tables", "diagrams", "images", "interactive", "mockups", "explainers"] as const;
+export const GUIDE_TOPICS = ["reports", "charts", "tables", "diagrams", "images", "interactive", "mockups", "explainers"] as const;
 export type GuideTopic = (typeof GUIDE_TOPICS)[number];
+
+// What every page should get right whatever its kind, served in html_render's description (so every chat reads it, old ones too)
+// and at the top of the reports guide. Kept short: every chat pays for the description's length. Drawn from the design playbook's
+// Read and Operate modes and its craft floor; the reasons are in docs/2026-12-04-1123_html-page-design-guidelines_plan.md.
+export const DESIGN_RULES = `Design
+- Answer first: open with what the reader asked for (a .grid of stats or a sentence that states the finding), then the evidence. Dates, sources and file paths go last, in a p.small.muted or a <details>.
+- Reports have no h1 (the chat shows the page's title above it): h2 for sections, h3 inside them. No small label above a heading; number sections only when the order matters.
+- Say each number once. A table under a chart adds what the chart can't (more columns, more items), not the same values again.
+- A .stat value is a number with its unit (1,006; 92%; 3 to 4 h) and a label that gives its context. A yes, no or short phrase goes in a sentence or a .chip, not a stat tile. Two to four stats; more go in a table.
+- Colour carries meaning only: --success, --warning and --danger for state, the accent for actions, selection and information. Words say it too; never colour alone.
+- Write cells and labels in words the reader knows: no private codes (nf, ?, y/p/n) that need a key.
+- An empty result says what was checked and why nothing showed, e.g. "None: there is no earlier week to compare with."`;
+
+const REPORTS = `${DESIGN_RULES}
+
+# Reports and dashboards
+Shape, top to bottom:
+1. The answer: a .grid of 2 to 4 stats, or one sentence that states the finding.
+2. One .report-section per question the reader has, most important first. Its h2 states the point ("Service tickets doubled"), not the topic ("Service tickets"); the p.muted under it adds what the heading can't.
+3. Supporting detail in <details>: long tables, per-item evidence, raw numbers.
+4. Method last: period, sources, data files and caveats, in a p.small.muted.
+- A caveat that changes the reading (incomplete data, a missing week) goes next to the number it affects, not only at the end.
+- Lists of many items: a table sorted by what matters, with the tables guide's scroll box over about 15 rows.
+- A short comparison of 2 to 4 things reads better as cards in a .grid than a table.
+- Don't add a <style> block to restyle tables, headings or chips; the kit draws them and ignores it. Write CSS only for layout.`;
 
 const REPORT_SPACING = `Report spacing
 Use the built-in report layout for dashboards and multi-section reports: 24px between sections, 12px from a heading group to its data, 8px between heading and takeaway, and 16px between a chart and supporting content. Keep a plain div around each supporting table so its inserted filter and scrolling frame stay together:
@@ -94,6 +119,7 @@ const MOCKUPS = `# Mock-ups
 - The kit draws every element like the chat; write CSS only to arrange them (grid, flex, widths, hiding), never to restyle them.
 - Use the theme variables only (--fg, --muted, --bg, --surface, --surface-2, --border, --accent, --accent-fg, --success, --warning, --danger, --chart-1..6), so the mock-up follows light and dark themes.
 - Keep it to what the question needs: one screen, real-looking but short text, no lorem ipsum.
+- Avoid what makes a mock-up look generated, unless the interface being drawn really uses it: gradient text, glass or blur as decoration, thick coloured side borders on cards, emoji or text symbols standing in for icons, and cards inside cards.
 - Readable at a glance: headings in order (h2 under h1, h3 under h2); numbered section labels only for real steps; related things close and groups apart; text kept off box edges (a .card or .stat already pads it); no one-word last lines in headings (the kit balances them).`;
 
 const EXPLAINERS = `# Explainers (animations you can play)
@@ -141,9 +167,9 @@ Scenes:
 Options: autoplay: true starts it when it first comes into view (never for readers who prefer less motion); loop: true starts over at the end. The returned object has play(), pause() and go(sceneIndex).
 Interaction: for a game-like explainer, add your own click or key listeners to stage.el (keys work while the player has focus).`;
 
-export const GUIDES: Record<GuideTopic, string> = { charts: CHARTS, tables: TABLES, diagrams: DIAGRAMS, images: IMAGES, interactive: INTERACTIVE, mockups: MOCKUPS, explainers: EXPLAINERS };
+export const GUIDES: Record<GuideTopic, string> = { reports: REPORTS, charts: CHARTS, tables: TABLES, diagrams: DIAGRAMS, images: IMAGES, interactive: INTERACTIVE, mockups: MOCKUPS, explainers: EXPLAINERS };
 
 export function guideText(topic: unknown): { text: string; known: boolean } {
   const known = typeof topic === "string" && (GUIDE_TOPICS as readonly string[]).includes(topic);
-  return known ? { text: GUIDES[topic as GuideTopic] + (topic === "charts" || topic === "tables" ? `\n\n${REPORT_SPACING}` : ""), known } : { text: `Pick a topic: ${GUIDE_TOPICS.join(", ")}.`, known: false };
+  return known ? { text: GUIDES[topic as GuideTopic] + (topic === "reports" || topic === "charts" || topic === "tables" ? `\n\n${REPORT_SPACING}` : ""), known } : { text: `Pick a topic: ${GUIDE_TOPICS.join(", ")}.`, known: false };
 }
