@@ -1,6 +1,7 @@
 import { settingsRpc } from "@getpaseo/plugin";
 import { leaveTimelinePresetAfterEdit, type ChatSettings } from "./shared/chat-view";
 import { registerBranches } from "./client/branches/register";
+import { registerPaneSplits } from "./client/pane-splits";
 import { registerAutoFixClient } from "./client/auto-fix.register";
 import { registerQuickChatClient } from "./client/quick-chat";
 import { registerStatusBar } from "./client/status-bar";
@@ -68,6 +69,7 @@ interface ListSubscription<Snapshot> {
 
 export default function contribute(client: PluginClientContext) {
   const stopBranches = registerBranches(client);
+  const stopPaneSplits = registerPaneSplits(client);
   const stopAutoFix = registerAutoFixClient(client);
   const stopQuickChat = registerQuickChatClient(client);
   const stopStatusBar = registerStatusBar(client);
@@ -477,6 +479,7 @@ export default function contribute(client: PluginClientContext) {
   return () => {
     stopAutoFix();
     stopBranches();
+    stopPaneSplits();
     stopQuickChat();
     stopStatusBar();
     stopped = true;

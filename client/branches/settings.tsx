@@ -1,52 +1,15 @@
 // Adapted from finly/paseo-branch-plus, MIT, commit 21e71efb6b138d0514bb9c11cd74f5acdc495b65. See NOTICE.md.
-import { useEffect, useRef, useState } from "react";
-import { usePaseo, useRpc, useSettings, type PluginSurfaceProps } from "@getpaseo/plugin/client";
-import { SettingsAction, SettingsCard, SettingsRow, SettingsSwitch } from "@getpaseo/plugin/client/ui";
+import { useEffect, useState } from "react";
+import { usePaseo, useRpc, type PluginSurfaceProps } from "@getpaseo/plugin/client";
+import { SettingsAction, SettingsCard, SettingsRow } from "@getpaseo/plugin/client/ui";
 import { Pressable, Text, View } from "react-native";
-import { branchBases, cleanupBranches, deleteBranches, deletable, remoteBranches, remoteRef, withBase, type LocalBranch } from "../../shared/branches";
+import { cleanupBranches, deleteBranches, deletable, type LocalBranch } from "../../shared/branches";
 import { SettingsSection, SettingsExample } from "../settings-section";
-import { Button, Field, Icon, PopoverHost, Select, tokens } from "../ui/kit";
+import { Button, Icon, tokens } from "../ui/kit";
 
 function Check({ label, checked, disabled, onPress, theme }: { label: string; checked: boolean; disabled?: boolean; onPress(): void; theme: PluginSurfaceProps["theme"] }) {
   return <Pressable accessibilityRole="checkbox" accessibilityLabel={label} accessibilityState={{ checked, disabled }} disabled={disabled} onPress={onPress} style={{ minHeight: 40, flexDirection: "row", alignItems: "center", gap: 8, opacity: disabled ? 0.5 : 1, flexShrink: 1 }}><Icon name={checked ? "SquareCheck" : "Square"} size={18} color={theme.colors.foregroundMuted} /><Text style={{ color: theme.colors.foreground, flexShrink: 1 }}>{label}</Text></Pressable>;
 }
-export function BasesSettings({ theme, layout }: PluginSurfaceProps) {
-  const settings = useSettings(branchBases), paseo = usePaseo(), t = tokens(theme, layout.compact);
-  const [names, setNames] = useState<Record<string, string>>({});
-  const remote = useRpc(remoteBranches);
-  const [projects, setProjects] = useState<{ value: string; label: string }[]>([]), [projectId, setProjectId] = useState(""), [base, setBase] = useState(""), [busy, setBusy] = useState(false), [saved, setSaved] = useState<string | null>(null);
-  const pending = useRef(false);
-  const [selected, setSelected] = useState<string[]>([]), [confirm, setConfirm] = useState(false), [error, setError] = useState<string | null>(null);
-  useEffect(() => { let active = true; void paseo.projects.list().then(({ projects }) => { if (active) { setNames(Object.fromEntries(projects.map((p) => [p.projectId, p.projectCustomName || p.projectDisplayName]))); setProjects(projects.filter((p) => p.projectKind === "git").map((p) => ({ value: p.projectId, label: p.projectCustomName || p.projectDisplayName }))); } }, (reason: unknown) => { if (active) setError(String(reason)); }); return () => { active = false; }; }, [paseo]);
-  if (settings.status !== "ready") return <SettingsSection title="Remembered bases"><SettingsCard><SettingsRow label={settings.status === "loading" ? "Loading remembered bases…" : "Could not read remembered bases"} error={settings.status === "error" || settings.status === "invalid" ? settings.error : null} /><SettingsAction label="Reload saved bases" actionLabel="Retry" onPress={() => void settings.reload()} /></SettingsCard></SettingsSection>;
-  const entries = Object.entries(settings.values.projects);
-  const save = async (ids: string[]) => { if (pending.current) return; setConfirm(false); setError(null); const values = ids.reduce((next, id) => withBase(next, id, null), settings.values); if (await settings.save(values, settings.revision)) setSelected([]); else setError("Bases were not reset. Reload the latest settings and try again."); };
-  const saveCustom = async () => {
-    if (pending.current || settings.saving || !projects.some((project) => project.value === projectId)) return;
-    const value = base.trim(), parsed = remoteRef.safeParse(value.startsWith("refs/remotes/") ? value : `refs/remotes/${value}`);
-    if (!parsed.success) { setError("Enter a remote branch such as origin/release or refs/remotes/origin/release."); return; }
-    pending.current = true; setBusy(true); setError(null); setSaved(null);
-    try {
-      const { refs } = await remote({ projectId });
-      if (!refs.includes(parsed.data)) throw new Error("This remote branch is not available locally for the selected project. Fetch it outside Morphise, then save again.");
-      if (!await settings.save(withBase(settings.values, projectId, parsed.data), settings.revision)) throw new Error("Base was not saved. Settings changed or saving failed; review the latest values and try again.");
-      setSaved(`Saved ${value} for ${names[projectId] || projectId}. Existing workspaces are unchanged.`);
-    } catch (reason) { setError(String(reason)); }
-    finally { pending.current = false; setBusy(false); }
-  };
-  return <PopoverHost><View style={{ gap: 12 }}>
-    <SettingsExample theme={theme} title="Remembered base preview">A Git worktree starts from the remote branch last picked for this project, or origin/main if available. Manual choices win. Local workspaces, change-request bases and non-Git projects are untouched. Existing workspaces never change. Remote refs are only as fresh as the last fetch; Morphise does not fetch.</SettingsExample>
-    <SettingsSection title="Remembered bases"><SettingsCard><SettingsSwitch label="Remember remote workspace bases" value={settings.values.enabled} disabled={busy || settings.saving} onValueChange={(enabled) => { if (pending.current) return; void settings.save({ ...settings.values, enabled }, settings.revision).then((ok) => { if (!ok) setError("Could not save branch-base setting"); }); }} />
-      <View style={{ padding: 12, gap: 10 }}><Text style={t.text.body}>Custom remote base</Text><View pointerEvents={busy || settings.saving ? "none" : "auto"}><Select t={t} label="Base project" value={projectId} options={projects} placeholder="Choose a Git project" onChange={(id) => { setProjectId(id); setSaved(null); }} /></View><Field t={t} label="Remote branch" accessibilityLabel="Custom remote base" placeholder="origin/release" plain value={base} onChangeText={(value) => { setBase(value); setSaved(null); }} maxLength={1024} disabled={busy || settings.saving} /><Text style={t.text.meta}>Checks locally known remote refs without fetching. Applies only to future Git worktrees.</Text><Button t={t} label={busy ? "Checking base…" : "Save custom base"} disabled={busy || settings.saving || !projectId || !base.trim()} onPress={() => void saveCustom()} />{saved ? <Text accessibilityLiveRegion="polite" style={t.text.meta}>{saved}</Text> : null}</View>
-      {!entries.length ? <SettingsRow label="No custom remote bases" hint="Pick a remote branch in New workspace to remember it. origin/main does not need a saved entry." /> : entries.map(([id, base]) => <View key={id} style={{ padding: 12, gap: 6 }}><Check theme={theme} label={`Select ${names[id] || id}`} checked={selected.includes(id)} disabled={settings.saving} onPress={() => setSelected(selected.includes(id) ? selected.filter((v) => v !== id) : [...selected, id])} /><Text selectable style={t.text.meta}>{base.baseRef.replace(/^refs\/remotes\//, "")}</Text><Button t={t} label={`Reset ${names[id] || id}`} disabled={settings.saving} onPress={() => void save([id]).catch((reason) => setError(String(reason)))} /></View>)}
-      <SettingsAction label="Reset chosen projects to origin/main" actionLabel="Reset selected bases" disabled={!selected.length || settings.saving} onPress={() => void save(selected).catch((reason) => setError(String(reason)))} />
-      <SettingsAction label="Reset every remembered base" actionLabel="Reset all bases" disabled={!entries.length || settings.saving} onPress={() => setConfirm(true)} />
-    </SettingsCard></SettingsSection>
-    {confirm ? <View style={{ gap: 8 }}><SettingsExample theme={theme} title="Confirm reset all bases">Every remembered remote base will be removed. Existing workspaces are unchanged.</SettingsExample><Button t={t} label="Cancel base reset" onPress={() => setConfirm(false)} /><Button t={t} label="Confirm reset all bases" disabled={settings.saving} onPress={() => void save(entries.map(([id]) => id)).catch((reason) => setError(String(reason)))} /></View> : null}
-    {error || settings.saveError ? <Text accessibilityRole="alert" style={t.text.danger}>{error || settings.saveError}</Text> : null}
-  </View></PopoverHost>;
-}
-
 type Project = { id: string; name: string };
 type ProjectRows = { project: Project; branches: LocalBranch[]; error: string | null };
 export function CleanupSettings({ theme, layout }: PluginSurfaceProps) {

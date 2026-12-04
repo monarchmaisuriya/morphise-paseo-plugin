@@ -1,7 +1,8 @@
 // Adapted from finly/paseo-branch-plus, MIT, commit 21e71efb6b138d0514bb9c11cd74f5acdc495b65. See NOTICE.md.
 import { execFile } from "node:child_process";
 import type { PluginHandlerContext, PluginServerContext } from "@getpaseo/plugin/server";
-import { branchBases, cleanupBranches, deletable, deleteBranches, ORIGIN_MAIN, remoteBranches, type LocalBranch } from "../shared/branches";
+import { cleanupBranches, deletable, deleteBranches, ORIGIN_MAIN, type LocalBranch } from "../shared/branches";
+import { registerCheckoutPreferences } from "./checkout-preferences";
 
 export function git(cwd: string, args: string[]): Promise<string> {
   return new Promise((resolve, reject) => execFile("git", args, { cwd, timeout: 10000, maxBuffer: 4 * 1024 * 1024, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", LC_ALL: "C" } }, (error, stdout, stderr) => error ? reject(new Error(stderr.trim() || error.message)) : resolve(stdout)));
@@ -42,8 +43,7 @@ async function projectPath(paseo: PluginHandlerContext["paseo"], id: string) {
   return project.projectRootPath;
 }
 export function registerBranches(server: PluginServerContext) {
-  server.registerSettings(branchBases);
-  server.handle(remoteBranches, async ({ projectId }, { paseo }) => ({ refs: (await git(await projectPath(paseo, projectId), ["for-each-ref", "--format=%(refname)%00%(symref)", "refs/remotes"])).split("\n").filter(Boolean).filter((line) => !line.split("\0")[1] && !line.split("\0")[0]!.endsWith("/HEAD")).map((line) => line.split("\0")[0]!) }));
+  registerCheckoutPreferences(server);
   server.handle(cleanupBranches, async ({ projectId }, { paseo }) => listBranches(await projectPath(paseo, projectId)));
   server.handle(deleteBranches, async ({ projectId, branches }, { paseo }) => removeBranches(await projectPath(paseo, projectId), branches));
 }

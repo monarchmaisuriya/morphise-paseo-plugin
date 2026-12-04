@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { git, listBranches, removeBranches } from "./branches";
-import { branchBases, deleteBranches, pickBase, ORIGIN_MAIN, withBase } from "../shared/branches";
+import { deleteBranches, ORIGIN_MAIN } from "../shared/branches";
 
 async function repository() {
   const cwd = await mkdtemp(join(tmpdir(), "morphise-branch-test-"));
@@ -63,11 +63,7 @@ it("does not delete a branch checked out in another disposable worktree", async 
   expect((await listBranches(cwd)).branches.find((b) => b.name === "occupied")!.worktree).not.toBe(null);
 });
 
-it("validates confirmation and preserves other project bases", () => {
+it("validates deletion confirmation and branch names", () => {
   expect(deleteBranches.input.safeParse({ projectId: "p", branches: [{ name: "x", oid: "a".repeat(40) }] }).success).toBe(false);
   expect(deleteBranches.input.safeParse({ projectId: "p", confirmed: true, branches: [{ name: "--all", oid: "a".repeat(40) }] }).success).toBe(false);
-  const settings = branchBases.schema.parse({ projects: { other: { baseRef: "refs/remotes/origin/dev" } } });
-  expect(withBase(settings, "new", "refs/remotes/origin/release").projects.other).toEqual({ baseRef: "refs/remotes/origin/dev" });
-  expect(pickBase("refs/remotes/origin/gone", [ORIGIN_MAIN])).toBe(ORIGIN_MAIN);
-  expect(pickBase(null, [])).toBe(null);
 });

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.123.0 - 2026-12-04
+
+- Checkout preferences: New workspace starts a Git project in New worktree off its primary branch, or the checkout mode and base last chosen for that project; plain folders start in Project directory.
+- Remembered bases is removed, together with its settings page and New workspace item. Its saved mappings are no longer read. Branch cleanup is unchanged. Credits for the new features are in NOTICE.md.
+- Agent tree notifications, off by default in Settings > Agents: one notification when an agent and its same-host subagents are done or stuck. Turn off Paseo's Agent finished notification while it is on.
+- Workspace split actions in the Command Center: split right or down, move the focused tab into a new split, focus the next split, close the focused split. Built on Paseo's public layout API.
+
 ## 0.122.3 - 2026-12-04
 
 - Chats listed under a workspace follow the same Mute inactive rows rule as every other row: a chat that is not open (and does not hold the open sub-agent) is faded to the muted opacity and monochrome on web, and returns to full colour on hover or keyboard focus.

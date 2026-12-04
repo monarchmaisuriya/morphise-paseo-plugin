@@ -164,7 +164,7 @@ paseo plugin update morphise --ref v0.23.0
 
 ## Credits and licences
 
-Morphise includes code ported from nine MIT-licensed Paseo plugins. Each ported file names its source in its first comment, and [NOTICE.md](NOTICE.md) holds each licence in full.
+Morphise includes code ported from eleven MIT-licensed Paseo plugins. Each ported file names its source in its first comment, and [NOTICE.md](NOTICE.md) holds each licence in full.
 
 Quick Chat is separately credited above as feature inspiration, not an incorporated code port. Its independent implementation, UI refinements and device preferences add no third-party dependency. See [NOTICE.md](NOTICE.md#feature-inspiration-not-incorporated-code) for that distinction.
 
@@ -178,6 +178,10 @@ Quick Chat is separately credited above as feature inspiration, not an incorpora
 | [Harness Stats](https://github.com/kogekiplay/paseo-harness-stats) | kogekiplay | Session stats: the log reader and fold, the pills and the strip (with CC Switch's time-to-first-token approach) | MIT |
 | [Activity](https://github.com/koinzhang/paseo-plugins/tree/main/activity) | koinzhang | The Activity tab (metrics, rankings, insights, terminals) and the Tools counts in Stats: the counting rules, read from logs instead of timelines | MIT |
 | [Auto-fix](https://github.com/RoryDotGG/paseo-auto-fix) | RoryDotGG | Opt-in PR watcher, event detection, agent follow-ups and status surfaces | MIT |
+| [Workspace defaults](https://github.com/seeARMS/paseo-workspace-defaults) | Colin Armstrong | Checkout preferences for New workspace | MIT |
+| [Knock](https://github.com/PengDeng-Cyber/paseo-knock) | Peng Deng | Agent tree notifications: the notifier and its tests | MIT |
+
+Workspace splits were inspired by [Panel Split](https://github.com/donghakang/paseo-panel-split) by donghakang. That repository publishes no licence, so no code from it is used.
 
 Packages Morphise installs on the daemon when their option is used: [pele](https://www.npmjs.com/package/pele) (diagrams, MIT) and [sharp](https://sharp.pixelplumbing.com) (thumbnails, Apache-2.0; its prebuilt libvips is LGPL-3.0-or-later). The optional icon sets are downloaded from npm when picked: Hugeicons (MIT) and Untitled UI (its own licence). Commands that run in a terminal use the `node-pty` that Paseo itself ships (MIT); Morphise does not include a copy.
 
@@ -416,11 +420,19 @@ The web adapter uses a manual top-layer popover without moving React-owned nodes
 Workspace action popovers group details, copying, organisation, follow-up and external links with separators. Archive remains a two-step action at the end; no actions are removed. On pointer devices, the row uses its full available width at rest: the menu and its occupied width exist only on hover, keyboard focus or while open. Touch layouts keep the control visible.
 
 
-## Remote workspace bases and branch cleanup
+## Agent tree notifications
 
-Adapted from finly's MIT-licensed Branch Plus. **Remembered bases** and **Branch cleanup** are in Morphise settings and the Command Center; search for branch, base or cleanup. Remote-base memory is enabled by default and can be disabled without removing saved mappings. In New workspace with Git worktree isolation, an existing remembered remote base wins, otherwise origin/main is used if present. Manual base picks win; choosing origin/main clears the custom mapping, local-only picks are not remembered. Choices save when picked, even if creation is cancelled. Local isolation, change-request bases and non-Git projects are unchanged. These settings are shared on the selected host, separate from layout profiles; no standalone Branch Plus settings are imported. Avoid enabling both default-base plugins at once.
+Turn on **Agent tree notifications** in Morphise settings > Agents. It is off by default. When on, the daemon sends one notification when an agent and its subagents on the same host are all done, instead of one each time a parent pauses to wait. It stays quiet while subagents still work, skips turns that end with only tool calls, and flags a turn that sits in running for a few minutes. Turn off Paseo's own Agent finished notification while this is on, or a finished agent is announced twice.
 
-Reset one or selected remembered bases directly; Reset all asks for confirmation. Existing workspaces are not changed. Failed/conflicting saves show an error rather than overwriting newer settings. If a choice arrives while another save is running it is not remembered; choose it again after saving. No fetch or network request is performed: remote-tracking refs can be stale until the host fetches.
+## Workspace splits
+
+Command Center actions in a workspace: **Split right** and **Split down** open the focused tab again beside or below it; **Move tab to a new split on the right** and **Move tab to a new split below** move the focused tab into a new split; **Focus next split** cycles through splits; **Close split** closes the focused split (never the last one). They use Paseo's public workspace layout API. Panels from other workspaces are not offered.
+
+## Checkout preferences and branch cleanup
+
+**Branch cleanup** is in Morphise settings and the Command Center; search for branch or cleanup. The earlier Remembered bases feature was removed in 0.123.0 in favour of Checkout preferences; its saved mappings are no longer read.
+
+**Checkout preferences** set up New workspace for each project: a Git project starts in New worktree off its primary branch, or the checkout mode and base you last chose for it; a plain folder starts in Project directory. A pull request, a named new branch or a branch picked while the form loads wins and is not saved. Choosing the primary branch saves no base, so the project follows its primary branch if that changes. Preferences are kept per project in Morphise's plugin data folder on the host.
 
 Branch cleanup reads registered Git projects, last commit/date, upstream state, worktree use and merge reachability relative to origin/main. Missing origin/main is Unknown, not merged. Squash/rebase merges may appear unmerged. Main/master/dev/development/stage/staging, symbolic refs, worktree branches and live-upstream branches cannot be selected. Nothing is preselected; use individual, project or all-eligible selection. Review freezes the exact project/branch/commit list; confirmation warns that unpushed commits may be lost and archived workspaces may become unrestorable. Cancel does nothing.
 
@@ -433,8 +445,6 @@ Conversation Detail is available as a labelled header dropdown, not a composer p
 Detail header registration includes workspace IDs supplied by live agents, including Quick Chats missing from the normal workspace list. Auto-fix observes background-workspace agents but retains owned-chat/helper filtering and registers only when workspace metadata confirms Git. Non-Git and unknown workspaces have no Auto-fix header control; Detail remains independent. Detail registers before secondary Morphise controls. Paseo still owns the header cap and may put controls under overflow; Morphise cannot force always-visible placement through the public plugin API.
 
 Cursor Dark maps the requested [cedricverlinden.cursor-dark2.2.0](https://vscodethemes.com/e/cedricverlinden.cursor-dark/cursor-dark) theme to neutral black/gray UI surfaces with its blue accent, not the earlier jade interpretation. Reapply the Cursor Dark preset to update already-saved colors; custom palettes are not silently overwritten. Provider/status colors remain independent.
-
-Remembered bases supports direct custom entry: select a Git project, enter a remote branch such as `origin/release`, and Save custom base. Morphise verifies the remote-tracking ref exists locally without fetching, then saves against the settings revision. Missing refs and save conflicts preserve prior settings. Existing workspaces remain unchanged; local-only branches are not remembered.
 
 With Morphise’s sidebar selected, workspaces remain the main stretching area. Quick Chats, Reminders and sidebar Steps use inset, rounded, borderless bottom headers; empty Reminders/Steps headings stay hidden. Folded Steps keeps its existing plan observation alive. **Settings > Plugins > Morphise > Sidebar > Bottom sections** provides Move up/down controls for Quick Chats, Bots, Reminders, Steps and discovered external sections. Order stays on this device, survives reload and retains missing sections’ positions. New registered sections append. Header titles have no hover tooltip; +, open and other shortcut tooltips remain.
 

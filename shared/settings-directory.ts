@@ -4,7 +4,7 @@ export const SETTINGS_DIRECTORY = [
   { id: "general", title: "General", scope: "Mixed: profile features, host services and this-device Workbench choices", topics: "workbench activity tasks updates startup" },
   { id: "connections", title: "Connections", scope: "Daemon: Jira credentials in a private file; GitHub uses gh login", topics: "tasks github jira api token account connect" },
   { id: "sidebar", title: "Sidebar", scope: "Mixed: profile layout; row appearance, focus tabs and filters on this device", topics: "sidebar groups sort filter nesting status rows branch lines tabs all active asking unread" },
-  { id: "agents", title: "Agents", scope: "Host configuration with this-device list/display choices", topics: "agents board cards fields conversation search" },
+  { id: "agents", title: "Agents", scope: "Host configuration with this-device list/display choices", topics: "agents board cards fields conversation search notifications subagents finished stuck" },
   { id: "chat", title: "Chat", scope: "Mixed: profile chat presentation and host stats/tools", topics: "steps notes stats folding tools" },
   { id: "messages", title: "Messages", scope: "Profile: shared with apps using this profile", topics: "selection quotes commands run output pictures tables" },
   { id: "pages", title: "Pages", scope: "Profile choices with host browser installation controls", topics: "html pages diagrams browser render" },
@@ -15,7 +15,6 @@ export const SETTINGS_DIRECTORY = [
   { id: "profile", title: "Advanced", scope: "Host document: complete profiles and prompts; excludes device records", topics: "advanced json validation profile errors" },
   { id: "quick-chat", title: "Quick Chat", scope: "Mixed: host availability; model memory, appearance and sidebar list on this device", topics: "quick chat remember model forget scratch privacy sidebar show more count recent recency last active 24h 48h 7d 30d" },
   { id: "auto-fix", title: "Auto-fix", scope: "Host: PR watching preferences; enabling remains per agent", topics: "autofix auto fix pull request ci reviews comments conflicts polling attempts notifications" },
-  { id: "branch-bases", title: "Remembered bases", scope: "Host: remote base choices per project", topics: "git branch plus worktree remote origin main base remember reset" },
   { id: "branch-cleanup", title: "Branch cleanup", scope: "Host: explicit local Git branch deletion", topics: "git branch plus cleanup stale merged unpushed delete worktree" },
 ] as const;
 

@@ -1,5 +1,6 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { registerBranches } from "./server/branches";
+import { registerAgentTreeNotifications } from "./server/agent-tree-notifications/register";
 import { registerAutoFixServer } from "./server/auto-fix.register";
 import { readImageFile, readTextFile, revealPath } from "./server/files";
 import { watchSettings } from "./server/settings-watch";
@@ -37,6 +38,7 @@ export default function contribute(server: PluginServerContext) {
   registerEditorTargets(server);
   const stopProviderChecks = registerDailyProviderChecks(server, registerProviderUpdates(server));
   registerBranches(server);
+  const stopAgentTreeNotifications = registerAgentTreeNotifications(server);
   const stopAutoFix = registerAutoFixServer(server);
   registerConnections(server);
   const stopQuickChat = registerQuickChat(server);
@@ -106,7 +108,7 @@ export default function contribute(server: PluginServerContext) {
   server.handle(showResult, ({ requestId, ok, message }) => (windows.answer(requestId, ok, message), { ok: true as const }));
   const stopShowTool = server.addHook("agent.open.before", createShowHook({ enabled: showOn, tool: createShowTool({ windows, enabled: showOn, log: console.log }) }));
   return () => {
-    stopProviderChecks();
+    stopProviderChecks(); stopAgentTreeNotifications();
     stopQuickChat();
     stopWork();
     stopStats();

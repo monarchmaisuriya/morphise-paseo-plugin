@@ -259,7 +259,7 @@ CC0 legal text: https://creativecommons.org/publicdomain/zero/1.0/legalcode
 
 https://github.com/finly/paseo-branch-plus (adapted from commit 21e71efb6b138d0514bb9c11cd74f5acdc495b65).
 
-Remembered-base behavior, branch discovery/eligibility and management screens adapt the upstream design and Git command patterns. Adaptations add reviewed commit checks, protected branch names, symbolic-ref exclusion, visible read failures, restartable request ownership and Morphise settings discovery. No upstream media included.
+Branch discovery/eligibility and the Branch cleanup screen adapt the upstream design and Git command patterns. Its remembered-base feature was removed in 0.123.0. Adaptations add reviewed commit checks, protected branch names, symbolic-ref exclusion, visible read failures, restartable request ownership and Morphise settings discovery. No upstream media included.
 
 MIT License
 
@@ -282,3 +282,63 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Workspace defaults
+
+https://github.com/seeARMS/paseo-workspace-defaults (ported from commit 770980e143ac2ad1c3a7ad5ed1edbdf83fc7beef).
+
+`shared/checkout-preferences.ts`, `server/checkout-preferences.ts`, `client/checkout-preferences.tsx` and their tests (Morphise's Checkout preferences) port the upstream New workspace defaults: primary-branch detection, per-project checkout preferences and their atomic per-project store. Adaptations: Morphise names for the feature, files and RPCs, storage under Morphise's plugin data folder, and Git run through Morphise's existing helper. No upstream media included.
+
+MIT License
+
+Copyright (c) 2026 Colin Armstrong
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+## Knock
+
+https://github.com/PengDeng-Cyber/paseo-knock (ported from commit ecd7089f90779c55bce376e8b3b36450b3916810).
+
+`server/agent-tree-notifications/notifier.ts` and `server/agent-tree-notifications/notifier.test.ts` (Morphise's Agent tree notifications) are the upstream notifier and its tests, unchanged apart from the test runner import and nesting. `server/agent-tree-notifications/register.ts` adapts the upstream hook wiring and adds Morphise's on/off host setting. No upstream media included.
+
+MIT License
+
+Copyright (c) 2026 Peng Deng
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+## Panel Split
+
+https://github.com/donghakang/paseo-panel-split (commit 950526bade1312102949f3b606123272a3188e63) inspired Morphise's Workspace splits, the Command Center split actions in `client/pane-splits.ts`. That repository publishes no licence, so none of its code, text or media is used; the actions are written for Morphise on Paseo's public workspace layout API.
