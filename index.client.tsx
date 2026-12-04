@@ -1,6 +1,8 @@
 import { settingsRpc } from "@getpaseo/plugin";
 import { leaveTimelinePresetAfterEdit, type ChatSettings } from "./shared/chat-view";
 import { registerBranches } from "./client/branches/register";
+import { registerSettingsTabs } from "./client/settings-pages";
+import { openSettingsPage, provideSettingsPage } from "./client/settings-navigation";
 import { registerPaneSplits } from "./client/pane-splits";
 import { registerAutoFixClient } from "./client/auto-fix.register";
 import { registerQuickChatClient } from "./client/quick-chat";
@@ -21,7 +23,6 @@ import { createDraftStore } from "./client/draft";
 import { createFormScreen, createSeparateScreen } from "./client/forms/fields";
 import { ButtonsTab, ChatTab, CommandsTab, GeneralTab, LayoutsTab, LookTab, PromptsTab, SidebarTab } from "./client/forms/tabs";
 import { MessagesTab, PagesTab } from "./client/forms/polish-tabs";
-import { SettingsDirectory, withSettingsDirectory } from "./client/settings-directory";
 import { AgentsBoardTab } from "./client/forms/agents-tab";
 import { AGENTS_SETTINGS_TAB } from "./client/agents-board/board";
 import { type ActionDeps, EDITOR_SCREEN_ID, JSON_SCREEN_ID } from "./client/run-action";
@@ -68,6 +69,7 @@ interface ListSubscription<Snapshot> {
 }
 
 export default function contribute(client: PluginClientContext) {
+  const stopSettingsTabs = registerSettingsTabs(client);
   const stopBranches = registerBranches(client);
   const stopPaneSplits = registerPaneSplits(client);
   const stopAutoFix = registerAutoFixClient(client);
@@ -185,7 +187,7 @@ export default function contribute(client: PluginClientContext) {
   // "All sidebar settings", an "Edit layout" action) is about the one shown, so it goes back to editing that.
   const openSettings = (id: string) => {
     if (id === EDITOR_SCREEN_ID) drafts.editActiveLayout();
-    client.openSettings(id);
+    openSettingsPage(client, id);
   };
   const deps: ActionDeps = {
     composers: (selector) => client.composers(selector),
@@ -323,30 +325,26 @@ export default function contribute(client: PluginClientContext) {
   let lastAgentEntries: readonly { agent: unknown }[] = [];
   releases.push(taskStore.subscribe(() => migrateLegacy(lastAgentEntries)));
 
-  // One tab per settings screen, in this order; every tab edits one shared draft.
-  const tabs = [
-    { id: "layouts", title: "Layouts", icon: "Layers", Component: createFormScreen(drafts, LayoutsTab, { editsProfile: false }) },
-    { id: "general", title: "General", icon: "SlidersHorizontal", Component: createFormScreen(drafts, GeneralTab, { editsProfile: true }) },
-    { id: "connections", title: "Connections", icon: "Plug", Component: createSeparateScreen(ConnectionsSettings) },
-    { id: EDITOR_SCREEN_ID, title: "Sidebar", icon: "PanelLeft", Component: createFormScreen(drafts, SidebarTab, { editsProfile: true }) },
-    { id: AGENTS_SETTINGS_TAB, title: "Agents", icon: "SquareKanban", Component: createSeparateScreen(AgentsBoardTab) },
-    { id: "chat", title: "Chat", icon: "MessageSquare", Component: createFormScreen(drafts, ChatTab, { editsProfile: true }) },
-    { id: "messages", title: "Messages", icon: "TextQuote", Component: createFormScreen(drafts, MessagesTab, { editsProfile: true }) },
-    { id: "pages", title: "Pages", icon: "AppWindow", Component: createFormScreen(drafts, PagesTab, { editsProfile: true }) },
-    { id: "look", title: "Look", icon: "Palette", Component: createFormScreen(drafts, LookTab, { editsProfile: true }) },
-    { id: "buttons", title: "Buttons", icon: "MousePointerClick", Component: createFormScreen(drafts, ButtonsTab, { editsProfile: true }) },
-    { id: "commands", title: "Commands", icon: "Command", Component: createFormScreen(drafts, CommandsTab, { editsProfile: true }) },
-    { id: "prompts", title: "Prompts", icon: "Library", Component: createFormScreen(drafts, PromptsTab, { editsProfile: false }) },
+  // Morphise's settings pages; `client/settings-pages.tsx` arranges them into tabs. The form pages edit one shared draft.
+  const pages = [
+    { id: "layouts", Component: createFormScreen(drafts, LayoutsTab, { editsProfile: false }) },
+    { id: "general", Component: createFormScreen(drafts, GeneralTab, { editsProfile: true }) },
+    { id: "connections", Component: createSeparateScreen(ConnectionsSettings) },
+    { id: EDITOR_SCREEN_ID, Component: createFormScreen(drafts, SidebarTab, { editsProfile: true }) },
+    { id: AGENTS_SETTINGS_TAB, Component: createSeparateScreen(AgentsBoardTab) },
+    { id: "chat", Component: createFormScreen(drafts, ChatTab, { editsProfile: true }) },
+    { id: "messages", Component: createFormScreen(drafts, MessagesTab, { editsProfile: true }) },
+    { id: "pages", Component: createFormScreen(drafts, PagesTab, { editsProfile: true }) },
+    { id: "look", Component: createFormScreen(drafts, LookTab, { editsProfile: true }) },
+    { id: "buttons", Component: createFormScreen(drafts, ButtonsTab, { editsProfile: true }) },
+    { id: "commands", Component: createFormScreen(drafts, CommandsTab, { editsProfile: true }) },
+    { id: "prompts", Component: createFormScreen(drafts, PromptsTab, { editsProfile: false }) },
     {
       id: JSON_SCREEN_ID,
-      title: "Advanced",
-      icon: "Braces",
       Component: createProfileEditor({ store, problems, drafts, reconnect: () => profile.reopen() }),
     },
   ];
-  const navigateSettings = (id: string) => client.openSettings(id);
-  releases.push(client.addSettingsScreen({ id: "search-settings", title: "Search settings", icon: "Search", Component: (props) => <SettingsDirectory open={navigateSettings} theme={props.theme} /> }));
-  for (const tab of tabs) releases.push(client.addSettingsScreen({ ...tab, Component: withSettingsDirectory(tab.Component, tab.id, navigateSettings) }));
+  for (const page of pages) releases.push(provideSettingsPage(page.id, page.Component));
 
   // Owned list subscriptions send a snapshot when they start and again after every reconnect.
   function watch<Snapshot>(
@@ -478,6 +476,7 @@ export default function contribute(client: PluginClientContext) {
 
   return () => {
     stopAutoFix();
+    stopSettingsTabs();
     stopBranches();
     stopPaneSplits();
     stopQuickChat();

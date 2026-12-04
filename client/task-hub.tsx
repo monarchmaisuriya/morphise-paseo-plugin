@@ -27,6 +27,7 @@ import { applyStyleSheet } from "./web";
 
 import { checkedRemotePage, uniqueRemoteItems } from "../shared/remote-pages";
 import { RemoteDetail, type DetailSection, type RemoteSelection } from "./task-detail";
+import { openSettingsPage } from "./settings-navigation";
 
 type Source = "tasks" | "github" | "jira";
 const usedLinks = new Set<string>();
@@ -203,7 +204,7 @@ export function createTasksScreen(deps: SurfaceDeps, fallback: string | null = n
           <Button t={t} variant="primary" icon="Plus" label="New" onPress={() => setCreating("choose")} />
         </View>
       </View>
-      {source === "tasks" ? taskLink.params !== params || (taskLink.task && state.event === null) ? <Notice t={t}>Loading task…</Notice> : <TasksBoard key={`${start}:${params.opened ?? ""}`} deps={deps} theme={theme} compact={layout.compact} workspaceId={null} initialTab={start} initialTask={taskLink.task} search={query} openChat={navigation ? (agentId) => navigation.openAgent({ agentId }) : null} openWorkspace={openWorkspace} /> : source === "github" ? <GithubView host={host} account={githubAccount.data?.ok ? githubAccount.data.login : "unavailable"} t={t} text={query} refresh={refresh} criteria={criteria} update={update} action={chooseItem} /> : <JiraView host={host} key={`${host}:${connection}`} connectionIdentity={connection} t={t} text={query} refresh={refresh} settings={() => deps.client.openSettings("connections")} criteria={criteria} update={update} action={chooseItem} />}
+      {source === "tasks" ? taskLink.params !== params || (taskLink.task && state.event === null) ? <Notice t={t}>Loading task…</Notice> : <TasksBoard key={`${start}:${params.opened ?? ""}`} deps={deps} theme={theme} compact={layout.compact} workspaceId={null} initialTab={start} initialTask={taskLink.task} search={query} openChat={navigation ? (agentId) => navigation.openAgent({ agentId }) : null} openWorkspace={openWorkspace} /> : source === "github" ? <GithubView host={host} account={githubAccount.data?.ok ? githubAccount.data.login : "unavailable"} t={t} text={query} refresh={refresh} criteria={criteria} update={update} action={chooseItem} /> : <JiraView host={host} key={`${host}:${connection}`} connectionIdentity={connection} t={t} text={query} refresh={refresh} settings={() => openSettingsPage(deps.client, "connections")} criteria={criteria} update={update} action={chooseItem} />}
       {selected && operation === "choose" ? <RemoteDetail key={`${itemScope}:${selected.url}`} item={selected} section={detailSection} deps={deps} t={t} theme={theme} scope={scope} account={githubAccount.data?.ok ? githubAccount.data.login : "unavailable"} connection={itemConnection} close={() => setItem(null)} workspace={() => setOperation("workspace")} remote={() => setOperation("remote")} /> : null}
       {selected && operation === "workspace" ? <TaskWorkspace item={selected} deps={deps} t={t} back={backToDetails} close={() => setItem(null)} open={(workspaceId) => { setItem(null); openWorkspace?.(workspaceId); }} /> : null}
       {selected && operation === "remote" ? <RemoteAction item={selected} connection={itemConnection} t={t} back={backToDetails} close={() => setItem(null)} changed={() => setRefresh((value) => value + 1)} /> : null}

@@ -1,6 +1,6 @@
 import { type PluginSurfaceProps, type SettingsState, useSettings } from "@getpaseo/plugin/client";
 import { Loading, SettingsAction, SettingsCard, SettingsInput, SettingsSelect, SettingsSwitch, TextInput } from "@getpaseo/plugin/client/ui";
-import { SettingsPresentation, SettingsSection, SettingsExample } from "../settings-section";
+import { SettingsPresentation, SettingsSection } from "../settings-section";
 import { Icon, Tag, tokens } from "../ui/kit";
 import { type ReactNode, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
@@ -196,7 +196,7 @@ export function ListEditor<Item>({
           );
         })}
         <SettingsAction
-          label={items.length ? `Add a ${itemName}` : `No ${title} yet`}
+          label={items.length ? `Add a ${itemName}` : `No ${itemName}s yet`}
           actionLabel="Add"
           onPress={() => {
             onChange([...items, create()]);
@@ -339,7 +339,6 @@ export function ActionFields({ form, action, onChange, errorAt }: { form: Form; 
   })();
   return (
     <>
-      <SettingsExample theme={form.theme} title="Action preview">{action.kind === "insert-text" ? `Insert text into the message box: ${action.text || "(empty)"}` : action.kind === "set-prompt" ? `Replace the draft message: ${action.text || "(empty)"}` : action.kind === "open-url" ? `Open this web address only when activated: ${action.url}` : action.kind === "set-model" ? `Switch to model: ${action.model || "(not set)"}` : action.kind === "set-mode" ? `Switch to mode: ${action.mode || "(not set)"}` : action.kind === "set-thinking" ? `Switch thinking level: ${action.thinking || "(not set)"}` : "Open Morphise settings."} This preview never performs the action.</SettingsExample>
       {kind}
       {field}
     </>
@@ -420,8 +419,8 @@ export function createFormScreen(
       : saveError
         ? `Save failed: ${saveError}. Your changes are kept; discard them to load what was saved.`
         : dirty
-          ? "Saving"
-          : "Changes save on their own and apply on every connected app.";
+          ? "Saving..."
+          : null;
     return (
       <SettingsPresentation value={theme}><View style={styles.page}>
         {options.editsProfile && document.layouts.length > 1 ? (
@@ -434,10 +433,9 @@ export function createFormScreen(
             />
           </SettingsCard>
         ) : null}
-        <Text accessibilityLiveRegion="polite" style={issues.size || saveError ? styles.danger : styles.muted}>{status}</Text>
+        {status ? <Text accessibilityLiveRegion="polite" style={issues.size || saveError ? styles.danger : styles.muted}>{status}</Text> : null}
         {issues.size ? <View style={{ gap: 4 }}>{[...issues].map(([path, message]) => <Text key={path} style={styles.danger}>{path.replace(profilePrefix, "").split(".").join(" › ")}: {message}</Text>)}</View> : null}
         {render(form)}
-        <Text style={issues.size || saveError ? styles.danger : styles.muted}>{status}</Text>
         {dirty && (issues.size > 0 || saveError) ? (
           <SettingsCard>
             <SettingsAction label="Discard the changes that did not save" actionLabel="Discard" onPress={() => drafts.discard()} />

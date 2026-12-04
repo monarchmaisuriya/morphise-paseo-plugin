@@ -4,7 +4,7 @@ import { usePaseo, useRpc, type PluginSurfaceProps } from "@getpaseo/plugin/clie
 import { SettingsAction, SettingsCard, SettingsRow } from "@getpaseo/plugin/client/ui";
 import { Pressable, Text, View } from "react-native";
 import { cleanupBranches, deleteBranches, deletable, type LocalBranch } from "../../shared/branches";
-import { SettingsSection, SettingsExample } from "../settings-section";
+import { SettingsSection } from "../settings-section";
 import { Button, Icon, tokens } from "../ui/kit";
 
 function Check({ label, checked, disabled, onPress, theme }: { label: string; checked: boolean; disabled?: boolean; onPress(): void; theme: PluginSurfaceProps["theme"] }) {
@@ -48,7 +48,6 @@ export function CleanupSettings({ theme, layout }: PluginSurfaceProps) {
   };
   const note = (b: LocalBranch) => b.symbolic ? "Protected symbolic reference" : b.protected ? "Protected main/development branch" : b.worktree ? `In use by worktree: ${b.worktree}` : b.kind === "tracked" ? `Remote upstream still exists: ${b.upstream}` : b.merged === null ? "origin/main unavailable; merge status unknown" : b.merged ? "Merged into origin/main" : b.kind === "local" ? `${b.ahead ?? "Unknown"} commits not in origin/main (local only)` : "Remote upstream gone; not in origin/main (possibly squash-merged)";
   return <View style={{ gap: 12 }}>
-    <SettingsExample theme={theme} title="Branch cleanup preview">Only selected local branches can be deleted, after confirmation. Remote branches are never deleted. Unpushed commits may be lost and archived workspaces may become unrestorable. Do not change branches, refs or worktrees concurrently. Git refs reflect the last fetch; this screen never fetches.</SettingsExample>
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}><Button t={t} label={loading ? "Reading branches…" : "Refresh branches"} disabled={loading || busy} onPress={() => void load()} /><Button t={t} label="Expand all projects" onPress={() => setExpanded(rows.map((r) => r.project.id))} /><Button t={t} label="Collapse all projects" onPress={() => setExpanded([])} /><Button t={t} label="Select all eligible branches" disabled={loading || busy || !candidates.length} onPress={() => setSelected(candidates.map(({ project, branch }) => key(project.id, branch.name)))} /><Button t={t} label="Clear branch selection" disabled={busy} onPress={() => setSelected([])} /></View>
     {error ? <Text accessibilityRole="alert" style={t.text.danger}>{error}</Text> : null}
     {!loading && !rows.length && !error ? <Text style={t.text.meta}>No Git projects on this host.</Text> : null}

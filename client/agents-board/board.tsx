@@ -53,6 +53,7 @@ import { statusColor } from "../ui/hues";
 import { observeOnScreen, onBoardKeys } from "./web";
 import { fontSize } from "../../shared/design/tokens";
 import { boardDetailsWidth, descendantStopTargets, restoreBoardAgent } from "./actions";
+import { openSettingsPage } from "../settings-navigation";
 
 // The Workbench's Agents view: every agent on the host by status (Waiting, To review, Running, Done,
 // Archived), as a grouped list or as lanes, with filters, search, sort, keys on the web, and a details
@@ -473,7 +474,7 @@ export function AgentsBoardView({ client, workspaces, theme, compact, navigation
         </View>
         <Button t={t} icon="ListFilter" label={filterCount ? `Filter · ${filterCount}` : "Filter"} onPress={() => setPanel(panel === "filter" ? null : "filter")} style={panel === "filter" ? { borderColor: t.c.accent, backgroundColor: t.c.surface2 } : undefined} />
         <Button t={t} icon="SlidersHorizontal" label="Display" onPress={() => setPanel(panel === "display" ? null : "display")} style={panel === "display" ? { borderColor: t.c.accent, backgroundColor: t.c.surface2 } : undefined} />
-        <IconButton t={t} icon="Settings2" label="Agents tab settings" onPress={() => client.openSettings(AGENTS_SETTINGS_TAB)} />
+        <IconButton t={t} icon="Settings2" label="Agents tab settings" onPress={() => openSettingsPage(client, AGENTS_SETTINGS_TAB)} />
       </View>
       {panel === "display" ? <ToolbarPanel t={t}>
         {onLayoutChange ? <ToolbarPanelRow t={t} label="Layout"><Segmented t={t} label="Agents layout" value={shape} onChange={onLayoutChange} options={[{ value: "list", label: "List", icon: "List" }, { value: "board", label: "Board", icon: "Columns3" }]} /></ToolbarPanelRow> : null}

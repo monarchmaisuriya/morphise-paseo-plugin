@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.124.0 - 2026-12-04
+
+- Settings are regrouped from 18 tabs into six: General, Sidebar, Chat, Agents, Look and Controls. A tab with several pages switches between them at its top. Links that opened a page (status bar, Agents view, Quick Chat, Connections, Branch cleanup) open its tab on that page.
+- Search moves into one Find a setting section on General, and each result shows where its page lives. The separate Search settings tab and the search box repeated above every page are gone.
+- Pages are quieter: no repeated explanation paragraphs, no Current choices summaries, no prose-only preview boxes, and no read-only list repeating the Buttons, Commands and Prompts editors. Section help stays in each section's info tip; visual previews stay.
+- Form pages show a save status only while saving or when something needs fixing. General opens with Updates, Workbench and Activity; Agents opens with Agent tree notifications.
+- Quick Chat and Status bar settings no longer draw their own page title and scroll area inside the settings page.
+
 ## 0.123.0 - 2026-12-04
 
 - Checkout preferences: New workspace starts a Git project in New worktree off its primary branch, or the checkout mode and base last chosen for that project; plain folders start in Project directory.

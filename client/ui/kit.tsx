@@ -320,6 +320,7 @@ export function Segmented<Value extends string | number>({ t, options, value, on
             key={String(option.value)}
             accessibilityRole="radio"
             accessibilityState={{ checked: on }}
+            aria-checked={on}
             accessibilityLabel={option.label}
             onPress={() => onChange(option.value)}
             style={{ height: t.control - 6, paddingHorizontal: 7, flexDirection: "row", alignItems: "center", gap: 4, borderRadius: t.radius.control, backgroundColor: on ? t.c.surface2 : "transparent" }}

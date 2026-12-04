@@ -27,6 +27,7 @@ function DestinationRow({ t, title, detail, label, selected, disabled, icon, onP
 }
 // Workspace operation IDs use Morphise's existing cross-platform draft-ID source.
 import { useDraftId } from "./board/card-editor";
+import { openSettingsPage, provideSettingsPage } from "./settings-navigation";
 
 function ModelOption({ t, option, checked, disabled, onPress }: { t: Tokens; option: QuickChatModelChoice; checked: boolean; disabled: boolean; onPress(): void }) {
   const tooltip = useTooltip(option.accessibleLabel, t.c);
@@ -167,7 +168,7 @@ export function QuickChatScreen({ client, theme, layout, navigation, params, hos
 
       {!sourceId ? <>
         <View style={{ gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: t.c.border }}>
-          {settings.status !== "ready" ? <Text style={t.text.meta}>{settings.status === "invalid" ? "Quick Chat settings could not be read. Open Settings to inspect your configuration." : "Loading Quick Chat settings…"}</Text> : !enabled ? <View style={actionRow}><Text style={t.text.body}>Quick Chat is turned off for this host.</Text><Button t={t} variant="primary" icon="Settings2" label="Open Quick Chat settings" onPress={() => client.openSettings(QUICK_CHAT_SETTINGS_PAGE)} /></View> : <>
+          {settings.status !== "ready" ? <Text style={t.text.meta}>{settings.status === "invalid" ? "Quick Chat settings could not be read. Open Settings to inspect your configuration." : "Loading Quick Chat settings…"}</Text> : !enabled ? <View style={actionRow}><Text style={t.text.body}>Quick Chat is turned off for this host.</Text><Button t={t} variant="primary" icon="Settings2" label="Open Quick Chat settings" onPress={() => openSettingsPage(client, QUICK_CHAT_SETTINGS_PAGE)} /></View> : <>
             <View style={{ ...actionRow, justifyContent: "space-between" }}>
               <View style={{ flexShrink: 1, minWidth: 0 }}><ModelPicker t={t} value={model} options={models} loading={providersLoading} disabled={busy} onChange={setModel} /></View>
               <Button t={t} variant="primary" icon="MessageSquarePlus" label={busy ? "Working…" : "New Quick Chat"} disabled={busy || preferences.status !== "ready" || !navigation || !selectedModel} onPress={() => void run(async () => {
@@ -275,7 +276,7 @@ export function registerQuickChatClient(client: PluginClientContext) {
   const poll = setInterval(() => { void refreshPills().catch((error) => console.error("[morphise] Quick Chat actions unavailable", describe(error))); }, 15000);
   void refreshPills().catch((error) => console.error("[morphise] Quick Chat actions unavailable", describe(error)));
   const cleanups = [
-    client.addSettingsScreen({ id: QUICK_CHAT_SETTINGS_PAGE, title: "Quick Chat", icon: "MessageSquarePlus", Component: (props) => <QuickChatPreferencesScreen {...props} client={client} /> }),
+    provideSettingsPage(QUICK_CHAT_SETTINGS_PAGE, (props) => <QuickChatPreferencesScreen {...props} client={client} />),
     client.addScreen({ id: SCREEN, title: "Quick Chat", Component: (props) => <QuickChatScreen {...props} client={client} /> }),
     client.addSidebarHeaderItem({ id: "quick-chat", title: "Quick Chat", Component: QuickChatSidebarItem }),
     client.addCommandCenterItem({ id: "quick-chat", title: "Open Quick Chat", icon: "MessageSquarePlus", context: "global", onSelect: ({ openScreen }) => openScreen({ screenId: SCREEN }) }),

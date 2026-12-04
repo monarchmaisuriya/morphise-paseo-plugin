@@ -8,7 +8,7 @@ import { changesSubscription, checkNowRpc, disableRpc, enableRpc, listRpc } from
 import { TIMELINE_KIND, TIMELINE_VERSION, TimelineDataSchema } from "../shared/auto-fix/timeline";
 import { PrUrlSchema } from "../shared/auto-fix/types";
 import { visibleQuickChatAgent } from "../shared/quick-chat";
-import { withSettingsDirectory } from "./settings-directory";
+import { provideSettingsPage } from "./settings-navigation";
 import { createValueStore } from "./profile-store";
 import { statusHint } from "./auto-fix/format";
 import { reduceWorkspaceInfo, type WorkspaceList } from "./workspaces";
@@ -98,7 +98,7 @@ export function registerAutoFixClient(client: PluginClientContext) {
   } }));
   removers.push(client.addAgentPanel({ id: "auto-fix", title: "Auto-fix", icon: "Wrench", Component: Panel }));
   removers.push(client.addTimelineRenderer({ kind: TIMELINE_KIND, version: TIMELINE_VERSION, schema: TimelineDataSchema, Component: AutofixEventCard }));
-  removers.push(client.addSettingsScreen({ id: "auto-fix", title: "Auto-fix", icon: "Wrench", Component: withSettingsDirectory(AutofixSettingsScreen, "auto-fix", (id) => client.openSettings(id)) }));
+  removers.push(provideSettingsPage("auto-fix", AutofixSettingsScreen));
   return () => {
     lifetime.abort(); changes(); stopAgents?.(); stopWorkspaces?.(); removers.forEach((remove) => remove());
     headers.forEach((header) => header.remove()); headers.clear(); agents.set(new Map());

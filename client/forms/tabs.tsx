@@ -47,7 +47,7 @@ import { RecapRow } from "../chat-rows";
 import { fontSize, radius } from "../../shared/design/tokens";
 import { ColorSetting } from "./color-field";
 import { colorValue } from "../../shared/color-value";
-import { SidebarPreview, CustomControlsPreview, ProfileBehaviorPreview } from "./previews/settings-preview";
+import { SidebarPreview } from "./previews/settings-preview";
 
 type ViewConfig = Profile["sidebar"]["view"];
 type Row = Profile["sidebar"]["headerRows"][number];
@@ -67,7 +67,6 @@ export function LayoutsTab(form: Form): ReactNode {
   const { document } = form;
   return (
     <>
-      <ProfileBehaviorPreview theme={form.theme} profile={form.profile} layoutName={document.layouts[form.layoutIndex].name} />
       <SettingsSection title="Active layout" info="The layout every connected app shows. Switch here or from the Command Center.">
         <SettingsCard>
           <SelectField
@@ -849,8 +848,11 @@ export function GeneralTab(form: Form): ReactNode {
   const view = viewFields(form);
   return (
     <>
+      <UpdateSection form={form} />
+      <WorkbenchLayouts />
+      <ActivityTabSetting />
       {form.profile.sidebar.view.stepsCard !== false ? (
-        <SettingsSection title="Preview" info="The steps card with a sample plan, where and how the choices below show it.">
+        <SettingsSection title="Steps card preview" info="The steps card with a sample plan, where and how the choices below show it.">
           <SettingsCard>
             <PreviewWidth theme={form.theme} compact={form.compact}>{(compact) => <StepsCardPreview theme={form.theme} steps={form.profile.sidebar.view.steps} compact={compact} />}</PreviewWidth>
           </SettingsCard>
@@ -859,9 +861,6 @@ export function GeneralTab(form: Form): ReactNode {
       <SettingsSection title="Steps card" info="A chat's plan as a card, in the chat or the sidebar, that shows while it works and settles when it is done. While it is on, Claude agents start with Claude Code's task-list tools, and each new Claude chat is asked to keep its task list with them, so it publishes a plan.">
         <SettingsCard>{VIEW_SECTIONS.steps.map((key) => view[key])}</SettingsCard>
       </SettingsSection>
-      <WorkbenchLayouts />
-      <ActivityTabSetting />
-      <UpdateSection form={form} />
       <CreditsSection form={form} />
     </>
   );
@@ -1516,7 +1515,6 @@ function controlEditor(form: Form): ReactNode {
 export function ButtonsTab(form: Form): ReactNode {
   return (
     <>
-      <CustomControlsPreview theme={form.theme} profile={form.profile} prompts={[]} />
       {rowEditor(form, "Sidebar header rows", "headerRows")}
       {rowEditor(form, "Sidebar footer rows", "footerRows")}
       {buttonEditor(form, "Workspace header buttons", "workspace header button", "Shown in every workspace's header.", form.profile.header.buttons, "header.buttons", (profile, items) => void (profile.header.buttons = items))}
@@ -1538,7 +1536,6 @@ export function CommandsTab(form: Form): ReactNode {
   const { slashCommands, commandCenter, newWorkspace } = form.profile;
   return (
     <>
-      <CustomControlsPreview theme={form.theme} profile={form.profile} prompts={[]} area="commands" />
       <ListEditor<SlashCommand>
         form={form}
         title="Slash commands"
@@ -1649,7 +1646,7 @@ export function CommandsTab(form: Form): ReactNode {
 export function PromptsTab(form: Form): ReactNode {
   const { prompts } = form.document;
   return (
-    <><CustomControlsPreview theme={form.theme} profile={form.profile} prompts={prompts} area="prompts" /><ListEditor<Prompt>
+    <><ListEditor<Prompt>
       form={form}
       title="Prompts"
       itemName="prompt"

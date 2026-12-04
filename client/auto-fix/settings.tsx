@@ -1,7 +1,7 @@
 // Adapted from RoryDotGG/paseo-auto-fix, MIT, commit ad71f823b58ec1dc72511d9a0e7a4adf5d414c9a. See NOTICE.md.
 import { type PluginSurfaceProps, useSettings } from "@getpaseo/plugin/client";
 import { Loading, SettingsAction, SettingsCard, SettingsInput, type SettingsInputHandle, SettingsRow, SettingsSelect, SettingsSwitch } from "@getpaseo/plugin/client/ui";
-import { SettingsSection, SettingsExample } from "../settings-section";
+import { SettingsSection } from "../settings-section";
 import { useRef } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { autofixSettings, type AutofixSettings } from "../../shared/auto-fix/settings";
@@ -33,7 +33,6 @@ export function AutofixSettingsScreen({ theme, layout }: PluginSurfaceProps) {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: theme.colors.surface0 }}><View style={{ padding: layout.compact ? 16 : 24 }}>
       {settings.saveError ? <Text accessibilityRole="alert" style={{ color: theme.colors.statusDanger }}>{settings.saveError}</Text> : null}
-      <SettingsExample theme={theme} title="Auto-fix behavior preview">For an explicitly enabled agent, check every {values.pollIntervalSeconds} seconds. React to: {triggers.filter(({ key }) => values.triggers[key]).map(({ label }) => label).join(", ") || "no triggers"}. Pause after {values.maxAttemptsPerSignature} attempts for the same problem. {values.ignoreBotComments ? "Bot comments are ignored." : "Bot comments are included."} {values.notify ? "Attention notifications are enabled." : "Notifications are disabled."} A racing turn queues the follow-up; permissions and approvals still apply. This sample never watches a PR or sends a prompt.</SettingsExample>
       <SettingsSection title="Polling"><SettingsCard>
         <SettingsSelect label="Check interval (seconds)" hint="15 to 3600 seconds per watched pull request." value={String(values.pollIntervalSeconds)} options={options([15, 30, 60, 120, 300, 600, 3600], values.pollIntervalSeconds)} disabled={settings.saving} onValueChange={(value) => save({ pollIntervalSeconds: Number(value) })} />
         <SettingsSelect label="Attempts before pausing" hint="1 to 10 prompts for the same problem; default 3." value={String(values.maxAttemptsPerSignature)} options={options([1, 2, 3, 4, 5, 10], values.maxAttemptsPerSignature)} disabled={settings.saving} onValueChange={(value) => save({ maxAttemptsPerSignature: Number(value) })} />

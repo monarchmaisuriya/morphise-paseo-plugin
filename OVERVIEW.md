@@ -4,7 +4,7 @@ Morphise's interface is English-only, regardless of the Paseo app language. User
 
 ## What you can change
 
-Settings include feature search and a grouped directory, current-choice summaries, local visual samples and execution-free behavior explanations. Look has a selectable loader gallery near the top with color, size, speed, direction, ring stroke, custom color and reset. Previews do not run commands, connect services, create chats or enable automation. Existing settings and save behavior are preserved; profile previews follow drafts and immediate-save pages show confirmed values.
+Settings have six tabs: General, Sidebar, Chat, Agents, Look and Controls. A tab with several pages switches between them at its top, and General has a search that finds any page by topic. Section help sits in each section's info tip, so pages show controls and visual previews, not paragraphs.
 
 **Auto-fix** watches a GitHub pull request only after opting in for an agent. The composer pill opens its panel; `/autofix`, `/autofix now` and `/autofix off` enable, check and revoke consent. It reads settled CI failures, reviews, unresolved threads and conflicts, waits for idle and sends bounded follow-ups to that agent. Settings control polling, triggers, attempts, bot filtering, notifications and extra instructions. PR content and failed logs reach that agent's provider; state and attempts live in its metadata. The watcher makes no GitHub writes, and prompts preserve existing permissions/approvals. Automatic detection never enables a never-consented agent. Requires Paseo 0.18.2 and an authenticated daemon GitHub CLI. Restart restoration begins on first API contact; GitHub.com only, bounded snapshots fail visibly if incomplete. See README for storage, limits and setup.
 
@@ -16,7 +16,7 @@ Quick Chat has Active/Archived views, title/provider filtering, Updated/Created/
 
 New Quick Chat agent tabs use Paseo's normal first-message title; existing explicit/user titles are not rewritten. Files location on each chat row shows its verified scratch working folder and the absolute resolution of `docs/` on the daemon host. These paths do not claim a report exists. New chats receive absolute-path instructions; prior chats keep their existing instructions.
 
-Settings are split into tabs: Layouts, General, Sidebar, Chat, Messages, Pages, Look, Buttons, Commands, Prompts and Advanced (the whole profile as JSON).
+Settings tabs and the pages in each: General (General, Layouts, Connections, Branch cleanup, Advanced, the whole profile as JSON), Sidebar (Sidebar, Status bar), Chat (Chat, Messages, Pages, Quick Chat), Agents (Agents, Auto-fix), Look, and Controls (Buttons, Commands, Prompts).
 
 - **Layouts:** keep several whole setups and switch between them in settings or from the Command Center ("Morphise layout: …"). Your 0.1 profile becomes the layout "Default".
 - **Sidebar view:** a replacement for the workspace list. Pick "Morphise" in Paseo's Settings, Sidebar, Sidebar view (Morphise's settings remind you while Paseo still shows its own). It lists workspaces or chats.

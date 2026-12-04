@@ -18,6 +18,33 @@ export const SETTINGS_DIRECTORY = [
   { id: "branch-cleanup", title: "Branch cleanup", scope: "Host: explicit local Git branch deletion", topics: "git branch plus cleanup stale merged unpushed delete worktree" },
 ] as const;
 
+/**
+ * The tabs Paseo shows for Morphise, in order, and the pages each holds. A tab with several pages switches between them at
+ * its top. Every page id stays openable: opening a page opens its tab on that page.
+ */
+export const SETTINGS_TABS = [
+  { id: "general", title: "General", icon: "SlidersHorizontal", pages: ["general", "layouts", "connections", "branch-cleanup", "profile"] },
+  { id: "sidebar", title: "Sidebar", icon: "PanelLeft", pages: ["sidebar", "status-bar"] },
+  { id: "chat", title: "Chat", icon: "MessageSquare", pages: ["chat", "messages", "pages", "quick-chat"] },
+  { id: "agents", title: "Agents", icon: "SquareKanban", pages: ["agents", "auto-fix"] },
+  { id: "look", title: "Look", icon: "Palette", pages: ["look"] },
+  { id: "controls", title: "Controls", icon: "MousePointerClick", pages: ["buttons", "commands", "prompts"] },
+] as const;
+
+export type SettingsPageId = (typeof SETTINGS_DIRECTORY)[number]["id"];
+
+export function tabOfPage(pageId: string) {
+  return SETTINGS_TABS.find((tab) => (tab.pages as readonly string[]).includes(pageId)) ?? null;
+}
+
+/** Where a page sits, as a reader finds it: "Sidebar › Status bar", or just "Look" for a tab's only page. */
+export function pagePath(pageId: string) {
+  const tab = tabOfPage(pageId);
+  const page = SETTINGS_DIRECTORY.find((entry) => entry.id === pageId);
+  if (!tab || !page) return null;
+  return tab.pages.length === 1 ? tab.title : `${tab.title} › ${page.title}`;
+}
+
 export function findSettings(query: string) {
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   return SETTINGS_DIRECTORY.filter((value) => terms.every((term) => `${value.title} ${value.topics} ${value.scope}`.toLowerCase().includes(term)));
