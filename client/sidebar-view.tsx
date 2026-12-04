@@ -422,6 +422,9 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
   if (!chat) return null;
   const indicator = withPermission(chat.indicator, attention, reference.id);
   const elapsed = shared.shows.lastActivity ? sidebarTime(indicator, null, chat.last, now, false) : null;
+  // With muting on, only the open chat and the chat holding the open sub-agent use full text colour; every other listed chat
+  // keeps the muted child colour, so the active path stands out.
+  const onActivePath = styles.muteInactive && (props.active.agent?.key === reference.key || (!sub && subs.some((child) => child.key === props.active.agent?.key)));
   return (
     <View>
       <RowShell
@@ -436,7 +439,7 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
         main={
           <>
             <StatusMark indicator={indicator} branch shared={shared} reason={attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title} />
-            <Text style={[styles.childLabel, indicator === "attention" ? { fontWeight: "600", color: props.theme.colors.foreground } : null]} numberOfLines={1}>
+            <Text style={[styles.childLabel, onActivePath ? { color: props.theme.colors.foreground } : null, indicator === "attention" ? { fontWeight: "600", color: props.theme.colors.foreground } : null]} numberOfLines={1}>
               {chat.name}
             </Text>
             {indicator === "attention" ? <Text style={{ color: props.theme.colors.accent, fontSize: 11, flexShrink: 0 }}>New</Text> : null}
@@ -447,7 +450,7 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
             ) : null}
           </>
         }
-        trailing={elapsed ? <Text style={styles.time}>{elapsed}</Text> : null}
+        trailing={elapsed ? <Text style={[styles.time, onActivePath ? { color: props.theme.colors.foreground, opacity: 1 } : null]}>{elapsed}</Text> : null}
         actions={<RemindButton chat={reference}label={chat.name} onPress={remind.toggle} shared={shared} />}
         shared={shared}
       />
@@ -919,8 +922,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   const muting = styles.muteInactive && !selecting;
   const active = isOpen;
   const workspaceText = muting && active ? c.foreground : undefined;
-  // The open workspace and the chats listed under it read as one active block: none of them is muted.
-  if (workspaceText) styles = { ...styles, label: { ...styles.label, color: workspaceText }, childLabel: { ...styles.childLabel, color: workspaceText }, meta: { ...styles.meta, color: workspaceText }, time: { ...styles.time, color: workspaceText, opacity: 1 }, added: { ...styles.added, color: workspaceText }, removed: { ...styles.removed, color: workspaceText } };
+  if (workspaceText) styles = { ...styles, label: { ...styles.label, color: workspaceText }, meta: { ...styles.meta, color: workspaceText }, time: { ...styles.time, color: workspaceText, opacity: 1 }, added: { ...styles.added, color: workspaceText }, removed: { ...styles.removed, color: workspaceText } };
   const rowShared = workspaceText ? { ...shared, styles, workspaceText } : shared;
   // Marks only offered where they change what the row shows: never on a row that needs the user,
   // no "Mark as done" on a done row, and undoing only a mark that is in force and visible.
@@ -1240,7 +1242,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
         )}
       </Dropdown>
       {reminding ? <InlinePicker target={{ kind: "workspace", workspaceId: reference.id, title: workspace.title }} title={workspace.title} onDone={() => setReminding(false)} shared={shared} /> : null}
-      {chatsShown ? <WorkspaceChats workspaceKey={reference.key} chats={chats} subsOf={tree.children} openKey={openChat ?? props.active.agent?.key ?? null} shared={rowShared} /> : null}
+      {chatsShown ? <WorkspaceChats workspaceKey={reference.key} chats={chats} subsOf={tree.children} openKey={openChat ?? props.active.agent?.key ?? null} shared={shared} /> : null}
     </View>
   );
 }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.122.2 - 2026-12-04
+
+- With Mute inactive rows on, only the open chat and the chat that holds an open sub-agent use full text colour under the open workspace; the workspace's other chats keep the muted colour again. 0.122.1 brightened every chat listed under the open workspace.
+
 ## 0.122.1 - 2026-12-04
 
 - With Mute inactive rows on, the chats listed under the open workspace are no longer greyed out: they use the same full text colour as the open workspace, so the workspace and its chats read as one active block. Other workspaces' chats stay muted.
