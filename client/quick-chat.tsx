@@ -1,6 +1,6 @@
 import type { PluginClientContext, PluginScreenProps, PluginSidebarItemProps } from "@getpaseo/plugin/client";
 import { useAgents, useSettings } from "@getpaseo/plugin/client";
-import { SidebarRow, useToast } from "@getpaseo/plugin/client/ui";
+import { ProviderIcon, SidebarRow, useToast } from "@getpaseo/plugin/client/ui";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { QUICK_CHAT_PREFERENCES, quickChatTargetMatches, countedQuickChat, filteredQuickChats, quickChatArchive, quickChatContinue, quickChatList, quickChatPreferences, quickChatPrepare, quickChatRecover, quickChatSettings, quickChatStart, quickChatTargets, restoredQuickChatModel } from "../shared/quick-chat";
@@ -33,7 +33,7 @@ function ModelOption({ t, option, checked, disabled, onPress }: { t: Tokens; opt
   const element = useRef<View>(null);
   useEffect(() => onRadioActivate(element.current, () => { if (!disabled) onPress(); }), [disabled, onPress]);
   return <Pressable ref={(node) => { element.current = node; tooltip(node); }} accessibilityRole="radio" accessibilityLabel={option.accessibleLabel} accessibilityState={{ checked, disabled }} disabled={disabled} onPress={onPress} style={{ minHeight: t.row, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: checked ? t.c.surface2 : "transparent" }}>
-    {option.iconSvg ? <Icon icon={{ svg: option.iconSvg }} size={16} color={t.c.foreground} /> : <Icon name="Cpu" size={16} color={t.c.foregroundMuted} />}<View style={{ flex: 1, minWidth: 0, gap: 2 }}><Text numberOfLines={2} style={t.text.body}>{option.label}</Text>{option.disambiguator ? <Text style={t.text.meta}>{option.disambiguator}</Text> : null}</View>{checked ? <Icon name="Check" size={14} color={t.c.accent} /> : null}
+    {option.provider ? <ProviderIcon provider={option.provider} size={16} color={t.c.foreground} /> : <Icon name="Cpu" size={16} color={t.c.foregroundMuted} />}<View style={{ flex: 1, minWidth: 0, gap: 2 }}><Text numberOfLines={2} style={t.text.body}>{option.label}</Text>{option.disambiguator ? <Text style={t.text.meta}>{option.disambiguator}</Text> : null}</View>{checked ? <Icon name="Check" size={14} color={t.c.accent} /> : null}
   </Pressable>;
 }
 
@@ -44,7 +44,7 @@ function ModelPicker({ t, value, options, disabled, loading, onChange }: { t: To
   const tooltip = useTooltip(current?.accessibleLabel, t.c);
   const trigger = useRef<View & { focus?(): void }>(null);
   const placeholder = loading ? "Loading models…" : "Choose a provider and model";
-  const providerIcon = (choice?: QuickChatModelChoice) => choice?.iconSvg ? <Icon icon={{ svg: choice.iconSvg }} size={16} color={t.c.foreground} /> : <Icon name="Cpu" size={16} color={t.c.foregroundMuted} />;
+  const providerIcon = (choice?: QuickChatModelChoice) => choice?.provider ? <ProviderIcon provider={choice.provider} size={16} color={t.c.foreground} /> : <Icon name="Cpu" size={16} color={t.c.foregroundMuted} />;
   return <View style={{ minWidth: 0, maxWidth: "100%" }}>
     <Pressable ref={(node) => { anchor.current = node; trigger.current = node; tooltip(node); }} accessibilityRole="button" accessibilityLabel={`Provider and model: ${current?.accessibleLabel ?? placeholder}. Change`} accessibilityState={{ expanded: open, disabled }} disabled={disabled} onPress={() => setOpen(!open)} style={{ alignSelf: "flex-start", maxWidth: "100%", height: t.control, paddingHorizontal: 10, flexDirection: "row", alignItems: "center", gap: 8, borderRadius: t.radius.control, borderWidth: 1, borderColor: open ? t.c.accent : t.c.border, backgroundColor: t.c.surface1, opacity: disabled ? 0.5 : 1 }}>
       {providerIcon(current)}<Text numberOfLines={1} style={{ color: current ? t.c.foreground : t.c.foregroundMuted, flexShrink: 1, fontSize: t.text.body.fontSize }}>{current?.label ?? placeholder}</Text>{current?.disambiguator ? <Text numberOfLines={1} style={t.text.meta}>{current.disambiguator}</Text> : null}<Icon name={open ? "ChevronUp" : "ChevronDown"} size={14} color={t.c.foregroundMuted} />

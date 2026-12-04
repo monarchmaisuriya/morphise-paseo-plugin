@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { build } from "esbuild";
 import { expect, it } from "vitest";
-import { providerIconColor, providerIconSvg } from "../../provider-icons";
+import { providerIconColor } from "../../provider-icons";
 
 // Supply an existing Playwright installation explicitly; this optional test installs nothing.
 const enabled = process.env.MORPHISE_BROWSER_TESTS === "1" && !!process.env.PLAYWRIGHT_MODULE;
@@ -10,7 +10,7 @@ it.skipIf(!enabled)("colours a rendered agent tab's provider icon and keeps the 
   // Paseo's tab as its source renders it on web: the tab, its handle, the icon slot, the status wrapper holding the
   // provider SVG and a separate status dot, then the label. A built-in icon (ClaudeIcon) gets the theme colour as its
   // fill attribute; a provider's own snapshot icon (SvgIcon) gets it as a color attribute over paths filled with currentColor.
-  const path = /<path[^>]*>/.exec(providerIconSvg("claude")!)![0].replace(/\/?>$/, "/>");
+  const path = '<path d="M0 0h12v12H0z"/>';
   const builtin = `<svg width="14" height="14" viewBox="0 0 24 24" fill="#888888" fill-rule="evenodd">${path}</svg>`;
   const snapshot = `<svg width="14" height="14" viewBox="0 0 24 24" color="#888888">${path.replace("<path ", '<path fill="currentColor" ')}</svg>`;
   const tab = (id: string, svg: string) => `<div data-testid="workspace-tab-${id}" role="button" style="color:#888;display:flex;gap:6px"><div><div style="position:relative">${svg}<span class="dot" style="position:absolute;width:6px;height:6px;background:#3fb950"></span></div></div><span>label</span></div>`;

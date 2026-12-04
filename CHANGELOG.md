@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.122.0
+
+- Keep tab provider colours current after provider switches, reconnects and agent removal, and release directory observations when tabs close.
+- Render provider artwork through Paseo while preserving Morphise's provider accent colours.
+- Require Paseo 0.19.1 or later and check development contracts against its SDK.
+
 This project follows [semantic versioning](https://semver.org).
 
 ## 0.121.0 - 2026-12-04

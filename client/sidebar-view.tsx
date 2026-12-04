@@ -20,7 +20,7 @@ import {
   useWorkspaces,
 } from "@getpaseo/plugin/client";
 import type { PluginAgentSnapshot, PluginWorkspaceSnapshot } from "@getpaseo/plugin";
-import { copyText, useToast } from "@getpaseo/plugin/client/ui";
+import { copyText, ProviderIcon, useToast } from "@getpaseo/plugin/client/ui";
 import { type ComponentProps, type ReactNode, type RefObject, createContext, useContext, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ProjectFolderIcon } from "./project-folder-icon";
 import { projectIconSource } from "../shared/project-icons";
@@ -87,7 +87,7 @@ import { SidebarFocusDropdown } from "./sidebar-focus";
 import { usePrefs } from "./polish/prefs";
 import { useSidebarMessage } from "./use-sidebar-message";
 import { RuntimeDetails, RuntimeStrip, useSidebarRuntime, type SidebarRuntime } from "./sidebar-runtime";
-import { providerIconColor, providerIconSvg } from "./provider-icons";
+import { providerIconColor } from "./provider-icons";
 import { WorkspaceUsage } from "./workspace-usage";
 import { DetailFact } from "./detail-fact";
 import { QuickChatSidebarSection } from "./quick-chat-sidebar";
@@ -1052,10 +1052,9 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   ) : (
     <StatusMark indicator={indicator} shared={shared} reason={applies ? "User-marked workspace state" : reason} enteredAt={applies ? null : workspace.since} />
   );
-  const providerSvg = latestProvider ? providerIconSvg(latestProvider) : undefined;
   const runtimeTotal = shared.runtime.status === "ready" && shared.runtime.hostId === reference.hostId ? shared.runtime.workspaces.get(reference.id)?.total : 0;
   const runtime = <RuntimeStrip value={shared.runtime} hostId={reference.hostId} workspaceId={reference.id} t={workspaceText ? { ...t, text: { ...t.text, meta: { ...t.text.meta, color: workspaceText } } } : t} />;
-  const mark0 = <View style={{ alignItems: "center", width: 16, gap: 2 }}>{stateMark}{twoLine && latestProvider && !selecting ? <View accessibilityLabel={`Latest agent provider: ${latestProvider}`} testID={`workspace-provider-${reference.key}`} style={{ height: 16, justifyContent: "center" }}>{providerSvg ? <Icon icon={{ svg: providerSvg }} size={12} color={providerIconColor(latestProvider!, c.foregroundMuted)} /> : <Icon name="Cpu" size={12} color={muting && active ? c.foreground : c.foregroundMuted} />}</View> : null}</View>;
+  const mark0 = <View style={{ alignItems: "center", width: 16, gap: 2 }}>{stateMark}{twoLine && latestProvider && !selecting ? <View accessibilityLabel={`Latest agent provider: ${latestProvider}`} testID={`workspace-provider-${reference.key}`} style={{ height: 16, justifyContent: "center" }}><ProviderIcon provider={latestProvider} hostId={reference.hostId} size={12} color={providerIconColor(latestProvider, c.foregroundMuted)} /></View> : null}</View>;
   const main = twoLine ? (
     <>
       {mark0}
@@ -1259,7 +1258,6 @@ function QuickChatRow({ reference, shared, previewVisible }: { reference: AgentR
   if (!chat) return null;
   const attention = shared.attentionOf(reference.hostId).get(reference.id);
   const indicator = withPermission(chat.indicator, shared.attentionOf(reference.hostId), reference.id);
-  const provider = providerIconSvg(chat.provider);
   const elapsed = sidebarTime(indicator, null, chat.last, now, false);
   const host = shared.hosts.length > 1 ? shared.hosts.find((host) => host.serverId === reference.hostId)?.label ?? reference.hostId : null;
   const label = `Open Quick Chat: ${chat.title}${host ? ` on ${host}` : ""}`;
@@ -1267,7 +1265,7 @@ function QuickChatRow({ reference, shared, previewVisible }: { reference: AgentR
   const actionsShown = hovered || focused || menu || TOUCH;
   return <View testID={`quick-chat-row-${reference.key}`}>
     <RowShell rowRef={row} selected={props.active.agent?.key === reference.key} dim={styles.muteInactive && props.active.agent?.key !== reference.key} label={label} onPress={() => props.navigation.openAgent(reference)} onLongPress={() => setMenu(true)} twoLine onHover={setHovered} showActions={menu} shared={rowShared}
-      main={<><View style={{ width: 16, alignItems: "center", gap: 3 }}><StatusMark indicator={indicator} shared={shared} reason={attention?.error || attention?.permission?.title} /><View accessibilityLabel={`Provider: ${chat.provider}${chat.model ? `, ${chat.model}` : ""}`}>{provider ? <Icon icon={{ svg: provider }} size={12} color={providerIconColor(chat.provider, t.c.foregroundMuted)} /> : <Icon name="Cpu" size={12} color={t.c.foregroundMuted} />}</View></View><View style={rowShared.styles.lines}><View style={[styles.line, { gap: 8 }]}><Text testID={`quick-chat-title-${reference.key}`} style={[styles.label, { flex: 1, minWidth: 0 }]} numberOfLines={1}>{chat.title}</Text>{elapsed && !actionsShown ? <Text style={styles.time}>{elapsed}</Text> : null}</View><View style={[styles.subLine, { gap: 8 }]}><View style={{ flex: 1, minWidth: 0 }}><Text testID={`quick-chat-preview-${reference.key}`} numberOfLines={1} style={styles.secondary}>{preview?.text || (preview?.status === "failed" ? "Preview unavailable" : preview?.status === "loading" ? "Loading preview…" : "No reply yet")}</Text></View><RuntimeStrip value={shared.runtime} hostId={reference.hostId} workspaceId={chat.workspace.id} t={t} /></View></View></>}
+      main={<><View style={{ width: 16, alignItems: "center", gap: 3 }}><StatusMark indicator={indicator} shared={shared} reason={attention?.error || attention?.permission?.title} /><View accessibilityLabel={`Provider: ${chat.provider}${chat.model ? `, ${chat.model}` : ""}`}><ProviderIcon provider={chat.provider} hostId={reference.hostId} size={12} color={providerIconColor(chat.provider, t.c.foregroundMuted)} /></View></View><View style={rowShared.styles.lines}><View style={[styles.line, { gap: 8 }]}><Text testID={`quick-chat-title-${reference.key}`} style={[styles.label, { flex: 1, minWidth: 0 }]} numberOfLines={1}>{chat.title}</Text>{elapsed && !actionsShown ? <Text style={styles.time}>{elapsed}</Text> : null}</View><View style={[styles.subLine, { gap: 8 }]}><View style={{ flex: 1, minWidth: 0 }}><Text testID={`quick-chat-preview-${reference.key}`} numberOfLines={1} style={styles.secondary}>{preview?.text || (preview?.status === "failed" ? "Preview unavailable" : preview?.status === "loading" ? "Loading preview…" : "No reply yet")}</Text></View><RuntimeStrip value={shared.runtime} hostId={reference.hostId} workspaceId={chat.workspace.id} t={t} /></View></View></>}
       actions={<IconButton t={t} size="sm" icon="Ellipsis" label={`Actions for Quick Chat ${chat.title}`} onPress={() => setMenu(!menu)} />} />
     <Dropdown t={t} open={menu} onClose={() => setMenu(false)} anchor={row} width={260}>
       <MenuItem t={t} icon="ArrowUpRight" label="Open chat" onPress={() => { setMenu(false); props.navigation.openAgent(reference); }} />

@@ -58,41 +58,100 @@ export function clearTabColors(root: Root) {
   for (const glyph of Array.from(root.querySelectorAll(`[${TAB_MARK}]`))) unpaint(glyph);
 }
 
-/**
- * The provider of each agent asked for, read once from Paseo when a tab for it first appears: only the agents open as tabs,
- * background and internal ones included, rather than the whole agent list. An agent's provider doesn't change. A failed read
- * is forgotten so the next appearance asks again; a read that lands after `stop` is dropped.
- */
-export function providerLookup(read: (agentId: string) => Promise<string | null>, changed: () => void) {
+/** Owns the directory stream; handle listeners alone do not subscribe to daemon updates. */
+export function observeTabProviders(paseo: PluginClientContext["paseo"], changed: () => void) {
+  type Directory = Awaited<ReturnType<typeof paseo.agents.list>>;
+  const visible = new Set<string>();
   const known = new Map<string, string | null>();
-  const asking = new Set<string>();
+  const revisions = new Map<string, number>();
+  let generation = 0;
+  let active = false;
   let stopped = false;
+  let subscription: Directory["subscription"];
+  let unlisten: (() => void) | undefined;
+  const report = (error: unknown) => console.warn("[morphise] Could not observe tab providers", error);
+  const set = (id: string, provider: string | null) => {
+    if (known.get(id) === provider && known.has(id)) return;
+    known.set(id, provider);
+    changed();
+  };
+  const refresh = (id: string, owner: number) => {
+    const revision = (revisions.get(id) ?? 0) + 1;
+    revisions.set(id, revision);
+    void paseo.agents.ref(id).refresh().then((value) => {
+      if (stopped || generation !== owner || !visible.has(id) || revisions.get(id) !== revision) return;
+      set(id, value?.agent.provider ?? null);
+    }, (error: unknown) => {
+      if (stopped || generation !== owner || !visible.has(id) || revisions.get(id) !== revision) return;
+      set(id, null);
+      report(error);
+    });
+  };
+  const release = () => {
+    generation++;
+    active = false;
+    unlisten?.();
+    unlisten = undefined;
+    if (subscription) void subscription.release().catch(report);
+    subscription = undefined;
+    known.clear();
+    revisions.clear();
+  };
+  const start = () => {
+    active = true;
+    const owner = ++generation;
+    void paseo.agents.list({ subscribe: {}, filter: { includeBackground: true, includeInternal: true } }).then((directory) => {
+      const owned = directory.subscription!;
+      if (stopped || generation !== owner || visible.size === 0) { void owned.release().catch(report); return; }
+      subscription = owned;
+      unlisten = owned.subscribe({
+        snapshot: () => { for (const id of visible) refresh(id, owner); },
+        update: (message) => {
+          if (stopped || generation !== owner || message.type !== "agent_update") return;
+          const update = message.payload;
+          const id = update.kind === "upsert" ? update.agent.id : update.agentId;
+          if (!visible.has(id)) return;
+          revisions.set(id, (revisions.get(id) ?? 0) + 1);
+          set(id, update.kind === "upsert" ? update.agent.provider : null);
+        },
+        error: (error) => {
+          if (stopped || generation !== owner) return;
+          for (const id of visible) { revisions.set(id, (revisions.get(id) ?? 0) + 1); set(id, null); }
+          report(error);
+        },
+      });
+      for (const id of visible) refresh(id, owner);
+    }, (error: unknown) => {
+      if (stopped || generation !== owner) return;
+      active = false;
+      for (const id of visible) set(id, null);
+      report(error);
+    });
+  };
   return {
-    providerOf(agentId: string) {
-      if (known.has(agentId)) return known.get(agentId) ?? undefined;
-      if (!asking.has(agentId)) {
-        asking.add(agentId);
-        read(agentId).then(
-          (provider) => { asking.delete(agentId); if (stopped) return; known.set(agentId, provider); if (provider) changed(); },
-          (error: unknown) => { asking.delete(agentId); if (!stopped) console.warn(`[morphise] Could not read agent ${agentId}'s provider for its tab colour`, error); },
-        );
-      }
-      return undefined;
+    providerOf: (id: string) => known.get(id) ?? undefined,
+    reconcile(ids: readonly string[]) {
+      if (stopped) return;
+      const next = new Set(ids);
+      for (const id of visible) if (!next.has(id)) { visible.delete(id); known.delete(id); revisions.set(id, (revisions.get(id) ?? 0) + 1); }
+      const added = [...next].filter((id) => !visible.has(id));
+      for (const id of added) visible.add(id);
+      if (visible.size === 0) { if (active) release(); return; }
+      if (!active && added.length > 0) start();
+      else if (subscription) for (const id of added) refresh(id, generation);
     },
-    stop() { stopped = true; },
+    stop() { stopped = true; visible.clear(); release(); },
   };
 }
 
 /** Keeps agent tabs in their provider colours while Morphise runs (web and desktop). */
 export function installTabProviderColors(client: PluginClientContext) {
   if (Platform.OS !== "web" || typeof document === "undefined") return () => {};
-  const read = async (agentId: string) => {
-    const handle = client.paseo.agents.ref(agentId);
-    const snapshot = handle.current() ?? (await handle.refresh())?.agent ?? null;
-    return typeof snapshot?.provider === "string" ? snapshot.provider : null;
+  const lookup = observeTabProviders(client.paseo, () => paintTabs(document, lookup.providerOf));
+  const sync = () => {
+    lookup.reconcile(Array.from(document.querySelectorAll(`[data-testid^="${AGENT_TAB}"]`)).map((tab) => tab.getAttribute("data-testid")!.slice(AGENT_TAB.length)));
+    paintTabs(document, lookup.providerOf);
   };
-  const lookup = providerLookup(read, () => sync());
-  const sync = () => paintTabs(document, lookup.providerOf);
   sync();
   return watchDom({ settled: sync }, () => {
     lookup.stop();

@@ -60,7 +60,7 @@ export function useSettings(def){if(!records.has(def.id)){const initial=JSON.par
       b.onResolve({ filter: /^react-native$/ }, () => ({ path: require.resolve("react-native-web", { paths: [runtime] }) }));
       b.onResolve({ filter: /^@getpaseo\/plugin\/client$/ }, () => ({ path: "settings", namespace: "fixture" }));
       b.onResolve({ filter: /^@getpaseo\/plugin\/client\/ui$/ }, () => ({ path: "host", namespace: "fixture" }));
-      b.onLoad({ filter: /.*/, namespace: "fixture" }, (args) => ({ contents: args.path === "settings" ? settings : host, loader: "tsx", resolveDir: root }));
+      b.onLoad({ filter: /.*/, namespace: "fixture" }, (args) => ({ contents: args.path === "settings" ? settings : host + `export const ProviderIcon=({provider,size=16,color})=>{const paths={claude:['M4.709 15.955h8v8z'],codex:['M21.55 10.004h8v8z'],opencode:['M0 0h8v8z','M384 416H128V96H384V416ZM320 160H192V352H320V160Z'],fake:['M2 2h12v12H2z']};return paths[provider]?<span aria-hidden data-icon={provider==='fake'?'provider:<svg xmlns="http://www.w3.org/2000/svg" data-provider="fake" viewBox="0 0 16 16"><path fill="currentColor" d="M2 2h12v12H2z"/></svg>':'provider:'+provider}><svg data-provider={provider} width={size} height={size} viewBox="0 0 24 24" fill={color}>{paths[provider].map((d,i)=><path key={i} d={d}/>)}</svg></span>:<span aria-hidden data-icon="Cpu"/>};`, loader: "tsx", resolveDir: root }));
     } }] });
     const file = join(temp, "app.js");
     await writeFile(file, bundle.outputFiles[0]!.text);
