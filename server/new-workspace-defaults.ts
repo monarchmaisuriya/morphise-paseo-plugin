@@ -4,13 +4,31 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { getCheckoutPreferences, saveCheckoutPreferences, workspacePreference, type WorkspacePreference } from "../shared/checkout-preferences";
+import { getNewWorkspaceDefaults, listNewWorkspaceDefaults, resetNewWorkspaceDefaults, saveNewWorkspaceDefaults, workspacePreference, type WorkspacePreference } from "../shared/new-workspace-defaults";
 import { git } from "./branches";
 
 /** Where each project's choice is kept on this daemon: one file per project, named by the hash of its id. */
-export const checkoutPreferencesDir = () => join(process.env.PASEO_HOME || join(homedir(), ".paseo"), "plugin-data", "morphise", "checkout-preferences");
+const pluginData = () => join(process.env.PASEO_HOME || join(homedir(), ".paseo"), "plugin-data", "morphise");
+export const newWorkspaceDefaultsDir = () => join(pluginData(), "new-workspace-defaults");
+
+/** 0.123 and 0.124 kept these choices under an older folder name; it moves once, so no saved choice is lost. */
+export function moveEarlierChoices(data = pluginData()) {
+  const earlier = join(data, "checkout-preferences"), current = join(data, "new-workspace-defaults");
+  if (existsSync(earlier) && !existsSync(current)) renameSync(earlier, current);
+}
 
 const preferenceFile = (directory: string, projectId: string) => join(directory, `${createHash("sha256").update(projectId).digest("hex")}.json`);
+
+export function listPreferences(directory: string, projectIds: readonly string[]) {
+  return projectIds.flatMap((projectId) => {
+    const saved = readPreference(directory, projectId);
+    return saved ? [{ projectId, ...saved }] : [];
+  });
+}
+
+export function removePreference(directory: string, projectId: string) {
+  rmSync(preferenceFile(directory, projectId), { force: true });
+}
 
 export function readPreference(directory: string, projectId: string): WorkspacePreference | null {
   const file = preferenceFile(directory, projectId);
@@ -59,15 +77,21 @@ export async function resolveDefaults(project: { projectKind: string; projectRoo
   return { isolation, baseRef: isolation === "local" ? null : savedRefs.find((ref) => refs.has(ref)) ?? primaryRef, primaryRef };
 }
 
-export function registerCheckoutPreferences(server: PluginServerContext) {
-  server.handle(getCheckoutPreferences, async ({ projectId }, { paseo }) => {
+export function registerNewWorkspaceDefaults(server: PluginServerContext) {
+  moveEarlierChoices();
+  server.handle(listNewWorkspaceDefaults, ({ projectIds }) => ({ saved: listPreferences(newWorkspaceDefaultsDir(), projectIds) }));
+  server.handle(resetNewWorkspaceDefaults, ({ projectId }) => {
+    removePreference(newWorkspaceDefaultsDir(), projectId);
+    return { ok: true as const };
+  });
+  server.handle(getNewWorkspaceDefaults, async ({ projectId }, { paseo }) => {
     const { projects } = await paseo.projects.list();
     const project = projects.find((item) => item.projectId === projectId);
     if (!project) throw new Error("This project is unavailable on this host.");
-    return resolveDefaults(project, readPreference(checkoutPreferencesDir(), projectId));
+    return resolveDefaults(project, readPreference(newWorkspaceDefaultsDir(), projectId));
   });
-  server.handle(saveCheckoutPreferences, ({ projectId, isolation, baseRef }) => {
-    writePreference(checkoutPreferencesDir(), projectId, { isolation, baseRef: isolation === "local" ? null : baseRef });
+  server.handle(saveNewWorkspaceDefaults, ({ projectId, isolation, baseRef }) => {
+    writePreference(newWorkspaceDefaultsDir(), projectId, { isolation, baseRef: isolation === "local" ? null : baseRef });
     return { ok: true as const };
   });
 }

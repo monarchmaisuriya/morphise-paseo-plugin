@@ -2,7 +2,7 @@
 import { type PluginNewWorkspace, useNewWorkspace, useRpc } from "@getpaseo/plugin/client";
 import { useToast } from "@getpaseo/plugin/client/ui";
 import { useEffect, useRef, useState } from "react";
-import { getCheckoutPreferences, saveCheckoutPreferences } from "../shared/checkout-preferences";
+import { getNewWorkspaceDefaults, saveNewWorkspaceDefaults } from "../shared/new-workspace-defaults";
 
 type Choice = { isolation: PluginNewWorkspace["isolation"]; baseRef: string | null };
 
@@ -25,10 +25,10 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
  * New workspace: a Git project starts in New worktree off its primary branch, or the checkout mode and base last chosen for it;
  * a plain folder in Project directory. A pull request, a named new branch or a branch picked while it loads wins and is not saved.
  */
-export function CheckoutPreferences() {
+export function NewWorkspaceDefaults() {
   const setup = useNewWorkspace();
-  const load = useRpc(getCheckoutPreferences);
-  const save = useRpc(saveCheckoutPreferences);
+  const load = useRpc(getNewWorkspaceDefaults);
+  const save = useRpc(saveNewWorkspaceDefaults);
   const toast = useToast();
   const projectId = setup.project?.id;
   const key = JSON.stringify([setup.host.id, projectId]);
@@ -63,7 +63,7 @@ export function CheckoutPreferences() {
       }
       if (active) setLoaded({ primaryRef: defaults.primaryRef });
     }
-    void initialize(projectId).catch((error: unknown) => { if (active) latest.current.toast.error(`Checkout preferences: ${message(error)}`); });
+    void initialize(projectId).catch((error: unknown) => { if (active) latest.current.toast.error(`New workspace defaults: ${message(error)}`); });
     return () => { active = false; };
   }, [key, projectId]);
 
@@ -77,7 +77,7 @@ export function CheckoutPreferences() {
     const persist = latest.current.save;
     // The primary branch is not saved: a project left on it follows the primary branch if that changes.
     void enqueue(key, async () => { await persist({ projectId, isolation: next.isolation, baseRef: next.baseRef === loaded.primaryRef ? null : next.baseRef }); })
-      .catch((error: unknown) => latest.current.toast.error(`Couldn't save checkout preference: ${message(error)}`));
+      .catch((error: unknown) => latest.current.toast.error(`Couldn't save new workspace default: ${message(error)}`));
   }, [loaded, key, projectId, choice.isolation, choice.baseRef, isPullRequest]);
 
   return null;

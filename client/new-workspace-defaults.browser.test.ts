@@ -6,13 +6,13 @@ import { expect, it } from "vitest";
 it.skipIf(!process.env.MORPHISE_UI_RUNTIME || !process.env.PLAYWRIGHT_MODULE)("opens a Git project in a worktree off its primary branch and remembers a changed checkout choice", { timeout: 60000 }, async () => {
   const root = resolve(__dirname, ".."), runtime = process.env.MORPHISE_UI_RUNTIME!;
   // A New workspace form as the plugin sees it: Paseo's last-used isolation, a base picker and the two RPCs, all synthetic.
-  const entry = `import React from'react';import{createRoot}from'react-dom/client';import{CheckoutPreferences}from'${root}/client/checkout-preferences';
+  const entry = `import React from'react';import{createRoot}from'react-dom/client';import{NewWorkspaceDefaults}from'${root}/client/new-workspace-defaults';
 const app=createRoot(document.getElementById('root'));
 window.fixture={isolation:'local',baseRef:{type:'branch',name:'refs/heads/feature'},branch:'',project:'p',defaults:{isolation:'worktree',baseRef:null,primaryRef:'refs/remotes/origin/main'},loads:[],saves:[],toasts:[]};
-window.render=()=>app.render(<CheckoutPreferences/>);window.render();`;
+window.render=()=>app.render(<NewWorkspaceDefaults/>);window.render();`;
   const client = `import React from'react';const set=(k)=>async v=>{window.fixture[k]=v;window.render()};
 export const useNewWorkspace=()=>({host:{id:'host'},project:{id:window.fixture.project},isolation:window.fixture.isolation,baseRef:window.fixture.baseRef,branch:window.fixture.branch,setIsolation:set('isolation'),setBaseRef:set('baseRef')});
-export const useRpc=c=>React.useCallback(async input=>{if(c.name==='checkout-preferences.get'){window.fixture.loads.push(input);return window.fixture.defaults}window.fixture.saves.push(input);return{ok:true}},[c]);`;
+export const useRpc=c=>React.useCallback(async input=>{if(c.name==='new-workspace-defaults.get'){window.fixture.loads.push(input);return window.fixture.defaults}window.fixture.saves.push(input);return{ok:true}},[c]);`;
   const ui = `export const useToast=()=>({error:m=>window.fixture.toasts.push(m),show(){}});`;
   const bundle = await build({ stdin: { contents: entry, loader: "tsx", resolveDir: root }, bundle: true, write: false, platform: "browser", format: "iife", jsx: "automatic", define: { "process.env.NODE_ENV": '"development"', __DEV__: "true" }, plugins: [{ name: "fixture", setup(b) {
     b.onResolve({ filter: /^(react|react-dom)(\/.*)?$/ }, (a) => ({ path: require.resolve(a.path, { paths: [runtime] }) }));
@@ -33,7 +33,7 @@ await p.evaluate(()=>{window.fixture.isolation='local';window.render()});await p
 assert.deepEqual((await f()).saves[2],{projectId:'p',isolation:'local',baseRef:null},'Project directory is remembered');
 await p.evaluate(()=>{window.fixture.isolation='worktree';window.fixture.baseRef={type:'change-request',number:7};window.render()});await p.waitForTimeout(200);
 assert.equal((await f()).saves.length,3,'a pull request base is never saved');
-assert.deepEqual((await f()).toasts,[]);assert.deepEqual(errors,[]);console.log('PASS checkout preferences browser')}finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});`;
+assert.deepEqual((await f()).toasts,[]);assert.deepEqual(errors,[]);console.log('PASS new workspace defaults browser')}finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});`;
   const output = await new Promise<string>((done, reject) => { const child = execFile(process.execPath, ["-e", runner], { timeout: 50000 }, (error, out, err) => error ? reject(new Error(out + err)) : done(out)); child.stdin!.end(bundle.outputFiles[0]!.text); });
-  expect(output).toContain("PASS checkout preferences browser");
+  expect(output).toContain("PASS new workspace defaults browser");
 });

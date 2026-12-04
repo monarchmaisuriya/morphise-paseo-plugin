@@ -15,6 +15,7 @@ export const SETTINGS_DIRECTORY = [
   { id: "profile", title: "Advanced", scope: "Host document: complete profiles and prompts; excludes device records", topics: "advanced json validation profile errors" },
   { id: "quick-chat", title: "Quick Chat", scope: "Mixed: host availability; model memory, appearance and sidebar list on this device", topics: "quick chat remember model forget scratch privacy sidebar show more count recent recency last active 24h 48h 7d 30d" },
   { id: "auto-fix", title: "Auto-fix", scope: "Host: PR watching preferences; enabling remains per agent", topics: "autofix auto fix pull request ci reviews comments conflicts polling attempts notifications" },
+  { id: "new-workspace-defaults", title: "New workspace", scope: "Host: each project's starting checkout mode and base", topics: "new workspace defaults worktree project directory base branch primary main isolation reset" },
   { id: "branch-cleanup", title: "Branch cleanup", scope: "Host: explicit local Git branch deletion", topics: "git branch plus cleanup stale merged unpushed delete worktree" },
 ] as const;
 
@@ -23,7 +24,7 @@ export const SETTINGS_DIRECTORY = [
  * its top. Every page id stays openable: opening a page opens its tab on that page.
  */
 export const SETTINGS_TABS = [
-  { id: "general", title: "General", icon: "SlidersHorizontal", pages: ["general", "layouts", "connections", "branch-cleanup", "profile"] },
+  { id: "general", title: "General", icon: "SlidersHorizontal", pages: ["general", "layouts", "connections", "new-workspace-defaults", "branch-cleanup", "profile"] },
   { id: "sidebar", title: "Sidebar", icon: "PanelLeft", pages: ["sidebar", "status-bar"] },
   { id: "chat", title: "Chat", icon: "MessageSquare", pages: ["chat", "messages", "pages", "quick-chat"] },
   { id: "agents", title: "Agents", icon: "SquareKanban", pages: ["agents", "auto-fix"] },

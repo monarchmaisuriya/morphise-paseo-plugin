@@ -287,7 +287,7 @@ SOFTWARE.
 
 https://github.com/seeARMS/paseo-workspace-defaults (ported from commit 770980e143ac2ad1c3a7ad5ed1edbdf83fc7beef).
 
-`shared/checkout-preferences.ts`, `server/checkout-preferences.ts`, `client/checkout-preferences.tsx` and their tests (Morphise's Checkout preferences) port the upstream New workspace defaults: primary-branch detection, per-project checkout preferences and their atomic per-project store. Adaptations: Morphise names for the feature, files and RPCs, storage under Morphise's plugin data folder, and Git run through Morphise's existing helper. No upstream media included.
+`shared/new-workspace-defaults.ts`, `server/new-workspace-defaults.ts`, `client/new-workspace-defaults.tsx` and their tests (Morphise's New workspace defaults) port the upstream New workspace defaults: primary-branch detection, per-project checkout preferences and their atomic per-project store. Adaptations: Morphise names for the feature, files and RPCs, storage under Morphise's plugin data folder, and Git run through Morphise's existing helper. No upstream media included.
 
 MIT License
 

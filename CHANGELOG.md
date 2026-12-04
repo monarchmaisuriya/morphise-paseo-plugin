@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.125.0 - 2026-12-04
+
+- Checkout preferences is renamed New workspace defaults, matching Paseo's wording.
+- New settings page, General › New workspace: lists every project on the host with what its next New workspace starts with (for example "New worktree off origin/release (saved)") and resets a saved choice. Settings search finds it by workspace, worktree, base or branch.
+- Choices saved by 0.123.0 and 0.124.0 move to the new storage folder once, on first start, so none are lost.
+
 ## 0.124.0 - 2026-12-04
 
 - Settings are regrouped from 18 tabs into six: General, Sidebar, Chat, Agents, Look and Controls. A tab with several pages switches between them at its top. Links that opened a page (status bar, Agents view, Quick Chat, Connections, Branch cleanup) open its tab on that page.

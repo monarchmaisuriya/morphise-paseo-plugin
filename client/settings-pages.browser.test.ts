@@ -11,7 +11,7 @@ import{registerSettingsTabs}from'${root}/client/settings-pages';import{provideSe
 const colors={surface0:'#141414',surface1:'#242424',surface2:'#333333',foreground:'#eeeeee',foregroundMuted:'#bbbbbb',border:'#666666',accent:'#88bbff',statusWarning:'#ffcc66',statusDanger:'#ff8888'};
 const screens=[];window.fixture={opened:null};const client={addSettingsScreen:s=>{screens.push(s);return()=>screens.splice(screens.indexOf(s),1)},openSettings:id=>{window.fixture.opened=id;window.render()}};
 registerSettingsTabs(client);
-for(const id of ['general','layouts','connections','branch-cleanup','profile','sidebar','status-bar','chat','messages','pages','quick-chat','agents','auto-fix','look','buttons','commands','prompts'])provideSettingsPage(id,()=><Text>{'Page '+id}</Text>);
+for(const id of ['general','layouts','connections','new-workspace-defaults','branch-cleanup','profile','sidebar','status-bar','chat','messages','pages','quick-chat','agents','auto-fix','look','buttons','commands','prompts'])provideSettingsPage(id,()=><Text>{'Page '+id}</Text>);
 window.openPage=id=>openSettingsPage(client,id);
 const app=createRoot(document.getElementById('root'));
 window.render=()=>{const tab=screens.find(s=>s.id===(window.fixture.opened??screens[0].id));const T=tab.Component;app.render(<div><nav>{screens.map(s=><button key={s.id} onClick={()=>client.openSettings(s.id)}>{'Tab '+s.title}</button>)}</nav><T theme={{appearance:'dark',colors}} layout={{compact:false,platform:'web'}}/></div>)};window.render();`;
@@ -25,7 +25,7 @@ window.render=()=>{const tab=screens.find(s=>s.id===(window.fixture.opened??scre
   const runner = `const{chromium}=require(process.env.PLAYWRIGHT_MODULE),assert=require('node:assert/strict'),fs=require('node:fs');(async()=>{const b=await chromium.launch();try{const p=await b.newPage();p.setDefaultTimeout(5000);const errors=[];p.on('pageerror',e=>errors.push(e.message));await p.setContent('<div id="root"></div>');await p.addScriptTag({content:fs.readFileSync(0,'utf8')});
 assert.deepEqual(await p.getByRole('button',{name:/^Tab /}).allTextContents(),['Tab General','Tab Sidebar','Tab Chat','Tab Agents','Tab Look','Tab Controls'],'six tabs, General first');
 await p.getByText('Page general',{exact:true}).waitFor();await p.getByRole('textbox',{name:'Search Morphise settings'}).waitFor();
-assert.deepEqual(await p.getByRole('radio').allTextContents(),['General','Layouts','Connections','Branch cleanup','Advanced']);
+assert.deepEqual(await p.getByRole('radio').allTextContents(),['General','Layouts','Connections','New workspace','Branch cleanup','Advanced']);
 await p.getByRole('radio',{name:'Connections'}).click();await p.getByText('Page connections',{exact:true}).waitFor();assert.equal(await p.getByRole('textbox',{name:'Search Morphise settings'}).count(),0,'search sits on the General page only');
 await p.evaluate(()=>window.openPage('status-bar'));await p.getByText('Page status-bar',{exact:true}).waitFor();assert.equal(await p.evaluate(()=>window.fixture.opened),'sidebar');assert.equal(await p.getByRole('radio',{name:'Status bar'}).isChecked(),true);
 await p.getByRole('button',{name:'Tab Look'}).click();await p.getByText('Page look',{exact:true}).waitFor();assert.equal(await p.getByRole('radio').count(),0,'a one-page tab shows no page switch');

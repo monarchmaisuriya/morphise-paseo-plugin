@@ -178,7 +178,7 @@ Quick Chat is separately credited above as feature inspiration, not an incorpora
 | [Harness Stats](https://github.com/kogekiplay/paseo-harness-stats) | kogekiplay | Session stats: the log reader and fold, the pills and the strip (with CC Switch's time-to-first-token approach) | MIT |
 | [Activity](https://github.com/koinzhang/paseo-plugins/tree/main/activity) | koinzhang | The Activity tab (metrics, rankings, insights, terminals) and the Tools counts in Stats: the counting rules, read from logs instead of timelines | MIT |
 | [Auto-fix](https://github.com/RoryDotGG/paseo-auto-fix) | RoryDotGG | Opt-in PR watcher, event detection, agent follow-ups and status surfaces | MIT |
-| [Workspace defaults](https://github.com/seeARMS/paseo-workspace-defaults) | Colin Armstrong | Checkout preferences for New workspace | MIT |
+| [Workspace defaults](https://github.com/seeARMS/paseo-workspace-defaults) | Colin Armstrong | New workspace defaults for New workspace | MIT |
 | [Knock](https://github.com/PengDeng-Cyber/paseo-knock) | Peng Deng | Agent tree notifications: the notifier and its tests | MIT |
 
 Workspace splits were inspired by [Panel Split](https://github.com/donghakang/paseo-panel-split) by donghakang. That repository publishes no licence, so no code from it is used.
@@ -428,11 +428,11 @@ Turn on **Agent tree notifications** in Morphise settings > Agents. It is off by
 
 Command Center actions in a workspace: **Split right** and **Split down** open the focused tab again beside or below it; **Move tab to a new split on the right** and **Move tab to a new split below** move the focused tab into a new split; **Focus next split** cycles through splits; **Close split** closes the focused split (never the last one). They use Paseo's public workspace layout API. Panels from other workspaces are not offered.
 
-## Checkout preferences and branch cleanup
+## New workspace defaults and branch cleanup
 
-**Branch cleanup** is in Morphise settings and the Command Center; search for branch or cleanup. The earlier Remembered bases feature was removed in 0.123.0 in favour of Checkout preferences; its saved mappings are no longer read.
+**Branch cleanup** is in Morphise settings and the Command Center; search for branch or cleanup. The earlier Remembered bases feature was removed in 0.123.0 in favour of New workspace defaults; its saved mappings are no longer read.
 
-**Checkout preferences** set up New workspace for each project: a Git project starts in New worktree off its primary branch, or the checkout mode and base you last chose for it; a plain folder starts in Project directory. A pull request, a named new branch or a branch picked while the form loads wins and is not saved. Choosing the primary branch saves no base, so the project follows its primary branch if that changes. Preferences are kept per project in Morphise's plugin data folder on the host.
+**New workspace defaults** set up New workspace for each project: a Git project starts in New worktree off its primary branch, or the checkout mode and base you last chose for it; a plain folder starts in Project directory. A pull request, a named new branch or a branch picked while the form loads wins and is not saved. Choosing the primary branch saves no base, so the project follows its primary branch if that changes. Preferences are kept per project in Morphise's plugin data folder on the host. See and reset each project's saved choice in Morphise settings, General › New workspace.
 
 Branch cleanup reads registered Git projects, last commit/date, upstream state, worktree use and merge reachability relative to origin/main. Missing origin/main is Unknown, not merged. Squash/rebase merges may appear unmerged. Main/master/dev/development/stage/staging, symbolic refs, worktree branches and live-upstream branches cannot be selected. Nothing is preselected; use individual, project or all-eligible selection. Review freezes the exact project/branch/commit list; confirmation warns that unpushed commits may be lost and archived workspaces may become unrestorable. Cancel does nothing.
 

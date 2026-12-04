@@ -2,7 +2,7 @@
 import { execFile } from "node:child_process";
 import type { PluginHandlerContext, PluginServerContext } from "@getpaseo/plugin/server";
 import { cleanupBranches, deletable, deleteBranches, ORIGIN_MAIN, type LocalBranch } from "../shared/branches";
-import { registerCheckoutPreferences } from "./checkout-preferences";
+import { registerNewWorkspaceDefaults } from "./new-workspace-defaults";
 
 export function git(cwd: string, args: string[]): Promise<string> {
   return new Promise((resolve, reject) => execFile("git", args, { cwd, timeout: 10000, maxBuffer: 4 * 1024 * 1024, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", LC_ALL: "C" } }, (error, stdout, stderr) => error ? reject(new Error(stderr.trim() || error.message)) : resolve(stdout)));
@@ -43,7 +43,7 @@ async function projectPath(paseo: PluginHandlerContext["paseo"], id: string) {
   return project.projectRootPath;
 }
 export function registerBranches(server: PluginServerContext) {
-  registerCheckoutPreferences(server);
+  registerNewWorkspaceDefaults(server);
   server.handle(cleanupBranches, async ({ projectId }, { paseo }) => listBranches(await projectPath(paseo, projectId)));
   server.handle(deleteBranches, async ({ projectId, branches }, { paseo }) => removeBranches(await projectPath(paseo, projectId), branches));
 }

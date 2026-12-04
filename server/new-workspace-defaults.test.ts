@@ -1,15 +1,15 @@
 // Ported from Workspace defaults (seeARMS/paseo-workspace-defaults, MIT, see NOTICE.md): test/server.test.mjs
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { readPreference, resolveDefaults, writePreference } from "./checkout-preferences";
+import { listPreferences, moveEarlierChoices, readPreference, removePreference, resolveDefaults, writePreference } from "./new-workspace-defaults";
 
 const made: string[] = [];
 afterEach(() => { for (const path of made.splice(0)) rmSync(path, { recursive: true, force: true }); });
 function temporary() {
-  const path = mkdtempSync(join(tmpdir(), "morphise-checkout-preferences-"));
+  const path = mkdtempSync(join(tmpdir(), "morphise-new-workspace-defaults-"));
   made.push(path);
   return path;
 }
@@ -23,7 +23,7 @@ function repository(primary: string) {
   return { git, resolve: (saved: Parameters<typeof resolveDefaults>[1] = null) => resolveDefaults({ projectKind: "git", projectRootPath: path }, saved) };
 }
 
-describe("checkout preferences", () => {
+describe("new workspace defaults", () => {
   it("starts a feature checkout's next worktree from local main", async () => {
     const { resolve } = repository("main");
     expect(await resolve()).toEqual({ isolation: "worktree", baseRef: "refs/heads/main", primaryRef: "refs/heads/main" });
@@ -85,5 +85,33 @@ describe("checkout preferences", () => {
     const [file] = readdirSync(directory);
     writeFileSync(join(directory, file!), JSON.stringify({ isolation: "elsewhere" }));
     expect(() => readPreference(directory, "project-a")).toThrow();
+  });
+});
+
+describe("saved new workspace choices", () => {
+  it("lists the asked projects that have a choice, and a reset forgets only that project", () => {
+    const directory = temporary();
+    writePreference(directory, "p1", { isolation: "local", baseRef: null });
+    writePreference(directory, "p2", { isolation: "worktree", baseRef: "refs/remotes/origin/release" });
+    expect(listPreferences(directory, ["p1", "p2", "p3"])).toEqual([
+      { projectId: "p1", isolation: "local", baseRef: null },
+      { projectId: "p2", isolation: "worktree", baseRef: "refs/remotes/origin/release" },
+    ]);
+    removePreference(directory, "p2");
+    expect(readPreference(directory, "p2")).toBeNull();
+    expect(listPreferences(directory, ["p1", "p2"])).toEqual([{ projectId: "p1", isolation: "local", baseRef: null }]);
+    removePreference(directory, "missing");
+  });
+
+  it("moves choices saved under the earlier folder name once, and never over newer ones", () => {
+    const data = temporary();
+    writePreference(join(data, "checkout-preferences"), "p", { isolation: "local", baseRef: null });
+    moveEarlierChoices(data);
+    expect(existsSync(join(data, "checkout-preferences"))).toBe(false);
+    expect(readPreference(join(data, "new-workspace-defaults"), "p")).toEqual({ isolation: "local", baseRef: null });
+    mkdirSync(join(data, "checkout-preferences"));
+    moveEarlierChoices(data);
+    expect(existsSync(join(data, "checkout-preferences"))).toBe(true);
+    expect(readPreference(join(data, "new-workspace-defaults"), "p")).toEqual({ isolation: "local", baseRef: null });
   });
 });

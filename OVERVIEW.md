@@ -16,7 +16,7 @@ Quick Chat has Active/Archived views, title/provider filtering, Updated/Created/
 
 New Quick Chat agent tabs use Paseo's normal first-message title; existing explicit/user titles are not rewritten. Files location on each chat row shows its verified scratch working folder and the absolute resolution of `docs/` on the daemon host. These paths do not claim a report exists. New chats receive absolute-path instructions; prior chats keep their existing instructions.
 
-Settings tabs and the pages in each: General (General, Layouts, Connections, Branch cleanup, Advanced, the whole profile as JSON), Sidebar (Sidebar, Status bar), Chat (Chat, Messages, Pages, Quick Chat), Agents (Agents, Auto-fix), Look, and Controls (Buttons, Commands, Prompts).
+Settings tabs and the pages in each: General (General, Layouts, Connections, New workspace, Branch cleanup, Advanced, the whole profile as JSON), Sidebar (Sidebar, Status bar), Chat (Chat, Messages, Pages, Quick Chat), Agents (Agents, Auto-fix), Look, and Controls (Buttons, Commands, Prompts).
 
 - **Layouts:** keep several whole setups and switch between them in settings or from the Command Center ("Morphise layout: …"). Your 0.1 profile becomes the layout "Default".
 - **Sidebar view:** a replacement for the workspace list. Pick "Morphise" in Paseo's Settings, Sidebar, Sidebar view (Morphise's settings remind you while Paseo still shows its own). It lists workspaces or chats.
@@ -126,7 +126,7 @@ Morphise includes code ported from eleven MIT-licensed Paseo plugins. Each porte
 | [Project Groups](https://github.com/topar12/paseo-project-groups) | topar12 | "Your groups": the groups model, colours and icons, Remove project | MIT |
 | [Harness Stats](https://github.com/kogekiplay/paseo-harness-stats) | kogekiplay | Session stats: the log reader and fold, the pills and the strip (with CC Switch's time-to-first-token approach) | MIT |
 | [Activity](https://github.com/koinzhang/paseo-plugins/tree/main/activity) | koinzhang | The Activity tab (metrics, rankings, insights, terminals) and the Tools counts in Stats: the counting rules, read from logs instead of timelines | MIT |
-| [Workspace defaults](https://github.com/seeARMS/paseo-workspace-defaults) | Colin Armstrong | Checkout preferences for New workspace | MIT |
+| [Workspace defaults](https://github.com/seeARMS/paseo-workspace-defaults) | Colin Armstrong | New workspace defaults for New workspace | MIT |
 | [Knock](https://github.com/PengDeng-Cyber/paseo-knock) | Peng Deng | Agent tree notifications: the notifier and its tests | MIT |
 
 Workspace splits were inspired by [Panel Split](https://github.com/donghakang/paseo-panel-split) by donghakang. That repository publishes no licence, so no code from it is used.
@@ -138,9 +138,9 @@ Packages: pele (MIT) and sharp (Apache-2.0, with LGPL-3.0-or-later libvips) are 
 Workspace Checkpoint panels keep explicit Goal/Last verified/Blocked/Next fields with revisions and author/time; stale saves retain the draft, and an own-workspace tool permits revisioned top-level agent updates. Workbench Calendar records future turn observations with Day/Week filters and honest uncertainty/coverage labels, not complete history or human hours. Dispatch warns on fresh provider-reported usage at or above 80%, with confirmation bound to the exact launch choices; missing quota is unavailable rather than guessed. See README for storage, retention, permissions and lifecycle limits.
 
 
-## Checkout preferences and branch cleanup
+## New workspace defaults and branch cleanup
 
-**Checkout preferences** set up New workspace for each project: a Git project starts in New worktree off its primary branch, or the checkout mode and base you last chose for it; a plain folder starts in Project directory. A pull request, a named new branch or a branch picked while the form loads wins and is not saved. Choosing the primary branch saves no base, so the project follows its primary branch if that changes. Preferences are kept per project in Morphise's plugin data folder on the host.
+**New workspace defaults** set up New workspace for each project: a Git project starts in New worktree off its primary branch, or the checkout mode and base you last chose for it; a plain folder starts in Project directory. A pull request, a named new branch or a branch picked while the form loads wins and is not saved. Choosing the primary branch saves no base, so the project follows its primary branch if that changes. Preferences are kept per project in Morphise's plugin data folder on the host. General › New workspace in settings lists each project's starting point and resets a saved one.
 
 Branch cleanup lists registered Git projects and local branch eligibility. Nothing is preselected. Review and explicit confirmation are required; only local branches are deleted. Worktree/live-upstream/symbolic/protected main and development branches are blocked. The server refreshes eligibility and reviewed commit before each native Git deletion; external Git changes after the check can race, so avoid concurrent branch/worktree changes. Unpushed commits may be lost and archived workspaces may become unrestorable. No fetch, remote deletion or automatic retry. Errors and skipped outcomes are shown per branch. Adapted from finly's Branch Plus; full notice in NOTICE.md.
 
