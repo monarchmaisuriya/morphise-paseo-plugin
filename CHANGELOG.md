@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.122.3 - 2026-12-04
+
+- Chats listed under a workspace follow the same Mute inactive rows rule as every other row: a chat that is not open (and does not hold the open sub-agent) is faded to the muted opacity and monochrome on web, and returns to full colour on hover or keyboard focus.
+- Provider icons in muted rows turn monochrome and faded with the rest of the row again. Since 0.122.0 drew them through Paseo's provider icon, they had kept their colour in muted rows.
+
 ## 0.122.2 - 2026-12-04
 
 - With Mute inactive rows on, only the open chat and the chat that holds an open sub-agent use full text colour under the open workspace; the workspace's other chats keep the muted colour again. 0.122.1 brightened every chat listed under the open workspace.

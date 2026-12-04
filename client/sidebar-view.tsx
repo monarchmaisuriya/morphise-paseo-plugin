@@ -20,7 +20,7 @@ import {
   useWorkspaces,
 } from "@getpaseo/plugin/client";
 import type { PluginAgentSnapshot, PluginWorkspaceSnapshot } from "@getpaseo/plugin";
-import { copyText, ProviderIcon, useToast } from "@getpaseo/plugin/client/ui";
+import { copyText, ProviderIcon as KitProviderIcon, useToast } from "@getpaseo/plugin/client/ui";
 import { type ComponentProps, type ReactNode, type RefObject, createContext, useContext, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ProjectFolderIcon } from "./project-folder-icon";
 import { projectIconSource } from "../shared/project-icons";
@@ -107,6 +107,11 @@ function Text(props: ComponentProps<typeof NativeText>) {
 function Icon(props: ComponentProps<typeof KitIcon>) {
   const opacity = useContext(MutedContent);
   return <View style={mutedStyle(opacity)}><KitIcon {...props} /></View>;
+}
+// Paseo's provider artwork, muted with the row like every other icon: a muted row's provider mark is grey and faded too.
+function ProviderIcon(props: ComponentProps<typeof KitProviderIcon>) {
+  const opacity = useContext(MutedContent);
+  return <View style={mutedStyle(opacity)}><KitProviderIcon {...props} /></View>;
 }
 
 type ViewConfig = Profile["sidebar"]["view"];
@@ -422,8 +427,8 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
   if (!chat) return null;
   const indicator = withPermission(chat.indicator, attention, reference.id);
   const elapsed = shared.shows.lastActivity ? sidebarTime(indicator, null, chat.last, now, false) : null;
-  // With muting on, only the open chat and the chat holding the open sub-agent use full text colour; every other listed chat
-  // keeps the muted child colour, so the active path stands out.
+  // With muting on, nested chats follow the same rule as the rows above them: only the open chat and the chat holding the open
+  // sub-agent stay at full colour; every other listed chat is muted (faded, and monochrome on web) until hovered or focused.
   const onActivePath = styles.muteInactive && (props.active.agent?.key === reference.key || (!sub && subs.some((child) => child.key === props.active.agent?.key)));
   return (
     <View>
@@ -432,6 +437,7 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
         grandchild={sub}
         stem={!sub && listedSubs.size > 0 && !remind.open ? styles.branch.sub.x : undefined}
         selected={props.active.agent?.key === reference.key}
+        dim={styles.muteInactive && !onActivePath}
         label={`Open chat ${chat.name}, ${STATUS_TITLES[indicator]}${waiting && !sub ? `, ${waiting} sub-agents waiting on you` : ""}`}
         onPress={() => props.navigation.openAgent(reference)}
         onLongPress={linksTasks(shared, reference.hostId) ? remind.toggle : undefined}
