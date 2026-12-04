@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("react-native", () => ({ Platform: { OS: "web" } }));
 import { providerIconColor } from "../../provider-icons";
-import { clearTabColors, paintTabs, providerLookup, TAB_MARK } from "./tab-provider-colors";
+import { clearTabColors, paintTabs, TAB_MARK } from "./tab-provider-colors";
 
 // Just enough of the DOM a tab is: an element with a test id, attributes, an inline style and children.
 class Node {
@@ -82,25 +82,4 @@ describe("provider colours on workspace tabs", () => {
     expect(root.querySelectorAll(`[${TAB_MARK}]`)).toHaveLength(0);
   });
 
-  it("reads each tab's agent once, asks again after a failed read, and drops a read that lands after Morphise stops", async () => {
-    const asked: string[] = [];
-    let changed = 0;
-    const answers: Record<string, () => Promise<string | null>> = { a1: async () => "claude", a2: async () => { throw new Error("offline"); }, a3: async () => null };
-    const lookup = providerLookup((id) => { asked.push(id); return answers[id]!(); }, () => changed++);
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    for (const id of ["a1", "a1", "a2", "a3"]) expect(lookup.providerOf(id)).toBeUndefined();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(lookup.providerOf("a1")).toBe("claude");
-    expect(lookup.providerOf("a3")).toBeUndefined();
-    expect(changed).toBe(1);
-    expect(asked).toEqual(["a1", "a2", "a3"]);
-    lookup.providerOf("a2");
-    expect(asked).toEqual(["a1", "a2", "a3", "a2"]);
-    answers.a4 = async () => "codex";
-    lookup.providerOf("a4");
-    lookup.stop();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(changed).toBe(1);
-    warn.mockRestore();
-  });
 });

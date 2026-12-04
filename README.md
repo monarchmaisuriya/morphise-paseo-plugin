@@ -1,5 +1,7 @@
 # morphise
 
+Requires Paseo 0.19.1 or later. Provider artwork follows the selected host; Morphise keeps its own accent colours. Tab colours follow provider changes and reconnects, with directory observations released when the last agent tab closes. Existing selected-text queue behavior is unchanged.
+
 Morphise's interface is English-only, independent of Paseo's app language. Translation services and full localization are not included. User-written text, filenames and provider output keep their original language.
 
 ## Media inspection
