@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.122.1 - 2026-12-04
+
+- With Mute inactive rows on, the chats listed under the open workspace are no longer greyed out: they use the same full text colour as the open workspace, so the workspace and its chats read as one active block. Other workspaces' chats stay muted.
+
 ## 0.122.0
 
 - Keep tab provider colours current after provider switches, reconnects and agent removal, and release directory observations when tabs close.

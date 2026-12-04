@@ -919,7 +919,8 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   const muting = styles.muteInactive && !selecting;
   const active = isOpen;
   const workspaceText = muting && active ? c.foreground : undefined;
-  if (workspaceText) styles = { ...styles, label: { ...styles.label, color: workspaceText }, meta: { ...styles.meta, color: workspaceText }, time: { ...styles.time, color: workspaceText, opacity: 1 }, added: { ...styles.added, color: workspaceText }, removed: { ...styles.removed, color: workspaceText } };
+  // The open workspace and the chats listed under it read as one active block: none of them is muted.
+  if (workspaceText) styles = { ...styles, label: { ...styles.label, color: workspaceText }, childLabel: { ...styles.childLabel, color: workspaceText }, meta: { ...styles.meta, color: workspaceText }, time: { ...styles.time, color: workspaceText, opacity: 1 }, added: { ...styles.added, color: workspaceText }, removed: { ...styles.removed, color: workspaceText } };
   const rowShared = workspaceText ? { ...shared, styles, workspaceText } : shared;
   // Marks only offered where they change what the row shows: never on a row that needs the user,
   // no "Mark as done" on a done row, and undoing only a mark that is in force and visible.
@@ -1239,7 +1240,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
         )}
       </Dropdown>
       {reminding ? <InlinePicker target={{ kind: "workspace", workspaceId: reference.id, title: workspace.title }} title={workspace.title} onDone={() => setReminding(false)} shared={shared} /> : null}
-      {chatsShown ? <WorkspaceChats workspaceKey={reference.key} chats={chats} subsOf={tree.children} openKey={openChat ?? props.active.agent?.key ?? null} shared={shared} /> : null}
+      {chatsShown ? <WorkspaceChats workspaceKey={reference.key} chats={chats} subsOf={tree.children} openKey={openChat ?? props.active.agent?.key ?? null} shared={rowShared} /> : null}
     </View>
   );
 }
