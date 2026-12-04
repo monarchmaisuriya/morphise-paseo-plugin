@@ -64,6 +64,14 @@ describe("htmlRowData", () => {
     expect(htmlRowData(withOutput("chat_polish.html_render", cut, { output: "Shown." }))?.stored).toBeNull();
     expect(htmlRowData(withOutput("chat_polish.html_render", { title: "Chart", html: "<p>x</p>" }, { output: pageIdLine(id) }))).not.toHaveProperty("stored");
   });
+
+  it("loads a page published from a preview by its page id, since the call carries no html", () => {
+    const id = "c".repeat(64);
+    const input = { title: " Report ", preview: "d".repeat(64) };
+    expect(htmlRowData(withOutput("morphise_pages.html_render", input, { content: [{ type: "text", text: `Shown.\n\n${pageIdLine(id)}` }] }))).toEqual({ title: "Report", html: "", stored: id, id });
+    // Without a page id there is nothing to load, so the call stays a tool row.
+    expect(htmlRowData(withOutput("morphise_pages.html_render", input, { output: "Shown." }))).toBeUndefined();
+  });
 });
 
 describe("page ids and updates", () => {

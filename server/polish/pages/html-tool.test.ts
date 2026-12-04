@@ -91,6 +91,89 @@ describe("the html_render MCP server", () => {
     expect(Object.keys(dual.mcpServers ?? {})).toEqual(["morphise_pages", "other"]);
     expect(dual.toolPolicy?.preapproved).toEqual([{ kind: "mcp", server: "other", tool: "read" }, { kind: "mcp", server: "morphise_pages", tool: "html_render" }, { kind: "mcp", server: "morphise_pages", tool: "html_guide" }, { kind: "mcp", server: "morphise_pages", tool: "html_preview" }]);
   });
+  it("publishes a previewed page by its preview id, without the page being sent again", async () => {
+    const { mcpAnswer, readStoredPage } = await import("./html-tool");
+    const call = async (name: string, args: Record<string, unknown>) => ((await mcpAnswer({ id: 1, method: "tools/call", params: { name, arguments: args } }, { folder: undefined })) as { result: { isError: boolean; content: { text: string }[] } }).result;
+    const previewed = await call("html_preview", { html: "<p>Looked at first</p>" });
+    expect(previewed.isError).toBe(false);
+    const previewId = /Preview id: ([0-9a-f]{64})/.exec(previewed.content[0]!.text)?.[1];
+    expect(previewId).toMatch(/^[0-9a-f]{64}$/);
+    const published = await call("html_render", { title: "From a preview", preview: previewId });
+    expect(published.isError).toBe(false);
+    expect(published.content[0]!.text).toMatch(/^Shown to the reader/);
+    const pageId = readPageId(published)!;
+    expect(pageId).toMatch(/^[0-9a-f]{64}$/);
+    expect(pageId).not.toBe(previewId);
+    expect((await readStoredPage({ id: pageId })).html).toBe(resourceSource("<p>Looked at first</p>"));
+    // A preview id is not a published page: the chat and bookmarks never load it.
+    expect((await readStoredPage({ id: previewId! })).html).toBeNull();
+    // A page with problems gets no id: it can't be published, so there is nothing to store.
+    const rejected = await call("html_preview", { html: "<style>.a{height:100vh}</style>" });
+    expect(rejected.content[0]!.text).not.toMatch(/Preview id:/);
+    expect(rejected.content[0]!.text).toMatch(/Fix these and preview again/);
+    // A mock-up previewed as one is published as one.
+    const mockup = /Preview id: ([0-9a-f]{64})/.exec((await call("html_preview", { html: "<button>Demo</button>", mode: "mockup" })).content[0]!.text)![1];
+    const fromMockup = await call("html_render", { title: "Mock-up", preview: mockup });
+    expect((await readStoredPage({ id: readPageId(fromMockup)! })).html).toBe(resourceSource("<!-- morphise-page-mode: mockup-v1 -->\n<button>Demo</button>"));
+  });
+  it("names the fix when a preview id is unknown or malformed, or when html and preview are both given or both missing", async () => {
+    const { mcpAnswer } = await import("./html-tool");
+    const call = async (args: Record<string, unknown>) => ((await mcpAnswer({ id: 1, method: "tools/call", params: { name: "html_render", arguments: args } }, { folder: undefined })) as { result: { isError: boolean; content: { text: string }[] } }).result;
+    const unknown = await call({ title: "t", preview: "a".repeat(64) });
+    expect(unknown.isError).toBe(true);
+    expect(unknown.content[0]!.text).toMatch(/No preview a+ is stored \(previews last 24 hours\); preview the page again or pass html\./);
+    const malformed = await call({ title: "t", preview: "../published/x" });
+    expect(malformed.isError).toBe(true);
+    expect(malformed.content[0]!.text).toMatch(/preview must be the id from html_preview's 'Preview id:' line/);
+    const both = await call({ title: "t", html: "<p>x</p>", preview: "a".repeat(64) });
+    expect(both.isError).toBe(true);
+    expect(both.content[0]!.text).toMatch(/Pass html or preview, not both/);
+    expect((await call({ title: "t" })).content[0]!.text).toMatch(/Pass a title and a complete HTML document, or a preview id from html_preview\./);
+  });
+  it("keeps a page published from a preview past the 30-day cleanup, since its chat holds no copy, and keeps the previewed mode", async () => {
+    const { mcpAnswer, readStoredPage } = await import("./html-tool");
+    const { utimes } = await import("node:fs/promises");
+    const call = async (name: string, args: Record<string, unknown>) => ((await mcpAnswer({ id: 1, method: "tools/call", params: { name, arguments: args } }, { folder: undefined })) as { result: { isError: boolean; content: { text: string }[] } }).result;
+    const previewId = /Preview id: ([0-9a-f]{64})/.exec((await call("html_preview", { html: "<p>Lasting</p>" })).content[0]!.text)![1];
+    const remodelled = await call("html_render", { title: "t", preview: previewId, mode: "report" });
+    expect(remodelled.isError).toBe(true);
+    expect(remodelled.content[0]!.text).toMatch(/Leave mode out with preview/);
+    const id = readPageId(await call("html_render", { title: "t", preview: previewId }))!;
+    const old = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000);
+    await utimes(join(cache, "published", "lasting", `${id}.html`), old, old);
+    await call("html_render", { title: "t", html: "<p>Triggers the cleanup</p>" });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect((await readStoredPage({ id })).html).toBe(resourceSource("<p>Lasting</p>"));
+  });
+  it("fails a publish from a preview whose page can't be stored, rather than saying it was shown", async () => {
+    const { mcpAnswer } = await import("./html-tool");
+    const call = async (name: string, args: Record<string, unknown>) => ((await mcpAnswer({ id: 1, method: "tools/call", params: { name, arguments: args } }, { folder: undefined })) as { result: { isError: boolean; content: { text: string }[] } }).result;
+    const previewId = /Preview id: ([0-9a-f]{64})/.exec((await call("html_preview", { html: "<p>Unstorable</p>" })).content[0]!.text)![1];
+    const lasting = join(cache, "published", "lasting");
+    await rm(lasting, { recursive: true, force: true });
+    await writeFile(lasting, "a file where the folder should be");
+    try {
+      const published = await call("html_render", { title: "t", preview: previewId });
+      expect(published.isError).toBe(true);
+      expect(published.content[0]!.text).toMatch(/The page couldn't be stored, so the chat can't show it/);
+    } finally {
+      await rm(lasting, { force: true });
+    }
+  });
+  it("keeps a preview for 24 hours and removes older ones when another is stored", async () => {
+    const { mcpAnswer } = await import("./html-tool");
+    const { utimes } = await import("node:fs/promises");
+    const preview = async (html: string) => /Preview id: ([0-9a-f]{64})/.exec(((await mcpAnswer({ id: 1, method: "tools/call", params: { name: "html_preview", arguments: { html } } }, { folder: undefined })) as { result: { content: { text: string }[] } }).result.content[0]!.text)![1]!;
+    const old = await preview("<p>Old</p>");
+    const fresh = await preview("<p>Fresh</p>");
+    const day = new Date(Date.now() - 25 * 60 * 60 * 1000);
+    await utimes(join(cache, "published", "previews", `${old}.html`), day, day);
+    await preview("<p>Newest</p>");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const names = await readdir(join(cache, "published", "previews"));
+    expect(names).not.toContain(`${old}.html`);
+    expect(names).toContain(`${fresh}.html`);
+  });
   it("does not label a failed stored-page read as a missing page", async () => {
     const { readStoredPage } = await import("./html-tool");
     const id = "e".repeat(64);
@@ -321,6 +404,22 @@ describe("which local images a tool call may open", () => {
       expect(exists[0]!.content[0]!.text).toBe(`These local images could not be read inside your working folder: ${path}. Use absolute paths to image files inside it, or remove them.`);
       expect(exists[1]!.content[0]!.text).toContain(`could not be read inside your working folder: ${path}`);
     }
+  });
+
+  it("checks a page published from a preview against the publishing agent's own folder", async () => {
+    const { startHtmlTool } = await import("./html-tool");
+    const { issueAgentToken } = await import("./agent-folders");
+    const tool = await startHtmlTool();
+    const rpc = (token: string) => async (name: string, args: Record<string, unknown>) =>
+      ((await (await fetch(tool.url, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ jsonrpc: "2.0", id: 9, method: "tools/call", params: { name, arguments: args } }) })).json()) as RpcReply).result;
+    // Previewed with the shared token, which checks no images; published by an agent whose folder doesn't hold the image.
+    const legacy = rpc(tool.token);
+    await writeFile(join(outside, "preview.png"), png);
+    const previewed = await legacy("html_preview", { html: `<p>x</p><img src="${join(outside, "preview.png")}">` });
+    const previewId = /Preview id: ([0-9a-f]{64})/.exec(previewed.content[0]!.text)![1];
+    const published = await rpc(await issueAgentToken(work))("html_render", { title: "t", preview: previewId, force: true });
+    expect(published.isError).toBe(true);
+    expect(published.content[0]!.text).toContain("could not be read inside your working folder");
   });
 
   it("opens and looks up no local image for a chat holding the shared token, and says so when it publishes", async () => {

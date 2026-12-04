@@ -35,12 +35,21 @@ export function htmlRowData(item: ToolCallItem): HtmlData | undefined {
   if (item.status !== "completed" || !isHtmlTool(item.name)) return undefined;
   // The call's own shape, whatever detail type the provider chose for a tool it doesn't recognise.
   const { detail } = item;
-  const input = ("input" in detail ? detail.input : undefined) as { title?: unknown; html?: unknown; mode?: unknown } | null | undefined;
+  const input = ("input" in detail ? detail.input : undefined) as { title?: unknown; html?: unknown; mode?: unknown; preview?: unknown } | null | undefined;
   const output = ("output" in detail ? detail.output : undefined) as { isError?: unknown } | null | undefined;
-  if (typeof input?.html !== "string" || output?.isError === true) return undefined;
+  if (output?.isError === true) return undefined;
+  const id = readPageId(output);
+  // Published from html_preview: the call names the preview, not the page, so the page is loaded by the id it was published under.
+  if (typeof input?.html !== "string") {
+    if (typeof input?.preview !== "string" || !id) return undefined;
+    const replaced = readReplaces(output);
+    if (replaced) markReplaced(replaced);
+    const checked = readCheckStatus(output);
+    const measured = readHeights(output);
+    return { title: typeof input.title === "string" && input.title.trim() ? input.title.trim() : "Page", html: "", stored: id, id, ...(measured && { heights: measured }), ...(replaced && { replaces: replaced }), ...(checked && { checkStatus: checked }) };
+  }
   const heights = readHeights(output);
   const cut = CUT.test(input.html);
-  const id = readPageId(output);
   const replaces = readReplaces(output);
   const checkStatus = readCheckStatus(output);
   // The earlier page now shows "Updated below" (./replaced.ts); page ids are content hashes, so this needs no chat.

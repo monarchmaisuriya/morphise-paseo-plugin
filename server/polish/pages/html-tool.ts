@@ -77,7 +77,7 @@ Your reply
 After publishing, write one or two sentences the page doesn't already say: a takeaway, a caveat or a next step. Never say the page is shown, above, ready or rendered, and never reply with only punctuation.`;
 
 // Only for agents created while the headless shell is installed: html_preview has nothing to lay a page out in without it.
-const PREVIEW_RULE = `- To see a page before publishing it (canvas drawings, dense SVG), call ${HTML_PREVIEW_TOOL}: it reports what ${HTML_TOOL} would reject and, once the page passes, returns a screenshot. It doesn't publish the page, and it means writing the page twice, so skip it for plain layouts.`;
+const PREVIEW_RULE = `- Look at a report, dashboard, mock-up or drawing before the reader does: call ${HTML_PREVIEW_TOOL} with the page, check its screenshot against the Design rules, fix and preview again if needed, then publish it with ${HTML_TOOL} { title, preview: <its Preview id> }, which doesn't need the page again.`;
 
 const TOOL = {
   name: HTML_TOOL,
@@ -86,12 +86,13 @@ const TOOL = {
     type: "object",
     properties: {
       title: { type: "string", description: "Short name for the page" },
-      html: { type: "string", description: "A complete, self-contained HTML document" },
+      html: { type: "string", description: `A complete, self-contained HTML document; or pass preview instead` },
       mode: { type: "string", enum: ["report", "mockup"], description: "Report uses Morphise appearance; mockup permits page-authored component styling inside the sandbox" },
       force: { type: "boolean", description: "Publish without the layout check. Only when a check reported problems you made on purpose." },
       replaces: { type: "string", description: "The page id (from an earlier answer's 'Page id:' line) of a page in this chat this one updates" },
+      preview: { type: "string", description: `The Preview id from ${HTML_PREVIEW_TOOL}: publishes the page you previewed, instead of html` },
     },
-    required: ["title", "html"],
+    required: ["title"],
   },
   annotations: { title: "Render HTML", readOnlyHint: true },
 };
@@ -103,7 +104,7 @@ const GUIDE = {
 };
 const PREVIEW = {
   name: HTML_PREVIEW_TOOL,
-  description: `Lay an HTML page out exactly as ${HTML_TOOL} would, without publishing it, and get back what ${HTML_TOOL}'s checks would reject, its console output, its height and, once it passes them, a screenshot at 700px wide. Optional: ${HTML_TOOL} runs the same checks itself, and previewing means writing the page twice. Use it for what the checks can't judge (canvas drawings, dense SVG, a look you need to see), then publish the page with ${HTML_TOOL}.`,
+  description: `See a page before the reader does. Lays an HTML page out exactly as ${HTML_TOOL} would, without publishing it, and returns what ${HTML_TOOL}'s checks would reject, its console output, its height and, once it passes them, a screenshot at 700px wide, with a Preview id. Preview reports, dashboards, mock-ups and drawings: look at the screenshot against the Design rules, fix and preview again if needed, then publish with ${HTML_TOOL} { title, preview: <the Preview id> }, which doesn't need the page again. Previews last 24 hours.`,
   inputSchema: { type: "object", properties: { html: { type: "string", description: "A complete, self-contained HTML document" }, mode: { type: "string", enum: ["report", "mockup"] } }, required: ["html"] },
   annotations: { title: "Preview HTML", readOnlyHint: true },
 };
@@ -204,7 +205,7 @@ interface Caller {
 interface RpcMessage {
   id?: unknown;
   method?: unknown;
-  params?: { protocolVersion?: unknown; name?: unknown; arguments?: { html?: unknown; mode?: unknown; force?: unknown; replaces?: unknown; topic?: unknown } };
+  params?: { protocolVersion?: unknown; name?: unknown; arguments?: { html?: unknown; mode?: unknown; force?: unknown; replaces?: unknown; topic?: unknown; preview?: unknown } };
 }
 
 /**
@@ -220,7 +221,7 @@ export async function mcpAnswer(m: RpcMessage, caller: Caller) {
   // html_preview while the headless shell is installed; without it pages go out unchecked and there's nothing to preview them in.
   if (m.method === "tools/list") return result({ tools: headlessShell() ? [TOOL, GUIDE, PREVIEW] : [TOOL, GUIDE] });
   if (m.method !== "tools/call") return { jsonrpc: "2.0", id: m.id, error: { code: -32601, message: "Method not found" } };
-  console.info(`[morphise] html tools: ${String(m.params?.name)} called for ${caller.folder ?? "legacy"}`);
+  console.info(`[morphise] html tools: ${String(m.params?.name)} called${m.params?.arguments?.preview !== undefined ? " from a preview" : ""} for ${caller.folder ?? "legacy"}`);
   // Routed by name first: html_guide takes no page.
   if (m.params?.name === GUIDE.name) {
     const guide = guideText(m.params?.arguments?.topic);
@@ -230,8 +231,22 @@ export async function mcpAnswer(m: RpcMessage, caller: Caller) {
   const mode = m.params?.arguments?.mode;
   if (mode !== undefined && mode !== "report" && mode !== "mockup") return text('Expected page mode "report" or "mockup".', true);
   const preview = m.params?.name === PREVIEW.name;
-  if ((m.params?.name !== TOOL.name && !preview) || typeof input !== "string" || !input.trim()) return text(preview ? "Pass a complete HTML document." : "Pass a title and a complete HTML document.", true);
-  const html = resourceSource(pageSource(input, mode));
+  if (m.params?.name !== TOOL.name && !preview) return text("Pass a title and a complete HTML document.", true);
+  // html_render can publish a page html_preview stored, so the agent that looked at it never writes it again.
+  const fromPreview = preview ? undefined : m.params?.arguments?.preview;
+  if (fromPreview !== undefined && input !== undefined) return text("Pass html or preview, not both.", true);
+  // The mode was set when the page was previewed; another one here would publish a different page from the one looked at.
+  if (fromPreview !== undefined && mode !== undefined) return text("Leave mode out with preview: the page keeps the mode it was previewed with.", true);
+  let html: string;
+  if (fromPreview !== undefined) {
+    if (typeof fromPreview !== "string" || !PAGE_ID.test(fromPreview)) return text(`preview must be the id from ${HTML_PREVIEW_TOOL}'s 'Preview id:' line.`, true);
+    const stored = await readPreview(fromPreview);
+    if (stored === null) return text(`No preview ${fromPreview} is stored (previews last 24 hours); preview the page again or pass html.`, true);
+    html = stored;
+  } else {
+    if (typeof input !== "string" || !input.trim()) return text(preview ? "Pass a complete HTML document." : `Pass a title and a complete HTML document, or a preview id from ${HTML_PREVIEW_TOOL}.`, true);
+    html = resourceSource(pageSource(input, mode));
+  }
   if (html.length > 200000) return text("The page is over 200,000 characters; make it smaller.", true);
   const vh = viewportUnit(html);
   const problem = (vh && `The page uses a viewport height unit (${vh}). Let content set the height, or use fixed pixel heights.`) || scriptError(html) || (await imageError(html, caller.folder));
@@ -239,7 +254,14 @@ export async function mcpAnswer(m: RpcMessage, caller: Caller) {
   const unread = !caller.folder && localImages(html).length > 0 && "Local images were not checked for this chat; a new chat can preview them.";
   // Forceable, and found from the source, so they hold whether or not the layout check can run.
   const looks = pageMode(html) === "mockup" ? unbalancedStyles(html).slice(0, 1).map(() => "A <style> block has unbalanced braces; fix the CSS.") : ownLookProblems(html);
-  if (preview) return result(previewAnswer(problem, await checkPage(html, caller.folder), unread || undefined, looks));
+  if (preview) {
+    const check = await checkPage(html, caller.folder);
+    // Stored only when it passes: a page with problems can't be published, and an answer with a fresh id would differ between two
+    // rejected previews, so an image outside the folder that exists and one that doesn't would no longer answer the same.
+    const passes = !problem && !looks.length && !check?.problems.length;
+    const id = passes ? await savePreview(html).catch((error: unknown) => void console.warn("[morphise] couldn't store a preview", error)) : undefined;
+    return result(previewAnswer(problem, check, unread || undefined, looks, id ?? undefined));
+  }
   if (problem) return text(problem, true);
   const forced = m.params?.arguments?.force === true;
   const check = forced ? undefined : await checkPage(html, caller.folder);
@@ -253,7 +275,9 @@ export async function mcpAnswer(m: RpcMessage, caller: Caller) {
   const unchecked = !check && m.params?.arguments?.force !== true && headlessShell();
   const replaces = await replacedPage(m.params?.arguments?.replaces);
   if (replaces.error) return text(replaces.error, true);
-  const stored = await savePage(html, true).then(pageIdLine, (error: unknown) => console.warn("[morphise] couldn't store the page", error));
+  // A page published from a preview is not in the call's input, so the chat can only show it from this copy, which lasts like the chat.
+  const stored = await savePage(html, true, fromPreview !== undefined).then(pageIdLine, (error: unknown) => console.warn("[morphise] couldn't store the page", error));
+  if (!stored && fromPreview !== undefined) return text("The page couldn't be stored, so the chat can't show it; publish it again, or pass the page as html.", true);
   return text([unchecked ? `${shown} The layout check couldn't run, so it went out unchecked.` : shown, checkStatusLine(forced ? "bypassed" : check ? "passed" : "unavailable"), RESOURCE_POLICY_LINE, unread, check && heightsLine(check.heights), stored, replaces.id && replacesLine(replaces.id)].filter(Boolean).join("\n\n"));
 }
 
@@ -261,7 +285,7 @@ export async function mcpAnswer(m: RpcMessage, caller: Caller) {
  * What html_preview tells the agent: everything html_render would, as notes rather than a rejection. The screenshot comes only once the
  * checks pass: until then the problems say what to fix, and Paseo shows every image a tool returns in the chat.
  */
-function previewAnswer(problem: string | undefined, check: PageCheck | undefined, unread?: string, looks: string[] = []) {
+function previewAnswer(problem: string | undefined, check: PageCheck | undefined, unread?: string, looks: string[] = [], previewId?: string) {
   const problems = [problem, ...looks, ...(check?.problems ?? [])].filter(Boolean);
   const height = (width: number) => check?.heights.find(([w]) => w === width)?.[1];
   const heights = height(700) && height(360) ? [`Height: ${height(700)}px at 700px wide, ${height(360)}px at 360px.`] : [];
@@ -272,7 +296,7 @@ function previewAnswer(problem: string | undefined, check: PageCheck | undefined
     problems.length ? `${HTML_TOOL} would reject it for:\n- ${problems.join("\n- ")}` : check ? `${HTML_TOOL}'s checks pass.` : "Source checks pass; runtime layout check unavailable.",
     ...(unread ? [unread] : []),
     ...(check ? [check.console.length ? `Console:\n${check.console.join("\n")}` : "Console: nothing logged.", ...heights] : []),
-    `When it looks right, publish it with ${HTML_TOOL}.`,
+    previewId ? `When it looks right, publish it with ${HTML_TOOL} { title, preview: "${previewId}" }; after a fix, preview again for a new id.\nPreview id: ${previewId}` : problems.length ? `Fix these and preview again; a page that passes gets a Preview id to publish it by.` : `When it looks right, publish it with ${HTML_TOOL}. The preview couldn't be stored, so pass the page as html.`,
   ].join("\n\n");
   const shot = check && !problems.length ? [{ type: "image", data: check.screenshot, mimeType: "image/png" }] : [];
   return { content: [{ type: "text", text }, ...shot], isError: false };
@@ -431,25 +455,45 @@ const PAGE_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 /** Saves a page under its sha256, where the local server serves it and the html.page RPC reads it, and returns that id. */
 // `published`: a page html_render shows gets an id of its own (the page and a random salt), so "Updated below" and a bookmark name
 // that one publish, even when the same page is published again (a revert) or in another chat. Open in browser keys by content.
-async function savePage(html: string, published = false) {
+// `lasting`: a page published from a preview, kept apart from the 30-day cleanup, since its chat holds no copy of its own.
+async function savePage(html: string, published = false, lasting = false) {
   const id = published ? createHash("sha256").update(html).update(randomBytes(16)).digest("hex") : pageId(html);
-  await mkdir(pagesDir(), { recursive: true });
-  await writeFile(join(pagesDir(), `${id}.html`), html);
-  void pruneOldPages();
+  const folder = lasting ? lastingDir() : pagesDir();
+  await mkdir(folder, { recursive: true });
+  await writeFile(join(folder, `${id}.html`), html);
+  void pruneOld(pagesDir(), PAGE_KEEP_MS);
   return id;
 }
 
-async function pruneOldPages(now = Date.now()) {
-  const names = await readdir(pagesDir()).catch(() => [] as string[]);
+async function pruneOld(folder: string, keepMs: number, now = Date.now()) {
+  const names = await readdir(folder).catch(() => [] as string[]);
   for (const name of names) {
     if (!/^[0-9a-f]{64}\.html$/.test(name)) continue;
-    const file = join(pagesDir(), name);
+    const file = join(folder, name);
     const info = await stat(file).catch(() => null);
-    if (info && now - info.mtimeMs > PAGE_KEEP_MS) await rm(file, { force: true }).catch(() => undefined);
+    if (info && now - info.mtimeMs > keepMs) await rm(file, { force: true }).catch(() => undefined);
   }
 }
 
 const pageId = (html: string) => createHash("sha256").update(html).digest("hex");
+
+// Pages html_preview laid out, for html_render to publish by id. Apart from published pages, so the chat, bookmarks and the browser
+// server never load one; random ids, so only the agent that got one can name it; kept a day, since an agent publishes soon after it looks.
+const previewsDir = () => join(pagesDir(), "previews");
+const PREVIEW_KEEP_MS = 24 * 60 * 60 * 1000;
+
+async function savePreview(html: string) {
+  const id = createHash("sha256").update(html).update(randomBytes(16)).digest("hex");
+  await mkdir(previewsDir(), { recursive: true });
+  await writeFile(join(previewsDir(), `${id}.html`), html);
+  void pruneOld(previewsDir(), PREVIEW_KEEP_MS);
+  return id;
+}
+
+async function readPreview(id: string) {
+  try { return await readFile(join(previewsDir(), `${id}.html`), "utf8"); }
+  catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return null; throw error; }
+}
 const PAGE_ID = /^[0-9a-f]{64}$/;
 
 /**
@@ -463,12 +507,14 @@ async function replacedPage(replaces: unknown): Promise<{ id?: string; error?: s
   return known.html === null ? { error: `No page ${replaces} is stored; leave replaces out to show this one as a new page.` } : { id: replaces };
 }
 
-// Pages a bookmark keeps (Save), out of reach of pruneOldPages, which only looks at pagesDir itself.
+// Pages a bookmark keeps (Save), out of reach of pruneOld, which only looks at the folder it is given.
 const keptDir = () => join(pagesDir(), "kept");
+// Pages published from a preview, which their chats show from here for as long as the chat exists (see savePage).
+const lastingDir = () => join(pagesDir(), "lasting");
 
 /** A page html_render stored, for the chat when Paseo cut the call's input, or a kept one; null once it's gone. */
 export async function readStoredPage({ id }: { id: string }): Promise<{ html: string | null }> {
-  for (const folder of [pagesDir(), keptDir()]) {
+  for (const folder of [pagesDir(), keptDir(), lastingDir()]) {
     try { return { html: await readFile(join(folder, `${id}.html`), "utf8") }; }
     catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
   }

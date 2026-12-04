@@ -2,6 +2,11 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.120.0 - 2026-12-04
+
+- Agents can look at a page before you see it without writing it twice. `html_preview` now gives a page that passes its checks a Preview id, and `html_render` publishes that page from `{ title, preview }`, running every check again with the publishing agent's own folder. Previewing used to mean sending the whole page a second time, and the tool's own instructions told agents to skip it; on one machine agents had published 12 pages and previewed none. The preview tool and the system-prompt rule (for agents created while the layout-check browser is installed) now ask agents to preview reports, dashboards, mock-ups and drawings and check the screenshot against the design rules.
+- A page published from a preview is kept for as long as its chat, since the chat holds no copy of it, and the chat loads it by its page id. Previews last 24 hours. A preview with problems gets no id; passing both html and preview, a mode with preview, or an unknown id fails with a message that names the fix, and a page that cannot be stored fails instead of reporting it was shown. Update the Morphise client together with the daemon: an older client shows a preview-published page as a plain tool row.
+
 ## 0.119.0 - 2026-12-04
 
 - Agents follow seven design rules when they draw a page, served in the page tool's description so existing chats get them too: open with the answer and put dates, sources and file paths last; no h1 in reports (the chat already shows the title); say each number once; stat tiles hold a number with its unit, not a phrase; colour only for state, actions and information, always with words; no private codes that need a key; and empty results that say what was checked. Published pages often opened with a metadata line, put phrases like "Yes, widely" in stat tiles or used codes such as "nf" in tables.
