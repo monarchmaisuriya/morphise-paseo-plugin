@@ -24,6 +24,7 @@ import { installSidebarStatus } from "./web/sidebar-status";
 import { installSidebarNavigation } from "./web/sidebar-navigation";
 import { installSidebarRail } from "./web/sidebar-rail";
 import { installScreenHeader } from "./web/screen-header";
+import { installTabProviderColors } from "./web/tab-provider-colors";
 import { installLoaders } from "./web/loaders";
 import { installTimelineFind } from "./web/timeline-find";
 import type { WebDocument } from "./web/dom";
@@ -90,6 +91,8 @@ export const registerWeb: PolishPart = ({ client }) => {
   const removeSidebarNavigation = installSidebarNavigation();
   const removeSidebarRail = installSidebarRail();
   const removeScreenHeader = installScreenHeader();
+  // Agent tabs in their provider colours, as the sidebar rows draw them.
+  const removeTabProviderColors = installTabProviderColors(client);
   const removeLoaders = installLoaders();
   const removeTimelineFind = installTimelineFind();
 
@@ -196,6 +199,7 @@ export const registerWeb: PolishPart = ({ client }) => {
     removeSidebarNavigation();
     removeSidebarRail();
     removeScreenHeader();
+    removeTabProviderColors();
     removeLoaders();
     removeTimelineFind();
     unsubscribePrefs();

@@ -2,6 +2,10 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.121.0 - 2026-12-04
+
+- Agent tabs in Paseo's workspace tab strip show their provider icon in the provider's colour, matching the sidebar rows: Claude, Codex, OpenCode and the other known providers each keep one colour across the sidebar and the tabs. Each tab's provider is read once when the tab first appears, so background and helper agents opened as tabs are coloured too. Unknown providers, provider subagent tabs, terminal and file tabs, the status ring and dot keep Paseo's colours. Web and desktop only; turning Morphise off restores Paseo's colours.
+
 ## 0.120.0 - 2026-12-04
 
 - Agents can look at a page before you see it without writing it twice. `html_preview` now gives a page that passes its checks a Preview id, and `html_render` publishes that page from `{ title, preview }`, running every check again with the publishing agent's own folder. Previewing used to mean sending the whole page a second time, and the tool's own instructions told agents to skip it; on one machine agents had published 12 pages and previewed none. The preview tool and the system-prompt rule (for agents created while the layout-check browser is installed) now ask agents to preview reports, dashboards, mock-ups and drawings and check the screenshot against the design rules.
