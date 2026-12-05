@@ -252,6 +252,8 @@ commit `2890d4bd37a8a7262442a0d558325cd040217522`, distributed under CC0 1.0:
 https://github.com/simple-icons/simple-icons/blob/2890d4bd37a8a7262442a0d558325cd040217522/LICENSE.md
 
 Only presentation (theme-aware fill) is adapted. Trademark rights remain with the respective owners.
+
+The site logos in `shared/link-icons.ts` come from Simple Icons 16.39.0 (npm package `simple-icons@16.39.0`), also CC0 1.0. They are drawn as single-colour masks in the link's colour; the shapes are unchanged.
 CC0 legal text: https://creativecommons.org/publicdomain/zero/1.0/legalcode
 
 

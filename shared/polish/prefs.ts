@@ -115,6 +115,8 @@ export const polishSchema = tolerant({
   pageHeight: z.union([z.literal(500), z.literal(800), z.literal(0)]).optional(),
   // Where links Morphise opens go on Paseo's desktop app: its workspace browser (the default) or the system browser.
   linkTarget: z.enum(["paseo", "system"]).optional(),
+  // Web: a small mark before each link in replies (site logo, globe, or file); on unless turned off.
+  linkIcons: z.boolean().optional(),
   // Web: Paseo's prompts and replies in the system font ("Chat font" text, when set, wins).
   uiFont: z.enum(["paseo", "system"]).optional(),
   // Exact sizes for Morphise's rows, in px; unset follows "Text size" and "Code size".
@@ -212,6 +214,7 @@ export interface Prefs {
   loaderColor: "paseo" | "accent" | "text" | "muted" | "white";
   pageHeight: 500 | 800 | 0;
   linkTarget: "paseo" | "system";
+  linkIcons: "on" | "off";
   uiFont: "paseo" | "system";
   // null follows the step sizes.
   textPx: number | null;
@@ -298,6 +301,7 @@ export function polishPrefs(chat: ChatSettings | undefined): Prefs {
     loaderColor: polish.loaderColor ?? "paseo",
     pageHeight: polish.pageHeight ?? 0,
     linkTarget: polish.linkTarget ?? "paseo",
+    linkIcons: polish.linkIcons === false ? "off" : "on",
     uiFont: polish.uiFont ?? "paseo",
     textPx: polish.textPx ?? null,
     codePx: polish.codePx ?? null,

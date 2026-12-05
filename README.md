@@ -428,6 +428,10 @@ Turn on **Agent tree notifications** in Morphise settings > Agents. It is off by
 
 Command Center actions in a workspace: **Split right** and **Split down** open the focused tab again beside or below it; **Move tab to a new split on the right** and **Move tab to a new split below** move the focused tab into a new split; **Focus next split** cycles through splits; **Close split** closes the focused split (never the last one). They use Paseo's public workspace layout API. Panels from other workspaces are not offered.
 
+## Link icons
+
+On desktop and web, links in replies and Markdown previews get a small mark before them: the site's logo for well-known sites (GitHub, GitLab, Anthropic, Claude, Google, Gemini, Notion, Figma, Linear, Atlassian, npm, Stack Overflow, YouTube, X, Wikipedia, Vercel, Cloudflare, Apple, MDN, Hugging Face, Discord, Reddit, Medium), a globe for other web pages, and a file, code file or folder mark for paths. The mark is drawn in the link's own colour; the link text, address and clicks are unchanged. Turn it off in Settings › Chat › Messages › **Link icons**. Phones draw Paseo's links natively and get no marks.
+
 ## Workspace browser
 
 Paseo's desktop app has a browser in each workspace. Morphise opens pages there:

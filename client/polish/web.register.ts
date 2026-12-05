@@ -25,6 +25,7 @@ import { installSidebarNavigation } from "./web/sidebar-navigation";
 import { installSidebarRail } from "./web/sidebar-rail";
 import { installScreenHeader } from "./web/screen-header";
 import { installTabProviderColors } from "./web/tab-provider-colors";
+import { installLinkIcons } from "./web/link-icons";
 import { installLoaders } from "./web/loaders";
 import { installTimelineFind } from "./web/timeline-find";
 import type { WebDocument } from "./web/dom";
@@ -93,6 +94,8 @@ export const registerWeb: PolishPart = ({ client }) => {
   const removeScreenHeader = installScreenHeader();
   // Agent tabs in their provider colours, as the sidebar rows draw them.
   const removeTabProviderColors = installTabProviderColors(client);
+  // A site logo, globe or file mark before each link in replies (Settings, Messages, Link icons).
+  const removeLinkIcons = installLinkIcons();
   const removeLoaders = installLoaders();
   const removeTimelineFind = installTimelineFind();
 
@@ -200,6 +203,7 @@ export const registerWeb: PolishPart = ({ client }) => {
     removeSidebarRail();
     removeScreenHeader();
     removeTabProviderColors();
+    removeLinkIcons();
     removeLoaders();
     removeTimelineFind();
     unsubscribePrefs();

@@ -151,6 +151,11 @@ export function MessagesTab(form: Form): ReactNode {
           <SwitchField label="Copy and cell selection on tables" hint="A copy button at a table's top-left corner. Double-click a cell, or drag across cells (Cmd or Ctrl adds more), then Copy or Add to chat." value={prefs.tableCopy} onChange={(value) => set("tableCopy", value)} />
         </SettingsCard>
       </SettingsSection>
+      <SettingsSection title="Links" info="Desktop and web: a small mark before each link in replies and Markdown previews. Well-known sites such as GitHub, Anthropic, Claude, Google, Notion, Figma and Linear show their logo; other web pages a globe; file paths a file, code file or folder mark. The mark takes the link's colour; the link itself is unchanged.">
+        <SettingsCard>
+          <SwitchField label="Link icons" hint="On by default." value={prefs.linkIcons === "on"} onChange={(value) => set("linkIcons", value ? undefined : false)} />
+        </SettingsCard>
+      </SettingsSection>
       <SettingsSection title="Commands" info="Desktop and web: run a shell command from a reply, as you, in that chat's folder, with live output in the chat. /run followed by a command works everywhere, phones included, in a chat that has replied at least once. The runner is ported from Shell Yeah by Steve Castaneda (MIT).">
         <SettingsCard>
           <SwitchField label="Run buttons on shell code blocks" hint="A Run button beside Copy code on bash, sh and zsh blocks; the output opens under the block. Commands that need administrator rights, delete files, discard changes, force-push or run a script from the internet ask first." value={prefs.runButtons} onChange={(value) => set("runButtons", value)} />

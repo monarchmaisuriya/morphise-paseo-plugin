@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.129.0 - 2026-12-05
+
+- Link icons: on desktop and web, every link in a reply or Markdown preview gets a small mark before it, in the link's colour. Well-known sites show their logo (GitHub, Anthropic, Claude, Google, Notion, Figma, Linear and others), other web pages a globe, and file paths a file, code file or folder mark. On by default; Settings › Chat › Messages › Link icons turns it off. Logos come from Simple Icons (CC0).
+
 ## 0.128.0 - 2026-12-05
 
 - Links Morphise opens now go to Paseo's workspace browser by default on the desktop app: HTML pages from chats, links inside pages, pull requests, CI runs, dev servers, task and attachment links, and links in command output. A link with no workspace of its own (a task card, for example) opens in the workspace on screen.

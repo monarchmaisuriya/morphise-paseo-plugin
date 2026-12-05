@@ -6,7 +6,7 @@ export const SETTINGS_DIRECTORY = [
   { id: "sidebar", title: "Sidebar", scope: "Mixed: profile layout; row appearance, focus tabs and filters on this device", topics: "sidebar groups sort filter nesting status rows branch lines tabs all active asking unread" },
   { id: "agents", title: "Agents", scope: "Host configuration with this-device list/display choices", topics: "agents board cards fields conversation search notifications subagents finished stuck browser check ui" },
   { id: "chat", title: "Chat", scope: "Mixed: profile chat presentation and host stats/tools", topics: "steps notes stats folding tools" },
-  { id: "messages", title: "Messages", scope: "Profile: shared with apps using this profile", topics: "selection quotes commands run output pictures tables" },
+  { id: "messages", title: "Messages", scope: "Profile: shared with apps using this profile", topics: "selection quotes commands run output pictures tables link icons favicon logo" },
   { id: "pages", title: "Pages", scope: "Profile choices with host browser installation controls", topics: "html pages diagrams browser render links open in paseo system default" },
   { id: "look", title: "Look", scope: "Profile: shared appearance; native host settings remain separate", topics: "theme colors sidebar status indicators size alignment rotation fonts loader spinner animation white ring bars pulse bounce restyle" },
   { id: "buttons", title: "Buttons", scope: "Profile: shared controls and actions", topics: "header composer footer buttons" },
