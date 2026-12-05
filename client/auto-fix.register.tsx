@@ -19,42 +19,41 @@ export function autoFixGitWorkspace(workspace: { projectKind: string | null } | 
 
 export function registerAutoFixClient(client: PluginClientContext) {
   const store = createAutoFixState();
-  const { Panel } = createAutoFixSurfaces(store);
+  const { Panel, PillIcon } = createAutoFixSurfaces(store);
   const lifetime = new AbortController();
   const removers: (() => void)[] = [];
   const agents = createValueStore<ReadonlyMap<string, { id: string; workspaceId: string; title?: string | null }>>(new Map());
-  const headers = new Map<string, PluginButtonRegistration>();
+  // One pill under each Git chat's message box: Auto-fix is set per chat, so it sits with that chat, not in the crowded workspace header.
+  const pills = new Map<string, { workspaceId: string; pill: PluginButtonRegistration }>();
   let workspaces: WorkspaceList = new Map();
-  const syncHeaders = () => {
-    const eligible = new Set([...agents.get().values()].filter((agent) => autoFixGitWorkspace(workspaces.get(agent.workspaceId))).map((agent) => agent.workspaceId));
-    for (const [id, header] of headers) if (!eligible.has(id)) { header.remove(); headers.delete(id); }
-    for (const workspaceId of eligible) {
-      const button: PluginButton = { title: "Auto-fix: open chat controls", label: "Auto-fix", icon: "Wrench", behavior: { kind: "menu", items: [...agents.get().values()].filter((agent) => agent.workspaceId === workspaceId).map((agent) => {
-        const state = store.get(agent.id);
-        const title = agent.title || "Untitled chat";
-        return { kind: "item", id: agent.id, title: `${title.length > 52 ? `${title.slice(0, 51)}…` : title} · ${statusHint(state)}`, icon: state?.enabled ? "CircleCheck" : "Wrench", behavior: { kind: "action", onPress: () => client.openPanel("auto-fix", { workspaceId, agentId: agent.id }) } };
-      }) } };
-      const existing = headers.get(workspaceId);
-      if (existing) existing.update(button);
-      else headers.set(workspaceId, client.addHeaderButton({ id: "auto-fix", workspaceId, button }));
+  const pillTitle = (id: string) => { const state = store.get(id); return `Auto-fix: ${statusHint(state)}${state?.pr ? `, PR #${state.pr.number}` : ""}`; };
+  const syncPills = () => {
+    const eligible = new Map([...agents.get().values()].filter((agent) => autoFixGitWorkspace(workspaces.get(agent.workspaceId))).map((agent) => [agent.id, agent.workspaceId]));
+    for (const [id, entry] of pills) if (eligible.get(id) !== entry.workspaceId) { entry.pill.remove(); pills.delete(id); }
+    for (const [agentId, workspaceId] of eligible) {
+      const existing = pills.get(agentId);
+      if (existing) { existing.pill.update({ title: pillTitle(agentId) }); continue; }
+      const target = { workspaceId, agentId };
+      const button: PluginButton = { title: pillTitle(agentId), label: "Auto-fix", icon: PillIcon, behavior: { kind: "action", onPress: () => client.openPanel("auto-fix", target) } };
+      pills.set(agentId, { workspaceId, pill: client.addComposerPill({ id: "auto-fix", ...target, button }) });
     }
   };
-  removers.push(store.subscribe(syncHeaders));
+  removers.push(store.subscribe(syncPills));
   let stopWorkspaces: (() => void) | undefined;
   void client.paseo.workspaces.list({ subscribe: {} }).then(({ subscription }) => {
     if (lifetime.signal.aborted) { void subscription.release(); return; }
     const stop = subscription.subscribe({
-      snapshot: (snapshot) => { workspaces = reduceWorkspaceInfo(workspaces, { snapshot: snapshot.entries }); syncHeaders(); },
-      update: (message) => { workspaces = reduceWorkspaceInfo(workspaces, { message }); syncHeaders(); },
+      snapshot: (snapshot) => { workspaces = reduceWorkspaceInfo(workspaces, { snapshot: snapshot.entries }); syncPills(); },
+      update: (message) => { workspaces = reduceWorkspaceInfo(workspaces, { message }); syncPills(); },
     });
     stopWorkspaces = () => { stop(); void subscription.release().catch((error) => console.error("[morphise:auto-fix] workspace observation release failed", error)); };
   }).catch((error) => { if (!lifetime.signal.aborted) console.error("[morphise:auto-fix] Git workspace observation failed", error); });
-  const removeAgent = (id: string) => { const next = new Map(agents.get()); next.delete(id); agents.set(next); syncHeaders(); };
+  const removeAgent = (id: string) => { const next = new Map(agents.get()); next.delete(id); agents.set(next); syncPills(); };
   const upsertAgent = (agent: { id: string; title?: string | null; workspaceId?: string | null; archivedAt?: string | null; background?: boolean; internal?: boolean; metadata?: Record<string, unknown>; labels?: Record<string, unknown> }) => {
     if (lifetime.signal.aborted) return;
     if (!agent.workspaceId || agent.archivedAt || !visibleQuickChatAgent(agent)) return removeAgent(agent.id);
     agents.set(new Map(agents.get()).set(agent.id, { id: agent.id, workspaceId: agent.workspaceId, title: agent.title }));
-    syncHeaders();
+    syncPills();
   };
   let stopAgents: (() => void) | undefined;
   let agentGeneration = 0;
@@ -73,7 +72,7 @@ export function registerAutoFixClient(client: PluginClientContext) {
   void client.paseo.agents.list({ subscribe: {}, filter: { includeBackground: true }, page: { limit: 200 }, signal: lifetime.signal }).then(({ subscription }) => {
     if (lifetime.signal.aborted) { void subscription.release(); return; }
     const stop = subscription.subscribe({
-      snapshot: ({ entries, pageInfo }) => { const generation = ++agentGeneration; changedAgents.clear(); agents.set(new Map()); for (const { agent } of entries) upsertAgent(agent); syncHeaders(); void loadOlderAgents(pageInfo?.nextCursor, generation).catch((error) => { if (!lifetime.signal.aborted) console.error("[morphise:auto-fix] agent pagination failed", error); }); },
+      snapshot: ({ entries, pageInfo }) => { const generation = ++agentGeneration; changedAgents.clear(); agents.set(new Map()); for (const { agent } of entries) upsertAgent(agent); syncPills(); void loadOlderAgents(pageInfo?.nextCursor, generation).catch((error) => { if (!lifetime.signal.aborted) console.error("[morphise:auto-fix] agent pagination failed", error); }); },
       update: (message) => { if (message.type === "agent_update") { const update = message.payload; changedAgents.add(update.kind === "remove" ? update.agentId : update.agent.id); if (update.kind === "remove") removeAgent(update.agentId); else upsertAgent(update.agent); } },
     });
     stopAgents = () => { stop(); void subscription.release().catch((error) => console.error("[morphise:auto-fix] agent observation release failed", error)); };
@@ -101,7 +100,7 @@ export function registerAutoFixClient(client: PluginClientContext) {
   removers.push(provideSettingsPage("auto-fix", AutofixSettingsScreen));
   return () => {
     lifetime.abort(); changes(); stopAgents?.(); stopWorkspaces?.(); removers.forEach((remove) => remove());
-    headers.forEach((header) => header.remove()); headers.clear(); agents.set(new Map());
+    pills.forEach(({ pill }) => pill.remove()); pills.clear(); agents.set(new Map());
     store.clear();
   };
 }

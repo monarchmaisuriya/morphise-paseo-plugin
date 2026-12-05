@@ -18,16 +18,6 @@ it("covers agent-only Quick Chat workspaces without duplicate controls or agent-
   expect(detailWorkspaces({ workspaces: [], agents: [] })).toEqual([]);
 });
 
-it("places Auto-fix in a workspace header picker while preserving explicit chat targets", () => {
-  const source = readFileSync(resolve(__dirname, "auto-fix.register.tsx"), "utf8");
-  expect(source).toContain('client.addHeaderButton({ id: "auto-fix", workspaceId');
-  expect(source).toContain('kind: "menu"');
-  expect(source).toContain('client.openPanel("auto-fix", { workspaceId, agentId: agent.id })');
-  expect(source).not.toContain("addComposerPill");
-  expect(source).toContain("includeBackground: true");
-  expect(source).toContain("autoFixGitWorkspace(workspaces.get(agent.workspaceId))");
-});
-
 it("offers all conversation modes and changes only the saved mode on explicit selection", async () => {
   const chat: Record<string, unknown> = { toolCalls: "cards", polish: { timelineMode: "detailed", merge: false } };
   const button = timelineModeButton({ polish: { timelineMode: "detailed" } }, async (change) => { change(chat); });

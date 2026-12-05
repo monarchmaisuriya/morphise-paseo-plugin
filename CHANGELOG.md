@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.127.1 - 2026-12-05
+
+- Auto-fix is back under each chat's message box as a pill, showing that chat's status and opening its panel. Since 0.94 it was a workspace header button, which Paseo could push into its header overflow menu when the header was full, so it seemed to disappear. `/autofix` and the Command Center's Toggle Auto-fix are unchanged.
+
 ## 0.127.0 - 2026-12-05
 
 - Workspace browser, on Paseo's desktop app: HTML pages in chats and sidebar service links open in the workspace's browser tab; elsewhere they still open in the system browser.
