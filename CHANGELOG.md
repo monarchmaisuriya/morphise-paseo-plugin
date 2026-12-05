@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.131.0 - 2026-12-05
+
+- Link icons look consistent with the text: every mark is the same 1em box, aligned to the words with the same gap, at one opacity. For a link shown as inline code (`automations.json`), the mark sits inside the code chip instead of outside it.
+- More icons: about 140 sites now show a bundled logo (up from 23), including Python, Docker, Kubernetes, Shopify, Stripe, Brevo, Supabase, Google Docs, Sheets and Drive, Hugging Face and more. Sites with a bundled logo keep it instead of switching to their favicon; other sites still show their own icon.
+- File links get a mark for their type: code, text, image, video, audio, archive, spreadsheet, script, secret, config, data or font, plus files known by name such as Dockerfile and Makefile.
+- New Icon style setting (Settings › Chat › Messages › Links): Site icons (default) or Matching text, which draws every mark in the link's colour and fetches no site icons.
+
 ## 0.130.1 - 2026-12-05
 
 - Link icons: file links with a line reference and no folder, such as `SOUL.md:40-48`, now get their file mark. Before, the part before the colon was read as an address type (like `mailto:`), so these links had no mark. Line references in the forms `:12`, `:12:3-40`, `(12,3)` and `#L12-L40` are all recognised.

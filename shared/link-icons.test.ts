@@ -26,6 +26,16 @@ describe("link marks", () => {
     expect(linkMark("C:\\work\\notes.txt")).toEqual({ kind: "file", ext: "txt" });
   });
 
+  it("recognises files known by their whole name, and more sites", () => {
+    expect(linkMark("services/api/Dockerfile")).toEqual({ kind: "file", ext: "dockerfile" });
+    expect(linkMark("Makefile")).toEqual({ kind: "file", ext: "makefile" });
+    expect(linkMark("https://docs.python.org/3/")).toEqual({ kind: "brand", brand: "python" });
+    expect(linkMark("https://developers.brevo.com/x")).toEqual({ kind: "brand", brand: "brevo" });
+    expect(linkMark("https://shopify.dev/docs")).toEqual({ kind: "brand", brand: "shopify" });
+    expect(linkMark("https://docs.google.com/document/d/x")).toEqual({ kind: "brand", brand: "googledocs" });
+    expect(linkMark("https://developer.mozilla.org/en-US/")).toEqual({ kind: "brand", brand: "mdnwebdocs" });
+  });
+
   it("gives mail, phone, command and plain words no mark", () => {
     expect(linkMark("mailto:a@b.c")).toBeNull();
     expect(linkMark("tel:+1555")).toBeNull();

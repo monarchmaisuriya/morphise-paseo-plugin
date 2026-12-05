@@ -117,6 +117,8 @@ export const polishSchema = tolerant({
   linkTarget: z.enum(["paseo", "system"]).optional(),
   // Web: a small mark before each link in replies (site logo, globe, or file); on unless turned off.
   linkIcons: z.boolean().optional(),
+  // How link marks look: web links show the site's own icon (the default), or every mark is drawn in the text colour.
+  linkIconStyle: z.enum(["site", "text"]).optional(),
   // Web: Paseo's prompts and replies in the system font ("Chat font" text, when set, wins).
   uiFont: z.enum(["paseo", "system"]).optional(),
   // Exact sizes for Morphise's rows, in px; unset follows "Text size" and "Code size".
@@ -215,6 +217,7 @@ export interface Prefs {
   pageHeight: 500 | 800 | 0;
   linkTarget: "paseo" | "system";
   linkIcons: "on" | "off";
+  linkIconStyle: "site" | "text";
   uiFont: "paseo" | "system";
   // null follows the step sizes.
   textPx: number | null;
@@ -302,6 +305,7 @@ export function polishPrefs(chat: ChatSettings | undefined): Prefs {
     pageHeight: polish.pageHeight ?? 0,
     linkTarget: polish.linkTarget ?? "paseo",
     linkIcons: polish.linkIcons === false ? "off" : "on",
+    linkIconStyle: polish.linkIconStyle ?? "site",
     uiFont: polish.uiFont ?? "paseo",
     textPx: polish.textPx ?? null,
     codePx: polish.codePx ?? null,

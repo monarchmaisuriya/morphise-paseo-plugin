@@ -151,9 +151,10 @@ export function MessagesTab(form: Form): ReactNode {
           <SwitchField label="Copy and cell selection on tables" hint="A copy button at a table's top-left corner. Double-click a cell, or drag across cells (Cmd or Ctrl adds more), then Copy or Add to chat." value={prefs.tableCopy} onChange={(value) => set("tableCopy", value)} />
         </SettingsCard>
       </SettingsSection>
-      <SettingsSection title="Links" info="Desktop and web: a small mark before each link in replies and Markdown previews. Well-known sites such as GitHub, Anthropic, Claude, Google, Notion, Figma and Linear show their logo; other web pages a globe; file paths a file, code file or folder mark. The mark takes the link's colour; the link itself is unchanged.">
+      <SettingsSection title="Links" info="Desktop and web: a small mark before each link in replies and Markdown previews, sized and aligned to the text. Web links show the site's own icon (a logo or globe until it arrives); file paths a mark for their type (code, text, image, video, audio, archive, spreadsheet, script, secret, config, data, font) or a folder. The link itself is unchanged.">
         <SettingsCard>
           <SwitchField label="Link icons" hint="On by default." value={prefs.linkIcons === "on"} onChange={(value) => set("linkIcons", value ? undefined : false)} />
+          {prefs.linkIcons === "on" ? <SelectField label="Icon style" hint="Matching text draws every mark as a one-colour outline or logo in the link's colour, and fetches no site icons." value={prefs.linkIconStyle} options={[{ value: "site", label: "Site icons" }, { value: "text", label: "Matching text" }]} onChange={(value) => set("linkIconStyle", value === "text" ? "text" : undefined)} /> : null}
         </SettingsCard>
       </SettingsSection>
       <SettingsSection title="Commands" info="Desktop and web: run a shell command from a reply, as you, in that chat's folder, with live output in the chat. /run followed by a command works everywhere, phones included, in a chat that has replied at least once. The runner is ported from Shell Yeah by Steve Castaneda (MIT).">
