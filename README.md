@@ -430,7 +430,7 @@ Command Center actions in a workspace: **Split right** and **Split down** open t
 
 ## Link icons
 
-On desktop and web, links in replies and Markdown previews get a small mark before them: the site's logo for well-known sites (GitHub, GitLab, Anthropic, Claude, Google, Gemini, Notion, Figma, Linear, Atlassian, npm, Stack Overflow, YouTube, X, Wikipedia, Vercel, Cloudflare, Apple, MDN, Hugging Face, Discord, Reddit, Medium), a globe for other web pages, and a file, code file or folder mark for paths. The mark is drawn in the link's own colour; the link text, address and clicks are unchanged. Turn it off in Settings › Chat › Messages › **Link icons**. Phones draw Paseo's links natively and get no marks.
+On desktop and web, links in replies and Markdown previews get a small mark before them: the **website's own icon** for web links, and a file, code file or folder mark for paths. The daemon fetches each site's icon once (the icon its home page names, else `/favicon.ico`), only from public hosts, at most 256 KiB, real images only, and keeps it for a week in Morphise's cache; a site with no icon keeps a globe. Until an icon arrives, well-known sites show a bundled logo and others a globe. The link text, address and clicks are unchanged. Turn it off in Settings › Chat › Messages › **Link icons**. Phones draw Paseo's links natively and get no marks.
 
 ## Workspace browser
 

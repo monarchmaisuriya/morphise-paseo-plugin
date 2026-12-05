@@ -2,6 +2,7 @@ import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { registerBranches } from "./server/branches";
 import { registerAgentTreeNotifications } from "./server/agent-tree-notifications/register";
 import { registerWorkspaceBrowserServer } from "./server/workspace-browser";
+import { registerSiteIcons } from "./server/site-icons";
 import { registerAutoFixServer } from "./server/auto-fix.register";
 import { readImageFile, readTextFile, revealPath } from "./server/files";
 import { watchSettings } from "./server/settings-watch";
@@ -41,6 +42,7 @@ export default function contribute(server: PluginServerContext) {
   registerBranches(server);
   const stopAgentTreeNotifications = registerAgentTreeNotifications(server);
   const stopBrowserCheck = registerWorkspaceBrowserServer(server);
+  registerSiteIcons(server);
   const stopAutoFix = registerAutoFixServer(server);
   registerConnections(server);
   const stopQuickChat = registerQuickChat(server);

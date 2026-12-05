@@ -95,7 +95,7 @@ export const registerWeb: PolishPart = ({ client }) => {
   // Agent tabs in their provider colours, as the sidebar rows draw them.
   const removeTabProviderColors = installTabProviderColors(client);
   // A site logo, globe or file mark before each link in replies (Settings, Messages, Link icons).
-  const removeLinkIcons = installLinkIcons();
+  const removeLinkIcons = installLinkIcons(client);
   const removeLoaders = installLoaders();
   const removeTimelineFind = installTimelineFind();
 

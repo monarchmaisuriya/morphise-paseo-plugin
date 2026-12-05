@@ -1,3 +1,13 @@
+import { defineRpc } from "@getpaseo/plugin";
+import { z } from "zod";
+
+/** A website's own icon, as a data URI the app draws before links to it; null when the site has none or is not public. */
+export const readSiteIcon = defineRpc({
+  name: "link-icons.site-icon",
+  input: z.object({ host: z.string().min(1).max(253) }),
+  output: z.object({ dataUri: z.string().max(400_000).nullable() }),
+});
+
 // Small marks in front of links in replies: a site's own logo for well-known sites, a globe for other web pages, and a file mark for
 // paths the agent named. Logos are from Simple Icons (CC0, see NOTICE.md); trademark rights stay with their owners.
 

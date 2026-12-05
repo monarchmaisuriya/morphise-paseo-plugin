@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.130.0 - 2026-12-05
+
+- Link icons now show each website's own icon (its favicon) instead of a generic mark. The daemon fetches it once per site, from public hosts only, size-limited and checked to be a real image, and keeps it for a week; a site without one keeps the globe. Icons keep their colours, with a faint outline so dark icons still show on dark themes.
+
 ## 0.129.0 - 2026-12-05
 
 - Link icons: on desktop and web, every link in a reply or Markdown preview gets a small mark before it, in the link's colour. Well-known sites show their logo (GitHub, Anthropic, Claude, Google, Notion, Figma, Linear and others), other web pages a globe, and file paths a file, code file or folder mark. On by default; Settings › Chat › Messages › Link icons turns it off. Logos come from Simple Icons (CC0).
