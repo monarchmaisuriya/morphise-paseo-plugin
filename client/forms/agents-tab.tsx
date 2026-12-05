@@ -14,6 +14,7 @@ import { AUTOSAVE_DELAY_MS } from "./autosave";
 import { createPendingSave } from "./pending-save";
 import { ProviderCheckPreferences } from "./provider-checks";
 import { AgentTreeNotificationPreferences } from "./agent-tree-notifications";
+import { BrowserCheckPreferences } from "./browser-check";
 
 // Settings, Agents: the Workbench's Agents view and what its cards show. A separate host record
 // ("agents-board"), so it saves on its own and older Morphise versions never read it.
@@ -227,6 +228,7 @@ export function AgentsBoardTab(form: SettingsLook): ReactNode {
   return (
     <View style={{ gap: 12 }}>
       <AgentTreeNotificationPreferences form={form} />
+      <BrowserCheckPreferences form={form} />
       <AgentsBoardSettingsForm form={form} />
       <TitleSettingsForm form={form} />
       <ProviderCheckPreferences form={form} />

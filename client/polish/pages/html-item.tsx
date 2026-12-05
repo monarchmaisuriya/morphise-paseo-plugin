@@ -25,6 +25,8 @@ import { fontSize } from "../../../shared/design/tokens";
 export interface PageActions {
   composers: PluginClientContext["composers"];
   bookmarkPage: PolishContext["bookmarkPage"];
+  /** Opens a served page in the chat's workspace browser; absent where there is none (Paseo on the web, phones). */
+  openInWorkspaceBrowser?: (workspaceId: string, url: string, title: string) => void;
 }
 
 // The actions with the chat's workspace, for Save. Looked up only by the chat's own row (ChatHtmlItem): plugin state hooks
@@ -166,7 +168,7 @@ function HtmlPage({ html, title, heights, agentId, theme, compact, id, actions, 
   useEffect(() => full ? presentPage(pageContainer.current, box.current) : undefined, [full]);
   const openInBrowser = () =>
     save({ html: htmlPage(page ?? html, css, true) })
-      .then(({ url }) => openExternalUrl(url))
+      .then(({ url }) => actions?.openInWorkspaceBrowser && actions.workspaceId ? actions.openInWorkspaceBrowser(actions.workspaceId, url, title) : openExternalUrl(url))
       .catch((error: unknown) => {
         console.warn("[morphise] Opening the page in the browser failed", error);
         toast.error(t("chat.toast.openBrowserFailed"));

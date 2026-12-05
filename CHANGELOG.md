@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.127.0 - 2026-12-05
+
+- Workspace browser, on Paseo's desktop app: HTML pages in chats and sidebar service links open in the workspace's browser tab; elsewhere they still open in the system browser.
+- Command Center, in a workspace: Open a page in the workspace browser, Open dev server in the workspace browser, Recent browser pages, Move browser tab to a split on the right, and Focus browser tab.
+- Recent pages: the pages Morphise opened on this device, newest first, with the browser tabs open now. Pages reached by clicking inside a browser tab stay with Paseo, which does not share them with plugins.
+- New setting, Settings › Agents › Workspace browser (off by default): asks agents to check user-interface changes in the workspace browser.
+
 ## 0.126.0 - 2026-12-05
 
 - Reminders' header matches Bots and Quick Chats: the same small bold title, with the count in a pill beside it instead of a bare number at the far end. Steps uses the same header.

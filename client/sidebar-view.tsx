@@ -244,6 +244,8 @@ interface Shared {
   later(taskId: string, minutes: number): void;
   // Opens Workbench, Tasks with the task's editor.
   openTask(taskId: string): void;
+  // Opens a service in its workspace's browser; absent where Paseo has none (web, phones), where services open in the system browser.
+  openInWorkspaceBrowser?: (workspaceId: string, url: string, title: string) => void;
   // The Display "Show" choices.
   shows: RowShows;
   // Pull requests, checks, services and marks, which Paseo's workspace hooks do not carry, by the
@@ -1238,7 +1240,10 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
                   hint={service.port ? `:${service.port}` : undefined}
                   onPress={() => {
                     closeMenu();
-                    void openExternalUrl(service.url ?? "").catch(report(toast, `open ${service.name}`));
+                    const open = shared.openInWorkspaceBrowser;
+                    if (open && reference.hostId === shared.taskHost) {
+                      try { open(reference.id, service.url ?? "", service.name); } catch (error) { report(toast, `open ${service.name}`)(error); }
+                    } else void openExternalUrl(service.url ?? "").catch(report(toast, `open ${service.name}`));
                   }}
                 />
               ))}
@@ -1737,6 +1742,7 @@ export interface ViewDeps extends PickerDeps {
   openSidebarSettings(): void;
   // Opens Workbench, Tasks with this task's editor.
   openTask(taskId: string): void;
+  openInWorkspaceBrowser?: (workspaceId: string, url: string, title: string) => void;
   // The id of the host whose task document this app edits; null until known.
   taskHost: ValueStore<string | null>;
   // False until the first workspace list arrives, while the view shows loading placeholders.
@@ -2164,6 +2170,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
       done,
       later,
       openTask: deps.openTask,
+      openInWorkspaceBrowser: deps.openInWorkspaceBrowser,
       shows: rowShows(config),
       infoOf,
       taskHost,

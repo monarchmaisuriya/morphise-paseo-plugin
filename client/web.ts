@@ -74,12 +74,19 @@ interface AnchorElement {
   remove(): void;
 }
 declare const globalThis: {
+  paseoDesktop?: unknown;
   Notification?: NotificationConstructor;
   matchMedia?(query: string): { matches: boolean };
   navigator?: { platform?: string; userAgent?: string };
   Blob?: new (parts: string[], options: { type: string }) => unknown;
   URL?: { createObjectURL(blob: unknown): string; revokeObjectURL(url: string): void };
 };
+
+// Whether this is Paseo's desktop app, the only client with a workspace browser. Paseo decides the same way (its getElectronHost reads
+// window.paseoDesktop); panels get the official answer as navigation.openBrowser, but chat rows and the sidebar get no navigation.
+export function desktopApp(): boolean {
+  return Platform.OS === "web" && typeof globalThis.paseoDesktop === "object" && globalThis.paseoDesktop !== null;
+}
 
 // Whether this web app runs on a Mac ("Show in Finder" rather than "Show in folder").
 export function isMac(): boolean {

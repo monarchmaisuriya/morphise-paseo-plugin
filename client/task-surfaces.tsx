@@ -54,6 +54,8 @@ export interface SurfaceDeps extends BoardDeps {
   openSidebarSettings(): void;
   // Opens the standalone Tasks screen with this task's editor.
   openTask(taskId: string): void;
+  // Opens a page in a workspace's browser; absent where Paseo has none (web, phones).
+  openInWorkspaceBrowser?: (workspaceId: string, url: string, title: string) => void;
 }
 
 function message(error: unknown) {

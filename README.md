@@ -428,6 +428,17 @@ Turn on **Agent tree notifications** in Morphise settings > Agents. It is off by
 
 Command Center actions in a workspace: **Split right** and **Split down** open the focused tab again beside or below it; **Move tab to a new split on the right** and **Move tab to a new split below** move the focused tab into a new split; **Focus next split** cycles through splits; **Close split** closes the focused split (never the last one). They use Paseo's public workspace layout API. Panels from other workspaces are not offered.
 
+## Workspace browser
+
+Paseo's desktop app has a browser in each workspace. Morphise opens pages there:
+
+- **Open in browser** on an HTML page in a chat, and **Open <service>** in a sidebar workspace's menu, open in the workspace browser on the desktop app and in your system browser elsewhere.
+- Command Center, in a workspace: **Open a page in the workspace browser** (type any address, such as localhost:3000), **Open dev server in the workspace browser** (the first running service with a web address), **Recent browser pages**, **Move browser tab to a split on the right** and **Focus browser tab**.
+- **Recent pages** lists the pages Morphise opened on this device, newest first, plus the browser tabs open in the workspace. Paseo keeps the history of pages you reach by clicking inside a browser tab and does not share it with plugins, so those are not listed.
+- Settings › Agents › **Workspace browser** (off by default) asks agents you start to check a user-interface change in the workspace browser before saying it is done. It needs Paseo's browser tools, under Settings › Host › Tools & prompts.
+
+Plugins cannot add buttons, menus or scripts inside a browser page; Paseo does not offer that to plugins.
+
 ## New workspace defaults and branch cleanup
 
 **Branch cleanup** is in Morphise settings and the Command Center; search for branch or cleanup. The earlier Remembered bases feature was removed in 0.123.0 in favour of New workspace defaults; its saved mappings are no longer read.
