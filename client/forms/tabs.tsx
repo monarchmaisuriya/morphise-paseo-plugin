@@ -365,6 +365,18 @@ function viewFields(form: Form): { [Key in keyof ViewConfig]-?: ReactNode } {
         onChange={(value) => setOptional("singleSubAgent", value, "show")}
       />
     ) : null,
+    reminderCollapse: (
+      <SelectField
+        label="Reminders section"
+        hint="Always open keeps due reminders in view; the section cannot be folded."
+        value={view.reminderCollapse ?? "collapsible"}
+        options={[
+          { value: "collapsible", label: "Folds on a click" },
+          { value: "open", label: "Always open" },
+        ]}
+        onChange={(value) => setOptional("reminderCollapse", value, "collapsible")}
+      />
+    ),
     reminderRows: <SelectField label="Due reminders listed, then Show more" value={String(view.reminderRows ?? DEFAULT_REMINDER_ROWS)} options={counts([3, 5, 10, 20], view.reminderRows ?? DEFAULT_REMINDER_ROWS)} onChange={(value) => setOptional("reminderRows", Number(value), DEFAULT_REMINDER_ROWS)} />,
     subAgentRows: view.showAgents && view.showSubAgents !== false && view.showSubAgents !== "open" ? (
       <SelectField label="Sub-agents per chat, then Show more" value={String(view.subAgentRows ?? DEFAULT_CHAT_ROWS)} options={counts([3, 5, 10, 20], view.subAgentRows ?? DEFAULT_CHAT_ROWS)} onChange={(value) => setOptional("subAgentRows", Number(value), DEFAULT_CHAT_ROWS)} />

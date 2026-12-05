@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.126.0 - 2026-12-05
+
+- Reminders' header matches Bots and Quick Chats: the same small bold title, with the count in a pill beside it instead of a bare number at the far end. Steps uses the same header.
+- Reminders is always the first bottom section in the sidebar. The other sections still reorder below it; the Bottom sections setting shows Reminders as Always first.
+- New option, Settings › Sidebar › Reminders › Reminders section: Always open keeps the section expanded with no fold control. Folds on a click stays the default.
+
 ## 0.125.0 - 2026-12-04
 
 - Checkout preferences is renamed New workspace defaults, matching Paseo's wording.

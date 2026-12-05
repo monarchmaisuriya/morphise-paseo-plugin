@@ -6,10 +6,23 @@ import { watchDom, type DomElement, type WebDocument } from "./polish/web/dom";
 import { externalSidebarSections } from "./sidebar-section-registry";
 declare const document: WebDocument;
 
-export function SidebarAccordion({ title, count, t, children, visible = true, keepMounted = false }: { title: string; count?: number; t: Tokens; children: ReactNode; visible?: boolean; keepMounted?: boolean }) {
-  const [open, setOpen] = useState(false);
+// The title and count every bottom sidebar section shows, so Reminders, Steps and Quick Chats read alike.
+export function SectionTitle({ t, title }: { t: Tokens; title: string }) {
+  return <Text numberOfLines={1} style={{ color: t.c.foregroundMuted, fontSize: 12, fontWeight: "600", letterSpacing: 0.2, flexShrink: 1 }}>{title}</Text>;
+}
+
+export function SectionCount({ t, count, testID }: { t: Tokens; count: number; testID?: string }) {
+  return <View testID={testID} style={{ minWidth: 18, height: 16, paddingHorizontal: 5, borderRadius: 8, backgroundColor: t.c.surface2, alignItems: "center", justifyContent: "center" }}><Text style={{ color: t.c.foregroundMuted, fontSize: 10, fontWeight: "600" }}>{count}</Text></View>;
+}
+
+export function SidebarAccordion({ title, count, t, children, visible = true, keepMounted = false, collapsible = true }: { title: string; count?: number; t: Tokens; children: ReactNode; visible?: boolean; keepMounted?: boolean; collapsible?: boolean }) {
+  const [expanded, setExpanded] = useState(false);
+  // A section that cannot fold is always open and its header is a plain heading, not a button.
+  const open = expanded || !collapsible;
   return <View style={{ minHeight: 0, flexShrink: 1, paddingBottom: visible ? 4 : 0 }}>
-    {visible ? <Pressable accessibilityRole="button" accessibilityLabel={`${open ? "Collapse" : "Expand"} ${title}`} accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={{ height: t.compact ? 44 : 36, flexShrink: 0, flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: 8, borderRadius: 8, backgroundColor: t.c.surface1, paddingHorizontal: 8 }}><Icon name={open ? "ChevronDown" : "ChevronRight"} size={12} color={t.c.foregroundMuted} /><Text style={[t.text.label, { flex: 1 }]}>{title}</Text>{count !== undefined ? <Text style={t.text.meta}>{count}</Text> : null}</Pressable> : null}
+    {visible ? (collapsible
+      ? <Pressable accessibilityRole="button" accessibilityLabel={`${open ? "Collapse" : "Expand"} ${title}`} accessibilityState={{ expanded: open }} onPress={() => setExpanded(!expanded)} style={{ height: t.compact ? 44 : 36, flexShrink: 0, flexDirection: "row", alignItems: "center", gap: 6, marginHorizontal: 8, borderRadius: 8, backgroundColor: t.c.surface1, paddingHorizontal: 8 }}><Icon name={open ? "ChevronDown" : "ChevronRight"} size={12} color={t.c.foregroundMuted} /><SectionTitle t={t} title={title} />{count !== undefined ? <SectionCount t={t} count={count} /> : null}</Pressable>
+      : <View accessibilityRole="header" accessibilityLabel={title} style={{ height: t.compact ? 44 : 36, flexShrink: 0, flexDirection: "row", alignItems: "center", gap: 6, marginHorizontal: 8, borderRadius: 8, backgroundColor: t.c.surface1, paddingHorizontal: 8 }}><SectionTitle t={t} title={title} />{count !== undefined ? <SectionCount t={t} count={count} /> : null}</View>) : null}
     {open || keepMounted ? <ScrollView nestedScrollEnabled style={{ maxHeight: 260, minHeight: 0, ...(!open || !visible ? { display: "none" } : {}) }}>{children}</ScrollView> : null}
   </View>;
 }
