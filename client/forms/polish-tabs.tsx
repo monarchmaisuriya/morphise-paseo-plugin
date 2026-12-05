@@ -1,4 +1,4 @@
-import { openExternalUrl, useRpc } from "@getpaseo/plugin/client";
+import { useRpc } from "@getpaseo/plugin/client";
 import { SettingsAction, SettingsCard } from "@getpaseo/plugin/client/ui";
 import { SettingsSection } from "../settings-section";
 import { type ReactNode, useEffect, useState } from "react";
@@ -17,6 +17,7 @@ import { SidebarStatusSettings } from "./sidebar-status";
 import { HEADER_BUILTINS, PLUGIN_BUTTON, seenPluginHeaderButtons } from "../polish/web/screen-header";
 import { ColorSetting } from "./color-field";
 import { LoaderGallery } from "./previews/loader-gallery";
+import { openLink } from "../open-link";
 
 // Settings for the features ported chat parts (credits in NOTICE.md). They live in the
 // profile's `chat.polish`; a value equal to its default is removed, so older Morphise versions
@@ -305,6 +306,11 @@ export function PagesTab(form: Form): ReactNode {
         {prefs.html === "on" ? <BrowserControl t={kit} /> : null}
       </SettingsCard>
     </SettingsSection>
+    <SettingsSection title="Links" info="Where links Morphise opens go: pages from chats, page links, pull requests, CI runs, dev servers, task links and command output. Paseo browser opens them as a tab in the workspace, on Paseo's desktop app. On the web and on phones, and for links that are not web pages, they open in your system browser. Links in Paseo's own chat messages follow Paseo; right-click one for Open in Paseo.">
+      <SettingsCard>
+        <SelectField label="Open links in" value={prefs.linkTarget} options={[{ value: "paseo", label: "Paseo browser" }, { value: "system", label: "System browser" }]} onChange={(value) => set("linkTarget", value === "system" ? "system" : undefined)} />
+      </SettingsCard>
+    </SettingsSection>
     </>
   );
 }
@@ -339,7 +345,7 @@ export function UpdateSection({ form }: { form: Form }): ReactNode {
       <SettingsCard>
         {status?.state === "update" && status.revision ? <SettingsAction label="Update available" hint={hint} error={failure} actionLabel={started || busy ? "Updating" : "Update"} disabled={started || busy} onPress={() => install(status.revision!)} /> : <SettingsAction label="Morphise" hint={hint} error={failure} actionLabel={busy ? "Checking" : "Check again"} disabled={busy} onPress={run} />}
         {status?.state === "update" && status.links[0] ? (
-          <Pressable accessibilityRole="link" accessibilityLabel="Open the changes in this update" onPress={() => void openExternalUrl(status.links[0]).catch((reason: unknown) => setError(`Could not open the link: ${String(reason)}`))} style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
+          <Pressable accessibilityRole="link" accessibilityLabel="Open the changes in this update" onPress={() => void openLink(status.links[0]).catch((reason: unknown) => setError(`Could not open the link: ${String(reason)}`))} style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
             <Text style={{ fontSize: fontSize.sm, color: form.theme.colors.accent, textDecorationLine: "underline" }}>{status.links[0]}</Text>
           </Pressable>
         ) : null}

@@ -1,9 +1,9 @@
-import { openExternalUrl } from "@getpaseo/plugin/client";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Icon, IconButton, type Tokens } from "./ui/kit";
 import { ServiceIcon } from "./task-icons";
+import { openLink } from "./open-link";
 
 export interface ListStatus { label: string; icon: string; color?: string; }
 export function StatusCell({ t, value, width }: { t: Tokens; value: ListStatus; width?: number }) {
@@ -20,7 +20,7 @@ export function RemoteListRow({ t, title, subtitle, url, spoken, icon, service, 
   const columns = width >= 900 && !t.compact;
   const narrow = t.compact || width > 0 && width < 540;
   return <View testID={testID} onLayout={(event) => setWidth(event.nativeEvent.layout.width)} onPointerEnter={() => setHovered(true)} onPointerLeave={() => setHovered(false)} style={{ flexDirection: "row", alignItems: "center", minWidth: 0, borderBottomWidth: 1, borderColor: t.c.border, backgroundColor: hovered ? t.c.surface1 : "transparent", paddingRight: 8 }}>
-    <Pressable disabled={!url && !open} accessibilityRole={open ? "button" : url ? "link" : "text"} accessibilityLabel={spoken} onPress={() => { if (open) open(); else if (url) void openExternalUrl(url); }} style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", paddingVertical: t.compact ? 12 : 10, paddingLeft: 12, paddingRight: 8, gap: 10, minHeight: t.compact ? 76 : 64 }}>
+    <Pressable disabled={!url && !open} accessibilityRole={open ? "button" : url ? "link" : "text"} accessibilityLabel={spoken} onPress={() => { if (open) open(); else if (url) void openLink(url); }} style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", paddingVertical: t.compact ? 12 : 10, paddingLeft: 12, paddingRight: 8, gap: 10, minHeight: t.compact ? 76 : 64 }}>
       <View style={{ width: 18, alignSelf: "flex-start", paddingTop: 2 }}><Icon name={icon} size={16} color={color ?? t.c.foregroundMuted} /></View>
       <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
         <Text style={[t.text.row, { fontWeight: "500", lineHeight: 20 }]} numberOfLines={narrow ? 2 : 1}>{title}</Text>

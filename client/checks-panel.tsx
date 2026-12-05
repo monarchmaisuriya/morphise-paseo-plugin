@@ -1,4 +1,4 @@
-import { openExternalUrl, type PluginClientContext, type PluginWorkspacePanelProps, useAgents } from "@getpaseo/plugin/client";
+import { type PluginClientContext, type PluginWorkspacePanelProps, useAgents } from "@getpaseo/plugin/client";
 import { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { fixRequest, needsWork } from "./checks";
@@ -7,6 +7,7 @@ import { Button, Icon, type Tokens, useTokens } from "./ui/kit";
 import { PURPLE } from "./ui/hues";
 import type { CheckRun, PullRequestInfo, WorkspaceList } from "./workspaces";
 import { fontSize, radius } from "../shared/design/tokens";
+import { openLink } from "./open-link";
 
 // A workspace's pull request at a glance: its state, review, merge conflicts and every check, with
 // "Ask the agent to fix" putting a message naming what failed into the open chat's message box.
@@ -68,7 +69,7 @@ export function createChecksPanel(deps: ChecksDeps) {
     };
     return (
       <ScrollView style={{ flex: 1, backgroundColor: theme.colors.surface0 }} contentContainerStyle={{ padding: t.inset, gap: 12 }}>
-        <Pressable accessibilityRole="link" accessibilityLabel={`Open pull request ${pr.number ?? ""} on GitHub`} onPress={() => void openExternalUrl(pr.url)} style={{ gap: 2 }}>
+        <Pressable accessibilityRole="link" accessibilityLabel={`Open pull request ${pr.number ?? ""} on GitHub`} onPress={() => void openLink(pr.url)} style={{ gap: 2 }}>
           <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 6 }}>
             <Text style={{ flex: 1, color: t.c.foreground, fontSize: fontSize.content, fontWeight: "600" }} numberOfLines={2}>
               {pr.number ? `#${pr.number} ` : ""}
@@ -97,7 +98,7 @@ export function createChecksPanel(deps: ChecksDeps) {
               accessibilityRole={run.url ? "link" : "text"}
               accessibilityLabel={`${run.name}, ${run.status}${run.url ? ", open its page" : ""}`}
               disabled={!run.url}
-              onPress={() => run.url && void openExternalUrl(run.url)}
+              onPress={() => run.url && void openLink(run.url)}
               style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 6, paddingHorizontal: 6, borderRadius: radius.md, backgroundColor: pressed ? t.c.surface2 : "transparent" })}
             >
               <Icon name={runIcon(run.status)} size={14} color={runColor(t, run.status)} />

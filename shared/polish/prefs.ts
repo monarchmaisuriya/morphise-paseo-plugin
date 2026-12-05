@@ -113,6 +113,8 @@ export const polishSchema = tolerant({
   loaderColor: z.enum(["paseo", "accent", "text", "muted", "white"]).optional(),
   // HTML pages taller than this scroll inside their frame; 0 (the default, as in 0.16) is no limit.
   pageHeight: z.union([z.literal(500), z.literal(800), z.literal(0)]).optional(),
+  // Where links Morphise opens go on Paseo's desktop app: its workspace browser (the default) or the system browser.
+  linkTarget: z.enum(["paseo", "system"]).optional(),
   // Web: Paseo's prompts and replies in the system font ("Chat font" text, when set, wins).
   uiFont: z.enum(["paseo", "system"]).optional(),
   // Exact sizes for Morphise's rows, in px; unset follows "Text size" and "Code size".
@@ -209,6 +211,7 @@ export interface Prefs {
   floatingGap: 4 | 8 | 12;
   loaderColor: "paseo" | "accent" | "text" | "muted" | "white";
   pageHeight: 500 | 800 | 0;
+  linkTarget: "paseo" | "system";
   uiFont: "paseo" | "system";
   // null follows the step sizes.
   textPx: number | null;
@@ -294,6 +297,7 @@ export function polishPrefs(chat: ChatSettings | undefined): Prefs {
     floatingGap: polish.floatingGap ?? 8,
     loaderColor: polish.loaderColor ?? "paseo",
     pageHeight: polish.pageHeight ?? 0,
+    linkTarget: polish.linkTarget ?? "paseo",
     uiFont: polish.uiFont ?? "paseo",
     textPx: polish.textPx ?? null,
     codePx: polish.codePx ?? null,

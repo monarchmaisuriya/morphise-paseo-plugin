@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.128.0 - 2026-12-05
+
+- Links Morphise opens now go to Paseo's workspace browser by default on the desktop app: HTML pages from chats, links inside pages, pull requests, CI runs, dev servers, task and attachment links, and links in command output. A link with no workspace of its own (a task card, for example) opens in the workspace on screen.
+- New setting, Settings › Chat › Pages › Open links in: Paseo browser (default) or System browser.
+- On the web and on phones, and for links that are not web pages, links still open in the system browser. Links in Paseo's own chat messages follow Paseo, which Morphise cannot change; right-click one for Open in Paseo.
+
 ## 0.127.2 - 2026-12-05
 
 - Pages agents draw now ask Paseo to keep them in view when Collapse turns folds a finished turn, beside the turn's summary row instead of inside it. This needs a Paseo release with the new timeline row field (proposed upstream in getpaseo/paseo#12135); until then Paseo ignores the request and pages fold as before.

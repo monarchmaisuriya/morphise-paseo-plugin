@@ -1,4 +1,4 @@
-import { openExternalUrl, useRpc } from "@getpaseo/plugin/client";
+import { useRpc } from "@getpaseo/plugin/client";
 import type { PluginTheme } from "@getpaseo/plugin";
 import { Markdown, Modal } from "@getpaseo/plugin/client/ui";
 import { useQuery } from "@tanstack/react-query";
@@ -16,6 +16,7 @@ import { Button, Icon, PopoverHost, PropertyRow, Segmented, type Tokens } from "
 import { ServiceIcon } from "./task-icons";
 import { remoteDetailWidth } from "./web";
 import { AttachmentViewer, TaskAttachments } from "./task-attachments";
+import { openLink } from "./open-link";
 
 export type DetailSection = "overview" | "context" | "actions";
 export type RemoteSelection = RemoteItem & { github?: GithubItem; jira?: JiraItem };
@@ -89,7 +90,7 @@ export function RemoteDetail({ item, section: initial, deps, t, theme, scope, ac
       <Button t={t} variant="ghost" icon="AlarmClock" label="Manage reminder" onPress={() => { setSection("overview"); setReminding(true); }} />
     </View>}
     {linkError ? <Text accessibilityRole="alert" style={t.text.danger}>{linkError}</Text> : null}
-    <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 8, borderTopWidth: 1, borderColor: t.c.border, paddingTop: 12 }}><Button t={t} variant="ghost" icon="ArrowUpRight" label={`Open on ${item.service === "github" ? "GitHub" : "Jira"}`} onPress={() => { setLinkError(null); void openExternalUrl(item.url).catch((error) => setLinkError(message(error))); }} /><Button t={t} label="Close details" onPress={close} /></View>
+    <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 8, borderTopWidth: 1, borderColor: t.c.border, paddingTop: 12 }}><Button t={t} variant="ghost" icon="ArrowUpRight" label={`Open on ${item.service === "github" ? "GitHub" : "Jira"}`} onPress={() => { setLinkError(null); void openLink(item.url).catch((error) => setLinkError(message(error))); }} /><Button t={t} label="Close details" onPress={close} /></View>
     </View>
   </View></PopoverHost></Modal.Content></Modal>;
 }

@@ -1,5 +1,4 @@
 // Ported from Chat Polish (lthieu96/paseo-chat-polish, MIT, see NOTICE.md): client/html-frame.ts
-import { openExternalUrl } from "@getpaseo/plugin/client";
 import { createElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Platform, Text, View } from "react-native";
 import { htmlPage, themeCss, type HtmlColors } from "../../../../shared/polish/page";
@@ -9,6 +8,7 @@ import { showAsPopover } from "../../web/popover";
 export { presentPage, pageFootprint, useEscapeKey } from "../../web/presentation";
 import { usePrefs } from "../../prefs";
 import { askAllowed, FRAME_SANDBOX, fitFrame, frameMessage, heightAt, limitFrameHeight, recentPages } from "../frame";
+import { openLink } from "../../../open-link";
 
 // Web only (html-item.tsx checks Platform.OS); just the DOM this module touches.
 declare const navigator: { userAgent: string; userActivation?: { isActive: boolean } } | undefined;
@@ -158,7 +158,7 @@ export function HtmlFrame({
         if (pending) { clearTimeout(pending.timer); pending.resolve(message.svg); }
         return void pendingSvg.current.delete(message.id);
       }
-      if (message?.kind === "link") return void openExternalUrl(message.url).catch((error: unknown) => console.warn("[morphise] Opening a page's link failed", error));
+      if (message?.kind === "link") return void openLink(message.url).catch((error: unknown) => console.warn("[morphise] Opening a page's link failed", error));
       // Esc only leaves full screen; an allowed shortcut replays on the frame element, so the app's listeners get it as if the chat had focus.
       if (message?.kind === "escape") return escape.current?.();
       if (message?.kind === "shortcut") return void frame.dispatchEvent(new KeyboardEvent("keydown", { ...message.key, bubbles: true, cancelable: true }));

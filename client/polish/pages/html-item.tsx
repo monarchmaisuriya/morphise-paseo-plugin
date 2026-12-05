@@ -1,6 +1,6 @@
 // Ported from Chat Polish (lthieu96/paseo-chat-polish, MIT, see NOTICE.md): client/views.tsx (HtmlItem and its helpers)
 import type { PluginTheme, RpcInput, RpcOutput } from "@getpaseo/plugin";
-import { openExternalUrl, type PluginClientContext, useAgent, useRpc, type PluginTimelineItemProps } from "@getpaseo/plugin/client";
+import { type PluginClientContext, useAgent, useRpc, type PluginTimelineItemProps } from "@getpaseo/plugin/client";
 import { copyText, useToast } from "@getpaseo/plugin/client/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Modal, Platform, Text, View } from "react-native";
@@ -19,14 +19,13 @@ import { limitFrameHeight } from "./frame";
 import type { HtmlData } from "./html-rows";
 import { HtmlFrame, lastFrameHeight, pageFootprint, presentPage, type SvgExporter, useEscapeKey, useHovered, useHtmlTheme, usePopoverRef, windowButtonsInset } from "./web/html-frame";
 import { fontSize } from "../../../shared/design/tokens";
+import { openLink } from "../../open-link";
 
 // What a page row can do in a chat beyond showing the page: fill the chat's message box (Morphise.ask) and save the page
 // to the Workbench's Bookmarks. Settings' preview has neither.
 export interface PageActions {
   composers: PluginClientContext["composers"];
   bookmarkPage: PolishContext["bookmarkPage"];
-  /** Opens a served page in the chat's workspace browser; absent where there is none (Paseo on the web, phones). */
-  openInWorkspaceBrowser?: (workspaceId: string, url: string, title: string) => void;
 }
 
 // The actions with the chat's workspace, for Save. Looked up only by the chat's own row (ChatHtmlItem): plugin state hooks
@@ -168,7 +167,7 @@ function HtmlPage({ html, title, heights, agentId, theme, compact, id, actions, 
   useEffect(() => full ? presentPage(pageContainer.current, box.current) : undefined, [full]);
   const openInBrowser = () =>
     save({ html: htmlPage(page ?? html, css, true) })
-      .then(({ url }) => actions?.openInWorkspaceBrowser && actions.workspaceId ? actions.openInWorkspaceBrowser(actions.workspaceId, url, title) : openExternalUrl(url))
+      .then(({ url }) => openLink(url, { workspaceId: actions?.workspaceId ?? null, title }))
       .catch((error: unknown) => {
         console.warn("[morphise] Opening the page in the browser failed", error);
         toast.error(t("chat.toast.openBrowserFailed"));

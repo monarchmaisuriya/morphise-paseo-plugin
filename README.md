@@ -432,7 +432,7 @@ Command Center actions in a workspace: **Split right** and **Split down** open t
 
 Paseo's desktop app has a browser in each workspace. Morphise opens pages there:
 
-- **Open in browser** on an HTML page in a chat, and **Open <service>** in a sidebar workspace's menu, open in the workspace browser on the desktop app and in your system browser elsewhere.
+- **Links open in the workspace browser by default** on the desktop app: HTML pages from chats, links inside pages, pull requests, CI runs, dev servers (**Open <service>** in a sidebar workspace's menu), task and attachment links, and links in command output. Change it in Settings › Chat › Pages › **Open links in** (Paseo browser or System browser). On the web and phones, and for links that are not web pages (such as `mailto:`), they open in your system browser. Links in Paseo's own chat messages follow Paseo; right-click one for **Open in Paseo**.
 - Command Center, in a workspace: **Open a page in the workspace browser** (type any address, such as localhost:3000), **Open dev server in the workspace browser** (the first running service with a web address), **Recent browser pages**, **Move browser tab to a split on the right** and **Focus browser tab**.
 - **Recent pages** lists the pages Morphise opened on this device, newest first, plus the browser tabs open in the workspace. Paseo keeps the history of pages you reach by clicking inside a browser tab and does not share it with plugins, so those are not listed.
 - Settings › Agents › **Workspace browser** (off by default) asks agents you start to check a user-interface change in the workspace browser before saying it is done. It needs Paseo's browser tools, under Settings › Host › Tools & prompts.

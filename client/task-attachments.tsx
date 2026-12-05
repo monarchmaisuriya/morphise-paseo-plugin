@@ -1,4 +1,4 @@
-import { openExternalUrl, useRpc } from "@getpaseo/plugin/client";
+import { useRpc } from "@getpaseo/plugin/client";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Image, Pressable, Text, useWindowDimensions, View } from "react-native";
@@ -6,6 +6,7 @@ import { jiraAttachmentPreview, type RemoteAttachment } from "../shared/connecti
 import type { RemoteItem } from "../shared/task-views";
 import { loadAttachment } from "./attachment-queue";
 import { Button, type Tokens } from "./ui/kit";
+import { openLink } from "./open-link";
 
 function Attachment({ attachment, item, connection, t, original = false, open }: { attachment: RemoteAttachment; item: RemoteItem; connection: string; t: Tokens; original?: boolean; open?(): void }) {
   const preview = useRpc(jiraAttachmentPreview);
@@ -21,7 +22,7 @@ function Attachment({ attachment, item, connection, t, original = false, open }:
     return result.uri;
   }, original) });
   const error = displayError ?? (query.error instanceof Error ? query.error.message : null);
-  if (!image) return <View style={{ gap: 4 }}><Pressable accessibilityRole="link" accessibilityLabel={`Open ${attachment.name}`} onPress={() => { void openExternalUrl(attachment.url).catch((error) => setDisplayError(error instanceof Error ? error.message : String(error))); }}><Text style={[t.text.body, { color: t.c.accent }]}>{attachment.name}</Text></Pressable>{displayError ? <Text accessibilityRole="alert" style={t.text.danger}>{displayError}</Text> : null}</View>;
+  if (!image) return <View style={{ gap: 4 }}><Pressable accessibilityRole="link" accessibilityLabel={`Open ${attachment.name}`} onPress={() => { void openLink(attachment.url).catch((error) => setDisplayError(error instanceof Error ? error.message : String(error))); }}><Text style={[t.text.body, { color: t.c.accent }]}>{attachment.name}</Text></Pressable>{displayError ? <Text accessibilityRole="alert" style={t.text.danger}>{displayError}</Text> : null}</View>;
   return <View style={{ gap: 6, ...(original ? {} : { width: t.compact ? 140 : 168, maxWidth: "100%" }) }}>
     <Pressable accessibilityRole={original ? "none" : "button"} accessibilityLabel={original ? undefined : `Enlarge ${attachment.name}`} disabled={original} onPress={open} style={{ backgroundColor: t.c.surface1, borderRadius: t.radius.control }}>
       {query.data && !displayError ? <Image accessibilityLabel={`${original ? "Original" : "Preview"} of ${attachment.name}`} source={{ uri: query.data }} resizeMode="contain" onError={() => setDisplayError("Image unavailable")} style={{ width: "100%", height: imageHeight, borderRadius: t.radius.control }} /> : <View style={{ height: imageHeight, justifyContent: "center", alignItems: "center" }}><Text style={t.text.meta}>{query.isPending ? "Loading image…" : "Image unavailable"}</Text></View>}

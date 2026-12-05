@@ -1,5 +1,4 @@
 // Ported from Shell Yeah (stevecastaneda/paseo-plugins, MIT, see NOTICE.md): shell-yeah/client/output.tsx
-import { openExternalUrl } from "@getpaseo/plugin/client";
 import { ScrollView } from "@getpaseo/plugin/client/ui";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
@@ -21,6 +20,7 @@ import type { Palette, ThemeColors } from "./palette";
 import { withAlpha } from "./palette";
 import { Button, codeSurface, mono, nativeDriver } from "./ui";
 import { fontSize, radius } from "../../shared/design/tokens";
+import { openLink } from "../open-link";
 
 export const LINE_HEIGHT = 18;
 const WELL_PADDING_V = 8;
@@ -383,7 +383,7 @@ function linkify(text: string): React.ReactNode {
     if (index > at) parts.push(text.slice(at, index));
     const url = match[0];
     parts.push(
-      <Text key={index} accessibilityRole="link" style={{ textDecorationLine: "underline" }} onPress={() => void openExternalUrl(url)}>
+      <Text key={index} accessibilityRole="link" style={{ textDecorationLine: "underline" }} onPress={() => void openLink(url)}>
         {url}
       </Text>,
     );

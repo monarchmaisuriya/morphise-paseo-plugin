@@ -5,6 +5,7 @@ import { registerSettingsTabs } from "./client/settings-pages";
 import { openSettingsPage, provideSettingsPage } from "./client/settings-navigation";
 import { registerPaneSplits } from "./client/pane-splits";
 import { registerWorkspaceBrowser, workspaceBrowserOpener } from "./client/workspace-browser";
+import { setLinkOpener } from "./client/open-link";
 import { registerAutoFixClient } from "./client/auto-fix.register";
 import { registerQuickChatClient } from "./client/quick-chat";
 import { registerStatusBar } from "./client/status-bar";
@@ -74,6 +75,7 @@ export default function contribute(client: PluginClientContext) {
   const stopBranches = registerBranches(client);
   const stopPaneSplits = registerPaneSplits(client);
   const stopWorkspaceBrowser = registerWorkspaceBrowser(client);
+  setLinkOpener(workspaceBrowserOpener(client));
   const stopAutoFix = registerAutoFixClient(client);
   const stopQuickChat = registerQuickChatClient(client);
   const stopStatusBar = registerStatusBar(client);
@@ -221,7 +223,6 @@ export default function contribute(client: PluginClientContext) {
     updateChat,
     openSidebarSettings: () => openSettings(EDITOR_SCREEN_ID),
     openTask: (taskId) => client.openScreen({ screenId: TASKS_SCREEN_ID, params: taskLinkParams(taskId, nextLinkToken()) }),
-    openInWorkspaceBrowser: workspaceBrowserOpener(client),
     reminderSettings: () => profileOf(store.get()).reminders,
   };
   // Row renderers first and synchronously, before any setting arrives (client/renderers.ts says why).

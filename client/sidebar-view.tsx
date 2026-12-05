@@ -1,7 +1,6 @@
 import {
   type AgentRef,
   type Group,
-  openExternalUrl,
   type PluginHostSummary,
   type PluginSidebarViewProps,
   type ProjectRef,
@@ -94,6 +93,7 @@ import { QuickChatSidebarSection } from "./quick-chat-sidebar";
 import { installSidebarAccordionLayout, SidebarAccordion } from "./sidebar-accordion";
 import { bottomSectionOrder, bottomSectionSettings, DEFAULT_BOTTOM_SECTIONS } from "../shared/sidebar-sections";
 import { externalSidebarSections } from "./sidebar-section-registry";
+import { noteShownWorkspace, openLink } from "./open-link";
 
 const MutedContent = createContext<number | null>(null);
 function mutedStyle(opacity: number | null) {
@@ -244,8 +244,6 @@ interface Shared {
   later(taskId: string, minutes: number): void;
   // Opens Workbench, Tasks with the task's editor.
   openTask(taskId: string): void;
-  // Opens a service in its workspace's browser; absent where Paseo has none (web, phones), where services open in the system browser.
-  openInWorkspaceBrowser?: (workspaceId: string, url: string, title: string) => void;
   // The Display "Show" choices.
   shows: RowShows;
   // Pull requests, checks, services and marks, which Paseo's workspace hooks do not carry, by the
@@ -1224,7 +1222,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
                 label={`Open pull request${info.pullRequest.number ? ` #${info.pullRequest.number}` : ""}`}
                 onPress={() => {
                   closeMenu();
-                  void openExternalUrl(info.pullRequest?.url ?? "").catch(report(toast, "open the pull request"));
+                  void openLink(info.pullRequest?.url ?? "", { workspaceId: reference.hostId === shared.taskHost ? reference.id : null, title: "Pull request" }).catch(report(toast, "open the pull request"));
                 }}
               />
             ) : null}
@@ -1240,10 +1238,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
                   hint={service.port ? `:${service.port}` : undefined}
                   onPress={() => {
                     closeMenu();
-                    const open = shared.openInWorkspaceBrowser;
-                    if (open && reference.hostId === shared.taskHost) {
-                      try { open(reference.id, service.url ?? "", service.name); } catch (error) { report(toast, `open ${service.name}`)(error); }
-                    } else void openExternalUrl(service.url ?? "").catch(report(toast, `open ${service.name}`));
+                    void openLink(service.url ?? "", { workspaceId: reference.hostId === shared.taskHost ? reference.id : null, title: service.name }).catch(report(toast, `open ${service.name}`));
                   }}
                 />
               ))}
@@ -1742,7 +1737,6 @@ export interface ViewDeps extends PickerDeps {
   openSidebarSettings(): void;
   // Opens Workbench, Tasks with this task's editor.
   openTask(taskId: string): void;
-  openInWorkspaceBrowser?: (workspaceId: string, url: string, title: string) => void;
   // The id of the host whose task document this app edits; null until known.
   taskHost: ValueStore<string | null>;
   // False until the first workspace list arrives, while the view shows loading placeholders.
@@ -2127,6 +2121,8 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     const groupTarget = groupDrag.value.state?.target ?? null;
     const ready = useValue(deps.workspacesReady);
     const taskHost = useValue(deps.taskHost);
+    const shownOnOwnHost = props.active.workspace && props.active.workspace.hostId === taskHost ? props.active.workspace.id : null;
+    useEffect(() => noteShownWorkspace(shownOnOwnHost), [shownOnOwnHost]);
     const runtime = useSidebarRuntime(taskHost, now);
     const { sections, protectedKeys } = source;
 
@@ -2170,7 +2166,6 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
       done,
       later,
       openTask: deps.openTask,
-      openInWorkspaceBrowser: deps.openInWorkspaceBrowser,
       shows: rowShows(config),
       infoOf,
       taskHost,
