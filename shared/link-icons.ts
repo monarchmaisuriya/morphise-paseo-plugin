@@ -76,7 +76,9 @@ const HOSTS: Record<string, Brand> = {
   "medium.com": "medium",
 };
 
-const EXT = /\.([a-z0-9]{1,8})(?::\d+(?:-\d+)?)?$/i;
+const EXT = /\.([a-z0-9]{1,8})$/i;
+// Line references Paseo opens at a line: `file.ts:12`, `file.ts:12:3-40`, `file.ts(12,3)`, `file.ts#L12-L40`.
+const LINES = /(?::\d+(?::\d+)?(?:-\d+(?::\d+)?)?|\(\d+(?:,\d+)?(?:-\d+(?:,\d+)?)?\)|#L\d+(?:C\d+)?(?:-L?\d+(?:C\d+)?)?)$/i;
 
 /**
  * What mark a link gets, from its address and the text shown. A web address is http(s); anything else that looks like a path (a slash
@@ -91,8 +93,10 @@ export function linkMark(href: string): LinkMark | null {
     const brand = brandOf(host);
     return brand ? { kind: "brand", brand } : { kind: "web" };
   }
-  if (/^[a-z][a-z0-9+.-]*:/i.test(value) && !/^file:/i.test(value) && !/^[a-z]:[\\/]/i.test(value)) return null;
-  const path = value.replace(/^file:\/\//i, "").replace(/[?#].*$/, "");
+  // Without its line reference, `SOUL.md:40-48` no longer looks like a `scheme:` address such as mailto:.
+  const bare = value.replace(LINES, "");
+  if (/^[a-z][a-z0-9+.-]*:/i.test(bare) && !/^file:/i.test(bare) && !/^[a-z]:[\\/]/i.test(bare)) return null;
+  const path = bare.replace(/^file:\/\//i, "").replace(/[?#].*$/, "");
   if (!/[\\/]/.test(path) && !EXT.test(path)) return null;
   return { kind: "file", ext: EXT.exec(path)?.[1]?.toLowerCase() ?? "" };
 }

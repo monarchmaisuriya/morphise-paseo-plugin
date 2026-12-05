@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.130.1 - 2026-12-05
+
+- Link icons: file links with a line reference and no folder, such as `SOUL.md:40-48`, now get their file mark. Before, the part before the colon was read as an address type (like `mailto:`), so these links had no mark. Line references in the forms `:12`, `:12:3-40`, `(12,3)` and `#L12-L40` are all recognised.
+
 ## 0.130.0 - 2026-12-05
 
 - Link icons now show each website's own icon (its favicon) instead of a generic mark. The daemon fetches it once per site, from public hosts only, size-limited and checked to be a real image, and keeps it for a week; a site without one keeps the globe. Icons keep their colours, with a faint outline so dark icons still show on dark themes.

@@ -18,6 +18,12 @@ describe("link marks", () => {
     expect(linkMark("file:///tmp/report.html")).toEqual({ kind: "file", ext: "html" });
     expect(linkMark("src/components")).toEqual({ kind: "file", ext: "" });
     expect(linkMark("README.md")).toEqual({ kind: "file", ext: "md" });
+    expect(linkMark("SOUL.md:40-48")).toEqual({ kind: "file", ext: "md" });
+    expect(linkMark("automations.json:12")).toEqual({ kind: "file", ext: "json" });
+    expect(linkMark("index.ts:12:3-40:2")).toEqual({ kind: "file", ext: "ts" });
+    expect(linkMark("README.md#L4-L9")).toEqual({ kind: "file", ext: "md" });
+    expect(linkMark("app.tsx(12,3)")).toEqual({ kind: "file", ext: "tsx" });
+    expect(linkMark("C:\\work\\notes.txt")).toEqual({ kind: "file", ext: "txt" });
   });
 
   it("gives mail, phone, command and plain words no mark", () => {
