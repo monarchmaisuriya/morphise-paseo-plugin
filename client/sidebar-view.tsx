@@ -91,7 +91,7 @@ import { WorkspaceUsage } from "./workspace-usage";
 import { DetailFact } from "./detail-fact";
 import { QuickChatSidebarSection } from "./quick-chat-sidebar";
 import { installSidebarAccordionLayout, SidebarAccordion } from "./sidebar-accordion";
-import { bottomSectionOrder, bottomSectionSettings, DEFAULT_BOTTOM_SECTIONS } from "../shared/sidebar-sections";
+import { bottomSectionOrder, bottomSectionSettings, DEFAULT_BOTTOM_SECTIONS, WIDE_ONLY_BOTTOM_SECTIONS } from "../shared/sidebar-sections";
 import { externalSidebarSections } from "./sidebar-section-registry";
 import { noteShownWorkspace, openLink } from "./open-link";
 
@@ -1940,7 +1940,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     const bottomSettings = useSettings(bottomSectionSettings);
     const extraSections = useValue(externalSidebarSections);
     const savedBottomOrder = bottomSettings.status === "ready" ? bottomSettings.values.order : DEFAULT_BOTTOM_SECTIONS;
-    const bottomOrder = bottomSectionOrder(savedBottomOrder, [...DEFAULT_BOTTOM_SECTIONS, ...savedBottomOrder, ...extraSections]);
+    const bottomOrder = bottomSectionOrder(savedBottomOrder, [...DEFAULT_BOTTOM_SECTIONS, ...savedBottomOrder, ...extraSections]).filter((id) => !props.layout.compact || !WIDE_ONLY_BOTTOM_SECTIONS.includes(id));
     const [hasSteps, setHasSteps] = useState(false);
     const [sidebarHeight, setSidebarHeight] = useState(0);
     const t = useTokens(props.theme, TOUCH);

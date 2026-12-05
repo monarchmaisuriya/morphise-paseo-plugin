@@ -7,6 +7,9 @@ export const bottomSectionSettings = defineSettings({ id: "sidebar-bottom-sectio
   order: z.array(z.string().min(1).max(100).regex(/^[a-z0-9][a-z0-9-]*$/)).max(100).refine((items) => new Set(items).size === items.length, "Choose each section once").default(DEFAULT_BOTTOM_SECTIONS),
 }) });
 
+/** Sections a compact (phone-sized) sidebar leaves out: the chat list already fills a small screen, and both have their own pages. */
+export const WIDE_ONLY_BOTTOM_SECTIONS: readonly string[] = ["quick-chats", "bots"];
+
 /** Reminders is always the first bottom section: a due reminder must not sit below a long list of chats. */
 export const PINNED_BOTTOM_SECTION = "reminders";
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.132.0 - 2026-12-06
+
+- On phone-sized (compact) layouts, Morphise's sidebar no longer shows the Quick Chats and Bots sections at the bottom, leaving the screen to the chat list. Reminders and Steps still show. Wider layouts are unchanged.
+
 ## 0.131.1 - 2026-12-06
 
 - Link icons: every website shows its own icon (favicon) again, well-known sites included. Their bundled logo now shows only until the favicon arrives, or when a site has none. "Matching text" still draws one-colour logos and fetches nothing.
