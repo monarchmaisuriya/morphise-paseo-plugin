@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.131.1 - 2026-12-06
+
+- Link icons: every website shows its own icon (favicon) again, well-known sites included. Their bundled logo now shows only until the favicon arrives, or when a site has none. "Matching text" still draws one-colour logos and fetches nothing.
+
 ## 0.131.0 - 2026-12-05
 
 - Link icons look consistent with the text: every mark is the same 1em box, aligned to the words with the same gap, at one opacity. For a link shown as inline code (`automations.json`), the mark sits inside the code chip instead of outside it.

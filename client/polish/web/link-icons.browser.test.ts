@@ -31,10 +31,10 @@ const before=await p.evaluate(()=>{const s=getComputedStyle(document.getElementB
 assert.equal(before.content,'""');assert.equal(before.width,16,'one em wide');assert.equal(before.height,16,'one em high');assert.equal(before.bg,'rgb(120, 200, 190)','the mark takes the link colour');assert.ok(before.mask.startsWith('url('),before.mask);
 assert.equal(await p.evaluate(()=>getComputedStyle(document.getElementById('outside'),'::before').content),'none');
 assert.equal(await p.locator('#gh').getAttribute('href'),'https://github.com/getpaseo/plugins/pull/4456','the link itself is unchanged');
-const asked=await p.evaluate(()=>[...new Set(window.asked)].sort());assert.deepEqual(asked,['blog.example.net','example.com'],'each site without a bundled logo is asked once; logo sites, files and mail never');
+const asked=await p.evaluate(()=>[...new Set(window.asked)].sort());assert.deepEqual(asked,['blog.example.net','example.com','github.com','www.anthropic.com'],'each website is asked once, files and mail never');
 assert.equal(await p.locator('#blog').getAttribute('data-morphise-site-icon'),null,'the globe shows until the site icon arrives');
 await p.evaluate(()=>window.answerAll());await p.waitForFunction(()=>document.getElementById('blog').hasAttribute('data-morphise-site-icon'));
-assert.equal(await p.locator('#gh').getAttribute('data-morphise-site-icon'),null,'a bundled logo is kept');
+await p.waitForFunction(()=>document.getElementById('gh').hasAttribute('data-morphise-site-icon'));
 const site=await p.evaluate(()=>{const s=getComputedStyle(document.getElementById('blog'),'::before');return{bg:s.backgroundImage.slice(0,15),mask:s.maskImage||s.webkitMaskImage}});
 assert.equal(site.bg,'url("data:image');assert.equal(site.mask,'none','the site icon is drawn in its own colours, not as a mask');
 assert.equal(await p.locator('#web').getAttribute('data-morphise-site-icon'),null,'a site with no icon keeps the globe');

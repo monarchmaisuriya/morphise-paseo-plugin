@@ -1,7 +1,7 @@
 // Marks in front of links in Paseo's replies and Markdown previews (Settings › Chat › Messages › Link icons): the website's own icon, a
 // file-type mark for paths. Paseo draws each link as a plain <a href> inside the message (its markdown Link renderer), so this only tags the
 // anchor and sets one CSS variable; the link's text, address and clicks are untouched. A web link first shows a bundled logo or a globe
-// in the link's colour; a site without a bundled logo then shows its real icon once the daemon has it (fetched once per site, kept a week).
+// in the link's colour, then the site's real icon (its favicon) once the daemon has it (fetched once per site, kept a week).
 import { Platform } from "react-native";
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { BRANDS, linkMark, readSiteIcon, type LinkMark } from "../../../shared/link-icons";
@@ -70,7 +70,7 @@ const masks: Record<string, string> = { ...Object.fromEntries(Object.entries(OUT
 // font whatever its size. Each mark is a CSS variable on the link; the box is drawn on the link, or inside its code chip when the link is
 // inline code (`automations.json`), so the mark shares the chip's colour and background instead of sitting outside it. Outlines and
 // logos are masks in the text colour at one opacity; a filled logo is drawn a little smaller so its weight matches an outline's.
-// Sites with a bundled logo show it; any other site shows its own icon in its colours, a little inset like a logo, with a faint light
+// Every website shows its own icon (favicon) in its colours once it arrives, a little inset like a logo, with a faint light
 // outline so a black icon still shows on a dark theme.
 // "Matching text" (the linkIconStyle pref, on <html>) keeps every mark in the text colour and never shows site icons.
 const BOX = `content: ""; display: inline-block; flex: none; width: 1em; height: 1em; margin-right: 0.35em; vertical-align: -0.14em; background-color: currentColor; -webkit-mask: var(--morphise-mark) center / var(--morphise-mark-size, 100%) no-repeat; mask: var(--morphise-mark) center / var(--morphise-mark-size, 100%) no-repeat; opacity: 0.8;`;
@@ -127,8 +127,8 @@ export function markLinks(roots: ArrayLike<DomElement>, source?: IconSource) {
       if (value) anchor.setAttribute(LINK_MARK, value);
       else anchor.removeAttribute(LINK_MARK);
     }
-    // A site with a bundled logo keeps it, drawn like the other marks; only other sites get their fetched icon.
-    const host = mark?.kind === "web" ? hostOf(href) : null;
+    // Every web link gets its site's own icon; the bundled logo or globe only shows until it arrives, or when a site has none.
+    const host = mark && mark.kind !== "file" ? hostOf(href) : null;
     if (host && source) applySiteIcon(anchor, host, source);
     else clearSiteIcon(anchor);
   }
