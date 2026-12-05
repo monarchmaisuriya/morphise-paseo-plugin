@@ -73,6 +73,16 @@ describe("chat rows in the timeline", () => {
     cards.stop();
   });
 
+  it("asks Paseo to keep a page an agent drew in view when it folds a turn, but lets its steps fold", () => {
+    const { run, stop } = register({ toolCalls: "cards", polish: { merge: false } });
+    const page = run("tool_call", { ...call({ type: "unknown", input: { title: "Radar", html: "<p>hi</p>" }, output: null }), name: "mcp__morphise_pages__html_render" });
+    expect(page?.items[0]).toMatchObject({ kind: "polish-html", staysVisibleWhenCollapsed: true });
+    const step = run("tool_call", call({ type: "shell", command: "ls", output: "a" }));
+    expect(step?.items[0]?.kind).toBe("polish-tool");
+    expect(step?.items[0]).not.toHaveProperty("staysVisibleWhenCollapsed");
+    stop();
+  });
+
   it("folds steps into one merged row when merging is on", () => {
     const { run, stop } = register({ toolCalls: "cards" });
     // A step the followed timelines don't have yet leads a run of one, which the merged row draws as itself.

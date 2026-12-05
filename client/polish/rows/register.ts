@@ -44,8 +44,8 @@ export interface ChatRowsInput {
 }
 
 // Round-trip through JSON so optional fields left undefined never reach the host as non-JSON.
-const one = (kind: string, data: object) => ({
-  items: [{ type: "plugin" as const, kind, version: 1, data: JSON.parse(JSON.stringify(data)) as PluginTimelineData }],
+const one = (kind: string, data: object, row: { staysVisibleWhenCollapsed?: true } = {}) => ({
+  items: [{ type: "plugin" as const, kind, version: 1, data: JSON.parse(JSON.stringify(data)) as PluginTimelineData, ...row }],
 });
 const NONE = { items: [] };
 
@@ -90,7 +90,8 @@ export function registerChatRows(client: PluginClientContext, actions: RowAction
   // Read on DOM settle, not per transformed item.
   let subagentPane = false;
   const merging = () => view.merge && !subagentPane;
-  // With Paseo's Collapse turns the replies before a turn's last join the run too, which leaves Paseo nothing to fold into its summary.
+  // With Paseo's Collapse turns the replies before a turn's last join the run too. Paseo still folds the run, and any tool calls Morphise
+  // leaves to it (sub-agent calls), behind its summary row.
   // Runs shorter than the merge minimum stay as separate rows.
   const splitRules = () => {
     setReplyFolding(merging() && readHostAppearance().chatDisplay === "collapseTurns");
@@ -117,10 +118,11 @@ export function registerChatRows(client: PluginClientContext, actions: RowAction
   };
 
   const transform = (itemType: string, item: AgentTimelineItem, phase: Phase) => {
-    // A page an agent drew shows like a reply, before any rule about tool calls.
+    // A page an agent drew shows like a reply, before any rule about tool calls. It is a result, not a step, so Paseo's Collapse turns
+    // keeps it beside the turn's summary row instead of folding it (on Paseo releases that read the flag; older ones drop it and fold).
     if (view.pages && item.type === "tool_call") {
       const page = htmlRowData(item);
-      if (page) return one(HTML_ROW_KIND, page);
+      if (page) return one(HTML_ROW_KIND, page, { staysVisibleWhenCollapsed: true });
     }
     const fate = rowFate(itemType, item, view);
     switch (fate.kind) {

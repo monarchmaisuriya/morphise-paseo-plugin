@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.127.2 - 2026-12-05
+
+- Pages agents draw now ask Paseo to keep them in view when Collapse turns folds a finished turn, beside the turn's summary row instead of inside it. This needs a Paseo release with the new timeline row field (proposed upstream in getpaseo/paseo#12135); until then Paseo ignores the request and pages fold as before.
+
 ## 0.127.1 - 2026-12-05
 
 - Auto-fix is back under each chat's message box as a pill, showing that chat's status and opening its panel. Since 0.94 it was a workspace header button, which Paseo could push into its header overflow menu when the header was full, so it seemed to disappear. `/autofix` and the Command Center's Toggle Auto-fix are unchanged.
