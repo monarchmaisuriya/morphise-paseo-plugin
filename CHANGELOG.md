@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.133.0 - 2026-12-06
+
+- Back and Forward buttons in the sidebar's top row on the desktop app, at the right end across from the collapse button. They step through the chats and workspaces opened in this window (up to 50), like a browser's history. Shown while Morphise's sidebar view is in use.
+- Fix: the **+** on the sidebar's Quick Chats section opened the Quick Chat page instead of starting a chat. It now starts a new Quick Chat with the saved model and opens it, once per click (a reload or going back does not start another). With no model available, the page opens and says to choose one.
+
 ## 0.132.0 - 2026-12-06
 
 - On phone-sized (compact) layouts, Morphise's sidebar no longer shows the Quick Chats and Bots sections at the bottom, leaving the screen to the chat list. Reminders and Steps still show. Wider layouts are unchanged.

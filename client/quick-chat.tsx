@@ -27,6 +27,7 @@ function DestinationRow({ t, title, detail, label, selected, disabled, icon, onP
 }
 // Workspace operation IDs use Morphise's existing cross-platform draft-ID source.
 import { useDraftId } from "./board/card-editor";
+import { claimQuickChatStart } from "./quick-chat-start";
 import { openSettingsPage, provideSettingsPage } from "./settings-navigation";
 
 function ModelOption({ t, option, checked, disabled, onPress }: { t: Tokens; option: QuickChatModelChoice; checked: boolean; disabled: boolean; onPress(): void }) {
@@ -138,6 +139,35 @@ export function QuickChatScreen({ client, theme, layout, navigation, params, hos
   }, [client, params.agentId]);
   const enabled = settings.status === "ready" && settings.values.enabled;
   const selectedModel = models.find((item) => item.value === model);
+  const startChat = () => void run(async () => {
+                if (!models.some((item) => item.value === model)) throw new Error("Choose an available model before starting a chat.");
+                const captured = preferenceRef.current;
+                const used = model;
+                const created = await client.rpc(quickChatStart, { operationId, provider: used });
+                nextOperation();
+                navigation?.openAgent({ agentId: created.agentId });
+                const latest = preferenceRef.current;
+                const warn = (message: string) => { setError(message); toast.error(message); };
+                if (captured.status !== "ready" || latest.status !== "ready" || captured.revision !== latest.revision) {
+                  warn("Chat opened. Preferences changed while it was starting, so its model was not remembered.");
+                  return;
+                }
+                if (!latest.values.rememberModel || latest.values.lastModel === used) return;
+                if (latest.saving) { warn("Chat opened. Preferences are being saved elsewhere, so its model was not remembered."); return; }
+                void latest.save({ ...latest.values, lastModel: used }, latest.revision).then((ok) => { if (!ok) warn("Chat opened, but its model could not be remembered. Your other preferences were kept; review Quick Chat settings."); }, () => warn("Chat opened, but its model could not be remembered. Review Quick Chat settings."));
+              });
+  // The sidebar's Plus opens this screen with a one-time `start` token: the chat starts as soon as the model and preferences are known,
+  // once per tap. A reload or a step back in history shows the same address again, and an already-used token does nothing.
+  const [startAsked, setStartAsked] = useState(() => claimQuickChatStart(params));
+  useEffect(() => { if (claimQuickChatStart(params)) setStartAsked(true); }, [params.start]);
+  useEffect(() => {
+    if (!startAsked || busy || settings.status !== "ready" || preferences.status !== "ready" || providersLoading) return;
+    setStartAsked(false);
+    if (!enabled) return;
+    if (!navigation) { setError("Update the Paseo app to start a Quick Chat from the sidebar."); return; }
+    if (!selectedModel) { setError("Choose a model, then press New Quick Chat."); return; }
+    startChat();
+  }, [startAsked, busy, settings.status, preferences.status, providersLoading, enabled, navigation, selectedModel]);
   const sourceTitle = state?.chats.find((chat) => chat.id === sourceId)?.title || "Selected Quick Chat";
   const activeCount = state?.chats.filter((chat) => !chat.archivedAt).length ?? 0;
   const archivedCount = state?.chats.filter((chat) => !!chat.archivedAt).length ?? 0;
@@ -171,23 +201,7 @@ export function QuickChatScreen({ client, theme, layout, navigation, params, hos
           {settings.status !== "ready" ? <Text style={t.text.meta}>{settings.status === "invalid" ? "Quick Chat settings could not be read. Open Settings to inspect your configuration." : "Loading Quick Chat settings…"}</Text> : !enabled ? <View style={actionRow}><Text style={t.text.body}>Quick Chat is turned off for this host.</Text><Button t={t} variant="primary" icon="Settings2" label="Open Quick Chat settings" onPress={() => openSettingsPage(client, QUICK_CHAT_SETTINGS_PAGE)} /></View> : <>
             <View style={{ ...actionRow, justifyContent: "space-between" }}>
               <View style={{ flexShrink: 1, minWidth: 0 }}><ModelPicker t={t} value={model} options={models} loading={providersLoading} disabled={busy} onChange={setModel} /></View>
-              <Button t={t} variant="primary" icon="MessageSquarePlus" label={busy ? "Working…" : "New Quick Chat"} disabled={busy || preferences.status !== "ready" || !navigation || !selectedModel} onPress={() => void run(async () => {
-                if (!models.some((item) => item.value === model)) throw new Error("Choose an available model before starting a chat.");
-                const captured = preferenceRef.current;
-                const used = model;
-                const created = await client.rpc(quickChatStart, { operationId, provider: used });
-                nextOperation();
-                navigation?.openAgent({ agentId: created.agentId });
-                const latest = preferenceRef.current;
-                const warn = (message: string) => { setError(message); toast.error(message); };
-                if (captured.status !== "ready" || latest.status !== "ready" || captured.revision !== latest.revision) {
-                  warn("Chat opened. Preferences changed while it was starting, so its model was not remembered.");
-                  return;
-                }
-                if (!latest.values.rememberModel || latest.values.lastModel === used) return;
-                if (latest.saving) { warn("Chat opened. Preferences are being saved elsewhere, so its model was not remembered."); return; }
-                void latest.save({ ...latest.values, lastModel: used }, latest.revision).then((ok) => { if (!ok) warn("Chat opened, but its model could not be remembered. Your other preferences were kept; review Quick Chat settings."); }, () => warn("Chat opened, but its model could not be remembered. Review Quick Chat settings."));
-              })} />
+              <Button t={t} variant="primary" icon="MessageSquarePlus" label={busy ? "Working…" : "New Quick Chat"} disabled={busy || preferences.status !== "ready" || !navigation || !selectedModel} onPress={startChat} />
             </View>
             {preferences.status !== "ready" ? <Text style={t.text.meta}>{preferences.status === "invalid" ? "Device preferences could not be read. Open Quick Chat settings; no saved model has been replaced." : "Loading your saved preferences…"}</Text> : model && !selectedModel ? <Text style={t.text.danger}>Your selected model is no longer available. Choose another model; nothing has been substituted.</Text> : !models.length && !providersLoading ? <View style={{ gap: 8 }}><Text style={t.text.meta}>No available models yet. Check your provider setup in Paseo, then refresh.</Text><View style={actionRow}><Button t={t} variant="ghost" label="Refresh providers" disabled={busy} onPress={() => void run(async () => setModels(quickChatModelChoices((await client.paseo.providers.snapshot()).entries)))} /></View></View> : !model ? <Text style={t.text.meta}>Choose a model to start a conversation.</Text> : null}
           </>}

@@ -91,6 +91,7 @@ import { WorkspaceUsage } from "./workspace-usage";
 import { DetailFact } from "./detail-fact";
 import { QuickChatSidebarSection } from "./quick-chat-sidebar";
 import { installSidebarAccordionLayout, SidebarAccordion } from "./sidebar-accordion";
+import { useNavigationHistory } from "./nav-buttons";
 import { bottomSectionOrder, bottomSectionSettings, DEFAULT_BOTTOM_SECTIONS, WIDE_ONLY_BOTTOM_SECTIONS } from "../shared/sidebar-sections";
 import { externalSidebarSections } from "./sidebar-section-registry";
 import { noteShownWorkspace, openLink } from "./open-link";
@@ -1945,6 +1946,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     const [sidebarHeight, setSidebarHeight] = useState(0);
     const t = useTokens(props.theme, TOUCH);
     useEffect(() => installSidebarAccordionLayout(t.c.surface1, props.layout.compact), [t.c.surface1, props.layout.compact]);
+    useNavigationHistory(props);
     const reminders = remindersOf(tasksOf(useValue(deps.tasks)));
     // Rows show times, so the clock ticks every minute.
     const now = useReminderClock(reminders.map((entry) => entry.reminder), true);
