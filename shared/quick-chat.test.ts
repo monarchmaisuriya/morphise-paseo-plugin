@@ -107,13 +107,13 @@ it("includes owned quick chats without leaking hidden helpers into updates", () 
   expect(quickChatAgentChange({ type: "agent_update", payload: { kind: "upsert", agent: { id: "helper", background: true } } })).toEqual({ type: "agent_update", payload: { kind: "remove", agentId: "helper" } });
 });
 
-it("counts a Quick Chat in the header as waiting on a permission request or working while it runs", () => {
+it("counts a Quick Chat in the header by the state its row shows: waiting, failed, working or finished and unseen", () => {
   const idle = { status: "idle" as const, requiresAttention: false, attentionReason: null };
   expect(quickChatActivity({ ...idle, status: "running" }, false)).toBe("working");
   expect(quickChatActivity({ ...idle, status: "initializing" }, false)).toBe("working");
   expect(quickChatActivity({ ...idle, status: "running", requiresAttention: true, attentionReason: "permission" }, false)).toBe("waiting");
   expect(quickChatActivity({ ...idle, status: "running" }, true)).toBe("waiting");
   expect(quickChatActivity(idle, false)).toBeNull();
-  expect(quickChatActivity({ ...idle, requiresAttention: true, attentionReason: "finished" }, false)).toBeNull();
-  expect(quickChatActivity({ ...idle, requiresAttention: true, attentionReason: "error" }, false)).toBeNull();
+  expect(quickChatActivity({ ...idle, requiresAttention: true, attentionReason: "finished" }, false)).toBe("unread");
+  expect(quickChatActivity({ ...idle, requiresAttention: true, attentionReason: "error" }, false)).toBe("failed");
 });

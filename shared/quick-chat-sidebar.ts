@@ -43,7 +43,11 @@ export function compareSidebarQuickChats(sort: QuickChatSidebarOptions["sort"], 
 
 // What a Quick Chat adds to the header's live counts, by the same rule as its row's indicator. Paseo's plugin
 // snapshots carry no permission requests, so the caller passes the attention store's answer.
-export function quickChatActivity(chat: ChatStatusFields, waitingForPermission: boolean): "waiting" | "working" | null {
+// The header counts every state a Quick Chat row shows with a coloured mark, so a state seen in the list is never missing above it:
+// waiting on the user, failed, working, and finished but not yet seen. Done (seen) chats are not counted.
+export const QUICK_CHAT_ACTIVITIES = ["waiting", "failed", "working", "unread"] as const;
+export type QuickChatActivity = (typeof QUICK_CHAT_ACTIVITIES)[number];
+export function quickChatActivity(chat: ChatStatusFields, waitingForPermission: boolean): QuickChatActivity | null {
   const indicator = waitingForPermission ? "needs_input" : chatIndicator(chat);
-  return indicator === "needs_input" ? "waiting" : indicator === "running" ? "working" : null;
+  return indicator === "needs_input" ? "waiting" : indicator === "failed" ? "failed" : indicator === "running" ? "working" : indicator === "attention" ? "unread" : null;
 }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.133.1 - 2026-12-07
+
+- Quick Chats sidebar header: its state pills now cover every coloured mark the rows show. Before, it counted only chats waiting on you and chats working, so a finished chat you had not opened yet (green ring) or one that failed showed nothing in the header. It now adds a green pill for finished-not-seen and a red one for failed.
+
 ## 0.133.0 - 2026-12-06
 
 - Back and Forward buttons in the sidebar's top row on the desktop app, at the right end across from the collapse button. They step through the chats and workspaces opened in this window (up to 50), like a browser's history. Shown while Morphise's sidebar view is in use.
