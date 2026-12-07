@@ -1,7 +1,7 @@
 // Ported from Chat Polish (lthieu96/paseo-chat-polish, MIT, see NOTICE.md): client/web/window.ts
 // The window chrome around the chat (left sidebar, workspace header and tabs, Explorer): its restyle (Prefs.windowStyle) and the tags it keys on.
 import { Platform } from "react-native";
-import { within, type ComputedStyle, type DomElement, type WebDocument } from "./dom";
+import { headerRow, within, type ComputedStyle, type DomElement, type WebDocument } from "./dom";
 
 declare const document: WebDocument;
 declare function getComputedStyle(el: DomElement): ComputedStyle;
@@ -51,7 +51,7 @@ const set = (el: DomElement, name: string, value: string) => el.getAttribute(nam
 // behind the panel are only looked for while floating.
 let lastStyle: string | null = null;
 // Panels whose shell layers were already looked for.
-const walked = new WeakSet<DomElement>();
+let walked = new WeakSet<DomElement>();
 
 /**
  * Tags the window chrome inside the added roots (data-cp-win and friends) while the window restyle is on; call with no roots after the
@@ -60,6 +60,11 @@ const walked = new WeakSet<DomElement>();
 export function tagWindow(roots: DomElement[]) {
   if (Platform.OS !== "web" || typeof document === "undefined") return;
   const style = document.documentElement.getAttribute("data-cp-rt-window");
+  if (!style && lastStyle) {
+    for (const name of [WIN, "data-cp-win-bg", "data-cp-depth", "data-cp-fs", "data-cp-empty"])
+      for (const el of Array.from(document.querySelectorAll(`[${name}]`))) el.removeAttribute(name);
+    walked = new WeakSet();
+  }
   if (style !== lastStyle) roots = style ? [document.body as DomElement] : [];
   lastStyle = style;
   if (!style) return;
@@ -67,13 +72,8 @@ export function tagWindow(roots: DomElement[]) {
   const writes: Array<() => void> = [];
   // The main area: the header's wrapper and the panes under it, on a workspace and in Settings (both draw composer-dock-header).
   for (const header of within(roots, '[data-testid="composer-dock-header"]')) {
-    // The header row is the first descendant with a bottom rule; found by style since its contents differ (no menu button in the desktop app).
-    for (let el = header.firstElementChild; el && el.getAttribute(WIN) !== "header"; el = el.firstElementChild)
-      if (getComputedStyle(el).borderBottomWidth !== "0px") {
-        const row = el;
-        writes.push(() => set(row, WIN, "header"));
-        break;
-      }
+    const headerLine = headerRow(header);
+    if (headerLine) writes.push(() => set(headerLine, WIN, "header"));
     const panel = header.parentElement;
     if (!panel) continue;
     // Floating shows the window color around the panel, so the shell layers that paint behind it are tagged too.

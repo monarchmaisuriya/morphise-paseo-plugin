@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.133.3 - 2026-12-07
+
+- Restore header divider, button visibility and spacing preferences on Paseo 0.20.0. Header preferences and flat/floating window styles now share row discovery that tolerates the new titlebar drag wrapper and ignores unrelated borders. Older supported headers still work.
+- Clear window-style tags when the style is disabled and reset shell discovery so enabling it again restores floating backgrounds correctly.
+
 ## 0.133.2 - 2026-12-07
 
 - Quick Chats sidebar header: its state counts now look and behave like the Bots section above it. Each count has the same ring mark (spinning while working, turning slowly while waiting or unread, still when failed), in the same order: an amber "N waiting" pill, a red failed count, a green unread count, then a blue working pill.
