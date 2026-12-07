@@ -104,6 +104,7 @@ export interface ComputedStyle {
   boxShadow: string;
   overflowAnchor: string;
   display: string;
+  flexDirection: string;
 }
 export type ResizeObserverClass = new (cb: () => void) => { observe(target: DomElement): void; disconnect(): void };
 export type MutationObserverClass = new (cb: (records: Array<{ addedNodes: ArrayLike<unknown>; removedNodes: ArrayLike<unknown>; target: unknown; attributeName?: string | null; type: string }>) => void) => {
@@ -113,6 +114,16 @@ export type MutationObserverClass = new (cb: (records: Array<{ addedNodes: Array
 
 /** Elements matching `selector` within the added roots, the roots themselves included. */
 export const within = (roots: DomElement[], selector: string) => roots.flatMap((root) => [...(root.matches(selector) ? [root] : []), ...Array.from(root.querySelectorAll(selector))]);
+
+// Paseo 0.20 puts a drag overlay before the header row inside a wrapper.
+// Match the bordered layout row rather than following the overlay's child chain.
+export function headerRow(frame: DomElement): DomElement | null {
+  for (const el of Array.from(frame.querySelectorAll("div"))) {
+    const style = getComputedStyle(el);
+    if (el.children.length >= 2 && style.display === "flex" && style.flexDirection === "row" && Number.parseFloat(style.borderBottomWidth) > 0) return el;
+  }
+  return null;
+}
 
 /** Process an added subtree once, even when a mutation batch lists its descendants too. */
 function distinctRoots(roots: Iterable<DomElement>): DomElement[] {

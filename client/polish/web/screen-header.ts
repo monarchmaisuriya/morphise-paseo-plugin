@@ -1,11 +1,10 @@
 import { Platform } from "react-native";
 import { applyStyleSheet } from "../../web";
-import { watchDom, type DomElement, type WebDocument } from "./dom";
+import { headerRow, watchDom, type DomElement, type WebDocument } from "./dom";
 import { currentPrefs, subscribePrefs } from "../prefs";
 
 declare const document: WebDocument;
 declare const window: { addEventListener(type: "resize", listener: () => void): void; removeEventListener(type: "resize", listener: () => void): void };
-declare function getComputedStyle(element: DomElement): { borderBottomWidth: string };
 
 // Paseo 0.18.1's ScreenHeader (packages/app/src/components/headers/screen-header.tsx): composer-dock-header holds an inner
 // view, then the row with the bottom rule; the row's last child is the right-hand group (workspace-screen.tsx headerRight:
@@ -33,14 +32,6 @@ export const SCREEN_HEADER_CSS = `
 [${RIGHT}="hidden"], [${HIDDEN}] { display: none !important; }
 [${RIGHT}] { padding-top: var(--morphise-header-top, 0px); }
 `;
-
-// The header row: the first descendant with a bottom rule, as window.ts finds it.
-function headerRow(frame: DomElement): DomElement | null {
-  for (let el = frame.firstElementChild; el; el = el.firstElementChild) {
-    if (el.hasAttribute(ROW) || getComputedStyle(el).borderBottomWidth !== "0px") return el;
-  }
-  return null;
-}
 
 // The button's own slot in the right group: the child of the group (or of the plugin toolbar inside it) that holds it.
 function slotOf(group: DomElement, element: DomElement): DomElement | null {
