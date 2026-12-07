@@ -343,6 +343,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+## Botwise status marks
+
+The state marks and header counts in `client/section-status.tsx` are ported from Botwise, https://github.com/monarchmaisuriya/botwise-paseo-plugin (commit c7dfe6381a7d32663b77f10a193d8a6830678f87): `client/status-indicator.tsx` (the ring mark and its reduced-motion handling), `client/status-model.ts` (motion per state) and the Bots section header in `client/bot-chats.tsx` (the order and look of the counts). Botwise has the same author as Morphise. Adaptations: colours come from Morphise's status palette (`client/ui/hues.ts`), the marks are not separate accessibility images (each count carries its own label), and the "loading" state is folded into working.
+
 ## Panel Split
 
 https://github.com/donghakang/paseo-panel-split (commit 950526bade1312102949f3b606123272a3188e63) inspired Morphise's Workspace splits, the Command Center split actions in `client/pane-splits.ts`. That repository publishes no licence, so none of its code, text or media is used; the actions are written for Morphise on Paseo's public workspace layout API.

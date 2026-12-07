@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.133.2 - 2026-12-07
+
+- Quick Chats sidebar header: its state counts now look and behave like the Bots section above it. Each count has the same ring mark (spinning while working, turning slowly while waiting or unread, still when failed), in the same order: an amber "N waiting" pill, a red failed count, a green unread count, then a blue working pill.
+
 ## 0.133.1 - 2026-12-07
 
 - Quick Chats sidebar header: its state pills now cover every coloured mark the rows show. Before, it counted only chats waiting on you and chats working, so a finished chat you had not opened yet (green ring) or one that failed showed nothing in the header. It now adds a green pill for finished-not-seen and a red one for failed.
