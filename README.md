@@ -267,7 +267,7 @@ Morphise sidebar status marks expose one consistent state/reason/time explanatio
 
 ### Sidebar focus and information
 
-The Morphise sidebar has **All / Active / Asking** tabs directly beneath Search. Active defaults to running work; Asking defaults to permission requests and failures. In **Settings → Sidebar → Sidebar tabs on this device**, show/hide the bar or each tab, rename labels (1–24 characters), choose Active/Asking states, and toggle counts. All always includes every state. A hidden selected tab falls back to another visible tab; hiding all tabs or the whole bar returns to unfiltered All. Settings stay on this device, not in shared layout profiles.
+The Morphise sidebar's **All / Active / Asking** dropdown supports selecting Active and Asking together. Active defaults to running work; Asking defaults to permission requests and failures. Check either or both; matching rows appear once, including when the groups' configured states overlap. The menu stays open while toggling groups. All, or clearing the last checkbox, returns to every state. In **Settings → Sidebar → Sidebar tabs on this device**, show/hide the control or each choice, rename labels (1–24 characters), choose Active/Asking states, and toggle counts. Hidden selected groups stop contributing; if none remain, the filter falls back to a visible choice or All. Settings and selections stay on this device, not in shared layout profiles. Existing single-choice preferences remain readable.
 
 Tab counts respect search, project, changed-lines and pinned filters but are calculated before the selected tab, collapsed groups and row limits. They count top-level workspace or chat rows, not every nested agent. The former status-filter checklist and Hide done control are removed. Their saved values remain readable for older versions but do not secretly narrow the current sidebar. Non-status filters, grouping, sorting, manual marks, Next and protected rows remain.
 
@@ -361,7 +361,7 @@ Upper navigation also offers **Icon and text alignment: Left / Center / Right** 
 
 **Navigation layout** offers Stacked (full-width rows), Split rows (first two visible entries share equal columns, remaining entries full width), and Tiles (first and last visible entries full width, middle entries in up to three columns). Placement follows visible order, not entry names. One Filled/Empty choice applies to all entries. A single entry stays full width; two entries in Tiles are both full width. Unsupported multirow plugin slots retain ordinary rows rather than flattening custom content.
 
-The workspace toolbar uses a transparent **All / Active / Asking** dropdown instead of its former Search field and tab strip. Existing status labels, counts and enabled choices still apply. Workspace text search is no longer applied; Dispatch, Settings and Next actions remain beside the dropdown.
+The workspace toolbar uses a transparent **All / Active / Asking** dropdown instead of its former Search field and tab strip. Active and Asking are independent checkboxes; the combined label counts matching rows once. Existing status labels and enabled choices still apply. Workspace text search is no longer applied; Dispatch, Settings and Next actions remain beside the dropdown.
 
 Split rows and Tiles stretch recognized nested plugin row wrappers to their assigned cell width, including Quick Chat and Workbench. Grid spacing replaces nested horizontal wrapper inset; main-button padding and trailing controls remain intact.
 

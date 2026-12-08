@@ -16,7 +16,7 @@ export function SidebarFocusSettings() {
   const [tabs, setTabs, , saveError] = useDeviceValue(stored, "focusTabs", focusTabsSchema.parse({}));
   const [errors, setErrors] = useState<Record<string, string | null>>({});
   if (stored.status !== "ready") return <StoredSettingStatus title="Sidebar tabs on this device" label="Sidebar tabs" stored={stored} />;
-  return <SettingsSection title="Sidebar tabs on this device" info="Tabs replace status filters. Counts respect search and other filters, before row limits. Hiding every tab or the whole bar shows All. All always includes every state.">
+  return <SettingsSection title="Sidebar tabs on this device" info="Select Active and Asking together to show either group's states. All clears the selection. Counts respect other filters before row limits and count overlapping rows once. Hiding every tab or the whole bar shows All. All always includes every state.">
     <SettingsCard><SwitchField label="Show sidebar tabs" value={enabled} onChange={setEnabled} error={enabledError} /><SwitchField label="Show tab counts" value={counts} onChange={setCounts} error={countsError} /></SettingsCard>
     {FOCUS_TABS.map((key) => <SettingsCard key={key}>
       <SwitchField label={`Show ${key} tab`} value={tabs[key].enabled} onChange={(value) => setTabs({ ...tabs, [key]: { ...tabs[key], enabled: value } })} error={saveError} />

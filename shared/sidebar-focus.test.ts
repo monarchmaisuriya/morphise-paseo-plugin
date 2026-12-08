@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { viewStateSettings } from "./view-state";
-import { focusSelection, focusStatuses, sidebarTime, sidebarTimestamp, sidebarSummary, semanticLine } from "./sidebar-focus";
+import { focusSelection, focusSelections, focusStatuses, toggleFocus, sidebarTime, sidebarTimestamp, sidebarSummary, semanticLine } from "./sidebar-focus";
 
 it("retains the actual timestamp source for details when state time is invalid", () => {
   const now = new Date("2026-11-25T12:00:00Z");
@@ -16,6 +16,46 @@ it("replaces legacy status filters with default and configurable focus tabs", ()
   expect(focusStatuses(state)).toEqual([]);
   expect(focusStatuses({ ...state, focusTab: "active" })).toEqual(["running"]);
   expect(focusStatuses({ ...state, focusTab: "asking" })).toEqual(["needs_input", "failed"]);
+});
+
+it("combines selected focus groups without duplicating overlapping states", () => {
+  const state = viewStateSettings.schema.parse({ focusSelected: ["active", "asking"], focusTabs: { active: { states: ["running", "failed"] } } });
+  expect(focusStatuses(state)).toEqual(["running", "failed", "needs_input"]);
+});
+
+it("toggles groups independently and resets All after the last group is cleared", () => {
+  const state = viewStateSettings.schema.parse({});
+  const active = { ...state, ...toggleFocus(state, "active") };
+  expect(active.focusSelected).toEqual(["active"]);
+  const both = { ...active, ...toggleFocus(active, "asking") };
+  expect(focusSelections(both)).toEqual(["active", "asking"]);
+  const asking = { ...both, ...toggleFocus(both, "active") };
+  expect(asking.focusSelected).toEqual(["asking"]);
+  expect(toggleFocus(asking, "asking")).toEqual({ focusTab: "all", focusSelected: [] });
+  expect(toggleFocus(both, "all")).toEqual({ focusTab: "all", focusSelected: [] });
+});
+
+it("retains an explicit All choice and filters hidden selected groups", () => {
+  const state = viewStateSettings.schema.parse({ focusTab: "active", focusSelected: [] });
+  expect(focusStatuses(state)).toEqual([]);
+  expect(focusSelections({ ...state, focusSelected: ["active", "asking"], focusTabs: { ...state.focusTabs, active: { ...state.focusTabs.active, enabled: false } } })).toEqual(["asking"]);
+  expect(focusStatuses({ ...state, focusSelected: ["active", "asking"], focusTabsEnabled: false })).toEqual([]);
+});
+
+it("restores multi-selection after a settings round trip with customized labels", () => {
+  const state = viewStateSettings.schema.parse({ focusSelected: ["asking", "active"], focusTabs: { active: { label: "Working" } } });
+  const restored = viewStateSettings.schema.parse(JSON.parse(JSON.stringify(state)));
+  expect(focusSelections(restored)).toEqual(["active", "asking"]);
+  expect(focusStatuses(restored)).toEqual(["running", "needs_input", "failed"]);
+  expect(restored.focusTabs.active.label).toBe("Working");
+});
+
+it("rejects invalid or duplicate selected groups while retaining older records", () => {
+  expect(viewStateSettings.schema.safeParse({ focusSelected: ["active", "active"] }).success).toBe(false);
+  expect(viewStateSettings.schema.safeParse({ focusSelected: ["all"] }).success).toBe(false);
+  expect(viewStateSettings.schema.safeParse({ focusSelected: ["unknown"] }).success).toBe(false);
+  expect(viewStateSettings.schema.parse({ focusTab: "asking" }).focusSelected).toBeUndefined();
+  expect(focusStatuses(viewStateSettings.schema.parse({ focusTab: "asking" }))).toEqual(["needs_input", "failed"]);
 });
 
 it("skips unusable enriched activity before a valid prompt without borrowing creation after a recorded prompt", () => {
