@@ -52,7 +52,7 @@ const ROW_FILL = "var(--colors-surface-sidebar-hover, var(--colors-surface2))";
 // handle is absolutely positioned by Paseo and is left alone.
 export const SIDEBAR_RAIL_CSS = `
 [${RAIL}="box"] { position: relative; box-sizing: border-box; }
-[${RAIL}="box"] > :is([${RAIL}="content"], [${RAIL}="after"]) { margin-left: ${W} !important; min-width: 0; }
+[${RAIL}="box"] > :is([${RAIL}="content"], [${RAIL}="after"]) { margin-left: ${W} !important; min-width: 0; max-width: calc(100% - ${W}) !important; box-sizing: border-box; }
 [${RAIL}="box"] > [${RAIL}="nav"] { position: absolute !important; left: 0; top: var(--morphise-rail-top, 0px); bottom: var(--morphise-rail-footer, 0px); width: ${W} !important; max-height: none !important; overflow-y: auto; overflow-x: hidden; box-sizing: border-box; padding-top: 8px; padding-bottom: 8px; z-index: 1; }
 [${RAIL}="box"]::before { content: ""; position: absolute; left: calc(${W} - 1px); top: var(--morphise-rail-top, 0px); bottom: 0; width: 1px; background: var(--colors-border); pointer-events: none; z-index: 1; }
 [${RAIL}="box"] > [${RAIL}="separator"] { display: none !important; }

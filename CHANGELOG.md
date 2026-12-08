@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.134.1 - 2026-12-08
+
+- Keep update notices and other full-width sidebar content inside the space beside the icon rail, including with a wider rail. Text and update actions no longer extend beyond the sidebar edge.
+- Refine the status dropdown: selection marks lead each row, counts align in a separate muted column, selected rows have a quiet background, and a divider separates All/reset from Active and Asking. Multi-selection and saved preferences are unchanged.
+
 ## 0.134.0 - 2026-12-08
 
 - The sidebar status dropdown supports selecting Active and Asking together. Each is a checkbox, the menu stays open while toggling, and the list shows either group's configured states. The combined label counts matching rows once, even when group memberships overlap.
