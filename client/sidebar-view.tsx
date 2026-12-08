@@ -80,7 +80,7 @@ import { viewPresence } from "./view-presence";
 import { createHoverTracker, type HoverTracker, useHovered } from "./hover-tracker";
 import { afterPointerMoves, cannotHover, useFocusWithin, useTooltip } from "./web";
 import { fontSize, radius } from "../shared/design/tokens";
-import { focusStatuses, sidebarSummary, semanticLine, sidebarTime, sidebarTimestamp, type FocusTab } from "../shared/sidebar-focus";
+import { focusStatuses, toggleFocus, sidebarSummary, semanticLine, sidebarTime, sidebarTimestamp, type FocusTab } from "../shared/sidebar-focus";
 import { checkpointRead, type Checkpoint } from "../shared/work-checkpoints";
 import { SidebarFocusDropdown } from "./sidebar-focus";
 import { usePrefs } from "./polish/prefs";
@@ -2079,6 +2079,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
       projectStates.set(project, [...(projectStates.get(project) ?? []), ...values]);
     }
     const tabCounts: Record<FocusTab, number> = { all: scopedStates.length, active: scopedStates.filter((value) => state.focusTabs.active.states.includes(value)).length, asking: scopedStates.filter((value) => state.focusTabs.asking.states.includes(value)).length };
+    const selectedCount = scopedStates.filter((value) => filter.statuses.length === 0 || filter.statuses.includes(value)).length;
     const projectSummaries = new Map([...projectStates].map(([key, values]) => [key, sidebarSummary(values)]));
     const changeGroups = (operation: (doc: ProjectGroups) => ProjectGroups) => void deps.changeGroups(operation).catch(report(toast, "change your groups"));
     // "Your groups" in the workspace list: projects drag between groups (each group a column, each project a card), and
@@ -2245,9 +2246,9 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
         <ShowTargets navigation={props.navigation} />
         <PopoverHost bounds={viewRef}>
         {on ? (
-          <Header menu={menu} setMenu={setMenu} focus={<SidebarFocusDropdown state={state} counts={tabCounts} select={(focusTab) => saveState({ focusTab })} t={t} />} filters={filters} onNext={source.onNext} headerRef={headerRef} shared={shared} />
+          <Header menu={menu} setMenu={setMenu} focus={<SidebarFocusDropdown state={state} counts={tabCounts} selectedCount={selectedCount} select={(tab) => saveState(toggleFocus(state, tab))} t={t} />} filters={filters} onNext={source.onNext} headerRef={headerRef} shared={shared} />
         ) : null}
-        {!on ? <View style={{ marginHorizontal: 8 }}><SidebarFocusDropdown state={state} counts={tabCounts} select={(focusTab) => saveState({ focusTab })} t={t} /></View> : null}
+        {!on ? <View style={{ marginHorizontal: 8 }}><SidebarFocusDropdown state={state} counts={tabCounts} selectedCount={selectedCount} select={(tab) => saveState(toggleFocus(state, tab))} t={t} /></View> : null}
         {on && activeTags.length ? (
           <View style={styles.tools}>
             {activeTags.length ? (

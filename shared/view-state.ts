@@ -16,6 +16,8 @@ export const viewStateSettings = defineSettings({
     focusTabsEnabled: z.boolean().default(true),
     focusTabCounts: z.boolean().default(true),
     focusTab: z.enum(["all", "active", "asking"]).default("all"),
+    // Absent retains an older client's single choice; an empty selection means All.
+    focusSelected: z.array(z.enum(["active", "asking"])).max(2).refine((values) => new Set(values).size === values.length, "Choose each group once").optional(),
     focusTabs: focusTabsSchema,
     // Project keys to show; none means every project.
     projectFilter: z.array(z.string().max(300)).max(200).default([]),

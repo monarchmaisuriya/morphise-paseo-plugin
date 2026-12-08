@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.134.0 - 2026-12-08
+
+- The sidebar status dropdown supports selecting Active and Asking together. Each is a checkbox, the menu stays open while toggling, and the list shows either group's configured states. The combined label counts matching rows once, even when group memberships overlap.
+- All clears the selection; unchecking the last group also returns to All. Choices stay on this device, and existing single-choice preferences carry over.
+
 ## 0.133.3 - 2026-12-07
 
 - Restore header divider, button visibility and spacing preferences on Paseo 0.20.0. Header preferences and flat/floating window styles now share row discovery that tolerates the new titlebar drag wrapper and ignores unrelated borders. Older supported headers still work.

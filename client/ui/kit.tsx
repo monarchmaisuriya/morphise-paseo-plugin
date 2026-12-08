@@ -572,6 +572,7 @@ export function MenuItem({ t, label, hint, icon, dot, checked, expanded, onPress
     <Pressable
       accessibilityRole={role}
       accessibilityLabel={hint ? `${label}, ${hint}` : label}
+      aria-checked={role === "checkbox" || role === "radio" ? checked === true : undefined}
       accessibilityState={role === "menuitem" ? (disabled || expanded !== undefined ? { disabled, expanded } : undefined) : { checked: checked === true, disabled }}
       disabled={disabled}
       onPress={onPress}

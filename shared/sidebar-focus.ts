@@ -8,13 +8,25 @@ const states = z.array(z.enum(INDICATORS)).min(1).max(5).refine((values) => new 
 const tab = (label: string, defaults: Indicator[]) => z.object({ enabled: z.boolean().default(true), label: z.string().trim().min(1).max(24).default(label), states: states.default(defaults) }).prefault({});
 export const focusTabsSchema = z.object({ all: tab("All", [...INDICATORS]), active: tab("Active", ["running"]), asking: tab("Asking", ["needs_input", "failed"]) }).prefault({});
 export type FocusTabs = z.infer<typeof focusTabsSchema>;
-interface FocusState { focusTabsEnabled: boolean; focusTab: FocusTab; focusTabs: FocusTabs; }
+interface FocusState { focusTabsEnabled: boolean; focusTab: FocusTab; focusSelected?: Exclude<FocusTab, "all">[]; focusTabs: FocusTabs; }
 export function focusSelection(state: FocusState): FocusTab {
-  return !state.focusTabsEnabled ? "all" : state.focusTabs[state.focusTab].enabled ? state.focusTab : FOCUS_TABS.find((key) => state.focusTabs[key].enabled) ?? "all";
+  return focusSelections(state)[0] ?? "all";
+}
+export function focusSelections(state: FocusState): FocusTab[] {
+  if (!state.focusTabsEnabled) return ["all"];
+  if (state.focusSelected?.length === 0) return ["all"];
+  const selected: readonly FocusTab[] = state.focusSelected ?? [state.focusTab];
+  const enabled = FOCUS_TABS.filter((key) => selected.includes(key) && state.focusTabs[key].enabled);
+  return enabled.length ? enabled : [FOCUS_TABS.find((key) => state.focusTabs[key].enabled) ?? "all"];
+}
+export function toggleFocus(state: FocusState, tab: FocusTab): { focusTab: FocusTab; focusSelected: Exclude<FocusTab, "all">[] } {
+  const selected = focusSelections(state).filter((key): key is Exclude<FocusTab, "all"> => key !== "all");
+  const focusSelected = tab === "all" ? [] : selected.includes(tab) ? selected.filter((key) => key !== tab) : [...selected, tab];
+  return { focusTab: focusSelected[0] ?? "all", focusSelected };
 }
 export function focusStatuses(state: FocusState): Indicator[] {
-  const selected = focusSelection(state);
-  return selected === "all" ? [] : state.focusTabs[selected].states;
+  const selected = focusSelections(state);
+  return selected.includes("all") ? [] : [...new Set(selected.flatMap((key) => state.focusTabs[key].states))];
 }
 export function sidebarSummary(states: readonly Indicator[]) {
   return { total: states.length, running: states.filter((value) => value === "running").length, asking: states.filter((value) => value === "needs_input" || value === "failed").length, unread: states.filter((value) => value === "attention").length };
