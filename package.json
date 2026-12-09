@@ -1,7 +1,7 @@
 {
   "name": "morphise",
   "private": true,
-  "version": "0.137.1",
+  "version": "0.138.0",
   "files": [
     "paseo-plugin.json",
     "OVERVIEW.md",
@@ -39,7 +39,9 @@
   "description": "Status-sorted sidebar, chat reminders and notes, prompts, layouts, and settings forms for Paseo",
   "dependencies": {
     "@img/sharp-wasm32": "0.35.5",
+    "json5": "2.2.3",
     "pele": "1.7.0",
-    "sharp": "0.35.5"
+    "sharp": "0.35.5",
+    "smol-toml": "1.9.1"
   }
 }

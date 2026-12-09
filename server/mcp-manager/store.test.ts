@@ -13,6 +13,19 @@ beforeEach(async () => { root = await mkdtemp(join(tmpdir(), "mcp-store-")); });
 afterEach(async () => { await rm(root, { recursive: true, force: true }); });
 const input = (overrides: Partial<McpSave> = {}): McpSave => ({ revision: "empty", name: "example", enabled: true, providers: ["fake"], transport: "stdio", command: overrides.transport && overrides.transport !== "stdio" ? "" : "node", args: [], url: "", env: { TOKEN: "dummy-secret" }, headers: {}, ...overrides });
 
+it("reads managed inventory without creating storage or changing permissions", async () => {
+  const absent = join(root, "absent");
+  expect(await createMcpStore(absent).inventory()).toEqual({ revision: "empty", servers: [] });
+  expect(await readdir(root)).toEqual([]);
+  const dir = join(root, "existing"), store = createMcpStore(dir);
+  const saved = await store.save(input());
+  await chmod(dir, 0o755);
+  await chmod(join(dir, "servers.json"), 0o644);
+  expect(await createMcpStore(dir).inventory()).toEqual(saved);
+  expect((await lstat(dir)).mode & 0o777).toBe(0o755);
+  expect((await lstat(join(dir, "servers.json"))).mode & 0o777).toBe(0o644);
+});
+
 it("persists private definitions and returns only secret keys across restart", async () => {
   const dir = join(root, "private"), store = createMcpStore(dir);
   expect(await store.list()).toEqual({ revision: "empty", servers: [] });

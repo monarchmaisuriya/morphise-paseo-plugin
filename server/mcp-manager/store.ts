@@ -139,6 +139,33 @@ export function createMcpStore(directory: string) {
   }
 
   return {
+    async inventory(): Promise<McpList> {
+      return safe(async () => {
+        let handle;
+        try { handle = await open(file, constants.O_RDONLY | constants.O_NOFOLLOW); }
+        catch (error) {
+          if ((error as NodeJS.ErrnoException).code === "ENOENT") return { revision: "empty", servers: [] };
+          throw error;
+        }
+        try {
+          const info = await handle.stat();
+          if (!info.isFile() || info.size > maxFileBytes) throw new StoreError("MCP storage is unsafe or exceeds the size limit.");
+          const bytes = Buffer.alloc(maxFileBytes + 1);
+          let length = 0;
+          while (length < bytes.length) {
+            const result = await handle.read(bytes, length, bytes.length - length, null);
+            if (!result.bytesRead) break;
+            length += result.bytesRead;
+          }
+          if (length > maxFileBytes) throw new StoreError("MCP storage exceeds the size limit.");
+          const source = bytes.subarray(0, length);
+          const parsed = documentSchema.safeParse(JSON.parse(source.toString("utf8")));
+          if (!parsed.success) throw new StoreError("MCP storage is corrupt.");
+          validateServers(parsed.data.servers);
+          return view(revisionOf(source), parsed.data.servers);
+        } finally { await handle.close(); }
+      });
+    },
     async list(): Promise<McpList> {
       await queues.get(dir);
       return safe(async () => { const current = await read(); return view(current.revision, current.servers); });

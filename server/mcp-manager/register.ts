@@ -3,6 +3,8 @@ import { join } from "node:path";
 import type { PluginServerContext, PluginSessionOpenRequest } from "@getpaseo/plugin/server";
 import { deleteMcp, listMcps, listMcpProviders, saveMcp, type McpProvider, type McpServer } from "../../shared/mcp-manager";
 import { createMcpStore } from "./store";
+import { createMcpInventory } from "./inventory";
+import { readMcpInventory } from "../../shared/mcp-inventory";
 
 export function mcpInjection(servers: readonly McpServer[], request: { provider: string; purpose: string; background: boolean }): PluginSessionOpenRequest["mcpServers"] {
   const selected: PluginSessionOpenRequest["mcpServers"] = {};
@@ -22,7 +24,14 @@ export function mcpProviderSupport(provider: string): McpProvider["support"] {
   return ["claude", "codex", "copilot", "opencode", "omp"].includes(provider) ? "supported" : "unknown";
 }
 
-export function registerMcpManagerServer(server: PluginServerContext, store = createMcpStore(join(process.env.PASEO_HOME || join(homedir(), ".paseo"), "plugin-data", "morphise", "mcp"))) {
+type ManagerStore = Pick<ReturnType<typeof createMcpStore>, "list" | "save" | "remove" | "definitions"> & Partial<Pick<ReturnType<typeof createMcpStore>, "inventory">>;
+
+export function registerMcpManagerServer(server: PluginServerContext, store: ManagerStore = createMcpStore(join(process.env.PASEO_HOME || join(homedir(), ".paseo"), "plugin-data", "morphise", "mcp"))) {
+  const inventory = createMcpInventory({ managed: () => {
+    if (!store.inventory) throw new Error("Read-only managed inventory is unavailable.");
+    return store.inventory();
+  } });
+  server.handle(readMcpInventory, (_input, { paseo }) => inventory(paseo));
   server.handle(listMcps, () => store.list());
   server.handle(saveMcp, async (input, { paseo }) => {
     if (input.enabled) {

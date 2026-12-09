@@ -36,6 +36,7 @@ fixture.rpc = async (contract, input) => {
     if (fixture.failProviders) throw Error('Synthetic providers unavailable');
     return listMcpProviders.output.parse(fixture.providers);
   }
+  if (contract.name === 'mcp.inventory') return { providers: [], notices: [], scannedAt: 'synthetic-scan' };
   if (contract.name === 'mcp.save') {
     const patch = mcpSaveSchema.parse(input);
     fixture.saves.push(structuredClone(patch));
@@ -123,6 +124,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE), assert = require('n
     assert.equal(await button('MCP servers').locator('[data-icon="Plug"]').count(), 1, 'registered sidebar uses Plug');
     await button('MCP servers').click();
     assert.deepEqual(await page.evaluate(() => window.fixture.opened), { screenId: 'mcp-manager' }, 'sidebar opens contributed screen');
+    await page.getByRole('radio', { name: 'Managed', exact: true }).click();
     await page.getByText('Loading MCP servers...', { exact: true }).waitFor();
     assert.equal(await button('Add server').isDisabled(), true, 'cannot edit before initial list loads');
     ${checks}
@@ -150,7 +152,7 @@ browserTest.each([
 ])("creates, edits redacted secrets, preserves failed drafts and confirms deletion at $width px in $mode mode", { timeout: 60000 }, async ({ width, mode }) => {
   await runBrowser(`
     await page.evaluate(() => { window.fixture.holdList = false; window.fixture.releaseList(); });
-    await page.getByText('No MCP servers yet', { exact: true }).waitFor();
+    await page.getByText('No managed servers yet', { exact: true }).waitFor();
     await button('Add server').click();
     assert.equal(await input('Server name').inputValue(), '', 'Add starts with an empty name');
     assert.equal(await input('Command').inputValue(), '', 'Add starts with an empty command');
@@ -227,7 +229,7 @@ browserTest.each([
     if (process.env.MORPHISE_SCREENSHOTS) await page.screenshot({ path: require('node:path').join(process.env.MORPHISE_SCREENSHOTS, 'mcp-manager-${width}-${mode}.png'), fullPage: true });
     await button('Delete synthetic_docs').last().click();
     await page.getByText('Server deleted', { exact: true }).waitFor();
-    await page.getByText('No MCP servers yet', { exact: true }).waitFor();
+    await page.getByText('No managed servers yet', { exact: true }).waitFor();
     assert.deepEqual(await page.evaluate(() => window.fixture.servers), [], 'explicit confirmation removes server');
     assert.deepEqual(await page.evaluate(() => window.fixture.deletes), [{ id: '11111111-1111-4111-8111-111111111111', revision: 'external-revision' }], 'delete uses refreshed revision');
     await button('Add server').click();
@@ -246,7 +248,7 @@ browserTest("shows loading and independent list/provider failures, then recovers
     assert.equal(await button('Add server').isDisabled(), true, 'failed initial list cannot create a revisionless draft');
     await page.evaluate(() => { window.fixture.failList = false; window.fixture.failProviders = true; });
     await button('Refresh').click();
-    await page.getByText('No MCP servers yet', { exact: true }).waitFor();
+    await page.getByText('No managed servers yet', { exact: true }).waitFor();
     await page.getByRole('alert').filter({ hasText: 'Unable to load providers' }).waitFor();
     await page.evaluate(() => { window.fixture.failProviders = false; });
     await button('Refresh').click();

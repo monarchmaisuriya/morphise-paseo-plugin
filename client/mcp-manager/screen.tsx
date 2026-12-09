@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { deleteMcp, listMcps, listMcpProviders, mcpSaveSchema, mcpUrl, saveMcp, type McpList, type McpProvider, type McpSave, type McpServerView } from "../../shared/mcp-manager";
 import { Button, Field, Segmented, type Tokens, useTokens } from "../ui/kit";
+import { McpInventoryDashboard } from "./dashboard";
 
 type SecretRow = { id: number; key: string; value: string | null };
 type EditorSnapshot = { server: McpServerView | null; revision: string };
@@ -157,7 +158,7 @@ function McpManagerBody({ theme, layout, host }: PluginScreenProps) {
       {providers.isError ? <Text accessibilityRole="alert" style={t.text.danger}>Unable to load providers. Use Refresh to try again.</Text> : null}
       {notice ? <Text accessibilityLiveRegion="polite" style={t.text.meta}>{notice}</Text> : null}
       {deleting.isError ? <Text accessibilityRole="alert" style={t.text.danger}>{safeError(deleting.error, "Unable to delete server. Refresh the list before trying again.")}</Text> : null}
-      {list.data?.servers.length === 0 ? <Text style={t.text.meta}>No MCP servers yet</Text> : null}
+      {list.data?.servers.length === 0 ? <Text style={t.text.meta}>No managed servers yet</Text> : null}
       {list.data?.servers.map((server) => <View key={server.id} style={{ gap: 8, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: t.c.border }}>
         <View style={actionRow}>
           <View style={{ flex: 1, minWidth: 140, gap: 4 }}><Text numberOfLines={2} style={t.text.body}>{server.name}</Text><Text style={t.text.meta}>{transportLabels[server.transport]} · {server.enabled ? "Enabled" : "Disabled"}</Text><Text style={t.text.meta}>{server.providers.length ? server.providers.map(providerName).join(", ") : "No providers assigned"}</Text></View>
@@ -175,6 +176,19 @@ function McpManagerBody({ theme, layout, host }: PluginScreenProps) {
   </ScrollView>;
 }
 
+function McpManagerHost(props: PluginScreenProps) {
+  const t = useTokens(props.theme, props.layout.compact);
+  const [view, setView] = useState<"inventory" | "managed">("inventory");
+  const [managedVisited, setManagedVisited] = useState(false);
+  return <View style={{ flex: 1, backgroundColor: t.c.surface0 }}>
+    <View style={{ padding: t.inset, alignItems: "center" }}>
+      <View style={{ width: "100%", maxWidth: 720 }}><Segmented<"inventory" | "managed"> t={t} label="MCP view" value={view} options={[{ value: "inventory", label: "Inventory" }, { value: "managed", label: "Managed" }]} onChange={(next) => { if (next === "managed") setManagedVisited(true); setView(next); }} /></View>
+    </View>
+    <View style={{ flex: 1, display: view === "inventory" ? "flex" : "none" }}><McpInventoryDashboard {...props} /></View>
+    {managedVisited ? <View style={{ flex: 1, display: view === "managed" ? "flex" : "none" }}><McpManagerBody {...props} /></View> : null}
+  </View>;
+}
+
 export function McpManagerScreen(props: PluginScreenProps) {
-  return <McpManagerBody key={props.host.id} {...props} />;
+  return <McpManagerHost key={props.host.id} {...props} />;
 }
