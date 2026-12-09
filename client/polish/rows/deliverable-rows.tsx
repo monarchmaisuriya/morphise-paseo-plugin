@@ -20,33 +20,34 @@ export function createDeliverableRows(actions: PageActions) {
   const notify = () => { revision++; listeners.forEach((listener) => listener()); };
   const subscribeClaims = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 
-  function useHistory(agentId: string) {
+  function useHistory(agentId: string, targetKey?: string) {
     const paseo = usePaseo();
-    const subscribe = useCallback((listener: () => void) => store.observe(paseo, agentId, listener), [paseo, agentId]);
-    return useSyncExternalStore(subscribe, () => store.snapshot(agentId));
+    const subscribe = useCallback((listener: () => void) => store.observe(paseo, agentId, listener, targetKey), [paseo, agentId, targetKey]);
+    const entries = useSyncExternalStore(subscribe, () => store.snapshot(agentId));
+    return { entries, activeTurn: store.activeTurn(agentId) };
   }
 
-  function sourceClaimed(agentId: string, entries: readonly DeliverableEntry[], key: string) {
+  function sourceClaimed(agentId: string, entries: readonly DeliverableEntry[], key: string, state: { activeTurn?: string | null; running?: boolean }) {
     for (const { item } of entries) {
       if (item.type !== "assistant_message" || !claims.get(agentId)?.has(deliverableKey(item)!)) continue;
-      if (finalDeliverables(entries, item)?.sources.includes(key)) return true;
+      if (finalDeliverables(entries, item, state)?.sources.includes(key)) return true;
     }
     return false;
   }
   const Page = createHtmlItem(actions);
   function PageSource(props: PluginTimelineItemProps<HtmlData & { sourceCallId?: string }>) {
-    const entries = useHistory(props.agentId);
-    useSyncExternalStore(subscribeClaims, () => revision);
+    const { entries, activeTurn } = useHistory(props.agentId, props.item.data.sourceCallId ? `tool:${props.item.data.sourceCallId}` : undefined);
     const running = useAgent(props.agentId, (agent) => agent.status === "running") ?? false;
-    if (!running && props.item.data.sourceCallId && sourceClaimed(props.agentId, entries, `tool:${props.item.data.sourceCallId}`)) return null;
+    useSyncExternalStore(subscribeClaims, () => revision);
+    if (props.item.data.sourceCallId && sourceClaimed(props.agentId, entries, `tool:${props.item.data.sourceCallId}`, { activeTurn, running })) return null;
     return <Page {...props} />;
   }
   function Answer(props: PluginTimelineItemProps<z.output<typeof answerSchema>>) {
-    const entries = useHistory(props.agentId);
-    const running = useAgent(props.agentId, (agent) => agent.status === "running") ?? false;
     const source: AgentTimelineItem = { type: "assistant_message", text: props.item.data.text, ...(props.item.data.messageId && { messageId: props.item.data.messageId }) };
-    const data = running ? undefined : finalDeliverables(entries, source);
     const key = deliverableKey(source)!;
+    const { entries, activeTurn } = useHistory(props.agentId, key);
+    const running = useAgent(props.agentId, (agent) => agent.status === "running") ?? false;
+    const data = finalDeliverables(entries, source, { activeTurn, running });
     const owns = !!data;
     useEffect(() => {
       if (!owns) return;
@@ -62,7 +63,7 @@ export function createDeliverableRows(actions: PageActions) {
       };
     }, [props.agentId, key, owns]);
     useSyncExternalStore(subscribeClaims, () => revision);
-    if (!running && sourceClaimed(props.agentId, entries, key)) return null;
+    if (sourceClaimed(props.agentId, entries, key, { activeTurn, running })) return null;
     const ownImages = outputImages(source.text);
     const images = data?.images ?? ownImages;
     return <View style={{ minWidth: 0, gap: 12 }}>

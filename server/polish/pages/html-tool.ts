@@ -1,7 +1,7 @@
 // Ported from Chat Polish (lthieu96/paseo-chat-polish, MIT, see NOTICE.md): server/html.ts
 import type { PluginHookRequests } from "@getpaseo/plugin/server";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { chmod, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, constants, copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { join } from "node:path";
 import { Script } from "node:vm";
@@ -275,9 +275,9 @@ export async function mcpAnswer(m: RpcMessage, caller: Caller) {
   const unchecked = !check && m.params?.arguments?.force !== true && headlessShell();
   const replaces = await replacedPage(m.params?.arguments?.replaces);
   if (replaces.error) return text(replaces.error, true);
-  // A page published from a preview is not in the call's input, so the chat can only show it from this copy, which lasts like the chat.
+  // Every publication needs a lasting source, including direct calls whose transcript may later be truncated.
   const stored = await savePage(html, true, fromPreview !== undefined).then(pageIdLine, (error: unknown) => console.warn("[morphise] couldn't store the page", error));
-  if (!stored && fromPreview !== undefined) return text("The page couldn't be stored, so the chat can't show it; publish it again, or pass the page as html.", true);
+  if (!stored) return text("The page couldn't be stored, so the chat can't show it; publish it again once page storage is available.", true);
   return text([unchecked ? `${shown} The layout check couldn't run, so it went out unchecked.` : shown, checkStatusLine(forced ? "bypassed" : check ? "passed" : "unavailable"), RESOURCE_POLICY_LINE, unread, check && heightsLine(check.heights), stored, replaces.id && replacesLine(replaces.id)].filter(Boolean).join("\n\n"));
 }
 
@@ -448,21 +448,56 @@ export const localServerUsedBefore = () => stat(addressFile()).then(() => true, 
 /** Where agents reach the morphise_pages MCP server (html_render, and html_preview while the headless browser is installed). */
 export const startHtmlTool = () => localServer().then(({ port, token }) => ({ url: `http://127.0.0.1:${port}${MCP_PATH}`, token }));
 
-// Saved pages older than this are deleted when another is saved, so the cache does not only grow.
-// A chat older than that still shows a page it carries in full; only a cut one reads as gone.
+// Temporary browser copies older than this are deleted when another page is saved. Published sources never expire.
 const PAGE_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** Saves a page under its sha256, where the local server serves it and the html.page RPC reads it, and returns that id. */
 // `published`: a page html_render shows gets an id of its own (the page and a random salt), so "Updated below" and a bookmark name
 // that one publish, even when the same page is published again (a revert) or in another chat. Open in browser keys by content.
-// `lasting`: a page published from a preview, kept apart from the 30-day cleanup, since its chat holds no copy of its own.
+// `lasting`: keep a copy apart from the 30-day cleanup. Every publication is lasting, whatever its input form.
 async function savePage(html: string, published = false, lasting = false) {
+  await retainLegacyPages(pagesDir());
   const id = published ? createHash("sha256").update(html).update(randomBytes(16)).digest("hex") : pageId(html);
-  const folder = lasting ? lastingDir() : pagesDir();
+  const folder = published || lasting ? lastingDir() : pagesDir();
   await mkdir(folder, { recursive: true });
   await writeFile(join(folder, `${id}.html`), html);
   void pruneOld(pagesDir(), PAGE_KEEP_MS);
   return id;
+}
+
+const retainingLegacyPages = new Map<string, Promise<void>>();
+
+// The old root mixed publications with browser copies, so retain all surviving HTML once, before any root cleanup.
+// The marker is written only after every copy succeeds. Later browser copies remain temporary, even after a restart.
+function retainLegacyPages(root: string): Promise<void> {
+  const pending = retainingLegacyPages.get(root);
+  if (pending) return pending;
+  const retain = (async () => {
+    await mkdir(root, { recursive: true });
+    const marker = join(root, "lasting-migration-complete");
+    const complete = await readFile(marker, "utf8").catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw error;
+      return undefined;
+    });
+    if (complete === "complete\n") return;
+    const lasting = join(root, "lasting");
+    await mkdir(lasting, { recursive: true });
+    for (const entry of await readdir(root, { withFileTypes: true })) {
+      if (!entry.isFile() || !/^[0-9a-f]{64}\.html$/.test(entry.name)) continue;
+      const source = join(root, entry.name);
+      const target = join(lasting, entry.name);
+      try {
+        await copyFile(source, target, constants.COPYFILE_EXCL);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+        const [original, retained] = await Promise.all([readFile(source), readFile(target)]);
+        if (!original.equals(retained)) throw new Error(`Legacy page copy differs from its source: ${entry.name}`);
+      }
+    }
+    await writeFile(marker, "complete\n", { flush: true });
+  })().finally(() => retainingLegacyPages.delete(root));
+  retainingLegacyPages.set(root, retain);
+  return retain;
 }
 
 async function pruneOld(folder: string, keepMs: number, now = Date.now()) {
@@ -509,7 +544,7 @@ async function replacedPage(replaces: unknown): Promise<{ id?: string; error?: s
 
 // Pages a bookmark keeps (Save), out of reach of pruneOld, which only looks at the folder it is given.
 const keptDir = () => join(pagesDir(), "kept");
-// Pages published from a preview, which their chats show from here for as long as the chat exists (see savePage).
+// All published sources and surviving legacy pages, outside temporary browser-cache cleanup (see savePage).
 const lastingDir = () => join(pagesDir(), "lasting");
 
 /** A page html_render stored, for the chat when Paseo cut the call's input, or a kept one; null once it's gone. */
