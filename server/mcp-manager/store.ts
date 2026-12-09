@@ -207,6 +207,20 @@ export function createMcpStore(directory: string) {
         return write(current.servers.filter((server) => server.id !== parsed.data.id));
       });
     },
+    // Drops providers whose native configuration now holds the server; an entry with no providers left is deleted.
+    removeProviders(input: { revision: string; moved: { id: string; providers: string[] }[] }): Promise<McpList> {
+      return mutate(async () => {
+        const current = await read();
+        if (input.revision !== current.revision) throw new StoreError("MCP configuration changed elsewhere. Reload and try again.");
+        const servers = current.servers.flatMap((server) => {
+          const moved = input.moved.find((item) => item.id === server.id);
+          if (!moved) return [server];
+          const providers = server.providers.filter((provider) => !moved.providers.includes(provider));
+          return providers.length ? [{ ...server, providers }] : [];
+        });
+        return write(servers);
+      });
+    },
     async definitions(): Promise<McpServer[]> {
       await queues.get(dir);
       return safe(async () => (await read()).servers);

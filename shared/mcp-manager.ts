@@ -1,4 +1,3 @@
-import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
 import { LEGACY_HTML_SERVER, MORPHISE_HTML_SERVER } from "./polish/html";
 
@@ -22,9 +21,3 @@ export const mcpListSchema = z.object({ revision: z.string().max(128), servers: 
 export type McpList = z.output<typeof mcpListSchema>;
 export const mcpSaveSchema = mcpServerSchema.omit({ id: true, env: true, headers: true }).extend({ id: z.string().uuid().optional(), revision: z.string().max(128), env: mcpSecretPatch, headers: mcpSecretPatch }).strict();
 export type McpSave = z.output<typeof mcpSaveSchema>;
-export const listMcps = defineRpc({ name: "mcp.list", input: z.object({}), output: mcpListSchema });
-export const saveMcp = defineRpc({ name: "mcp.save", input: mcpSaveSchema, output: mcpListSchema });
-export const deleteMcp = defineRpc({ name: "mcp.delete", input: z.object({ id: z.string().uuid(), revision: z.string() }).strict(), output: mcpListSchema });
-export const mcpProviderSchema = z.object({ id: z.string(), label: z.string(), available: z.boolean(), support: z.enum(["supported", "unsupported", "unknown"]) });
-export type McpProvider = z.output<typeof mcpProviderSchema>;
-export const listMcpProviders = defineRpc({ name: "mcp.providers", input: z.object({}), output: z.array(mcpProviderSchema) });
