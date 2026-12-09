@@ -19,7 +19,7 @@ const image = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAw
 const answer = { type: 'assistant_message', text: 'Your finished deliverables are ready.', messageId: 'same-answer' };
 const tool = (name, callId, input) => ({ type: 'tool_call', name, callId, status: 'completed', detail: { input, output: {} } });
 const makeAgent = (label) => {
-  const page = tool('mcp__morphise_pages__html_render', 'same-page-call', { title: label + ' page', html: '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0;padding:16px;overflow-wrap:anywhere}button{max-width:100%}</style></head><body><h1>' + label + ' content</h1><button>Local action</button></body></html>' });
+  const page = tool('mcp__morphise_pages__html_render', 'same-page-call', { title: label + ' page', html: '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0;padding:16px;overflow-wrap:anywhere}button,input{max-width:100%}</style></head><body><h1>' + label + ' content</h1><input aria-label="Page notes"><button>Local action</button></body></html>' });
   const items = [
     { type: 'user_message', text: 'Make a page and an image.' },
     page,
@@ -31,12 +31,15 @@ const makeAgent = (label) => {
   let ready;
   const readiness = new Promise(resolve => { ready = resolve; });
   const listeners = new Set();
-  const agent = { status: 'idle', workspaceId: null, showAnswer: false, reads: 0, ready,
+  const agent = { status: 'idle', activeTurn: null, workspaceId: null, showAnswer: false, reads: 0, ready,
     page: { ...htmlRowData(page), sourceCallId: page.callId },
+    image: items[4],
+    followup: null,
+    emit(event) { listeners.forEach(listener => listener({ agentId: label === 'Alpha' ? 'agent-a' : 'agent-b', event })); },
     entries: items.map(item => ({ item, turnId: 'same-turn' })),
     timeline: {
       subscribe(listener) { listeners.add(listener); return Object.assign(() => listeners.delete(listener), { ready: readiness }); },
-      async refetch() { agent.reads++; return { entries: agent.entries }; },
+      async refetch() { agent.reads++; return { entries: agent.entries, agent: { status: agent.status, activeTurn: agent.activeTurn } }; },
     },
   };
   return agent;
@@ -53,9 +56,11 @@ const { Answer, PageSource } = createDeliverableRows({ composers: {}, bookmarkPa
 const app = createRoot(document.getElementById('root'));
 const props = agentId => ({ agentId, timestamp: new Date(0), host: { id: 'synthetic', label: 'Synthetic' }, theme: { colors }, layout: { compact: innerWidth < 600, platform: 'web' } });
 window.render = () => app.render(<main style={{ background: colors.surface0, color: colors.foreground, padding: 12, minWidth: 0 }}>
-  {Object.entries(window.fixture.agents).map(([agentId, agent]) => <section key={agentId} data-agent={agentId} style={{ minWidth: 0 }}>
+  {Object.entries(window.fixture.agents).map(([agentId, agent]) => <section key={agentId} data-agent={agentId} data-status={agent.status} style={{ minWidth: 0 }}>
     <div data-source=""><PageSource {...props(agentId)} item={{ type: 'plugin', kind: 'polish-html', version: 1, data: agent.page }} /></div>
+    <div data-image-source=""><Answer {...props(agentId)} item={{ type: 'plugin', kind: 'polish-answer', version: 1, data: agent.image }} /></div>
     <div data-answer="">{agent.showAnswer ? <Answer {...props(agentId)} item={{ type: 'plugin', kind: 'polish-answer', version: 1, data: answer }} /> : null}</div>
+    <div data-followup="">{agent.showAnswer && agent.followup ? <Answer {...props(agentId)} item={{ type: 'plugin', kind: 'polish-answer', version: 1, data: agent.followup }} /> : null}</div>
   </section>)}
 </main>);
 window.render();`;
@@ -111,6 +116,56 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE), assert = require('n
     assert.ok(bounds.document <= bounds.viewport, 'deliverable rows must not cause horizontal document overflow at ${width}px in ${mode} mode: ' + JSON.stringify(bounds));
     assert.ok(bounds.frames.every(frame => frame.left >= 0 && frame.right <= bounds.viewport + 1), 'real HTML viewers fit the viewport');
     if (process.env.MORPHISE_SCREENSHOTS) await page.screenshot({ path: require('node:path').join(process.env.MORPHISE_SCREENSHOTS, 'deliverable-rows-${width}-${mode}.png'), fullPage: true });
+    await a.frameLocator('[data-answer] iframe').getByLabel('Page notes').fill('Keep my first-turn edits');
+    await a.locator('[data-answer] iframe').evaluate(frame => { window.firstFrame = frame; });
+    await a.locator('[data-answer]').getByLabel('Open Alpha output', { exact: true }).evaluate(image => { window.firstImage = image; });
+    await page.evaluate(() => {
+      const agent = window.fixture.agents['agent-a'];
+      agent.entries.push({ item: { type: 'user_message', text: 'Make another image.' }, turnId: 'second-turn' });
+      agent.emit({ type: 'timeline', item: agent.entries.at(-1).item });
+    });
+    await page.evaluate(() => {
+      const agent = window.fixture.agents['agent-a'];
+      agent.status = 'running';
+      agent.activeTurn = { turnId: 'second-turn' };
+      agent.emit({ type: 'turn_started', turnId: 'second-turn' });
+      window.render();
+    });
+    await a.locator(':scope[data-status="running"]').waitFor();
+    assert.equal(await a.locator('[data-answer] iframe').count(), 1, 'completed first-turn page stays in its answer while the next turn runs');
+    assert.equal(await a.locator('[data-answer]').getByLabel('Open Alpha output', { exact: true }).count(), 1, 'completed first-turn image stays in its answer while the next turn runs');
+    assert.equal(await a.locator('[data-source] iframe').count(), 0, 'claimed page source stays hidden while the next turn runs');
+    assert.equal(await a.locator('[data-image-source]').textContent(), '', 'claimed image source stays hidden while the next turn runs');
+    assert.equal(await a.frameLocator('[data-answer] iframe').getByLabel('Page notes').inputValue(), 'Keep my first-turn edits', 'starting a follow-up preserves page input');
+    await page.evaluate(() => {
+      const agent = window.fixture.agents['agent-a'];
+      agent.followup = { type: 'assistant_message', messageId: 'second-answer', text: 'The second image is ready.' };
+      agent.entries.push({ item: { type: 'assistant_message', messageId: 'second-image', text: '![Second output](' + window.fixture.image + ')' }, turnId: 'second-turn' }, { item: agent.followup, turnId: 'second-turn' });
+      agent.status = 'idle';
+      agent.activeTurn = null;
+      agent.emit({ type: 'turn_completed', turnId: 'second-turn' });
+      window.render();
+    });
+    await a.locator('[data-followup]').getByLabel('Open Second output', { exact: true }).waitFor();
+    await page.evaluate(() => {
+      const agent = window.fixture.agents['agent-a'];
+      agent.entries.push({ item: { type: 'user_message', text: 'Now explain both results.' }, turnId: 'third-turn' });
+      agent.emit({ type: 'timeline', item: agent.entries.at(-1).item });
+    });
+    await page.evaluate(() => {
+      const agent = window.fixture.agents['agent-a'];
+      agent.status = 'running';
+      agent.activeTurn = { turnId: 'third-turn' };
+      agent.emit({ type: 'turn_started', turnId: 'third-turn' });
+      window.render();
+    });
+    await a.locator(':scope[data-status="running"]').waitFor();
+    assert.equal(await a.locator('[data-answer]').getByLabel('Open Alpha output', { exact: true }).count(), 1, 'first-turn image remains during a repeated follow-up');
+    assert.equal(await a.locator('[data-followup]').getByLabel('Open Second output', { exact: true }).count(), 1, 'second-turn image remains while a third turn runs');
+    assert.equal(await a.locator('[data-answer]').getByLabel('Open Second output', { exact: true }).count(), 0, 'second-turn media never moves into the first answer');
+    assert.equal(await a.locator('[data-followup]').getByLabel('Open Alpha output', { exact: true }).count(), 0, 'first-turn media never moves into the second answer');
+    assert.equal(await a.frameLocator('[data-answer] iframe').getByLabel('Page notes').inputValue(), 'Keep my first-turn edits', 'repeated follow-ups preserve page input');
+    assert.equal(await page.evaluate(() => window.firstFrame === document.querySelector('[data-agent="agent-a"] [data-answer] iframe') && window.firstImage.isConnected), true, 'original page and image viewers remain mounted across follow-ups');
     await page.evaluate(() => { window.fixture.agents['agent-a'].showAnswer = false; window.render(); });
     await a.locator('[data-source] iframe').waitFor();
     assert.equal(await a.locator('[data-answer]').textContent(), '', 'unmount removes Alpha answer');

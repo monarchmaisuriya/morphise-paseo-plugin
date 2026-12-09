@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.137.1 - 2026-12-09
+
+- Keep a completed answer's HTML and output images visible while later prompts run. Media ownership no longer depends on the entire agent being idle.
+- Store all newly published HTML in lasting source storage, including direct publications. Unpublished previews and browser-only cache remain temporary.
+- Add follow-up lifecycle regressions with actual page/image viewers, including repeated prompts and interactive page state.
+- Recover mounted historical source turns beyond the newest history window without treating skipped history as adjacent conversation content.
+
 ## 0.137.0 - 2026-12-09
 
 - Add MCP servers in the sidebar and Command Center: create, edit, enable, assign providers and delete host-local stdio, HTTP and SSE definitions from one compact screen.

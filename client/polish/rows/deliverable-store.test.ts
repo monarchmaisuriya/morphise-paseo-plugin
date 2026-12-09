@@ -20,6 +20,18 @@ const page = (text: string, turnId = "turn-a") => ({
   entries: [{ item: reply(text), turnId, timestamp: "2026-01-01T00:00:00.000Z" }],
 }) as unknown as Page;
 
+function history(text: string, seq: number, hasOlder = true): Page {
+  return {
+    ...page(text, `turn-${seq}`),
+    entries: [
+      { item: { type: "user_message", text: `prompt-${seq}` }, turnId: `turn-${seq}`, timestamp: "2026-01-01T00:00:00.000Z" },
+      ...page(text, `turn-${seq}`).entries,
+    ],
+    startCursor: { epoch: "history", seq },
+    hasOlder,
+  } as Page;
+}
+
 async function flush() {
   await new Promise<void>((resolve) => queueMicrotask(resolve));
   await new Promise<void>((resolve) => queueMicrotask(resolve));
@@ -43,11 +55,201 @@ function client(first: ReturnType<typeof timeline>, second = timeline()) {
 }
 
 describe("deliverable timeline store", () => {
+  it("recovers a mounted target outside the tail without retaining skipped history or reading past it", async () => {
+    const source = timeline();
+    source.refetch.mockResolvedValueOnce(history("latest", 3000))
+      .mockResolvedValueOnce(history("unrelated", 2000))
+      .mockResolvedValueOnce(history("old answer", 1000));
+    const { paseo } = client(source);
+    const store = createDeliverableStore();
+    onTestFinished(store.observe(paseo, "agent-a", vi.fn(), "text:old answer"));
+    await flush();
+    expect(store.snapshot("agent-a")).toEqual([
+      { item: { type: "user_message", text: "prompt-1000" }, turnId: "turn-1000" },
+      { item: reply("old answer"), turnId: "turn-1000" },
+      { item: { type: "user_message", text: "prompt-3000" }, turnId: "turn-3000", contiguous: false },
+      { item: reply("latest"), turnId: "turn-3000" },
+    ]);
+    expect(source.refetch.mock.calls).toEqual([
+      [{ direction: "tail", limit: 1000, projection: "projected", wholeTurns: true }],
+      [{ direction: "before", cursor: { epoch: "history", seq: 3000 }, limit: 1000, projection: "projected", wholeTurns: true }],
+      [{ direction: "before", cursor: { epoch: "history", seq: 2000 }, limit: 1000, projection: "projected", wholeTurns: true }],
+    ]);
+  });
+
   it("keeps a stable empty snapshot without observing an agent", () => {
     const store = createDeliverableStore();
     expect(store.snapshot("agent-a")).toEqual([]);
     expect(store.snapshot("agent-a")).toBe(store.snapshot("agent-a"));
     expect(store.snapshot("agent-b")).toBe(store.snapshot("agent-a"));
+  });
+
+  it("recovers a requested answer again when the latest tail shifts", async () => {
+    const source = timeline();
+    source.refetch.mockResolvedValueOnce(history("old answer", 1000));
+    const { paseo } = client(source);
+    const store = createDeliverableStore();
+    onTestFinished(store.observe(paseo, "agent-a", vi.fn(), "text:old answer"));
+    await flush();
+    source.refetch.mockResolvedValueOnce(history("latest", 3000)).mockResolvedValueOnce(history("old answer", 1000));
+    source.send({ type: "turn_completed", provider: "claude" });
+    await flush();
+    expect(store.snapshot("agent-a").map(({ item }) => "text" in item ? item.text : item.type)).toEqual(["prompt-1000", "old answer", "prompt-3000", "latest"]);
+    expect(source.refetch).toHaveBeenCalledTimes(3);
+  });
+
+  it("marks a discontinuity instead of joining target windows across skipped history without turn identifiers", async () => {
+    const source = timeline();
+    const latest = history("latest", 3000);
+    const oldest = history("old answer", 1000);
+    source.refetch.mockResolvedValueOnce({ ...latest, entries: latest.entries.map((entry) => ({ ...entry, turnId: undefined })) })
+      .mockResolvedValueOnce(history("skipped", 2000))
+      .mockResolvedValueOnce({ ...oldest, entries: oldest.entries.map((entry) => ({ ...entry, turnId: undefined })) });
+    const { paseo } = client(source);
+    const store = createDeliverableStore();
+    onTestFinished(store.observe(paseo, "agent-a", vi.fn(), "text:old answer"));
+    await flush();
+    expect(store.snapshot("agent-a")[0]!.contiguous).toBeUndefined();
+    expect(store.snapshot("agent-a")[2]!.contiguous).toBe(false);
+    expect(store.snapshot("agent-a")).toHaveLength(4);
+  });
+
+  it("discards historical pages invalidated by rewind before publishing them", async () => {
+    const source = timeline();
+    const pending = deferred<Page>();
+    source.refetch.mockResolvedValueOnce(history("latest", 3000)).mockReturnValueOnce(pending.promise)
+      .mockResolvedValue(history("replacement", 4000, false));
+    const { paseo } = client(source);
+    const store = createDeliverableStore();
+    onTestFinished(store.observe(paseo, "agent-a", vi.fn(), "text:old answer"));
+    await flush();
+    source.send({ type: "rewind", epoch: "new", seq: 4, retireFromSeq: 1 });
+    expect(store.snapshot("agent-a")).toBe(store.snapshot("absent"));
+    pending.resolve(history("old answer", 1000));
+    await flush();
+    expect(store.snapshot("agent-a").map(({ item }) => "text" in item ? item.text : item.type)).toEqual(["prompt-4000", "replacement"]);
+  });
+
+  it("clears history and active turn if an older-page read fails without retrying", async () => {
+    const source = timeline();
+    source.refetch.mockResolvedValueOnce(history("old answer", 1000));
+    const { paseo } = client(source);
+    const store = createDeliverableStore();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    onTestFinished(() => warn.mockRestore());
+    onTestFinished(store.observe(paseo, "agent-a", vi.fn(), "text:old answer"));
+    await flush();
+    source.refetch.mockResolvedValueOnce(history("latest", 3000)).mockRejectedValueOnce(new Error("older page offline"));
+    source.send({ type: "turn_completed", provider: "claude" });
+    await flush();
+    expect(store.snapshot("agent-a")).toBe(store.snapshot("absent"));
+    expect(store.activeTurn("agent-a")).toBeUndefined();
+    expect(source.refetch).toHaveBeenCalledTimes(3);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("releases unmounted historical windows and recovers a remounted target with shared listener identity", async () => {
+    const source = timeline();
+    source.refetch.mockImplementation(async (options) => options?.direction === "before" ? history("old answer", 1000) : history("latest", 3000));
+    const { paseo } = client(source);
+    const store = createDeliverableStore();
+    const listener = vi.fn();
+    const tail = store.observe(paseo, "agent-a", listener);
+    const first = store.observe(paseo, "agent-a", listener, "text:old answer");
+    const second = store.observe(paseo, "agent-a", listener, "text:old answer");
+    await flush();
+    first();
+    await flush();
+    expect(store.snapshot("agent-a")).toHaveLength(4);
+    second();
+    await flush();
+    expect(store.snapshot("agent-a")).toHaveLength(2);
+    const remount = store.observe(paseo, "agent-a", listener, "text:old answer");
+    await flush();
+    expect(store.snapshot("agent-a")).toHaveLength(4);
+    tail();
+    remount();
+    expect(source.stop).toHaveBeenCalledTimes(1);
+    expect(store.snapshot("agent-a")).toBe(store.snapshot("absent"));
+  });
+
+  it("continues to the enclosing prompt when the host splits a target turn", async () => {
+    const source = timeline();
+    const target = history("old answer", 1000);
+    source.refetch.mockResolvedValueOnce(history("latest", 3000))
+      .mockResolvedValueOnce({ ...target, entries: target.entries.slice(1) })
+      .mockResolvedValueOnce({ ...history("boundary", 500), entries: [target.entries[0]!] });
+    const { paseo } = client(source);
+    const store = createDeliverableStore();
+    onTestFinished(store.observe(paseo, "agent-a", vi.fn(), "text:old answer"));
+    await flush();
+    expect(store.snapshot("agent-a").map(({ item }) => "text" in item ? item.text : item.type)).toEqual(["prompt-1000", "old answer", "prompt-3000", "latest"]);
+    expect(source.refetch).toHaveBeenCalledTimes(3);
+  });
+
+  it("searches only exact requested keys and stops at exhausted history", async () => {
+    const source = timeline();
+    source.refetch.mockResolvedValueOnce(history("answer suffix", 3000))
+      .mockResolvedValueOnce(history("unrelated", 1000, false));
+    const { paseo } = client(source);
+    const store = createDeliverableStore();
+    onTestFinished(store.observe(paseo, "agent-a", vi.fn(), "text:answer"));
+    await flush();
+    expect(store.snapshot("agent-a")).toHaveLength(2);
+    expect(source.refetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("recovers multiple answer and tool targets in historical order without duplicating their shared page", async () => {
+    const source = timeline();
+    const old = history("old answer", 1000);
+    const tool = { type: "tool_call", callId: "page-call", name: "html_render" } as AgentTimelineItem;
+    source.refetch.mockResolvedValueOnce(history("latest", 3000)).mockResolvedValueOnce({ ...old, entries: [...old.entries, { ...old.entries[1]!, item: tool }] });
+    const { paseo } = client(source);
+    const store = createDeliverableStore();
+    onTestFinished(store.observe(paseo, "agent-a", vi.fn(), "text:old answer"));
+    onTestFinished(store.observe(paseo, "agent-a", vi.fn(), "tool:page-call"));
+    await flush();
+    expect(store.snapshot("agent-a")).toHaveLength(5);
+    expect(store.snapshot("agent-a")[2]!.item).toEqual(tool);
+    expect(source.refetch).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["idle", undefined, null],
+    ["running", undefined, undefined],
+    ["running", { turnId: "active", startedAt: null }, "active"],
+  ] as const)("reads active-turn metadata for %s agents", async (status, activeTurn, expected) => {
+    const source = timeline();
+    source.refetch.mockResolvedValue({ ...page("initial"), agent: { status, activeTurn } } as Page);
+    const { paseo } = client(source);
+    const store = createDeliverableStore();
+    expect(store.activeTurn("agent-a")).toBeUndefined();
+    const stop = store.observe(paseo, "agent-a", vi.fn());
+    await flush();
+    expect(store.activeTurn("agent-a")).toBe(expected);
+    stop();
+    expect(store.activeTurn("agent-a")).toBeUndefined();
+  });
+
+  it("publishes lifecycle changes synchronously and does not overwrite them with an older read", async () => {
+    const source = timeline();
+    const pending = deferred<Page>();
+    source.refetch.mockReturnValueOnce(pending.promise);
+    const { paseo } = client(source);
+    const store = createDeliverableStore();
+    const listener = vi.fn();
+    onTestFinished(store.observe(paseo, "agent-a", listener));
+    await flush();
+    const empty = store.snapshot("agent-a");
+    source.send({ type: "turn_started", provider: "claude", turnId: "active" });
+    expect(store.activeTurn("agent-a")).toBe("active");
+    expect(store.snapshot("agent-a")).not.toBe(empty);
+    expect(listener).toHaveBeenCalledTimes(1);
+    source.send({ type: "turn_completed", provider: "claude", turnId: "active" });
+    expect(store.activeTurn("agent-a")).toBeNull();
+    pending.resolve({ ...page("initial"), agent: { status: "running", activeTurn: { turnId: "stale", startedAt: null } } } as Page);
+    await flush();
+    expect(store.activeTurn("agent-a")).toBeNull();
   });
 
   it("subscribes before loading and waits for readiness for a projected whole-turn tail", async () => {
@@ -289,12 +491,14 @@ describe("deliverable timeline store", () => {
     const stop = store.subscribe(paseo, "agent-a", listener);
     await flush();
     source.send({ type: "turn_completed", provider: "claude" });
+    expect(store.activeTurn("agent-a")).toBeNull();
+    expect(listener).toHaveBeenCalledTimes(2);
     stop();
     await flush();
     source.send({ type: "replacement", epoch: "late" });
     await flush();
     expect(source.refetch).toHaveBeenCalledTimes(1);
-    expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveBeenCalledTimes(2);
     expect(store.snapshot("agent-a")).toEqual([]);
   });
 
@@ -309,9 +513,11 @@ describe("deliverable timeline store", () => {
     await flush();
     source.refetch.mockRejectedValueOnce(new Error("offline"));
     source.send({ type: "turn_completed", provider: "claude" });
+    expect(store.activeTurn("agent-a")).toBeNull();
+    expect(listener).toHaveBeenCalledTimes(2);
     await flush();
     expect(store.snapshot("agent-a")).toBe(store.snapshot("absent"));
-    expect(listener).toHaveBeenCalledTimes(2);
+    expect(listener).toHaveBeenCalledTimes(3);
     expect(source.refetch).toHaveBeenCalledTimes(2);
     expect(warn).toHaveBeenCalledTimes(1);
   });

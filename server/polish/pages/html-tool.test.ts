@@ -145,6 +145,29 @@ describe("the html_render MCP server", () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect((await readStoredPage({ id })).html).toBe(resourceSource("<p>Lasting</p>"));
   });
+  it.each([
+    ["a complete transcript", "<p>Direct publication</p>"],
+    ["a truncated transcript", `<p>${"Direct publication ".repeat(4000)}</p>`],
+  ])("keeps a directly published page past the 30-day cleanup with %s", async (_, html) => {
+    const { mcpAnswer, readStoredPage } = await import("./html-tool");
+    const { htmlRowData } = await import("../../../client/polish/pages/html-rows");
+    const published = await mcpAnswer({ id: 1, method: "tools/call", params: { name: "html_render", arguments: { html, force: true } } }, { folder: undefined });
+    const output = (published as RpcReply).result;
+    const id = readPageId(output)!;
+    expect(output.isError).toBe(false);
+    expect((await readStoredPage({ id })).html).toBe(resourceSource(html));
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 31 * 24 * 60 * 60 * 1000);
+    try {
+      await mcpAnswer({ id: 2, method: "tools/call", params: { name: "html_render", arguments: { html: "<p>Triggers direct-page cleanup</p>", force: true } } }, { folder: undefined });
+      await expect.poll(() => readdir(join(cache, "published"))).not.toContain(`${id}.html`);
+      const row = htmlRowData({ status: "completed", name: "morphise_pages.html_render", detail: { input: { html: "<p>Direct…[truncated 70 KB]" }, output } } as Parameters<typeof htmlRowData>[0]);
+      expect(row?.stored).toBe(id);
+      expect((await readStoredPage({ id: row!.stored! })).html).toBe(resourceSource(html));
+      expect(await readFile(join(cache, "published", "lasting", `${id}.html`), "utf8")).toBe(resourceSource(html));
+    } finally {
+      clock.mockRestore();
+    }
+  });
   it("fails a publish from a preview whose page can't be stored, rather than saying it was shown", async () => {
     const { mcpAnswer } = await import("./html-tool");
     const call = async (name: string, args: Record<string, unknown>) => ((await mcpAnswer({ id: 1, method: "tools/call", params: { name, arguments: args } }, { folder: undefined })) as { result: { isError: boolean; content: { text: string }[] } }).result;
@@ -158,6 +181,78 @@ describe("the html_render MCP server", () => {
       expect(published.content[0]!.text).toMatch(/The page couldn't be stored, so the chat can't show it/);
     } finally {
       await rm(lasting, { force: true });
+    }
+  });
+  it("fails a direct publication whose durable source cannot be stored", async () => {
+    const { mcpAnswer } = await import("./html-tool");
+    const before = process.env.PASEO_HOME;
+    process.env.PASEO_HOME = await mkdtemp(join(tmpdir(), "morphise-pages-write-failure-"));
+    const lasting = join(process.env.PASEO_HOME, "plugin-cache", "morphise", "pages", "published", "lasting");
+    await mkdir(join(lasting, ".."), { recursive: true });
+    await writeFile(lasting, "a file where the folder should be");
+    try {
+      const published = await mcpAnswer({ id: 1, method: "tools/call", params: { name: "html_render", arguments: { html: "<p>Unstorable direct publication</p>", force: true } } }, { folder: undefined });
+      expect(published).toMatchObject({ result: { isError: true } });
+      expect(JSON.stringify(published)).not.toContain("Shown to the reader");
+      expect(readPageId((published as RpcReply).result)).toBeUndefined();
+    } finally {
+      process.env.PASEO_HOME = before;
+    }
+  });
+  it("retains an unread legacy page before the first cleanup without retaining later browser-cache pages", async () => {
+    const { mcpAnswer, readStoredPage, openHtmlPage, closeLocalServer } = await import("./html-tool");
+    const { utimes } = await import("node:fs/promises");
+    const before = process.env.PASEO_HOME;
+    process.env.PASEO_HOME = await mkdtemp(join(tmpdir(), "morphise-pages-legacy-"));
+    const root = join(process.env.PASEO_HOME, "plugin-cache", "morphise", "pages", "published");
+    const id = "b".repeat(64);
+    const old = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000);
+    await mkdir(root, { recursive: true });
+    await writeFile(join(root, `${id}.html`), "<p>Unread legacy publication</p>");
+    await utimes(join(root, `${id}.html`), old, old);
+    try {
+      await mcpAnswer({ id: 1, method: "tools/call", params: { name: "html_render", arguments: { html: "<p>Starts migration and cleanup</p>", force: true } } }, { folder: undefined });
+      await expect.poll(() => readdir(root)).not.toContain(`${id}.html`);
+      expect((await readStoredPage({ id })).html).toBe("<p>Unread legacy publication</p>");
+      const opened = await openHtmlPage({ html: "<p>Temporary browser page after migration</p>" });
+      const browserId = /([0-9a-f]{64})\.html$/.exec(opened.url)![1]!;
+      await utimes(join(root, `${browserId}.html`), old, old);
+      await mcpAnswer({ id: 2, method: "tools/call", params: { name: "html_render", arguments: { html: "<p>Runs another cleanup</p>", force: true } } }, { folder: undefined });
+      await expect.poll(() => readdir(root)).not.toContain(`${browserId}.html`);
+      expect((await readStoredPage({ id: browserId })).html).toBeNull();
+      expect((await readStoredPage({ id })).html).toBe("<p>Unread legacy publication</p>");
+    } finally {
+      await closeLocalServer();
+      process.env.PASEO_HOME = before;
+    }
+  });
+  it("leaves legacy sources unpruned after a conflicting copy and resumes migration after storage is repaired", async () => {
+    const { mcpAnswer, readStoredPage } = await import("./html-tool");
+    const { utimes } = await import("node:fs/promises");
+    const before = process.env.PASEO_HOME;
+    process.env.PASEO_HOME = await mkdtemp(join(tmpdir(), "morphise-pages-migration-retry-"));
+    const root = join(process.env.PASEO_HOME, "plugin-cache", "morphise", "pages", "published");
+    const lasting = join(root, "lasting");
+    const id = "c".repeat(64);
+    const old = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000);
+    await mkdir(lasting, { recursive: true });
+    await writeFile(join(root, `${id}.html`), "<p>Original legacy page</p>");
+    await utimes(join(root, `${id}.html`), old, old);
+    await writeFile(join(lasting, `${id}.html`), "<p>Conflicting copy</p>");
+    try {
+      const failed = await mcpAnswer({ id: 1, method: "tools/call", params: { name: "html_render", arguments: { html: "<p>Cannot safely migrate yet</p>", force: true } } }, { folder: undefined });
+      expect(failed).toMatchObject({ result: { isError: true } });
+      expect(await readFile(join(root, `${id}.html`), "utf8")).toBe("<p>Original legacy page</p>");
+      expect(await readFile(join(lasting, `${id}.html`), "utf8")).toBe("<p>Conflicting copy</p>");
+      expect(await readdir(root)).not.toContain("lasting-migration-complete");
+      await writeFile(join(lasting, `${id}.html`), "<p>Original legacy page</p>");
+      const published = await mcpAnswer({ id: 2, method: "tools/call", params: { name: "html_render", arguments: { html: "<p>Resumes migration</p>", force: true } } }, { folder: undefined });
+      expect(published).toMatchObject({ result: { isError: false } });
+      expect(await readFile(join(root, "lasting-migration-complete"), "utf8")).toBe("complete\n");
+      await expect.poll(() => readdir(root)).not.toContain(`${id}.html`);
+      expect((await readStoredPage({ id })).html).toBe("<p>Original legacy page</p>");
+    } finally {
+      process.env.PASEO_HOME = before;
     }
   });
   it("keeps a preview for 24 hours and removes older ones when another is stored", async () => {
