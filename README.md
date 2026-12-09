@@ -155,13 +155,13 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 Requires Paseo 0.20.2 or later.
 
 ```bash
-paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.134.3
+paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.135.0
 ```
 
 To update from an earlier version, keeping your settings:
 
 ```bash
-paseo plugin update morphise --ref v0.134.3
+paseo plugin update morphise --ref v0.135.0
 ```
 
 ## Credits and licences
@@ -429,6 +429,8 @@ Turn on **Agent tree notifications** in Morphise settings > Agents. It is off by
 ## Workspace splits
 
 Command Center actions in a workspace: **Split right** and **Split down** open the focused tab again beside or below it; **Move tab to a new split on the right** and **Move tab to a new split below** move the focused tab into a new split; **Focus next split** cycles through splits; **Close split** closes the focused split (never the last one). They use Paseo's public workspace layout API. Panels from other workspaces are not offered.
+
+These six actions, **Open Tasks**, **Open today's tasks and reminders** and **Open Workbench: agents waiting on you** can be assigned keys in Paseo's **Settings → Shortcuts → Morphise**. No default shortcuts are assigned. Their existing Command Center entries run the same registered actions.
 
 ## Back and Forward
 
