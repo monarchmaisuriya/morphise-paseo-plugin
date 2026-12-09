@@ -55,7 +55,7 @@ export function useTokens(theme: PluginTheme, compact: boolean): Tokens {
 }
 
 // Hover is a desktop and browser signal; on touch it never fires and the pressed state shows instead.
-function useHover() {
+export function useHover() {
   const [hovered, setHovered] = useState(false);
   return { hovered, onHoverIn: () => setHovered(true), onHoverOut: () => setHovered(false) };
 }
