@@ -1,6 +1,8 @@
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
 
+export const mcpServerStatusSchema = z.enum(["connected", "needs-auth", "failed", "disabled"]);
+export type McpServerStatus = z.output<typeof mcpServerStatusSchema>;
 export const mcpTransportSchema = z.enum(["stdio", "http", "sse"]);
 export type McpTransport = z.output<typeof mcpTransportSchema>;
 const text = (max: number) => z.string().max(max).refine((value) => !value.includes("\0"), "Remove null characters");
@@ -52,6 +54,10 @@ const done = z.object({ revision: z.string(), notice: z.string().max(500).option
 export const mcpMoveResultSchema = z.object({ results: z.array(z.object({ server: z.string(), provider: z.string(), moved: z.boolean(), reason: z.string().max(500) })).max(10000) });
 export type McpMoveResult = z.output<typeof mcpMoveResultSchema>;
 
+// Live status from the provider's own CLI, per server name; providers without a status command are absent.
+export const mcpStatusSchema = z.object({ providers: z.record(z.string().max(256), z.record(z.string().max(256), mcpServerStatusSchema)) });
+export type McpStatus = z.output<typeof mcpStatusSchema>;
+export const readMcpStatus = defineRpc({ name: "mcp.config.status", input: z.object({ refresh: z.boolean() }).strict(), output: mcpStatusSchema });
 export const readMcpConfig = defineRpc({ name: "mcp.config.list", input: z.object({}), output: mcpOverviewSchema });
 export const saveMcpConfig = defineRpc({ name: "mcp.config.save", input: mcpSaveInputSchema, output: done });
 export const deleteMcpConfig = defineRpc({ name: "mcp.config.delete", input: mcpEntryInputSchema, output: done });

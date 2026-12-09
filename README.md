@@ -60,7 +60,7 @@ Open **MCP servers** from the sidebar's plug icon or Command Center. Providers o
 
 | Provider | File edited | On/off |
 | --- | --- | --- |
-| Claude Code | `~/.claude.json` (top-level `mcpServers`) | from Claude's `/mcp` menu (Claude stores it per project) |
+| Claude Code | `~/.claude.json` (top-level `mcpServers`) | `disabledMcpServers` in every project Claude has recorded (off only when off everywhere; projects with their own server of that name are left alone) |
 | Codex | `~/.codex/config.toml` | `enabled` |
 | OpenCode | `~/.config/opencode/opencode.json` or `.jsonc` | `enabled` (older layout) or `disabled` (current layout) |
 | Pi | `~/.pi/agent/mcp.json` | `enabled` |
@@ -68,6 +68,8 @@ Open **MCP servers** from the sidebar's plug icon or Command Center. Providers o
 | Copilot CLI | `~/.copilot/mcp-config.json` | `disabledMcpServers` in `~/.copilot/settings.json` |
 | Antigravity | `~/.gemini/config/mcp_config.json` | `disabled` |
 | Muse Code | `~/.config/muse/settings.json` | `enabled` |
+
+Each server's live status sits at the start of its line, as one coloured word: Connected, Needs sign-in or Failed to connect. It comes from the provider's own CLI, run on the daemon's computer outside any project: `claude mcp list` for Claude Code (which checks every server; local servers it will not start outside a trusted folder show none) and `codex mcp list --json` for Codex (which reports sign-in only, so only Needs sign-in appears). Other providers have no status command and show none. Status loads after the list, is reused for a minute, and Refresh checks again.
 
 Configuration directory overrides (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `XDG_CONFIG_HOME`, `OPENCODE_CONFIG_DIR`, `OPENCODE_CONFIG`, `PI_CODING_AGENT_DIR`, `PI_CONFIG_DIR`, OMP profiles, `COPILOT_HOME`) and custom providers that `extends` a known provider are followed. Providers with a custom launch command, launch arguments or no known file show "Managing MCP servers is not supported for this provider." Renaming or deleting a Claude server also updates the per-project `disabledMcpServers` lists that name it, except in a project with its own private server of that name.
 

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { mcpInjection, registerMcpManagerServer } from "./register";
-import { readMcpConfig, saveMcpConfig, deleteMcpConfig, toggleMcpConfig, moveLegacyMcps, deleteLegacyMcp } from "../../shared/mcp-config";
+import { readMcpConfig, saveMcpConfig, deleteMcpConfig, toggleMcpConfig, moveLegacyMcps, readMcpStatus, deleteLegacyMcp } from "../../shared/mcp-config";
 import type { McpServer } from "../../shared/mcp-manager";
 
 const legacy = (servers: McpServer[]) => ({ inventory: async () => ({ revision: "empty", servers: [] }), removeProviders: async () => ({ revision: "empty", servers: [] }), remove: async () => ({ revision: "empty", servers: [] }), definitions: async () => servers });
@@ -26,7 +26,7 @@ it("preserves HTTP and SSE headers and does not supply process fields", () => {
 it("registers the provider configuration RPCs", () => {
   const handlers = new Map<string, unknown>();
   const remove = registerMcpManagerServer({ handle: (contract: { name: string }, handler: unknown) => handlers.set(contract.name, handler), addHook: () => () => {} } as never, legacy([]), "/unused");
-  expect([...handlers.keys()]).toEqual([readMcpConfig.name, saveMcpConfig.name, deleteMcpConfig.name, toggleMcpConfig.name, moveLegacyMcps.name, deleteLegacyMcp.name]);
+  expect([...handlers.keys()]).toEqual([readMcpConfig.name, saveMcpConfig.name, deleteMcpConfig.name, toggleMcpConfig.name, moveLegacyMcps.name, readMcpStatus.name, deleteLegacyMcp.name]);
   remove();
 });
 

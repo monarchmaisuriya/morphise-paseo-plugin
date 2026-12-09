@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { mcpOverviewSchema, type McpOverview, type McpSaveInput } from "../../shared/mcp-config";
 import type { McpServer } from "../../shared/mcp-manager";
 import type { Paseo } from "./context";
@@ -324,18 +324,47 @@ it("ignores project configuration files and private per-project Claude servers",
   expect(JSON.stringify(overview)).not.toContain("repo");
 });
 
+it("switches a Claude user server off and on across every project, leaving projects with their own server alone", async () => {
+  const one = join(home, "one"), two = join(home, "two"), own = join(home, "own");
+  await fixture(join(home, ".claude.json"), JSON.stringify({ mcpServers: { docs: { command: "x" } }, projects: { [one]: { disabledMcpServers: ["docs"], allowedTools: [] }, [two]: {}, [own]: { mcpServers: { docs: { command: "own" } } } } }, null, 2));
+  const api = service(), host = paseo(["claude"]);
+  let user = source(await api.list(host), "claude", "~/.claude.json");
+  expect(user.servers[0]).toMatchObject({ canToggle: true, enabled: true });
+  await api.toggle(host, { provider: "claude", sourceId: user.id, revision: user.revision, name: "docs", enabled: false });
+  let value = JSON.parse(await read(join(home, ".claude.json")));
+  expect([value.projects[one].disabledMcpServers, value.projects[two].disabledMcpServers, value.projects[own].disabledMcpServers]).toEqual([["docs"], ["docs"], undefined]);
+  expect(value.projects[one].allowedTools).toEqual([]);
+  user = source(await api.list(host), "claude", "~/.claude.json");
+  expect(user.servers[0]!.enabled).toBe(false);
+  await api.toggle(host, { provider: "claude", sourceId: user.id, revision: user.revision, name: "docs", enabled: true });
+  value = JSON.parse(await read(join(home, ".claude.json")));
+  expect([value.projects[one].disabledMcpServers, value.projects[two].disabledMcpServers]).toEqual([[], []]);
+});
+
+it("offers no Claude switch before Claude has recorded any project", async () => {
+  await fixture(join(home, ".claude.json"), JSON.stringify({ mcpServers: { docs: { command: "x" } } }));
+  const user = source(await service().list(paseo(["claude"])), "claude", "~/.claude.json");
+  expect(user.servers[0]).toMatchObject({ canToggle: false, enabled: true });
+});
+
 it("renames a Claude user server in project disabled lists, but not where a project has its own server of that name", async () => {
   const one = join(home, "one"), two = join(home, "two");
   await fixture(join(home, ".claude.json"), JSON.stringify({ mcpServers: { docs: { command: "x" } }, projects: { [one]: { disabledMcpServers: ["docs"] }, [two]: { mcpServers: { docs: { command: "own" } }, disabledMcpServers: ["docs"] } } }, null, 2));
   const api = service(), host = paseo(["claude"]);
   const user = source(await api.list(host), "claude", "~/.claude.json");
-  expect(user.servers[0]).toMatchObject({ canToggle: false, enabled: null });
-  await expect(api.toggle(host, { provider: "claude", sourceId: user.id, revision: user.revision, name: "docs", enabled: false })).rejects.toThrow("/mcp menu");
   await api.save(host, { provider: "claude", sourceId: user.id, revision: user.revision, originalName: "docs", name: "renamed", server: stdio("x") });
   const value = JSON.parse(await read(join(home, ".claude.json")));
   expect(Object.keys(value.mcpServers)).toEqual(["renamed"]);
   expect(value.projects[one].disabledMcpServers).toEqual(["renamed"]);
   expect(value.projects[two].disabledMcpServers).toEqual(["docs"]);
+});
+
+it("reports live status only for default-location Claude and Codex providers", async () => {
+  const get = vi.fn(async (family: string) => new Map(family === "claude" ? [["docs", "connected" as const]] : [["notion", "needs-auth" as const]]));
+  const api = createNativeConfig({ store: emptyStore, backupDirectory: backups, home, env: {}, status: { get } });
+  const result = await api.status(paseo(["claude", "codex", "pi", "work-codex"], { overrides: { "work-codex": { extends: "codex", env: { CODEX_HOME: join(home, "work") } } } }), { refresh: true });
+  expect(result).toEqual({ providers: { claude: { docs: "connected" }, codex: { notion: "needs-auth" } } });
+  expect(get.mock.calls).toEqual([["claude", true], ["codex", true]]);
 });
 
 it("refuses read-only files, unknown sources and invalid names, and writes through symlinked folders", async () => {
