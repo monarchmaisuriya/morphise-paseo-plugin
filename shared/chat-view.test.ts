@@ -6,9 +6,9 @@ import { accentColor, breaksSteps, turnRecap, chatLook, withLineLimit, chatView,
 const call = (detail: Record<string, unknown>, status = "completed", extra: Record<string, unknown> = {}) => ({ type: "tool_call", callId: "c1", name: "Bash", detail, status, error: null, ...extra });
 
 describe("chat view rules", () => {
-  it("leaves every row to Paseo by default, transforming tool calls only to draw HTML pages", () => {
+  it("observes pages and replies by default so final answers can own published pages", () => {
     const view = chatView(undefined, [], false);
-    expect(transformedTypes(view)).toEqual(["tool_call"]);
+    expect(transformedTypes(view)).toEqual(["tool_call", "assistant_message"]);
     expect(transformedTypes(chatView({ polish: { html: false } }, [], false))).toEqual([]);
     expect(rowFate("tool_call", call({ type: "shell", command: "ls" }), view)).toEqual({ kind: "keep" });
     expect(rowFate("reasoning", { type: "reasoning", text: "hmm" }, view)).toEqual({ kind: "keep" });
@@ -89,7 +89,7 @@ describe("chat view rules", () => {
   it("never redraws prompts; replies only fold into merged steps or show their images", () => {
     expect(rowFate("user_message", { type: "user_message", text: "hi" }, chatView({ toolCalls: "cards" }, [], false))).toEqual({ kind: "keep" });
     expect(rowFate("assistant_message", { type: "assistant_message", text: "ok" }, chatView({ toolCalls: "cards" }, [], false))).toEqual({ kind: "step", alone: "keep" });
-    expect(transformedTypes(chatView(undefined, [], false))).not.toContain("assistant_message");
+    expect(transformedTypes(chatView(undefined, [], false))).toContain("assistant_message");
     expect(transformedTypes(chatView({ polish: { images: "small", html: false } }, [], false))).toEqual(["assistant_message"]);
   });
 
@@ -108,7 +108,7 @@ describe("chat view rules", () => {
 
   it("draws pages agents make only while HTML pages are on", () => {
     expect(chatView({ polish: { html: true } }, [], false).pages).toBe(true);
-    expect(transformedTypes(chatView({ polish: { html: true } }, [], false))).toEqual(["tool_call"]);
+    expect(transformedTypes(chatView({ polish: { html: true } }, [], false))).toEqual(["tool_call", "assistant_message"]);
     expect(chatView({ enabled: false, polish: { html: true } }, [], false).pages).toBe(false);
   });
 

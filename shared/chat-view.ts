@@ -219,7 +219,7 @@ export function transformedTypes(view: ChatView): string[] {
   if (view.toolCalls !== "paseo" || view.hideFinished.size || view.pages) types.add("tool_call");
   if (view.reasoning !== "show" || view.merge) types.add("reasoning");
   // Replies fold into merged steps under Paseo's Collapse turns.
-  if (view.images || view.merge) types.add("assistant_message");
+  if (view.images || view.merge || view.pages) types.add("assistant_message");
   if (view.notices) for (const type of NOTICE_TYPES) types.add(type);
   if (view.stepsInChat || view.toolCalls !== "paseo") types.add("todo");
   return [...types];

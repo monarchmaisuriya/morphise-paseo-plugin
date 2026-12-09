@@ -122,7 +122,7 @@ export function registerChatRows(client: PluginClientContext, actions: RowAction
     // keeps it beside the turn's summary row instead of folding it (on Paseo releases that read the flag; older ones drop it and fold).
     if (view.pages && item.type === "tool_call") {
       const page = htmlRowData(item);
-      if (page) return one(HTML_ROW_KIND, page, { staysVisibleWhenCollapsed: true });
+      if (page) return one(HTML_ROW_KIND, { ...page, sourceCallId: item.callId }, { staysVisibleWhenCollapsed: true });
     }
     const fate = rowFate(itemType, item, view);
     switch (fate.kind) {
@@ -149,6 +149,7 @@ export function registerChatRows(client: PluginClientContext, actions: RowAction
         const merged = stepRow(item, phase);
         if (merged) return merged;
         if (item.type === "assistant_message") {
+          if ((view.pages || view.images) && phase === "complete") return one("polish-answer", { text: item.text, pages: view.pages, ...(item.messageId && { messageId: item.messageId }) });
           const images = view.images ? imageRowData(item.text) : undefined;
           return images ? one(IMAGES_ROW_KIND, images) : undefined;
         }

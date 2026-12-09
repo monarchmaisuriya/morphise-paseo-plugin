@@ -59,7 +59,7 @@ describe("chat rows in the timeline", () => {
 
   it("leaves tool calls to Paseo by default (transforming only HTML pages), and draws them as Morphise's rows with cards or lines", () => {
     const plain = register(undefined);
-    expect(plain.transformers.size).toBe(1);
+    expect(plain.transformers.size).toBe(2);
     expect(plain.run("tool_call", call({ type: "shell", command: "ls", output: "a" }))).toBeUndefined();
     plain.stop();
     expect(register({ polish: { html: false } }).transformers.size).toBe(0);
@@ -134,8 +134,9 @@ describe("chat rows in the timeline", () => {
   it("never redraws prompts, and replies only as image rows", () => {
     const { run, transformers, stop } = register({ toolCalls: "cards", polish: { images: "small" } });
     expect(transformers.has("user_message")).toBe(false);
-    expect(run("assistant_message", { type: "assistant_message", text: "Here you go" })).toBeUndefined();
-    expect(run("assistant_message", { type: "assistant_message", text: "![shot](file:///a.png)" })?.items[0]?.kind).toBe("polish-images");
+    expect(run("assistant_message", { type: "assistant_message", text: "Here you go" })?.items[0]).toMatchObject({ kind: "polish-answer", data: { text: "Here you go" } });
+    expect(run("assistant_message", { type: "assistant_message", text: "![shot](file:///a.png)" })?.items[0]?.kind).toBe("polish-answer");
+    expect(run("assistant_message", { type: "assistant_message", text: "Still writing" }, "streaming")).toBeUndefined();
     stop();
   });
 
