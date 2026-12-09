@@ -56,7 +56,11 @@ Visual settings use local samples where available. **Show summary** lists curren
 
 ## MCP servers
 
-Open **MCP servers** from the sidebar's plug icon or Command Center. Add a local process (stdio), HTTP or SSE definition, select providers and explicitly enable it. Each connected host keeps its own list; the screen's host picker selects where changes are saved. Changes apply to subsequent interactive agent opens, not already-running sessions or background/history opens. Morphise never edits native CLI configuration or automatically restarts agents.
+Open **MCP servers** from the sidebar's plug icon or Command Center. **Inventory** is the default: it lists existing declarations discovered in known native provider configuration sources, grouped by provider with source, transport and declared configuration state. Morphise-managed assignments appear as a separate source. Inspection failures and unsupported sources remain visible; an empty managed list does not mean providers have no MCPs. Each selected host is inspected separately through Paseo's host picker, not as an all-host aggregate.
+
+Inventory reads known user/project files for Claude, Codex, OpenCode v1/v2, Pi, OMP, Copilot, Antigravity and Muse. Custom providers use configured family inheritance and supported directory/profile overrides where resolvable; wrappers and unknown integrations report coverage gaps rather than guessed defaults. Native declarations are read-only here. Duplicate names from distinct sources remain separate. Trust, policy, profiles, native plugins and session overrides can change effective use. **Live connection state, saved agent-only MCP configurations, internal host MCPs and other plugins' session-only injections are not exposed by Paseo's public inventory API**, and are explicitly listed as uninspected. Configured does not mean connected. Discovery never executes commands, expands secret references, loads provider plugins or contacts MCP endpoints.
+
+Use **Managed** to add a local process (stdio), HTTP or SSE definition, select providers and explicitly enable it. This retains Morphise's existing CRUD list and unsaved drafts while switching views. Changes apply to subsequent interactive agent opens, not already-running sessions or background/history opens. Morphise never edits native CLI configuration or automatically restarts agents.
 
 Commands and arguments are visible configuration. Put credentials in environment variables or headers: their saved values are not returned to the app. Keep an existing value, replace it with an empty secure field, or remove the row. Changing command/arguments, transport or URL requires replacing or removing retained values. URLs accept HTTPS or loopback HTTP, without embedded credentials, query or fragment. Definitions live unencrypted under `PASEO_HOME/plugin-data/morphise/mcp/servers.json`, with owner-only directory/file permissions; processes running as the daemon's OS user can read them. Concurrent edits use revisions and stale saves are refused rather than overwriting changes. Uninstalling may leave this private data directory; remove it manually only after preserving needed configuration.
 
@@ -167,13 +171,13 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 Requires Paseo 0.20.2 or later.
 
 ```bash
-paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.137.1
+paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.138.0
 ```
 
 To update from an earlier version, keeping your settings:
 
 ```bash
-paseo plugin update morphise --ref v0.137.1
+paseo plugin update morphise --ref v0.138.0
 ```
 
 ## Credits and licences

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.138.0 - 2026-12-09
+
+- Open MCP servers to an inventory-first dashboard of existing native provider declarations and Morphise-managed assignments, grouped by provider and source. Managed editing remains available separately.
+- Inspect known user/project configuration sources read-only with bounded parsing and sanitized metadata. Configuration state is distinct from live connection state; unsupported and incomplete coverage stay visible.
+- Preserve managed drafts across view changes. Inventory does not run commands, connect to MCP servers, edit native configuration, or expose credential values.
+
 ## 0.137.1 - 2026-12-09
 
 - Keep a completed answer's HTML and output images visible while later prompts run. Media ownership no longer depends on the entire agent being idle.
