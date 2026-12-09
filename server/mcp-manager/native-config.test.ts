@@ -361,7 +361,7 @@ it("renames a Claude user server in project disabled lists, but not where a proj
 
 it("reports live status only for default-location Claude, Codex and OpenCode providers", async () => {
   const get = vi.fn(async (family: string) => new Map(family === "claude" ? [["docs", "connected" as const]] : family === "codex" ? [["notion", "needs-auth" as const]] : [["web", "failed" as const]]));
-  const api = createNativeConfig({ store: emptyStore, backupDirectory: backups, home, env: {}, status: { get } });
+  const api = createNativeConfig({ store: emptyStore, backupDirectory: backups, home, env: {}, status: { get, forget: () => undefined } });
   const result = await api.status(paseo(["claude", "codex", "opencode", "pi", "work-codex"], { overrides: { "work-codex": { extends: "codex", env: { CODEX_HOME: join(home, "work") } } } }), { refresh: true });
   expect(result).toEqual({ providers: { claude: { docs: "connected" }, codex: { notion: "needs-auth" }, opencode: { web: "failed" } } });
   expect(get.mock.calls).toEqual([["claude", true], ["codex", true], ["opencode", true]]);
@@ -408,4 +408,16 @@ it("moves a switched-off server switched off and resolves custom providers throu
   expect(await read(join(home, "work/config.toml"))).toMatch(/enabled = false/);
   expect(await store.definitions()).toEqual([]);
   expect((await api.list(host)).legacy).toBeNull();
+});
+
+it("starts sign-in only for a configured server of a default-location provider", async () => {
+  await fixture(join(home, ".claude.json"), JSON.stringify({ mcpServers: { docs: { type: "http", url: "https://example.test/mcp" } } }));
+  const start = vi.fn(async () => ({ url: "https://example.test/authorize" }));
+  const forget = vi.fn();
+  const api = createNativeConfig({ store: emptyStore, backupDirectory: backups, home, env: {}, status: { get: async () => new Map(), forget }, signIn: { start, stopAll: () => undefined } });
+  expect(await api.signIn(paseo(["claude"]), { provider: "claude", name: "docs" })).toEqual({ url: "https://example.test/authorize" });
+  expect(start).toHaveBeenCalledWith("claude", "docs");
+  expect(forget).toHaveBeenCalledWith("claude");
+  await expect(api.signIn(paseo(["claude"]), { provider: "claude", name: "missing" })).rejects.toThrow("not in the provider's configuration");
+  await expect(api.signIn(paseo(["pi"]), { provider: "pi", name: "docs" })).rejects.toThrow("from the provider itself");
 });

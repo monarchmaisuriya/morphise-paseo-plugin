@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.145.0 - 2026-12-09
+
+- Sign in or reconnect remote MCP servers from MCP servers: Sign in appears on Claude Code, Codex and OpenCode servers that need sign-in or failed. It runs the provider's own login command and opens the authorization page in the browser; only an https page that returns to the daemon's computer is opened.
+- Status is a small icon and one word again (Connected, Sign in needed, Failed), and the on/off switch is a compact 28 by 16.
+
 ## 0.144.0 - 2026-12-09
 
 - Live status for OpenCode (`opencode mcp list`) and real connection status for Codex (`codex app-server`, `mcpServerStatus/list`), alongside Claude Code. Providers without a status command show none.

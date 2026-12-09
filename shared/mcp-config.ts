@@ -58,6 +58,7 @@ export type McpMoveResult = z.output<typeof mcpMoveResultSchema>;
 export const mcpStatusSchema = z.object({ providers: z.record(z.string().max(256), z.record(z.string().max(256), mcpServerStatusSchema)) });
 export type McpStatus = z.output<typeof mcpStatusSchema>;
 export const readMcpStatus = defineRpc({ name: "mcp.config.status", input: z.object({ refresh: z.boolean() }).strict(), output: mcpStatusSchema });
+export const signInMcp = defineRpc({ name: "mcp.config.signin", input: z.object({ provider: z.string().min(1).max(256), name: z.string().min(1).max(256) }).strict(), output: z.object({ url: z.string().max(8192) }) });
 export const readMcpConfig = defineRpc({ name: "mcp.config.list", input: z.object({}), output: mcpOverviewSchema });
 export const saveMcpConfig = defineRpc({ name: "mcp.config.save", input: mcpSaveInputSchema, output: done });
 export const deleteMcpConfig = defineRpc({ name: "mcp.config.delete", input: mcpEntryInputSchema, output: done });

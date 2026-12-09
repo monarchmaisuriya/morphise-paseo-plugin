@@ -1,7 +1,7 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { PluginServerContext, PluginSessionOpenRequest } from "@getpaseo/plugin/server";
-import { deleteLegacyMcp, deleteMcpConfig, moveLegacyMcps, readMcpStatus, readMcpConfig, saveMcpConfig, toggleMcpConfig } from "../../shared/mcp-config";
+import { deleteLegacyMcp, deleteMcpConfig, moveLegacyMcps, readMcpStatus, signInMcp, readMcpConfig, saveMcpConfig, toggleMcpConfig } from "../../shared/mcp-config";
 import type { McpServer } from "../../shared/mcp-manager";
 import { createMcpStore } from "./store";
 import { ConfigError } from "./codecs";
@@ -31,10 +31,11 @@ export function registerMcpManagerServer(server: PluginServerContext, store: Leg
   server.handle(toggleMcpConfig, (input, { paseo }) => safe(() => config.toggle(paseo, input)));
   server.handle(moveLegacyMcps, (input, { paseo }) => safe(() => config.move(paseo, input)));
   server.handle(readMcpStatus, (input, { paseo }) => safe(() => config.status(paseo, input)));
+  server.handle(signInMcp, (input, { paseo }) => safe(() => config.signIn(paseo, input)));
   server.handle(deleteLegacyMcp, (input) => safe(() => config.deleteLegacy(input)));
   // Scaffold: servers saved by Morphise 0.137-0.138 keep reaching chats until they are moved into provider files.
   // Remove this hook and store.ts once the maintainer host shows no earlier Morphise servers.
-  return server.addHook("agent.open.before", async ({ request }) => {
+  const stopHook = server.addHook("agent.open.before", async ({ request }) => {
     if (request.purpose !== "interactive" || request.background) return;
     const definitions = await store.definitions();
     const selected = mcpInjection(definitions, request);
@@ -42,4 +43,5 @@ export function registerMcpManagerServer(server: PluginServerContext, store: Leg
     for (const name of Object.keys(selected)) if (Object.hasOwn(request.mcpServers, name)) throw new Error("An MCP server name conflicts with another Morphise feature. Rename the managed server.");
     return { ...request, mcpServers: { ...request.mcpServers, ...selected } };
   });
+  return () => { stopHook(); config.stop(); };
 }

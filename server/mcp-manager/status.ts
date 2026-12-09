@@ -110,6 +110,7 @@ export function createStatusReader(options: { run?: Run; codex?: Request; home?:
     finally { await rm(cwd, { recursive: true, force: true }); }
   }
   return {
+    forget(family: string) { cache.delete(family); },
     get(family: string, refresh = false): Promise<StatusMap> {
       const hit = cache.get(family);
       if (hit && !refresh && Date.now() - hit.at < ttl) return hit.value;

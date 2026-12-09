@@ -1,11 +1,10 @@
-import { type PluginScreenProps, useRpc } from "@getpaseo/plugin/client";
+import { openExternalUrl, type PluginScreenProps, useRpc } from "@getpaseo/plugin/client";
 import { Modal, ProviderIcon, SettingsCard, SettingsRow, SettingsSection, useToast } from "@getpaseo/plugin/client/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
-import { deleteLegacyMcp, deleteMcpConfig, moveLegacyMcps, readMcpConfig, readMcpStatus, type McpServerStatus, saveMcpConfig, toggleMcpConfig, type McpMoveResult, type McpNativeServer, type McpOverview, type McpProviderConfig, type McpSaveInput, type McpSource, type McpTransport } from "../../shared/mcp-config";
-import { useTooltip } from "../web";
-import { Button, ConfirmIconButton, Field, IconButton, PopoverHost, Segmented, Select, type Tokens, useHover, useTokens } from "../ui/kit";
+import { deleteLegacyMcp, deleteMcpConfig, moveLegacyMcps, readMcpConfig, readMcpStatus, signInMcp, type McpServerStatus, saveMcpConfig, toggleMcpConfig, type McpMoveResult, type McpNativeServer, type McpOverview, type McpProviderConfig, type McpSaveInput, type McpSource, type McpTransport } from "../../shared/mcp-config";
+import { Button, ConfirmIconButton, Field, Icon, IconButton, PopoverHost, Segmented, Select, type Tokens, useHover, useTokens } from "../ui/kit";
 
 type SecretRow = { id: number; key: string; value: string | null };
 type EditorTarget = { provider: McpProviderConfig; source: McpSource | null; server: McpNativeServer | null };
@@ -104,36 +103,42 @@ function ServerEditor({ t, target, busy, error, onSave, onClose }: { t: Tokens; 
   </Modal>;
 }
 
-const statusLabels: Record<McpServerStatus, string> = { connected: "Connected", "needs-auth": "Needs sign-in", failed: "Failed to connect", disabled: "Off" };
+const statusLabels: Record<McpServerStatus, string> = { connected: "Connected", "needs-auth": "Sign in needed", failed: "Failed", disabled: "Off" };
+const statusIcons: Record<McpServerStatus, string> = { connected: "CircleCheck", "needs-auth": "KeyRound", failed: "CircleAlert", disabled: "CircleMinus" };
 function statusColor(t: Tokens, status: McpServerStatus) {
   return status === "connected" ? t.c.statusSuccess : status === "needs-auth" ? t.c.statusWarning : status === "failed" ? t.c.statusDanger : t.c.foregroundMuted;
 }
 
-// Paseo's small switch: a 34 by 20 track (paseo/docs/design.md, Buttons), accent when on, theme surfaces when off.
+// A quiet on/off: 28 by 16, muted track when off, accent when on (Paseo's switch shape, one step smaller).
 function SmallSwitch({ t, label, value, disabled, onChange }: { t: Tokens; label: string; value: boolean; disabled: boolean; onChange(value: boolean): void }) {
   return <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value, disabled }} aria-checked={value} disabled={disabled} onPress={() => onChange(!value)}
-    hitSlop={8} style={{ width: 34, height: 20, padding: 2, borderRadius: 10, justifyContent: "center", backgroundColor: value ? t.c.accent : t.c.surface2, opacity: disabled ? 0.5 : 1 }}>
-    <View style={{ width: 16, height: 16, borderRadius: 8, alignSelf: value ? "flex-end" : "flex-start", backgroundColor: value ? t.c.accentForeground : t.c.foregroundMuted }} />
+    hitSlop={10} style={{ width: 28, height: 16, padding: 2, borderRadius: 8, justifyContent: "center", backgroundColor: value ? t.c.accent : t.c.surface2, borderWidth: value ? 0 : 1, borderColor: t.c.border, opacity: disabled ? 0.5 : 1 }}>
+    <View style={{ width: 12, height: 12, borderRadius: 6, alignSelf: value ? "flex-end" : "flex-start", backgroundColor: value ? t.c.accentForeground : t.c.foregroundMuted }} />
   </Pressable>;
 }
 
-function StatusDot({ t, status }: { t: Tokens; status: McpServerStatus }) {
-  const tip = useTooltip(statusLabels[status], t.c);
-  return <View ref={tip} accessible accessibilityRole="image" accessibilityLabel={`Status: ${statusLabels[status]}`} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: statusColor(t, status) }} />;
+// Status is a small icon and one short word at the start of the summary line: the provider's own report.
+function StatusTag({ t, status }: { t: Tokens; status: McpServerStatus }) {
+  const color = statusColor(t, status);
+  return <View accessibilityLabel={`Status: ${statusLabels[status]}`} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+    <Icon name={statusIcons[status]} size={12} color={color} />
+    <Text style={[t.text.meta, { color }]}>{statusLabels[status]}</Text>
+  </View>;
 }
 
-// Status is a 6px dot leading the summary line: the provider's own report, named on hover and to screen readers.
-function ServerRow({ t, server, status, writable, locked, onEdit, onDelete, onToggle }: { t: Tokens; server: McpNativeServer; status: McpServerStatus | undefined; writable: boolean; locked: boolean; onEdit(): void; onDelete(): void; onToggle(enabled: boolean): void }) {
+function ServerRow({ t, server, status, writable, locked, signingIn, onSignIn, onEdit, onDelete, onToggle }: { t: Tokens; server: McpNativeServer; status: McpServerStatus | undefined; writable: boolean; locked: boolean; signingIn: boolean; onSignIn?(): void; onEdit(): void; onDelete(): void; onToggle(enabled: boolean): void }) {
   const off = server.enabled === false;
   const keys = server.envKeys.length + server.headerKeys.length;
   const summary = [transportLabels[server.transport], detail(server), keys ? `${keys} ${keys === 1 ? "secret" : "secrets"}` : "", server.editable || !writable ? "" : "edit in the file"].filter(Boolean).join(" · ");
   const shown = off || status === "disabled" ? undefined : status;
-  const hint = <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-    {shown ? <StatusDot t={t} status={shown} /> : null}
-    <Text numberOfLines={2} style={[t.text.meta, { flexShrink: 1 }]}>{summary}</Text>
+  const hint = <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+    {shown ? <StatusTag t={t} status={shown} /> : null}
+    {shown ? <Text style={t.text.meta}>·</Text> : null}
+    <Text numberOfLines={1} style={[t.text.meta, { flexShrink: 1 }]}>{summary}</Text>
   </View>;
   return <SettingsRow label={server.name} hint={hint as unknown as string}>
     <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.sm }}>
+      {onSignIn && (shown === "needs-auth" || shown === "failed") ? <Button t={t} size="sm" variant="ghost" icon="LogIn" label={signingIn ? "Waiting..." : shown === "failed" ? "Reconnect" : "Sign in"} accessibilityLabel={`${shown === "failed" ? "Reconnect" : "Sign in to"} ${server.name}`} disabled={locked || signingIn} onPress={onSignIn} /> : null}
       {server.canToggle ? <SmallSwitch t={t} label={`${server.name} on`} value={!off} disabled={locked} onChange={onToggle} /> : null}
       {server.editable ? <IconButton t={t} size="sm" icon="Pencil" label={`Edit ${server.name}`} disabled={locked} onPress={onEdit} /> : null}
       {writable ? <ConfirmIconButton t={t} label={`Delete ${server.name}`} confirmLabel={`Press again to delete ${server.name}`} disabled={locked} onConfirm={onDelete} /> : null}
@@ -149,7 +154,7 @@ const stateText: Partial<Record<McpSource["state"], string>> = {
 
 // One Paseo settings section per configuration file: the first carries the provider's name and the add action,
 // so the detail pane reads like any other Paseo settings page.
-function ProviderDetail({ t, provider, statuses, locked, onAdd, onEdit, onDelete, onToggle }: { t: Tokens; provider: McpProviderConfig; statuses: Record<string, McpServerStatus> | undefined; locked: boolean; onAdd(): void; onEdit(source: McpSource, server: McpNativeServer): void; onDelete(source: McpSource, server: McpNativeServer): void; onToggle(source: McpSource, server: McpNativeServer, enabled: boolean): void }) {
+function ProviderDetail({ t, provider, statuses, locked, signingIn, onSignIn, onAdd, onEdit, onDelete, onToggle }: { t: Tokens; provider: McpProviderConfig; statuses: Record<string, McpServerStatus> | undefined; locked: boolean; signingIn: string | null; onSignIn?(server: McpNativeServer): void; onAdd(): void; onEdit(source: McpSource, server: McpNativeServer): void; onDelete(source: McpSource, server: McpNativeServer): void; onToggle(source: McpSource, server: McpNativeServer, enabled: boolean): void }) {
   const shown = provider.sources.filter((source) => source.state !== "absent" || source.servers.length);
   const canAdd = provider.supported && provider.sources.some((source) => source.writable);
   const notes = provider.notices.filter((notice) => notice !== "Managing MCP servers is not supported for this provider.");
@@ -166,7 +171,7 @@ function ProviderDetail({ t, provider, statuses, locked, onAdd, onEdit, onDelete
       <SettingsCard>
         {stateText[source.state] ? <SettingsRow label={source.label} error={stateText[source.state]} /> : null}
         {source.state === "ok" && !source.servers.length ? <SettingsRow label="No servers yet" hint={source.label} /> : null}
-        {source.servers.map((server) => <ServerRow key={server.name} t={t} server={server} status={statuses?.[server.name]} writable={source.writable} locked={locked}
+        {source.servers.map((server) => <ServerRow key={server.name} t={t} server={server} status={statuses?.[server.name]} writable={source.writable} locked={locked} signingIn={signingIn === server.name} onSignIn={onSignIn && server.transport !== "stdio" ? () => onSignIn(server) : undefined}
           onEdit={() => onEdit(source, server)} onDelete={() => onDelete(source, server)} onToggle={(enabled) => onToggle(source, server, enabled)} />)}
       </SettingsCard>
     </SettingsSection>)}
@@ -215,6 +220,7 @@ function McpManagerBody({ theme, layout, host }: PluginScreenProps) {
   const t = useTokens(theme, layout.compact);
   const toast = useToast();
   const readStatus = useRpc(readMcpStatus);
+  const signIn = useRpc(signInMcp);
   const read = useRpc(readMcpConfig), save = useRpc(saveMcpConfig), remove = useRpc(deleteMcpConfig), toggle = useRpc(toggleMcpConfig), move = useRpc(moveLegacyMcps), deleteLegacy = useRpc(deleteLegacyMcp);
   const cache = useQueryClient();
   const queryKey = ["morphise", "mcp-config", host.id];
@@ -223,6 +229,17 @@ function McpManagerBody({ theme, layout, host }: PluginScreenProps) {
   // Separate from the list so files show at once; the provider CLIs take several seconds to check every server.
   const liveStatus = useQuery({ queryKey: [...queryKey, "status"], queryFn: () => { const refresh = statusRefresh.current; statusRefresh.current = false; return readStatus({ refresh }); }, retry: false, staleTime: 60_000, refetchOnWindowFocus: false, refetchOnReconnect: false });
   const [editor, setEditor] = useState<EditorTarget | null>(null);
+  const [signingIn, setSigningIn] = useState<string | null>(null);
+  // The provider's login command waits for the browser to call back; after that, status is read again.
+  const startSignIn = async (provider: string, name: string) => {
+    setSigningIn(name);
+    try {
+      const { url } = await signIn({ provider, name });
+      await openExternalUrl(url);
+      toast.show(`Finish signing in to ${name} in your browser, then refresh`, { variant: "info" });
+    } catch (error) { toast.error(errorText(error)); }
+    finally { setSigningIn(null); }
+  };
   const [selected, setSelected] = useState<string | null>(null);
   const [showList, setShowList] = useState(true);
   const refresh = () => cache.invalidateQueries({ queryKey });
@@ -237,7 +254,7 @@ function McpManagerBody({ theme, layout, host }: PluginScreenProps) {
   const current = providers.find((item) => item.id === selected) ?? providers.find((item) => item.supported && serverCount(item)) ?? providers[0] ?? null;
   const open = (target: EditorTarget) => { saving.reset(); setEditor(target); };
   const pick = (id: string) => { setSelected(id); setShowList(false); };
-  const detailView = current ? <ProviderDetail t={t} provider={current} statuses={liveStatus.data?.providers[current.id]} locked={locked}
+  const detailView = current ? <ProviderDetail t={t} provider={current} statuses={liveStatus.data?.providers[current.id]} locked={locked} signingIn={signingIn} onSignIn={liveStatus.data?.providers[current.id] ? (server) => void startSignIn(current.id, server.name) : undefined}
     onAdd={() => open({ provider: current, source: null, server: null })}
     onEdit={(source, server) => open({ provider: current, source, server })}
     onDelete={(source, server) => changing.mutate(() => remove({ provider: current.id, sourceId: source.id, revision: source.revision, name: server.name }))}
