@@ -78,11 +78,11 @@ import { View, Text as BaseText, TextInput, Switch, Pressable } from 'react-nati
 export { TextInput };
 const Text = ({style, ...props}) => <BaseText {...props} style={[{color: window.fixtureColor}, style]}/>;
 export const Icon = ({name, size = 16, color}) => <svg aria-hidden="true" data-icon={name} width={size} height={size}><path d="M2 2L12 12" stroke={color}/></svg>;
-export const ProviderIcon = ({provider, size = 16}) => <svg aria-hidden="true" data-provider={provider} width={size} height={size}/>;
+export const ProviderIcon = ({provider, size = 16, color}) => <svg aria-hidden="true" data-provider={provider} data-color={color ?? 'unset'} width={size} height={size}/>;
 export const SettingsSection = ({title, info, trailing, children}) => <View accessibilityRole="group" accessibilityLabel={title} style={{gap: 8}}><View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 32}}><Text style={{fontWeight: '500'}}>{title}</Text>{trailing}</View>{info ? <Text>{info}</Text> : null}{children}</View>;
 export const SettingsCard = ({children}) => <View style={{borderWidth: 1, borderColor: '#666', borderRadius: 12}}>{children}</View>;
 export const SettingsRow = ({label, hint, error, children}) => <View style={{flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', padding: 12, gap: 8}}><View style={{flexGrow: 1, flexShrink: 1, flexBasis: 160}}><Text>{label}</Text>{hint ? <Text>{hint}</Text> : null}{error ? <Text accessibilityRole="alert">{error}</Text> : null}</View>{children}</View>;
-const Modal = ({title, open, onOpenChange, children}) => open ? <View accessibilityRole="dialog" accessibilityLabel={title} style={{position: 'fixed', inset: 0, background: 'inherit', display: 'flex', flexDirection: 'column'}}><Text>{title}</Text><Pressable accessibilityRole="button" accessibilityLabel="Close dialog" onPress={() => onOpenChange(false)}><Text>x</Text></Pressable>{children}</View> : null;
+const Modal = ({title, icon, open, onOpenChange, children}) => open ? <View accessibilityRole="dialog" accessibilityLabel={title} style={{position: 'fixed', inset: 0, background: 'inherit', display: 'flex', flexDirection: 'column'}}>{icon}<Text>{title}</Text><Pressable accessibilityRole="button" accessibilityLabel="Close dialog" onPress={() => onOpenChange(false)}><Text>x</Text></Pressable>{children}</View> : null;
 Modal.Content = ({children, contentContainerStyle}) => <View style={[{flex: 1, minHeight: 0}, contentContainerStyle]}>{children}</View>;
 export { Modal };
 export const useToast = () => ({ show: (message) => { window.fixture.toasts.push(message); }, error: (message) => { window.fixture.toasts.push('error: ' + message); } });
@@ -154,6 +154,10 @@ browserTest.each([
     assert.equal(await button('Edit docs').isVisible(), true);
     assert.equal(await button('Add server to Claude Code').isVisible(), true, 'one primary action');
     assert.doesNotMatch(await page.locator('body').innerHTML(), /TOKEN|Authorization/, 'secret key names are counted, not listed in rows');
+    if (${width} < 600) await button('All providers').click();
+    const iconColors = await page.evaluate(() => [...document.querySelectorAll('[data-provider]')].map(node => node.getAttribute('data-color')));
+    assert.ok(iconColors.length >= 4 && iconColors.every(color => color && color !== 'unset'), 'every provider icon is tinted from the theme: ' + JSON.stringify(iconColors));
+    if (${width} < 600) await tab('Claude Code').click();
     if (process.env.MORPHISE_SCREENSHOTS) await page.screenshot({ path: require('node:path').join(process.env.MORPHISE_SCREENSHOTS, 'mcp-config-${width}-${mode}.png'), fullPage: true });
     await provider('Codex');
     await text('search').waitFor();
@@ -173,6 +177,7 @@ browserTest("adds a server in a dialog, keeps saved secrets and edits with key-o
   await runBrowser(`
     await button('Add server to Claude Code').click();
     await dialog().waitFor();
+    assert.notEqual(await dialog().locator('[data-provider]').getAttribute('data-color'), 'unset', 'dialog provider icon is tinted from the theme');
     await input('Name').fill('team');
     await page.getByRole('button', { name: /^File:/ }).click();
     await page.getByRole('radio', { name: '~/.claude/alt.json' }).click();

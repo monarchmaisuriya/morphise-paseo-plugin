@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.142.0 - 2026-12-09
+
+- MCP servers uses the same shell as Paseo Settings: a full-height provider list on the left with a divider, muted rows that turn foreground when selected, and the selected provider in a centered 720px detail column that scrolls on its own. Refresh moved to the list header; the backup note moved under the servers.
+- Provider logos take the theme's colours (muted, or foreground when selected and in the editor title), so dark logos such as OpenCode, Pi and Muse Code stay visible on dark themes.
+
 ## 0.141.0 - 2026-12-09
 
 - MCP servers manages global (user-level) configuration only. Project files and Claude's private per-project servers are no longer listed or edited, and workspaces and projects are no longer scanned (the "Only the first 100 project folders" notice is gone).

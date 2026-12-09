@@ -2,9 +2,9 @@ import { type PluginScreenProps, useRpc } from "@getpaseo/plugin/client";
 import { Modal, ProviderIcon, SettingsCard, SettingsRow, SettingsSection, useToast } from "@getpaseo/plugin/client/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { ScrollView, Switch, Text, View } from "react-native";
+import { Pressable, ScrollView, Switch, Text, View } from "react-native";
 import { deleteLegacyMcp, deleteMcpConfig, moveLegacyMcps, readMcpConfig, saveMcpConfig, toggleMcpConfig, type McpMoveResult, type McpNativeServer, type McpOverview, type McpProviderConfig, type McpSaveInput, type McpSource, type McpTransport } from "../../shared/mcp-config";
-import { Button, ConfirmIconButton, Field, IconButton, MenuItem, PopoverHost, Segmented, Select, type Tokens, useTokens } from "../ui/kit";
+import { Button, ConfirmIconButton, Field, IconButton, PopoverHost, Segmented, Select, type Tokens, useHover, useTokens } from "../ui/kit";
 
 type SecretRow = { id: number; key: string; value: string | null };
 type EditorTarget = { provider: McpProviderConfig; source: McpSource | null; server: McpNativeServer | null };
@@ -68,7 +68,7 @@ function ServerEditor({ t, target, busy, error, onSave, onClose }: { t: Tokens; 
     });
   };
   const message = validation ?? (error ? errorText(error) : null);
-  return <Modal title={server ? `Edit ${server.name}` : `Add server to ${provider.label}`} icon={<ProviderIcon provider={provider.id} size={16} />} open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
+  return <Modal title={server ? `Edit ${server.name}` : `Add server to ${provider.label}`} icon={<ProviderIcon provider={provider.id} size={16} color={t.c.foreground} />} open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
     <Modal.Content scrollable={false} contentContainerStyle={{ padding: 0, gap: 0, flex: 1 }}>
       <PopoverHost>
         <ScrollView style={{ flex: 1, minHeight: 0 }} contentContainerStyle={{ padding: t.inset, gap: t.space.lg }} keyboardShouldPersistTaps="handled">
@@ -148,11 +148,21 @@ function ProviderDetail({ t, provider, locked, onAdd, onEdit, onDelete, onToggle
   </View>;
 }
 
+// Rows of Paseo's settings sidebar: muted label, foreground when selected, a filled selection.
+function ProviderRow({ t, provider, selected, onPress }: { t: Tokens; provider: McpProviderConfig; selected: boolean; onPress(): void }) {
+  const hover = useHover();
+  return <Pressable accessibilityRole="tab" accessibilityState={{ selected }} accessibilityLabel={`${provider.label}, ${provider.supported ? serverCount(provider) : "not supported"}`}
+    onPress={onPress} onHoverIn={hover.onHoverIn} onHoverOut={hover.onHoverOut}
+    style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: t.space.sm, minHeight: t.compact ? 52 : t.row, paddingHorizontal: t.compact ? t.space.lg : t.space.sm, borderRadius: t.compact ? 0 : t.radius.row, backgroundColor: selected || pressed ? t.c.surface2 : hover.hovered ? t.c.surface1 : t.compact ? t.c.surface1 : "transparent" })}>
+    <ProviderIcon provider={provider.id} size={16} color={selected ? t.c.foreground : t.c.foregroundMuted} />
+    <Text numberOfLines={1} style={{ flex: 1, color: selected ? t.c.foreground : t.c.foregroundMuted, fontSize: t.text.row.fontSize }}>{provider.label}</Text>
+    <Text style={[t.text.meta, { fontVariant: ["tabular-nums"] }]}>{provider.supported ? serverCount(provider) : "Not supported"}</Text>
+  </Pressable>;
+}
+
 function ProviderList({ t, providers, selected, onSelect }: { t: Tokens; providers: McpProviderConfig[]; selected: string | null; onSelect(id: string): void }) {
-  return <View accessibilityRole="tablist" accessibilityLabel="Providers" style={{ gap: 2 }}>
-    {providers.map((provider) => <MenuItem key={provider.id} t={t} role="tab" selected={provider.id === selected} label={provider.label}
-      leading={<ProviderIcon provider={provider.id} size={16} />} tone={provider.supported ? undefined : t.c.foregroundMuted}
-      hint={provider.supported ? String(serverCount(provider)) : "Not supported"} onPress={() => onSelect(provider.id)} />)}
+  return <View accessibilityRole="tablist" accessibilityLabel="Providers" style={t.compact ? { gap: 2, borderRadius: 16, overflow: "hidden" } : { gap: 2 }}>
+    {providers.map((provider) => <ProviderRow key={provider.id} t={t} provider={provider} selected={provider.id === selected} onPress={() => onSelect(provider.id)} />)}
   </View>;
 }
 
@@ -203,38 +213,47 @@ function McpManagerBody({ theme, layout, host }: PluginScreenProps) {
     onEdit={(source, server) => open({ provider: current, source, server })}
     onDelete={(source, server) => changing.mutate(() => remove({ provider: current.id, sourceId: source.id, revision: source.revision, name: server.name }))}
     onToggle={(source, server, enabled) => changing.mutate(() => toggle({ provider: current.id, sourceId: source.id, revision: source.toggleRevision, name: server.name, enabled }))} /> : null;
-  const header = <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.sm }}>
-    {layout.compact && !showList ? <IconButton t={t} icon="ChevronLeft" label="All providers" onPress={() => setShowList(true)} /> : null}
-    <Text style={[t.text.meta, { flex: 1 }]} numberOfLines={2}>{layout.compact && !showList ? "" : "Servers in each provider's global configuration. Changes apply to new chats; each file is backed up first."}</Text>
-    <IconButton t={t} icon="RotateCcw" label={overview.isFetching ? "Refreshing" : "Refresh"} disabled={locked} onPress={() => { moving.reset(); void overview.refetch(); }} />
-  </View>;
+  const refreshButton = <IconButton t={t} icon="RotateCcw" label={overview.isFetching ? "Refreshing" : "Refresh"} disabled={locked} onPress={() => { moving.reset(); void overview.refetch(); }} />;
   const banners = <>
     {overview.isError ? <SettingsCard><SettingsRow label={data ? "Could not refresh" : "Could not load MCP servers"} error={data ? "Showing the last loaded list" : "Use Refresh to try again"} /></SettingsCard> : null}
     {data?.notices.length ? <SettingsCard>{data.notices.map((notice) => <SettingsRow key={notice} label={notice} />)}</SettingsCard> : null}
     {data?.legacy ? <MoveCard t={t} legacy={data.legacy} busy={busy} onMove={() => { if (!busy && data.legacy) moving.mutate({ revision: data.legacy.revision }); }} onDelete={(id) => { if (!busy && data.legacy) { const revision = data.legacy.revision; changing.mutate(() => deleteLegacy({ id, revision })); } }} /> : null}
     {moving.data ? <MoveResults t={t} result={moving.data} /> : null}
   </>;
-  return <View style={{ flex: 1, backgroundColor: t.c.surface0 }}>
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: t.inset, alignItems: "center" }} keyboardShouldPersistTaps="handled">
-      <View style={{ width: "100%", maxWidth: 960, gap: t.space.lg }}>
-        {header}
-        {overview.isPending ? <Text style={t.text.meta}>Loading...</Text> : null}
-        {data && !providers.length ? <SettingsCard><SettingsRow label="No providers on this host" hint="Connect a provider in Paseo's settings" /></SettingsCard> : null}
-        {layout.compact ? <>
-          {showList ? banners : null}
-          {showList && providers.length ? <ProviderList t={t} providers={providers} selected={null} onSelect={pick} /> : null}
-          {!showList ? detailView : null}
-        </> : <>
-          {banners}
-          {providers.length ? <View style={{ flexDirection: "row", alignItems: "flex-start", gap: t.space.xl }}>
-            <View style={{ width: 240 }}><ProviderList t={t} providers={providers} selected={current?.id ?? null} onSelect={setSelected} /></View>
-            <View style={{ flex: 1, minWidth: 0 }}>{detailView}</View>
-          </View> : null}
-        </>}
-        {data ? <Text style={t.text.meta}>Backups: {data.backupDirectory}</Text> : null}
+  const footer = data ? <Text style={t.text.meta}>Changes apply to new chats. Each file is backed up to {data.backupDirectory} first.</Text> : null;
+  const status = <>
+    {overview.isPending ? <Text style={t.text.meta}>Loading...</Text> : null}
+    {data && !providers.length ? <SettingsCard><SettingsRow label="No providers on this host" hint="Connect a provider in Paseo's settings" /></SettingsCard> : null}
+  </>;
+  const editorView = editor ? <ServerEditor key={`${editor.provider.id}:${editor.source?.id}:${editor.server?.name}`} t={t} target={editor} busy={saving.isPending} error={saving.error} onSave={(value) => { if (!saving.isPending) saving.mutate(value); }} onClose={() => setEditor(null)} /> : null;
+  if (layout.compact) return <View style={{ flex: 1, backgroundColor: t.c.surface0 }}>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: t.inset, gap: t.space.lg }} keyboardShouldPersistTaps="handled">
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+        {showList ? <View /> : <IconButton t={t} icon="ChevronLeft" label="All providers" onPress={() => setShowList(true)} />}
+        {refreshButton}
+      </View>
+      {status}
+      {showList ? <>{banners}{providers.length ? <ProviderList t={t} providers={providers} selected={null} onSelect={pick} /> : null}{footer}</> : detailView}
+    </ScrollView>
+    {editorView}
+  </View>;
+  return <View style={{ flex: 1, flexDirection: "row", backgroundColor: t.c.surface0 }}>
+    <ScrollView style={{ width: 280, flexGrow: 0, flexShrink: 1, borderRightWidth: 1, borderRightColor: t.c.border, backgroundColor: t.c.surface0 }} contentContainerStyle={{ padding: t.space.sm, gap: t.space.sm }}>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: t.row, paddingLeft: t.space.sm }}>
+        <Text style={t.text.label}>Providers</Text>
+        {refreshButton}
+      </View>
+      {providers.length ? <ProviderList t={t} providers={providers} selected={current?.id ?? null} onSelect={setSelected} /> : null}
+    </ScrollView>
+    <ScrollView style={{ flex: 1, minWidth: 0 }} contentContainerStyle={{ padding: t.space.xl, alignItems: "center" }} keyboardShouldPersistTaps="handled">
+      <View style={{ width: "100%", maxWidth: 720, gap: t.space.xl }}>
+        {status}
+        {banners}
+        {detailView}
+        {footer}
       </View>
     </ScrollView>
-    {editor ? <ServerEditor key={`${editor.provider.id}:${editor.source?.id}:${editor.server?.name}`} t={t} target={editor} busy={saving.isPending} error={saving.error} onSave={(value) => { if (!saving.isPending) saving.mutate(value); }} onClose={() => setEditor(null)} /> : null}
+    {editorView}
   </View>;
 }
 
