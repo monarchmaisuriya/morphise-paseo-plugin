@@ -56,7 +56,7 @@ Visual settings use local samples where available. **Show summary** lists curren
 
 ## MCP servers
 
-Open **MCP servers** from the sidebar's plug icon or Command Center. The screen lists every connected provider on the selected host, and under each one every MCP server in that provider's own user and project configuration files. Add, edit, delete and switch servers on or off there; the change is written into the provider's file, so the provider and the screen always show the same servers. Changes apply to chats started afterwards.
+Open **MCP servers** from the sidebar's plug icon or Command Center. Providers on the selected host are listed on the left with their server counts; pick one to see every MCP server in its own user and project configuration files, grouped by file. On a phone, the provider list opens each provider's page. Add, edit, delete and switch servers on or off there; the change is written into the provider's file, so the provider and the screen always show the same servers. Changes apply to chats started afterwards.
 
 | Provider | Files edited | On/off |
 | --- | --- | --- |

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.140.0 - 2026-12-09
+
+- Redesign MCP servers in Paseo's list and detail layout: providers with their logos and server counts on the left (a list you tap into on phones), the selected provider's servers grouped by configuration file in Paseo settings cards, with a switch, edit and delete on each row.
+- Add and edit servers in a dialog: name, file, transport, command with one argument per line, and masked environment variables or headers. Saves and errors show as toasts; delete takes a second press.
+
 ## 0.139.1 - 2026-12-09
 
 - Fix plugin install failing with "Cannot find module './impl/format'": the JSONC editor is now imported from its ES module build, which the daemon's server bundler can follow. A test now bundles the server entry the way the daemon does.

@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 
 const browserTest = it.skipIf(!process.env.MORPHISE_UI_RUNTIME || !process.env.PLAYWRIGHT_MODULE);
 
-async function runBrowser(checks: string, width = 390, mode = "dark") {
+async function runBrowser(checks: string, width = 1280, mode = "dark") {
   const root = resolve(__dirname, "../.."), runtime = process.env.MORPHISE_UI_RUNTIME!;
   const entry = `
 import React from 'react';
@@ -15,29 +15,29 @@ import { registerMcpManagerClient } from '${root}/client/mcp-manager/register';
 import { mcpOverviewSchema } from '${root}/shared/mcp-config';
 const server = (name, extra = {}) => ({ name, transport: 'stdio', command: 'npx', args: ['-y', name], url: '', envKeys: [], headerKeys: [], enabled: true, canToggle: true, editable: true, extraKeys: [], ...extra });
 const fixture = window.fixture = {
-  host: 'host-a', opened: null, calls: [], fail: null, hold: false, revision: 1, moved: false,
+  host: 'host-a', opened: null, calls: [], toasts: [], fail: null, hold: false, revision: 1, moved: false,
   overview: {
     'host-a': () => ({ scannedAt: 's', backupDirectory: '~/.paseo/plugin-data/morphise/mcp-backups', notices: [],
       legacy: fixture.moved ? null : { revision: 'legacy-1', servers: [{ id: 'l1', name: 'old_events', transport: 'sse', enabled: true, providers: ['claude', 'codex'] }, { id: 'l2', name: 'loose', transport: 'stdio', enabled: false, providers: [] }] },
       providers: [
         { id: 'claude', label: 'Claude Code', available: true, supported: true, transports: ['stdio', 'http', 'sse'], notices: ['Claude stores on/off per project.'], sources: [
-          { id: 'claude-user', label: '~/.claude.json', scope: 'user', state: 'ok', writable: true, revision: 'r' + fixture.revision, toggleRevision: 'r' + fixture.revision, servers: [
+          { id: 'claude-user', label: '~/.claude.json', scope: 'user', project: null, state: 'ok', writable: true, revision: 'r' + fixture.revision, toggleRevision: 'r' + fixture.revision, servers: [
             server('docs', { envKeys: ['TOKEN'], canToggle: false, enabled: null }),
             server('remote', { transport: 'http', command: '', args: [], url: 'https://example.invalid/mcp', headerKeys: ['Authorization'], canToggle: false, enabled: null, extraKeys: ['timeout'] }),
           ] },
-          { id: 'claude-project', label: '~/repo/.mcp.json', scope: 'project', state: 'absent', writable: true, revision: 'absent', toggleRevision: 'absent', servers: [] },
+          { id: 'claude-project', label: '~/repo/.mcp.json', scope: 'project', project: 'repo', state: 'absent', writable: true, revision: 'absent', toggleRevision: 'absent', servers: [] },
         ] },
         { id: 'codex', label: 'Codex', available: true, supported: true, transports: ['stdio', 'http'], notices: [], sources: [
-          { id: 'codex-user', label: '~/.codex/config.toml', scope: 'user', state: 'ok', writable: true, revision: 'c' + fixture.revision, toggleRevision: 'c' + fixture.revision, servers: [server('search', { enabled: false }), server('odd', { transport: 'unknown', editable: false, canToggle: true })] },
+          { id: 'codex-user', label: '~/.codex/config.toml', scope: 'user', project: null, state: 'ok', writable: true, revision: 'c' + fixture.revision, toggleRevision: 'c' + fixture.revision, servers: [server('search', { enabled: false }), server('odd', { transport: 'unknown', editable: false, canToggle: true })] },
         ] },
         { id: 'pi', label: 'Pi', available: true, supported: true, transports: ['stdio', 'http'], notices: [], sources: [
-          { id: 'pi-user', label: '~/.pi/agent/mcp.json', scope: 'user', state: 'invalid', writable: false, revision: 'x', toggleRevision: 'x', servers: [] },
+          { id: 'pi-user', label: '~/.pi/agent/mcp.json', scope: 'user', project: null, state: 'invalid', writable: false, revision: 'x', toggleRevision: 'x', servers: [] },
         ] },
         { id: 'acp', label: 'Custom ACP agent', available: true, supported: false, transports: [], notices: ['Managing MCP servers is not supported for this provider.'], sources: [] },
       ] }),
     'host-b': () => ({ scannedAt: 's', backupDirectory: '~/b', notices: [], legacy: null, providers: [
       { id: 'codex', label: 'Codex', available: true, supported: true, transports: ['stdio', 'http'], notices: [], sources: [
-        { id: 'codex-user', label: '~/.codex/config.toml', scope: 'user', state: 'ok', writable: true, revision: 'b', toggleRevision: 'b', servers: [server('host_b_only')] }] }] }),
+        { id: 'codex-user', label: '~/.codex/config.toml', scope: 'user', project: null, state: 'ok', writable: true, revision: 'b', toggleRevision: 'b', servers: [server('host_b_only')] }] }] }),
   },
 };
 fixture.rpc = async (contract, input, host) => {
@@ -57,6 +57,7 @@ registerMcpManagerClient({ addScreen: add(screens), addSidebarHeaderItem: add(si
 const dark = { surface0: '#141414', surface1: '#242424', surface2: '#333333', foreground: '#eeeeee', foregroundMuted: '#bbbbbb', border: '#666666', accent: '#88bbff', accentForeground: '#111111', statusSuccess: '#77cc99', statusWarning: '#ffcc66', statusDanger: '#ff8888' };
 const light = { ...dark, surface0: '#ffffff', surface1: '#f5f5f5', surface2: '#eeeeee', foreground: '#111111', foregroundMuted: '#555555', border: '#cccccc', accent: '#2255aa', accentForeground: '#ffffff', statusDanger: '#aa2222' };
 const colors = ${JSON.stringify(mode)} === 'dark' ? dark : light;
+window.fixtureColor = colors.foreground;
 const app = createRoot(document.getElementById('root'));
 const query = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
 const openScreen = value => { fixture.opened = value; render(); };
@@ -73,12 +74,18 @@ render();`;
   // Only host services are faked: the registered screen, UI kit and React Native Web are real.
   const host = `
 import React from 'react';
-import { View, Text, TextInput, Switch, Pressable } from 'react-native';
+import { View, Text as BaseText, TextInput, Switch, Pressable } from 'react-native';
 export { TextInput };
+const Text = ({style, ...props}) => <BaseText {...props} style={[{color: window.fixtureColor}, style]}/>;
 export const Icon = ({name, size = 16, color}) => <svg aria-hidden="true" data-icon={name} width={size} height={size}><path d="M2 2L12 12" stroke={color}/></svg>;
-export const SettingsCard = ({children}) => <View style={{gap: 8, minWidth: 0}}>{children}</View>;
-export const SettingsSwitch = ({label, hint, value, onValueChange, disabled}) => <View style={{gap: 4}}><Text>{label}</Text>{hint ? <Text>{hint}</Text> : null}<Switch accessibilityLabel={label} value={value} onValueChange={onValueChange} disabled={disabled}/></View>;
-export const SettingsInput = ({label, initialValue, onChangeText, disabled, secureTextEntry, placeholder, hint}) => <View style={{gap: 4}}><Text>{label}</Text><TextInput accessibilityLabel={label} defaultValue={initialValue} onChangeText={onChangeText} editable={!disabled} secureTextEntry={secureTextEntry} placeholder={placeholder}/>{hint ? <Text>{hint}</Text> : null}</View>;
+export const ProviderIcon = ({provider, size = 16}) => <svg aria-hidden="true" data-provider={provider} width={size} height={size}/>;
+export const SettingsSection = ({title, info, children}) => <View accessibilityRole="group" accessibilityLabel={title} style={{gap: 8}}><Text style={{fontWeight: '500'}}>{title}</Text>{info ? <Text>{info}</Text> : null}{children}</View>;
+export const SettingsCard = ({children}) => <View style={{borderWidth: 1, borderColor: '#666', borderRadius: 12}}>{children}</View>;
+export const SettingsRow = ({label, hint, error, children}) => <View style={{flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', padding: 12, gap: 8}}><View style={{flexGrow: 1, flexShrink: 1, flexBasis: 160}}><Text>{label}</Text>{hint ? <Text>{hint}</Text> : null}{error ? <Text accessibilityRole="alert">{error}</Text> : null}</View>{children}</View>;
+const Modal = ({title, open, onOpenChange, children}) => open ? <View accessibilityRole="dialog" accessibilityLabel={title} style={{position: 'fixed', inset: 0, background: 'inherit', display: 'flex', flexDirection: 'column'}}><Text>{title}</Text><Pressable accessibilityRole="button" accessibilityLabel="Close dialog" onPress={() => onOpenChange(false)}><Text>x</Text></Pressable>{children}</View> : null;
+Modal.Content = ({children, contentContainerStyle}) => <View style={[{flex: 1, minHeight: 0}, contentContainerStyle]}>{children}</View>;
+export { Modal };
+export const useToast = () => ({ show: (message) => { window.fixture.toasts.push(message); }, error: (message) => { window.fixture.toasts.push('error: ' + message); } });
 export const SidebarRow = ({icon, label, active, onPress}) => <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{selected: active}} onPress={onPress} style={{padding: 12, flexDirection: 'row', gap: 8}}><Icon name={icon}/><Text>{label}</Text></Pressable>;`;
   const bundle = await build({ stdin: { contents: entry, loader: "tsx", resolveDir: root }, bundle: true, write: false, platform: "browser", format: "iife", jsx: "automatic", define: { "process.env.NODE_ENV": '"development"', __DEV__: "true" }, plugins: [{ name: "host", setup(b) {
     b.onResolve({ filter: /^(react|react-dom|@tanstack\/react-query)(\/.*)?$/ }, (a) => ({ path: require.resolve(a.path, { paths: [runtime] }) }));
@@ -102,6 +109,9 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE), assert = require('n
     const button = name => page.getByRole('button', { name, exact: true });
     const input = name => page.getByLabel(name, { exact: true });
     const text = value => page.getByText(value, { exact: true });
+    const tab = name => page.getByRole('tab', { name });
+    const dialog = () => page.getByRole('dialog');
+    const provider = async name => { if (${width} < 600 && await button('All providers').count()) await button('All providers').click(); await tab(name).click(); };
     const calls = name => page.evaluate(name => window.fixture.calls.filter(call => call.name === name).map(call => call.input), name);
     const fits = async () => {
       const bounds = await page.evaluate(() => ({ viewport: innerWidth, document: document.documentElement.scrollWidth, controls: [...document.querySelectorAll('[role="button"],[role="radio"],[role="switch"],input,textarea')].filter(node => node.getClientRects().length).map(node => { const box = node.getBoundingClientRect(); return { label: node.getAttribute('aria-label'), left: box.left, right: box.right }; }) }));
@@ -109,6 +119,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE), assert = require('n
       assert.ok(bounds.controls.every(box => box.left >= -1 && box.right <= bounds.viewport + 1), 'controls fit viewport: ' + JSON.stringify(bounds));
     };
     await button('MCP servers').click();
+    if (${width} < 600) { await tab('Claude Code').waitFor(); await tab('Claude Code').click(); }
     await text('docs').waitFor();
     ${checks}
     await fits();
@@ -132,107 +143,110 @@ browserTest.each([
   { width: 390, mode: "dark" },
   { width: 1280, mode: "light" },
   { width: 390, mode: "light" },
-])("shows one list per provider with every file's servers and states at $width px in $mode mode", { timeout: 60000 }, async ({ width, mode }) => {
+])("lists providers beside their servers, grouped by file, at $width px in $mode mode", { timeout: 60000 }, async ({ width, mode }) => {
   await runBrowser(`
     assert.equal(await page.getByRole('radio', { name: 'Managed' }).count(), 0, 'no Inventory/Managed tabs');
-    for (const label of ['Claude Code', 'Codex', 'Pi', 'Custom ACP agent']) assert.equal(await text(label).isVisible(), true, label + ' group shown');
-    assert.equal(await text('2 servers').count(), 2, 'server counts per provider');
-    assert.equal(await text('~/.claude.json · User').isVisible(), true, 'source file and scope shown');
-    assert.equal(await text('No file yet. Adding a server creates it.').isVisible(), true, 'absent project file explained');
-    assert.equal(await text('Could not parse; not editable.').isVisible(), true, 'invalid file explained');
-    assert.equal(await text('Managing MCP servers is not supported for this provider.').isVisible(), true, 'unsupported provider explained');
-    assert.equal(await text('Keys: TOKEN').isVisible(), true, 'secret key names shown');
-    assert.equal(await text('npx -y docs').isVisible(), true, 'command shown');
-    assert.equal(await text('Also set in the file and kept unchanged: timeout').count(), 0, 'extra keys only inside the editor');
-    assert.equal(await input('search on').isChecked(), false, 'switched-off server shows off');
-    assert.equal(await input('docs on').count(), 0, 'no switch where the provider keeps on/off elsewhere');
-    assert.equal(await button('Edit odd in Codex').count(), 0, 'unrecognized entries cannot be edited');
-    assert.equal(await button('Delete odd from Codex').isVisible(), true, 'unrecognized entries can still be deleted');
-    assert.equal(await button('Add server to Custom ACP agent').count(), 0, 'no add for unsupported providers');
-    assert.equal(await button('Add server to Pi').count(), 0, 'no add when no file is writable');
+    assert.equal(await page.getByRole('group', { name: 'User' }).isVisible(), true, 'user file section');
+    assert.equal(await text('Local · npx -y docs · 1 secret').isVisible(), true, 'one-line summary per server');
+    assert.equal(await text('HTTP · https://example.invalid/mcp · 1 secret').isVisible(), true);
+    assert.equal(await text('docs on').count(), 0, 'no switch where the provider keeps on/off elsewhere');
+    assert.equal(await button('Edit docs').isVisible(), true);
+    assert.equal(await button('Add server to Claude Code').isVisible(), true, 'one primary action');
+    assert.doesNotMatch(await page.locator('body').innerHTML(), /TOKEN|Authorization/, 'secret key names are counted, not listed in rows');
     if (process.env.MORPHISE_SCREENSHOTS) await page.screenshot({ path: require('node:path').join(process.env.MORPHISE_SCREENSHOTS, 'mcp-config-${width}-${mode}.png'), fullPage: true });
+    await provider('Codex');
+    await text('search').waitFor();
+    assert.equal(await page.getByRole('switch', { name: 'search on' }).isChecked(), false, 'switched-off server shows off');
+    assert.equal(await text('Unrecognized · npx -y odd · edit in the file').isVisible(), true, 'unrecognized entry explained');
+    assert.equal(await button('Edit odd').count(), 0);
+    await provider('Pi');
+    await page.getByRole('alert').filter({ hasText: 'This file could not be parsed. Fix it in an editor, then refresh' }).waitFor();
+    assert.equal(await button('Add server to Pi').count(), 0, 'no add when no file is writable');
+    await provider('Custom ACP agent');
+    await text('Managing MCP servers is not supported for this provider').waitFor();
+    if (process.env.MORPHISE_SCREENSHOTS) await page.screenshot({ path: require('node:path').join(process.env.MORPHISE_SCREENSHOTS, 'mcp-config-unsupported-${width}-${mode}.png'), fullPage: true });
   `, width, mode);
 });
 
-browserTest("adds a server to the chosen file, keeps saved secrets and edits with key-only retention", { timeout: 60000 }, async () => {
+browserTest("adds a server in a dialog, keeps saved secrets and edits with key-only retention", { timeout: 60000 }, async () => {
   await runBrowser(`
     await button('Add server to Claude Code').click();
-    await input('~/repo/.mcp.json').click();
-    await input('Server name').fill('team');
+    await dialog().waitFor();
+    await input('Name').fill('team');
+    await page.getByRole('button', { name: /^File:/ }).click();
+    await page.getByRole('radio', { name: 'Project · repo · ~/repo/.mcp.json' }).click();
     await page.getByRole('radio', { name: 'SSE', exact: true }).click();
-    await input('Server URL').fill('\${API}/sse');
+    await input('URL').fill('\${API}/sse');
     await button('Add header').click();
     await input('Headers key').fill('Authorization');
     await input('Value for Authorization').fill('dummy-header');
     assert.equal(await input('Value for Authorization').getAttribute('type'), 'password', 'secret values are masked');
-    await button('Save changes').click();
-    await text('Server saved. A backup of the previous file was kept.').waitFor();
+    if (process.env.MORPHISE_SCREENSHOTS) await page.screenshot({ path: require('node:path').join(process.env.MORPHISE_SCREENSHOTS, 'mcp-config-editor-390.png'), fullPage: true });
+    await button('Add server').click();
+    await page.waitForFunction(() => window.fixture.toasts.includes('Server saved'));
+    assert.equal(await dialog().count(), 0, 'dialog closes on save');
     assert.deepEqual(await calls('mcp.config.save'), [{ provider: 'claude', sourceId: 'claude-project', revision: 'absent', name: 'team', server: { transport: 'sse', command: '', args: [], url: '\${API}/sse', env: {}, headers: { Authorization: 'dummy-header' } } }]);
-    await button('Edit remote in Claude Code').click();
-    assert.equal(await text('Also set in the file and kept unchanged: timeout').isVisible(), true, 'extra fields named in editor');
-    assert.equal(await input('Server URL').inputValue(), 'https://example.invalid/mcp');
+    await button('Edit remote').click();
+    assert.equal(await text('Saved to ~/.claude.json').count(), 0, 'editing shows no file picker');
+    assert.match(await dialog().innerText(), /Other settings in the file are kept: timeout/);
+    assert.equal(await input('URL').inputValue(), 'https://example.invalid/mcp');
     assert.equal(await input('Value for Authorization').inputValue(), '', 'saved secret never sent to the editor');
-    await input('Server URL').fill('https://example.invalid/v2');
-    await button('Save changes').click();
-    await text('Changing connection details requires replacing or removing saved values.').waitFor();
+    await input('URL').fill('https://example.invalid/v2');
+    await button('Save').click();
+    await page.getByRole('alert').filter({ hasText: 'The connection changed, so re-enter or remove the saved values' }).waitFor();
     await input('Value for Authorization').fill('dummy-new');
-    await button('Save changes').click();
-    await text('Server saved. A backup of the previous file was kept.').waitFor();
-    const saves = await calls('mcp.config.save');
-    assert.deepEqual(saves[1], { provider: 'claude', sourceId: 'claude-user', revision: 'r2', originalName: 'remote', name: 'remote', server: { transport: 'http', command: '', args: [], url: 'https://example.invalid/v2', env: {}, headers: { Authorization: 'dummy-new' } } });
-    await button('Edit docs in Claude Code').click();
-    await button('Save changes').click();
-    await text('Server saved. A backup of the previous file was kept.').waitFor();
-    assert.deepEqual((await calls('mcp.config.save'))[2].server.env, { TOKEN: null }, 'unchanged secret is kept by key');
+    await button('Save').click();
+    await page.waitForFunction(() => window.fixture.calls.filter(call => call.name === 'mcp.config.save').length === 2);
+    assert.deepEqual((await calls('mcp.config.save'))[1], { provider: 'claude', sourceId: 'claude-user', revision: 'r2', originalName: 'remote', name: 'remote', server: { transport: 'http', command: '', args: [], url: 'https://example.invalid/v2', env: {}, headers: { Authorization: 'dummy-new' } } });
+    await button('Edit docs').click();
+    assert.equal(await input('Arguments').inputValue(), '-y\\ndocs', 'arguments shown one per line');
+    await button('Save').click();
+    await page.waitForFunction(() => window.fixture.calls.filter(call => call.name === 'mcp.config.save').length === 3);
+    assert.deepEqual((await calls('mcp.config.save'))[2].server, { transport: 'stdio', command: 'npx', args: ['-y', 'docs'], url: '', env: { TOKEN: null }, headers: {} }, 'unchanged secret is kept by key');
   `);
 });
 
-browserTest("switches, deletes with confirmation, and shows refused writes without raw error text", { timeout: 60000 }, async () => {
+browserTest("switches, deletes with a second press, and shows refused writes without raw error text", { timeout: 60000 }, async () => {
   await runBrowser(`
-    await input('search on').click();
-    await text('Change saved. A backup of the previous file was kept.').waitFor();
+    await provider('Codex');
+    await page.getByRole('switch', { name: 'search on' }).click();
+    await page.waitForFunction(() => window.fixture.toasts.includes('Change saved'));
     assert.deepEqual(await calls('mcp.config.toggle'), [{ provider: 'codex', sourceId: 'codex-user', revision: 'c1', name: 'search', enabled: true }]);
-    await button('Delete search from Codex').click();
-    await text('Delete search from ~/.codex/config.toml?').waitFor();
-    await page.evaluate(() => { window.fixture.fail = 'mcp.config.delete'; });
     await button('Delete search').click();
-    await page.getByRole('alert').filter({ hasText: 'The configuration file changed elsewhere. Refresh and try again.' }).waitFor();
+    assert.equal(await calls('mcp.config.delete').then(list => list.length), 0, 'first press only arms');
+    await page.evaluate(() => { window.fixture.fail = 'mcp.config.delete'; });
+    await button('Press again to delete search').click();
+    await page.waitForFunction(() => window.fixture.toasts.includes('error: The configuration file changed elsewhere. Refresh and try again'));
     await page.evaluate(() => { window.fixture.fail = 'mcp.config.toggle:path'; });
-    await input('search on').click();
-    await page.getByRole('alert').filter({ hasText: 'The change was not saved. Refresh and try again.' }).waitFor();
-    assert.doesNotMatch(await page.locator('body').innerHTML(), /secret-path-canary/, 'raw file system errors never rendered');
+    await page.getByRole('switch', { name: 'search on' }).click();
+    await page.waitForFunction(() => window.fixture.toasts.includes('error: The change was not saved. Refresh and try again'));
+    assert.doesNotMatch(JSON.stringify(await page.evaluate(() => window.fixture.toasts)) + await page.locator('body').innerHTML(), /secret-path-canary/, 'raw file system errors never shown');
   `);
 });
 
-browserTest("moves earlier Morphise servers and reports skipped providers", { timeout: 60000 }, async () => {
+browserTest("moves and deletes servers from an earlier Morphise version", { timeout: 60000 }, async () => {
   await runBrowser(`
-    assert.equal(await text('Servers saved by an earlier Morphise version').isVisible(), true);
-    assert.equal(await text('old_events: claude, codex').isVisible(), true);
-    await button('Move into provider files').click();
-    await text('old_events to Codex: Skipped. Codex does not support SSE servers.').waitFor();
-    assert.equal(await text('old_events to Claude Code: Moved. Added to ~/.claude.json.').isVisible(), true);
-    assert.deepEqual(await calls('mcp.config.move'), [{ revision: 'legacy-1' }]);
-  `);
-});
-
-browserTest("deletes an unassigned earlier server from the banner", { timeout: 60000 }, async () => {
-  await runBrowser(`
-    assert.equal(await text('loose: Not assigned to any provider').isVisible(), true);
+    assert.equal(await page.getByRole('group', { name: 'Servers from an earlier Morphise version' }).isVisible(), true);
+    assert.equal(await text('claude, codex').isVisible(), true);
     assert.equal(await button('Delete saved server old_events').count(), 0, 'assigned servers are moved, not deleted');
-    await page.evaluate(() => { window.fixture.legacyNotice = true; });
     await button('Delete saved server loose').click();
-    await text('Saved server deleted.').waitFor();
+    await page.waitForFunction(() => window.fixture.toasts.includes('Saved server deleted.'));
     assert.deepEqual(await calls('mcp.config.legacy.delete'), [{ id: 'l2', revision: 'legacy-1' }]);
+    await button('Move into provider files').click();
+    await text('old_events → Codex').waitFor();
+    assert.equal(await page.getByRole('alert').filter({ hasText: 'Codex does not support SSE servers.' }).isVisible(), true);
+    assert.equal(await text('Added to ~/.claude.json.').isVisible(), true);
+    assert.deepEqual(await calls('mcp.config.move'), [{ revision: 'legacy-1' }]);
   `);
 });
 
 browserTest("isolates hosts and drops an open editor when the host changes", { timeout: 60000 }, async () => {
   await runBrowser(`
-    await button('Edit docs in Claude Code').click();
+    await button('Edit docs').click();
     await input('Command').fill('draft-command');
     await page.evaluate(() => window.fixture.switchHost('host-b'));
     await text('host_b_only').waitFor();
     assert.equal(await text('docs').count(), 0, 'host B never shows host A servers');
-    assert.equal(await input('Command').count(), 0, 'host A editor does not follow to host B');
+    assert.equal(await dialog().count(), 0, 'host A editor does not follow to host B');
   `);
 });
