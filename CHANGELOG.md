@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.134.2 - 2026-12-09
+
+- Bind turn recaps to the exact completed turn, so a delayed hook cannot summarize newer work with an older outcome.
+- Read optional model details only from that turn's timeline metrics. Omit thinking and structured usage when exact-turn values are unavailable instead of copying the agent's latest state.
+
 ## 0.134.1 - 2026-12-08
 
 - Keep update notices and other full-width sidebar content inside the space beside the icon rail, including with a wider rail. Text and update actions no longer extend beyond the sidebar edge.
