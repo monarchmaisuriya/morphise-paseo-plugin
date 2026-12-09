@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.136.0 - 2026-12-09
+
+- Show published HTML and output-image thumbnails alongside the completed final answer, rather than requiring activity expansion. Preview screenshots remain in activity. Streaming replies keep the native rendering path.
+- Associate deliverables within the actual chat and loaded turn. Incomplete or ambiguous history retains original content; source media returns when its owning answer leaves the rendered window. No transcript migration or server-side timeline writes.
+- Reuse existing page/image viewers and the host's projected-reply Copy/Fork footer. Completed replies use host Markdown while page presentation is enabled.
+
 ## 0.135.0 - 2026-12-09
 
 - Expose six existing pane-layout commands and Tasks, Today and Workbench navigation as host-rebindable actions under Settings, Shortcuts.

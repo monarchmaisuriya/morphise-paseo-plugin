@@ -5,6 +5,7 @@ import { isHtmlTool } from "../../../shared/polish/html";
 import { translate, type Language } from "../../../shared/polish/i18n";
 import type { AgentTimelineItem } from "../agent-types";
 import { imageOnly } from "./model";
+import { isPreviewCall } from "./deliverables";
 
 // Merged steps: each run of consecutive thoughts and tool calls between replies folds into one row.
 // A transformer sees one item at a time, so the runs come from each open agent's own timeline (fetched
@@ -135,7 +136,7 @@ export function stepRuns(list: readonly Entry[], skip: (item: Item) => boolean, 
     if (i + 1 < list.length && !continuesTurn(list[i]!, list[i + 1]!)) later = false;
     if (item.type === "assistant_message") {
       // Tool screenshots reach the chat as image-only messages: pictures of a step, not replies, so they fold in and fold nothing.
-      if (later || imageOnly(item.text)) folded.add(i);
+      if (imageOnly(item.text) ? isPreviewCall(list[i - 1]?.item) : later) folded.add(i);
       later ||= !imageOnly(item.text);
     }
   }

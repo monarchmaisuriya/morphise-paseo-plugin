@@ -20,6 +20,7 @@ export const htmlSchema = z.object({
   // The id html_render stored the page under, and the earlier page it updates (both absent on older pages).
   id: z.string().optional(),
   replaces: z.string().optional(),
+  sourceCallId: z.string().optional(),
   checkStatus: z.enum(["passed", "unavailable", "bypassed"]).optional(),
 });
 export type HtmlData = z.output<typeof htmlSchema>;

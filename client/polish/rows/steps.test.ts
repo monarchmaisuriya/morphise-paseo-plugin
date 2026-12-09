@@ -57,6 +57,11 @@ async function follow(items: AgentTimelineItem[], id: string, ready: Promise<voi
 }
 
 describe("merged steps", () => {
+  it("keeps output images outside activity while preview screenshots remain steps", () => {
+    const preview = tool({ type: "unknown", input: {}, output: null }, { callId: "preview", name: "mcp__morphise_pages__html_preview" });
+    const list = at([prompt("draw"), preview, reply("![Preview](file:///preview.png)"), shell("render"), reply("![Output](file:///output.png)"), reply("Final")]);
+    expect(keys(list, undefined, true)).toEqual([["t:preview", "m:![Preview](file:///preview.png)", "t:render"]]);
+  });
   it("ends a run at a plan update drawn as its own row, so each update sits by the work around it", () => {
     const plan = (text: string, completed = false) => ({ type: "todo", items: [{ text, completed }] }) as unknown as AgentTimelineItem;
     const list = at([shell("a"), shell("b"), plan("Plan"), shell("c"), shell("d"), plan("Plan", true), shell("e")]);
@@ -108,7 +113,7 @@ describe("merged steps", () => {
       reply("Only one."),
       reply("And the answer."),
     ]);
-    expect(keys(list, undefined, true)).toEqual([["t:a", "m:Let me look.", "t:b"], ["t:c", "m:![Image](file:///tmp/shot.png)", "t:d"], ["m:Only one."]]);
+    expect(keys(list, undefined, true)).toEqual([["t:a", "m:Let me look.", "t:b"], ["t:c"], ["t:d"], ["m:Only one."]]);
     // Without Collapse turns a reply ends a run, as before.
     expect(keys(list, undefined, false)).toEqual([["t:a"], ["t:b"], ["t:c"], ["t:d"]]);
     // Another agent's notice steered into the running turn shares its id, so it doesn't end the turn: the reply before it still folds.

@@ -22,7 +22,7 @@ New HTML tool publications and previews use a versioned **Self-contained** resou
 
 ## Settings previews and discovery
 
-Conversation detail in Chat settings offers Simple, Standard, Detailed and Custom. Presets apply at render time and preserve granular choices; Custom restores them. The Command Center and each agent's Detail composer menu expose the same active-layout modes. Existing hidden-row and phone/native settings still apply.
+Conversation detail in Chat settings offers Simple, Standard, Detailed and Custom. Presets apply at render time and preserve granular choices; Custom restores them. The Command Center and each agent's Detail composer menu expose the same active-layout modes. Existing hidden-row and phone/native settings still apply. Published HTML and output-image thumbnails accompany the completed final answer when page presentation is enabled; preview screenshots remain in activity. Completed standalone replies use the host Markdown component while streaming stays native. Paseo retains the original assistant source for its Copy/Fork footer. Association uses only the actual chat's loaded turn history; missing or ambiguous history keeps media at its original position. Original source media also remains available when the answer is outside the rendered window. No transcript records are rewritten.
 
 Agent details offers **Preview a title** using a short background helper (uses the selected provider's tokens). Partial assistant text is shown as a provisional title while the job runs, sampled by the existing 1.5-second status polling. It cannot be applied before completion. The helper observation is established before its prompt is sent; observation failure or interruption fails the attempt visibly. Observation is released before archiving. Archive confirmation has a 15-second cleanup limit; if unconfirmed, the job fails and the worker folder is retained for inspection rather than deleting files under a possibly live helper. The final provider result is authoritative. The proposal does not rename until Apply. Undo restores the original nonempty title only while the proposal's title still matches. Both actions check current state and reject a changed title; the host rename command has no atomic comparison, so avoid renaming elsewhere during an operation. Proposals expire after 10 minutes or a plugin restart. Generation is manual; no automatic title helper is enabled.
 
@@ -155,13 +155,13 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 Requires Paseo 0.20.2 or later.
 
 ```bash
-paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.135.0
+paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.136.0
 ```
 
 To update from an earlier version, keeping your settings:
 
 ```bash
-paseo plugin update morphise --ref v0.135.0
+paseo plugin update morphise --ref v0.136.0
 ```
 
 ## Credits and licences
