@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.139.1 - 2026-12-09
+
+- Fix plugin install failing with "Cannot find module './impl/format'": the JSONC editor is now imported from its ES module build, which the daemon's server bundler can follow. A test now bundles the server entry the way the daemon does.
+
 ## 0.139.0 - 2026-12-09
 
 - MCP servers is now one screen that manages each connected provider's own MCP configuration: one list per provider with every server in its user and project files, and add, edit, delete and on/off written into that file (Claude Code, Codex, OpenCode, Pi, oh-my-pi, Copilot CLI, Antigravity, Muse Code). The Inventory and Managed tabs are gone.

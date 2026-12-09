@@ -2,7 +2,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import { chmod, lstat, mkdir, open, readdir, realpath, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { applyEdits, modify, parse as parseJsonc, type ParseError } from "jsonc-parser";
+// The package main is a UMD wrapper that esbuild cannot follow; Paseo bundles plugin servers from source.
+import { applyEdits, modify, parse as parseJsonc, type ParseError } from "jsonc-parser/lib/esm/main.js";
 import { parse as parseToml, patch as patchToml, stringify as stringifyToml, TomlFormat } from "@decimalturn/toml-patch";
 import { record } from "./context";
 import { ConfigError, valueAt, type Edit } from "./codecs";
