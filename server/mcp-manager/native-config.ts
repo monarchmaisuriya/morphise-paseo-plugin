@@ -271,7 +271,7 @@ export function createNativeConfig(options: { store: LegacyStore; backupDirector
     const host = await context(paseo);
     const providers: McpStatus["providers"] = {};
     await Promise.all(host.providers.map(async provider => {
-      if (!provider.family || !["claude", "codex"].includes(provider.family) || Object.keys(provider.env ?? {}).some(key => key !== "HOME")) return;
+      if (!provider.family || !["claude", "codex", "opencode", "opencode-v1", "opencode-v2"].includes(provider.family) || Object.keys(provider.env ?? {}).some(key => key !== "HOME")) return;
       const found = await statusReader.get(provider.family, input.refresh);
       if (found.size) providers[provider.id] = Object.fromEntries([...found].slice(0, 2000));
     }));

@@ -2,8 +2,9 @@ import { type PluginScreenProps, useRpc } from "@getpaseo/plugin/client";
 import { Modal, ProviderIcon, SettingsCard, SettingsRow, SettingsSection, useToast } from "@getpaseo/plugin/client/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { deleteLegacyMcp, deleteMcpConfig, moveLegacyMcps, readMcpConfig, readMcpStatus, type McpServerStatus, saveMcpConfig, toggleMcpConfig, type McpMoveResult, type McpNativeServer, type McpOverview, type McpProviderConfig, type McpSaveInput, type McpSource, type McpTransport } from "../../shared/mcp-config";
+import { useTooltip } from "../web";
 import { Button, ConfirmIconButton, Field, IconButton, PopoverHost, Segmented, Select, type Tokens, useHover, useTokens } from "../ui/kit";
 
 type SecretRow = { id: number; key: string; value: string | null };
@@ -108,20 +109,33 @@ function statusColor(t: Tokens, status: McpServerStatus) {
   return status === "connected" ? t.c.statusSuccess : status === "needs-auth" ? t.c.statusWarning : status === "failed" ? t.c.statusDanger : t.c.foregroundMuted;
 }
 
-// The status is one coloured word at the start of the hint, the provider's own report; nothing when it has none.
+// Paseo's small switch: a 34 by 20 track (paseo/docs/design.md, Buttons), accent when on, theme surfaces when off.
+function SmallSwitch({ t, label, value, disabled, onChange }: { t: Tokens; label: string; value: boolean; disabled: boolean; onChange(value: boolean): void }) {
+  return <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value, disabled }} aria-checked={value} disabled={disabled} onPress={() => onChange(!value)}
+    hitSlop={8} style={{ width: 34, height: 20, padding: 2, borderRadius: 10, justifyContent: "center", backgroundColor: value ? t.c.accent : t.c.surface2, opacity: disabled ? 0.5 : 1 }}>
+    <View style={{ width: 16, height: 16, borderRadius: 8, alignSelf: value ? "flex-end" : "flex-start", backgroundColor: value ? t.c.accentForeground : t.c.foregroundMuted }} />
+  </Pressable>;
+}
+
+function StatusDot({ t, status }: { t: Tokens; status: McpServerStatus }) {
+  const tip = useTooltip(statusLabels[status], t.c);
+  return <View ref={tip} accessible accessibilityRole="image" accessibilityLabel={`Status: ${statusLabels[status]}`} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: statusColor(t, status) }} />;
+}
+
+// Status is a 6px dot leading the summary line: the provider's own report, named on hover and to screen readers.
 function ServerRow({ t, server, status, writable, locked, onEdit, onDelete, onToggle }: { t: Tokens; server: McpNativeServer; status: McpServerStatus | undefined; writable: boolean; locked: boolean; onEdit(): void; onDelete(): void; onToggle(enabled: boolean): void }) {
   const off = server.enabled === false;
   const keys = server.envKeys.length + server.headerKeys.length;
   const summary = [transportLabels[server.transport], detail(server), keys ? `${keys} ${keys === 1 ? "secret" : "secrets"}` : "", server.editable || !writable ? "" : "edit in the file"].filter(Boolean).join(" · ");
-  const shown = off ? undefined : status === "disabled" ? undefined : status;
-  const hint = <Text numberOfLines={2} style={t.text.meta}>
-    {shown ? <Text accessibilityLabel={`Status: ${statusLabels[shown]}`} style={{ color: statusColor(t, shown) }}>{"● "}{statusLabels[shown]}{" · "}</Text> : null}
-    {summary}
-  </Text>;
+  const shown = off || status === "disabled" ? undefined : status;
+  const hint = <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+    {shown ? <StatusDot t={t} status={shown} /> : null}
+    <Text numberOfLines={2} style={[t.text.meta, { flexShrink: 1 }]}>{summary}</Text>
+  </View>;
   return <SettingsRow label={server.name} hint={hint as unknown as string}>
-    <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.xs }}>
-      {server.canToggle ? <Switch accessibilityLabel={`${server.name} on`} value={!off} disabled={locked} onValueChange={onToggle} /> : null}
-      {server.editable ? <IconButton t={t} icon="Pencil" label={`Edit ${server.name}`} disabled={locked} onPress={onEdit} /> : null}
+    <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.sm }}>
+      {server.canToggle ? <SmallSwitch t={t} label={`${server.name} on`} value={!off} disabled={locked} onChange={onToggle} /> : null}
+      {server.editable ? <IconButton t={t} size="sm" icon="Pencil" label={`Edit ${server.name}`} disabled={locked} onPress={onEdit} /> : null}
       {writable ? <ConfirmIconButton t={t} label={`Delete ${server.name}`} confirmLabel={`Press again to delete ${server.name}`} disabled={locked} onConfirm={onDelete} /> : null}
     </View>
   </SettingsRow>;

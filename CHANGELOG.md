@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.144.0 - 2026-12-09
+
+- Live status for OpenCode (`opencode mcp list`) and real connection status for Codex (`codex app-server`, `mcpServerStatus/list`), alongside Claude Code. Providers without a status command show none.
+- Status is now a small coloured dot before the summary, named on hover and to screen readers, instead of a word.
+- The on/off switch uses Paseo's small size (34 by 20) in theme colours.
+
 ## 0.143.0 - 2026-12-09
 
 - Claude Code servers get an on/off switch. Claude keeps on/off per project, so the switch writes `disabledMcpServers` in every project Claude has recorded in `~/.claude.json`, leaving projects with their own server of that name alone; a server reads as off only when it is off in all of them.
