@@ -56,20 +56,20 @@ Visual settings use local samples where available. **Show summary** lists curren
 
 ## MCP servers
 
-Open **MCP servers** from the sidebar's plug icon or Command Center. Providers on the selected host are listed on the left with their server counts; pick one to see every MCP server in its own user and project configuration files, grouped by file. On a phone, the provider list opens each provider's page. Add, edit, delete and switch servers on or off there; the change is written into the provider's file, so the provider and the screen always show the same servers. Changes apply to chats started afterwards.
+Open **MCP servers** from the sidebar's plug icon or Command Center. Providers on the selected host are listed on the left with their server counts; pick one to see and manage the MCP servers in its global (user-level) configuration file. On a phone, the provider list opens each provider's page. Project files (`.mcp.json`, `.codex/config.toml`, a repository's `opencode.json`) and Claude's private per-project servers are neither listed nor edited.
 
-| Provider | Files edited | On/off |
+| Provider | File edited | On/off |
 | --- | --- | --- |
-| Claude Code | `~/.claude.json` (user, and private per-project servers), `<project>/.mcp.json` | private project servers only, through that project's `disabledMcpServers`; others from Claude's `/mcp` menu |
-| Codex | `~/.codex/config.toml`, `<project>/.codex/config.toml` | `enabled` |
-| OpenCode | `opencode.json` / `opencode.jsonc` (user and project) | `enabled` (older layout) or `disabled` (current layout) |
-| Pi | `~/.pi/agent/mcp.json`, `<project>/.pi/mcp.json` | `enabled` |
-| oh-my-pi | `<agent dir>/mcp.json`, `<project>/.omp/mcp.json` | `enabled`, plus the user file's `disabledServers` / `enabledServers` |
-| Copilot CLI | `~/.copilot/mcp-config.json`, `<project>/.github/mcp.json`, `<project>/.mcp.json` | `disabledMcpServers` in `~/.copilot/settings.json` |
-| Antigravity | `~/.gemini/config/mcp_config.json`, `<project>/.agents/mcp_config.json` | `disabled` |
+| Claude Code | `~/.claude.json` (top-level `mcpServers`) | from Claude's `/mcp` menu (Claude stores it per project) |
+| Codex | `~/.codex/config.toml` | `enabled` |
+| OpenCode | `~/.config/opencode/opencode.json` or `.jsonc` | `enabled` (older layout) or `disabled` (current layout) |
+| Pi | `~/.pi/agent/mcp.json` | `enabled` |
+| oh-my-pi | `<agent dir>/mcp.json` (its `.mcp.json` is shown read-only) | `enabled`, plus `disabledServers` / `enabledServers` |
+| Copilot CLI | `~/.copilot/mcp-config.json` | `disabledMcpServers` in `~/.copilot/settings.json` |
+| Antigravity | `~/.gemini/config/mcp_config.json` | `disabled` |
 | Muse Code | `~/.config/muse/settings.json` | `enabled` |
 
-Configuration directory overrides (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `XDG_CONFIG_HOME`, `OPENCODE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`, `PI_CONFIG_DIR`, OMP profiles, `COPILOT_HOME`) and custom providers that `extends` a known provider are followed. Providers with a custom launch command, launch arguments or no known file show "Managing MCP servers is not supported for this provider." Files that a provider only reads (OMP's `.mcp.json`, Muse project files) are shown read-only. Project files come from Paseo's workspaces and projects, walking up to the enclosing Git repository.
+Configuration directory overrides (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `XDG_CONFIG_HOME`, `OPENCODE_CONFIG_DIR`, `OPENCODE_CONFIG`, `PI_CODING_AGENT_DIR`, `PI_CONFIG_DIR`, OMP profiles, `COPILOT_HOME`) and custom providers that `extends` a known provider are followed. Providers with a custom launch command, launch arguments or no known file show "Managing MCP servers is not supported for this provider." Renaming or deleting a Claude server also updates the per-project `disabledMcpServers` lists that name it, except in a project with its own private server of that name.
 
 Each change edits only that server's entry: comments, formatting and every other setting in the file stay as they were, and fields the editor does not show (timeouts, tool lists, OAuth) are kept and named in the editor. Values such as `${TOKEN}` are written as typed, never expanded. Environment and header values are never sent to the app; keep a saved value, replace it, or remove the row. Changing the command, arguments, transport or URL requires replacing or removing kept values. The editor offers only the transports the provider supports (Codex, OpenCode, Pi, Antigravity and Muse have no SSE).
 

@@ -21,23 +21,23 @@ const fixture = window.fixture = {
       legacy: fixture.moved ? null : { revision: 'legacy-1', servers: [{ id: 'l1', name: 'old_events', transport: 'sse', enabled: true, providers: ['claude', 'codex'] }, { id: 'l2', name: 'loose', transport: 'stdio', enabled: false, providers: [] }] },
       providers: [
         { id: 'claude', label: 'Claude Code', available: true, supported: true, transports: ['stdio', 'http', 'sse'], notices: ['Claude stores on/off per project.'], sources: [
-          { id: 'claude-user', label: '~/.claude.json', scope: 'user', project: null, state: 'ok', writable: true, revision: 'r' + fixture.revision, toggleRevision: 'r' + fixture.revision, servers: [
+          { id: 'claude-user', label: '~/.claude.json', state: 'ok', writable: true, revision: 'r' + fixture.revision, toggleRevision: 'r' + fixture.revision, servers: [
             server('docs', { envKeys: ['TOKEN'], canToggle: false, enabled: null }),
             server('remote', { transport: 'http', command: '', args: [], url: 'https://example.invalid/mcp', headerKeys: ['Authorization'], canToggle: false, enabled: null, extraKeys: ['timeout'] }),
           ] },
-          { id: 'claude-project', label: '~/repo/.mcp.json', scope: 'project', project: 'repo', state: 'absent', writable: true, revision: 'absent', toggleRevision: 'absent', servers: [] },
+          { id: 'claude-second', label: '~/.claude/alt.json', state: 'absent', writable: true, revision: 'absent', toggleRevision: 'absent', servers: [] },
         ] },
         { id: 'codex', label: 'Codex', available: true, supported: true, transports: ['stdio', 'http'], notices: [], sources: [
-          { id: 'codex-user', label: '~/.codex/config.toml', scope: 'user', project: null, state: 'ok', writable: true, revision: 'c' + fixture.revision, toggleRevision: 'c' + fixture.revision, servers: [server('search', { enabled: false }), server('odd', { transport: 'unknown', editable: false, canToggle: true })] },
+          { id: 'codex-user', label: '~/.codex/config.toml', state: 'ok', writable: true, revision: 'c' + fixture.revision, toggleRevision: 'c' + fixture.revision, servers: [server('search', { enabled: false }), server('odd', { transport: 'unknown', editable: false, canToggle: true })] },
         ] },
         { id: 'pi', label: 'Pi', available: true, supported: true, transports: ['stdio', 'http'], notices: [], sources: [
-          { id: 'pi-user', label: '~/.pi/agent/mcp.json', scope: 'user', project: null, state: 'invalid', writable: false, revision: 'x', toggleRevision: 'x', servers: [] },
+          { id: 'pi-user', label: '~/.pi/agent/mcp.json', state: 'invalid', writable: false, revision: 'x', toggleRevision: 'x', servers: [] },
         ] },
         { id: 'acp', label: 'Custom ACP agent', available: true, supported: false, transports: [], notices: ['Managing MCP servers is not supported for this provider.'], sources: [] },
       ] }),
     'host-b': () => ({ scannedAt: 's', backupDirectory: '~/b', notices: [], legacy: null, providers: [
       { id: 'codex', label: 'Codex', available: true, supported: true, transports: ['stdio', 'http'], notices: [], sources: [
-        { id: 'codex-user', label: '~/.codex/config.toml', scope: 'user', project: null, state: 'ok', writable: true, revision: 'b', toggleRevision: 'b', servers: [server('host_b_only')] }] }] }),
+        { id: 'codex-user', label: '~/.codex/config.toml', state: 'ok', writable: true, revision: 'b', toggleRevision: 'b', servers: [server('host_b_only')] }] }] }),
   },
 };
 fixture.rpc = async (contract, input, host) => {
@@ -79,7 +79,7 @@ export { TextInput };
 const Text = ({style, ...props}) => <BaseText {...props} style={[{color: window.fixtureColor}, style]}/>;
 export const Icon = ({name, size = 16, color}) => <svg aria-hidden="true" data-icon={name} width={size} height={size}><path d="M2 2L12 12" stroke={color}/></svg>;
 export const ProviderIcon = ({provider, size = 16}) => <svg aria-hidden="true" data-provider={provider} width={size} height={size}/>;
-export const SettingsSection = ({title, info, children}) => <View accessibilityRole="group" accessibilityLabel={title} style={{gap: 8}}><Text style={{fontWeight: '500'}}>{title}</Text>{info ? <Text>{info}</Text> : null}{children}</View>;
+export const SettingsSection = ({title, info, trailing, children}) => <View accessibilityRole="group" accessibilityLabel={title} style={{gap: 8}}><View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 32}}><Text style={{fontWeight: '500'}}>{title}</Text>{trailing}</View>{info ? <Text>{info}</Text> : null}{children}</View>;
 export const SettingsCard = ({children}) => <View style={{borderWidth: 1, borderColor: '#666', borderRadius: 12}}>{children}</View>;
 export const SettingsRow = ({label, hint, error, children}) => <View style={{flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', padding: 12, gap: 8}}><View style={{flexGrow: 1, flexShrink: 1, flexBasis: 160}}><Text>{label}</Text>{hint ? <Text>{hint}</Text> : null}{error ? <Text accessibilityRole="alert">{error}</Text> : null}</View>{children}</View>;
 const Modal = ({title, open, onOpenChange, children}) => open ? <View accessibilityRole="dialog" accessibilityLabel={title} style={{position: 'fixed', inset: 0, background: 'inherit', display: 'flex', flexDirection: 'column'}}><Text>{title}</Text><Pressable accessibilityRole="button" accessibilityLabel="Close dialog" onPress={() => onOpenChange(false)}><Text>x</Text></Pressable>{children}</View> : null;
@@ -146,7 +146,8 @@ browserTest.each([
 ])("lists providers beside their servers, grouped by file, at $width px in $mode mode", { timeout: 60000 }, async ({ width, mode }) => {
   await runBrowser(`
     assert.equal(await page.getByRole('radio', { name: 'Managed' }).count(), 0, 'no Inventory/Managed tabs');
-    assert.equal(await page.getByRole('group', { name: 'User' }).isVisible(), true, 'user file section');
+    assert.equal(await page.getByRole('group', { name: 'Claude Code' }).isVisible(), true, 'provider is the section title, as in Paseo settings');
+    assert.equal(await text('Only the first 100 project folders are shown.').count(), 0, 'no project scanning notice');
     assert.equal(await text('Local · npx -y docs · 1 secret').isVisible(), true, 'one-line summary per server');
     assert.equal(await text('HTTP · https://example.invalid/mcp · 1 secret').isVisible(), true);
     assert.equal(await text('docs on').count(), 0, 'no switch where the provider keeps on/off elsewhere');
@@ -174,7 +175,7 @@ browserTest("adds a server in a dialog, keeps saved secrets and edits with key-o
     await dialog().waitFor();
     await input('Name').fill('team');
     await page.getByRole('button', { name: /^File:/ }).click();
-    await page.getByRole('radio', { name: 'Project · repo · ~/repo/.mcp.json' }).click();
+    await page.getByRole('radio', { name: '~/.claude/alt.json' }).click();
     await page.getByRole('radio', { name: 'SSE', exact: true }).click();
     await input('URL').fill('\${API}/sse');
     await button('Add header').click();
@@ -185,7 +186,7 @@ browserTest("adds a server in a dialog, keeps saved secrets and edits with key-o
     await button('Add server').click();
     await page.waitForFunction(() => window.fixture.toasts.includes('Server saved'));
     assert.equal(await dialog().count(), 0, 'dialog closes on save');
-    assert.deepEqual(await calls('mcp.config.save'), [{ provider: 'claude', sourceId: 'claude-project', revision: 'absent', name: 'team', server: { transport: 'sse', command: '', args: [], url: '\${API}/sse', env: {}, headers: { Authorization: 'dummy-header' } } }]);
+    assert.deepEqual(await calls('mcp.config.save'), [{ provider: 'claude', sourceId: 'claude-second', revision: 'absent', name: 'team', server: { transport: 'sse', command: '', args: [], url: '\${API}/sse', env: {}, headers: { Authorization: 'dummy-header' } } }]);
     await button('Edit remote').click();
     assert.equal(await text('Saved to ~/.claude.json').count(), 0, 'editing shows no file picker');
     assert.match(await dialog().innerText(), /Other settings in the file are kept: timeout/);

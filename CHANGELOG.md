@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.141.0 - 2026-12-09
+
+- MCP servers manages global (user-level) configuration only. Project files and Claude's private per-project servers are no longer listed or edited, and workspaces and projects are no longer scanned (the "Only the first 100 project folders" notice is gone).
+- Make the detail pane consistent with Paseo settings: the provider name is the section title with Add server beside it, the file and provider notes sit behind its info icon, and notices use settings cards.
+
 ## 0.140.0 - 2026-12-09
 
 - Redesign MCP servers in Paseo's list and detail layout: providers with their logos and server counts on the left (a list you tap into on phones), the selected provider's servers grouped by configuration file in Paseo settings cards, with a switch, edit and delete on each row.

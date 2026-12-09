@@ -34,12 +34,11 @@ it("leaves unknown providers without a family and without a notice of their own"
   expect((await context(paseo)).providers[0]).toMatchObject({ id: "acp", available: false, notices: [] });
 });
 
-it("uses workspace and project roots, paginates workspaces and deduplicates", async () => {
+it("never reads workspaces or projects, because only global configuration is managed", async () => {
   const { api, paseo } = sdk();
-  api.workspaces.list.mockResolvedValueOnce({ entries: [{ workspaceDirectory: "/worktree", projectRootPath: "/repo" }], pageInfo: { hasMore: true, nextCursor: "next" } }).mockResolvedValueOnce({ entries: [{ projectRootPath: "/other" }], pageInfo: { hasMore: false, nextCursor: null } });
-  api.projects.list.mockResolvedValue({ projects: [{ projectRootPath: "/repo" }, { projectRootPath: "/project-only" }] });
-  expect((await context(paseo)).roots.sort()).toEqual(["/other", "/project-only", "/repo", "/worktree"]);
-  expect(api.workspaces.list).toHaveBeenNthCalledWith(2, { page: { limit: 100, cursor: "next" } });
+  await context(paseo);
+  expect(api.workspaces.list).not.toHaveBeenCalled();
+  expect(api.projects.list).not.toHaveBeenCalled();
 });
 
 it.each([".omp", "config"])("allows a bounded home-relative OMP configuration root", async root => {
@@ -58,13 +57,11 @@ it("keeps provider options visible as a notice and rejects inheritance longer th
   expect(nativeContext("alias-0", chain, {}).family).toBeUndefined();
 });
 
-it("adds providers only referenced by earlier Morphise servers and bounds roots and providers", async () => {
-  const { api, paseo } = sdk(Array.from({ length: 201 }, (_, index) => ({ provider: `provider-${index}`, label: "P", status: "ready", enabled: true })));
-  api.projects.list.mockResolvedValue({ projects: Array.from({ length: 101 }, (_, index) => ({ projectRootPath: `/repo-${index}` })) });
+it("adds providers only referenced by earlier Morphise servers and bounds providers", async () => {
+  const { paseo } = sdk(Array.from({ length: 201 }, (_, index) => ({ provider: `provider-${index}`, label: "P", status: "ready", enabled: true })));
   const result = await context(paseo, {}, ["gone"]);
   expect(result.providers).toHaveLength(200);
-  expect(result.roots).toHaveLength(100);
-  expect(result.notices).toContain("Only the first 100 project folders are shown.");
+  expect(result.notices).toEqual([]);
   const small = sdk();
   expect((await context(small.paseo, {}, ["gone"])).providers.map(item => [item.id, item.available])).toEqual([["claude", true], ["gone", false]]);
 });

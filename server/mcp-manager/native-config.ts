@@ -1,4 +1,3 @@
-import { basename } from "node:path";
 import type { McpMoveResult, McpNativeServer, McpOverview, McpProviderConfig, McpSaveInput, McpSource, McpTransport } from "../../shared/mcp-config";
 import type { McpList, McpServer } from "../../shared/mcp-manager";
 import { ConfigError, sameConnection, valueAt, decode, entryEnabled, entryToggle, encode, familyKey, fieldEdits, listEdits, locate, nameList, newEntryPath, ompListState, ompToggleLists, sameDocumentLists, validateConnection, validateName, type Connection, type Edit, type KeyPath, type Located } from "./codecs";
@@ -18,7 +17,7 @@ const transportNames: Record<McpTransport, string> = { stdio: "local process", h
 const togglesAtUserScope = new Set(["codex", "opencode", "pi", "omp", "antigravity", "muse"]);
 
 const lenient = (family: string) => familyKey(family) === "opencode" || familyKey(family) === "copilot";
-const sourceId = (spec: SourceSpec) => revisionOf(`${spec.path}\0${spec.projectRoot ?? ""}`).slice(0, 32);
+const sourceId = (spec: SourceSpec) => revisionOf(spec.path).slice(0, 32);
 
 function resolveSecrets(patch: Record<string, string | null>, previous: Record<string, string>): Record<string, string> {
   return Object.fromEntries(Object.entries(patch).map(([key, value]) => {
@@ -27,10 +26,9 @@ function resolveSecrets(patch: Record<string, string | null>, previous: Record<s
   }));
 }
 
-function claudeListPaths(spec: SourceSpec, root: RecordValue, name: string): KeyPath[] {
-  if (spec.projectRoot) return [["projects", spec.projectRoot, "disabledMcpServers"]];
-  // A project with its own private server of the same name owns that list entry.
-  return sameDocumentLists("claude", spec, root).filter(path => !record(valueAt(root, [path[0]!, path[1]!, "mcpServers", name])));
+function listPaths(family: string, root: RecordValue, name: string): KeyPath[] {
+  // A Claude project with its own private server of the same name owns that list entry.
+  return sameDocumentLists(family, root).filter(path => familyKey(family) !== "claude" || !record(valueAt(root, [path[0]!, path[1]!, "mcpServers", name])));
 }
 
 export function createNativeConfig(options: { store: LegacyStore; backupDirectory: string; home?: string; env?: Record<string, string | undefined>; timeoutMs?: number }) {
@@ -39,22 +37,19 @@ export function createNativeConfig(options: { store: LegacyStore; backupDirector
   async function context(paseo: Paseo, extraProviders: string[] = []) {
     return hostContext(paseo, { home: options.home, env: options.env, deadline: Date.now() + timeout, extraProviders });
   }
-  async function specsFor(provider: ProviderContext, roots: string[], notices: string[]) {
-    return sourceSpecs({ family: provider.family!, home: provider.home, env: provider.env!, roots, notices });
+  async function specsFor(provider: ProviderContext, notices: string[]) {
+    return sourceSpecs({ family: provider.family!, home: provider.home, env: provider.env!, notices });
   }
 
   function describeSource(provider: ProviderContext, spec: SourceSpec, file: LoadedFile, copilotSettings: LoadedFile | undefined): McpSource {
     const family = provider.family!, key = familyKey(family);
-    const label = spec.projectRoot ? `${homeLabel(provider.home, spec.path)} (private to ${homeLabel(provider.home, spec.projectRoot)})` : homeLabel(provider.home, spec.path);
+    const label = homeLabel(provider.home, spec.path);
     const writable = spec.writable && (file.state === "ok" || file.state === "absent");
-    const servers: McpNativeServer[] = file.state !== "ok" ? [] : locate(family, spec, file.value).slice(0, 2000).map((entry): McpNativeServer => {
+    const servers: McpNativeServer[] = file.state !== "ok" ? [] : locate(family, file.value).slice(0, 2000).map((entry): McpNativeServer => {
       const decoded = decode(family, entry);
       let enabled = entryEnabled(family, entry), canToggle = writable && togglesAtUserScope.has(key);
-      if (key === "omp" && spec.scope === "user") enabled = ompListState(file.value, entry.name) ?? enabled;
-      if (key === "claude") {
-        canToggle = writable && Boolean(spec.projectRoot);
-        enabled = spec.projectRoot ? !nameList(file.value, ["projects", spec.projectRoot, "disabledMcpServers"]).includes(entry.name) : null;
-      }
+      if (key === "omp") enabled = ompListState(file.value, entry.name) ?? enabled;
+      if (key === "claude") { canToggle = false; enabled = null; }
       if (key === "copilot") {
         canToggle = writable && copilotSettings !== undefined && (copilotSettings.state === "ok" || copilotSettings.state === "absent");
         enabled = copilotSettings?.state === "ok" ? !nameList(copilotSettings.value, ["disabledMcpServers"]).includes(entry.name) : copilotSettings?.state === "absent" ? true : null;
@@ -66,8 +61,7 @@ export function createNativeConfig(options: { store: LegacyStore; backupDirector
       };
     });
     const state = spec.writable || file.state !== "ok" ? file.state : "ok";
-    const folder = spec.projectRoot ?? spec.root;
-    return { id: sourceId(spec), label, scope: spec.scope, project: folder ? basename(folder) : null, state, writable, revision: file.revision, toggleRevision: key === "copilot" ? copilotSettings?.revision ?? file.revision : file.revision, servers };
+    return { id: sourceId(spec), label, state, writable, revision: file.revision, toggleRevision: key === "copilot" ? copilotSettings?.revision ?? file.revision : file.revision, servers };
   }
 
   async function list(paseo: Paseo): Promise<McpOverview> {
@@ -88,11 +82,10 @@ export function createNativeConfig(options: { store: LegacyStore; backupDirector
         const files = new Map<string, LoadedFile>();
         const load = async (path: string) => files.get(path) ?? files.set(path, await loadFile(path, path.endsWith(".toml") ? "toml" : "json", lenient(provider.family!))).get(path)!;
         const copilotSettings = familyKey(provider.family) === "copilot" ? await loadFile(copilotSettingsPath(provider.home, provider.env!), "json", true) : undefined;
-        for (const spec of await specsFor(provider, host.roots, group.notices)) {
+        for (const spec of await specsFor(provider, group.notices)) {
           const file = await load(spec.path);
           if (file.state === "absent" && !spec.primary) continue;
           const source = describeSource(provider, spec, file, copilotSettings);
-          if (spec.projectRoot && !record(valueAt(file.value, ["projects", spec.projectRoot]))) continue;
           group.sources.push(source);
         }
         if (copilotSettings && copilotSettings.state !== "ok" && copilotSettings.state !== "absent") group.notices.push("Copilot settings.json could not be read, so on/off cannot be changed here.");
@@ -106,7 +99,7 @@ export function createNativeConfig(options: { store: LegacyStore; backupDirector
     const host = await context(paseo);
     const provider = host.providers.find(item => item.id === providerId);
     if (!provider?.family) throw new ConfigError(UNSUPPORTED);
-    const spec = (await specsFor(provider, host.roots, [])).find(item => sourceId(item) === id);
+    const spec = (await specsFor(provider, [])).find(item => sourceId(item) === id);
     if (!spec) throw new ConfigError("This configuration file is no longer available. Refresh and try again.");
     if (!spec.writable) throw new ConfigError("This configuration file is shown for reference and is not edited by this provider.");
     return { provider, family: provider.family, spec };
@@ -114,7 +107,7 @@ export function createNativeConfig(options: { store: LegacyStore; backupDirector
 
   function write(t: Awaited<ReturnType<typeof target>>, expected: string, edit: (value: RecordValue) => Edit[], verify: (value: RecordValue) => void) {
     return writeFileChange({
-      path: t.spec.path, format: t.spec.format, lenient: lenient(t.family), expected, mustExist: t.spec.scope === "project" ? t.spec.root ?? t.spec.path : undefined, backupDirectory: options.backupDirectory,
+      path: t.spec.path, format: t.spec.format, lenient: lenient(t.family), expected, backupDirectory: options.backupDirectory,
       initial: t.spec.initial, edit, verify,
     });
   }
@@ -132,8 +125,8 @@ export function createNativeConfig(options: { store: LegacyStore; backupDirector
     });
   }
 
-  function find(family: string, spec: SourceSpec, root: RecordValue, name: string): Located {
-    const entry = locate(family, spec, root).find(item => item.name === name);
+  function find(family: string, root: RecordValue, name: string): Located {
+    const entry = locate(family, root).find(item => item.name === name);
     if (!entry) throw new ConfigError("This server no longer exists in the file. Refresh and try again.");
     return entry;
   }
@@ -143,8 +136,8 @@ export function createNativeConfig(options: { store: LegacyStore; backupDirector
     validateName(t.family, input.name);
     const renamed = input.originalName !== undefined && input.originalName !== input.name;
     const revision = await write(t, input.revision, root => {
-      const entries = locate(t.family, t.spec, root);
-      const existing = input.originalName === undefined ? undefined : find(t.family, t.spec, root, input.originalName);
+      const entries = locate(t.family, root);
+      const existing = input.originalName === undefined ? undefined : find(t.family, root, input.originalName);
       if ((existing === undefined || renamed) && entries.some(item => item.name === input.name)) throw new ConfigError("A server with this name already exists in this file.");
       const previous = existing ? decode(t.family, existing) : undefined;
       if (previous && !previous.editable) throw new ConfigError("This server uses settings this screen cannot edit. Change it in the file directly.");
@@ -155,14 +148,14 @@ export function createNativeConfig(options: { store: LegacyStore; backupDirector
       value.env = value.transport === "stdio" ? resolveSecrets(input.server.env, previous?.env ?? {}) : {};
       value.headers = value.transport === "stdio" ? {} : resolveSecrets(input.server.headers, previous?.headers ?? {});
       validateConnection(t.family, value, familyTransports[t.family]!);
-      const place = existing && !renamed ? { path: existing.path, layout: existing.layout } : existing ? { path: [...existing.path.slice(0, -1), input.name], layout: existing.layout } : newEntryPath(t.family, t.spec, root, input.name);
+      const place = existing && !renamed ? { path: existing.path, layout: existing.layout } : existing ? { path: [...existing.path.slice(0, -1), input.name], layout: existing.layout } : newEntryPath(t.family, root, input.name);
       const next = encode(t.family, place, existing?.raw, value);
       if (!existing) return [{ path: place.path, value: next }];
       if (!renamed) return fieldEdits(existing.path, existing.raw, next);
-      const lists = familyKey(t.family) === "claude" ? claudeListPaths(t.spec, root, existing.name) : sameDocumentLists(t.family, t.spec, root);
+      const lists = listPaths(t.family, root, existing.name);
       return [{ path: existing.path, value: undefined }, { path: place.path, value: next }, ...listEdits(root, lists, existing.name, input.name)];
     }, root => {
-      const saved = locate(t.family, t.spec, root).find(item => item.name === input.name);
+      const saved = locate(t.family, root).find(item => item.name === input.name);
       if (!saved || decode(t.family, saved).transport !== input.server.transport) throw new ConfigError("The change could not be verified, so it was not saved.");
     });
     if (renamed && familyKey(t.family) === "copilot") {
@@ -175,10 +168,10 @@ export function createNativeConfig(options: { store: LegacyStore; backupDirector
   async function remove(paseo: Paseo, input: { provider: string; sourceId: string; revision: string; name: string }) {
     const t = await target(paseo, input.provider, input.sourceId);
     const revision = await write(t, input.revision, root => {
-      const existing = find(t.family, t.spec, root, input.name);
-      const lists = familyKey(t.family) === "claude" ? claudeListPaths(t.spec, root, existing.name) : sameDocumentLists(t.family, t.spec, root);
+      const existing = find(t.family, root, input.name);
+      const lists = listPaths(t.family, root, existing.name);
       return [{ path: existing.path, value: undefined }, ...listEdits(root, lists, existing.name, undefined)];
-    }, root => { if (locate(t.family, t.spec, root).some(item => item.name === input.name)) throw new ConfigError("The server could not be removed."); });
+    }, root => { if (locate(t.family, root).some(item => item.name === input.name)) throw new ConfigError("The server could not be removed."); });
     if (familyKey(t.family) === "copilot") {
       try { await copilotList(t, list => list.includes(input.name) ? list.filter(item => item !== input.name) : null); } catch { /* A stale name in disabledMcpServers has no effect once the server is gone. */ }
     }
@@ -190,18 +183,14 @@ export function createNativeConfig(options: { store: LegacyStore; backupDirector
     if (key === "copilot") {
       // Copilot keeps on/off in settings.json, so the revision the screen holds is that file's.
       const file = await loadFile(t.spec.path, t.spec.format, true);
-      find(t.family, t.spec, file.value, input.name);
+      find(t.family, file.value, input.name);
       const revision = await copilotList(t, list => input.enabled ? list.filter(item => item !== input.name) : list.includes(input.name) ? null : [...list, input.name], input.revision);
       return { revision: revision ?? input.revision };
     }
-    if (key === "claude" && !t.spec.projectRoot) throw new ConfigError("Claude stores on/off per project. Use Claude's /mcp menu for this server.");
+    if (key === "claude") throw new ConfigError("Claude stores on/off per project. Use Claude's /mcp menu for this server.");
     const revision = await write(t, input.revision, root => {
-      const existing = find(t.family, t.spec, root, input.name);
-      if (key === "claude") {
-        const path = ["projects", t.spec.projectRoot!, "disabledMcpServers"], list = nameList(root, path);
-        return [{ path, value: input.enabled ? list.filter(item => item !== input.name) : list.includes(input.name) ? list : [...list, input.name] }];
-      }
-      return [...entryToggle(t.family, existing, input.enabled), ...(key === "omp" && t.spec.scope === "user" ? ompToggleLists(root, input.name, input.enabled) : [])];
+      const existing = find(t.family, root, input.name);
+      return [...entryToggle(t.family, existing, input.enabled), ...(key === "omp" ? ompToggleLists(root, input.name, input.enabled) : [])];
     }, () => undefined);
     return { revision };
   }
@@ -223,7 +212,7 @@ export function createNativeConfig(options: { store: LegacyStore; backupDirector
         const family = provider.family;
         if (!familyTransports[family]!.includes(server.transport)) { skip(`${label} does not support ${transportNames[server.transport]} servers.`); continue; }
         if (!server.enabled && !togglesAtUserScope.has(familyKey(family))) { skip(`${label} cannot store a switched-off server in its user file.`); continue; }
-        const spec = (await specsFor(provider, host.roots, [])).find(item => item.scope === "user" && item.primary);
+        const spec = (await specsFor(provider, [])).find(item => item.primary);
         if (!spec) { skip("The user configuration file could not be located."); continue; }
         const value: Connection = { transport: server.transport, command: server.command, args: server.args, url: server.url, env: server.env, headers: server.headers };
         try {
@@ -231,18 +220,18 @@ export function createNativeConfig(options: { store: LegacyStore; backupDirector
           validateConnection(family, value, familyTransports[family]!);
           const file = await loadFile(spec.path, spec.format, lenient(family));
           if (file.state !== "ok" && file.state !== "absent") throw new ConfigError("The user configuration file could not be read.");
-          const existing = locate(family, spec, file.value).find(item => item.name === server.name);
+          const existing = locate(family, file.value).find(item => item.name === server.name);
           if (existing) {
             // Already present with the same connection (an earlier interrupted move, or a provider sharing this file).
             if (!sameConnection(decode(family, existing), value)) throw new ConfigError(`A different server named ${server.name} already exists in this file.`);
           } else {
             await write({ provider, family, spec }, file.revision, root => {
-              if (locate(family, spec, root).some(item => item.name === server.name)) throw new ConfigError(`A server named ${server.name} already exists in this file.`);
-              const place = newEntryPath(family, spec, root, server.name);
+              if (locate(family, root).some(item => item.name === server.name)) throw new ConfigError(`A server named ${server.name} already exists in this file.`);
+              const place = newEntryPath(family, root, server.name);
               const entry = encode(family, place, undefined, value);
               if (!server.enabled) for (const edit of entryToggle(family, place, false)) entry[edit.path[edit.path.length - 1]!] = edit.value;
               return [{ path: place.path, value: entry }];
-            }, root => { if (!locate(family, spec, root).some(item => item.name === server.name)) throw new ConfigError("The server could not be verified after writing."); });
+            }, root => { if (!locate(family, root).some(item => item.name === server.name)) throw new ConfigError("The server could not be verified after writing."); });
           }
         } catch (error) { skip(error instanceof ConfigError ? error.message : "The user configuration file could not be written."); continue; }
         try {
