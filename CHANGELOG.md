@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.134.3 - 2026-12-09
+
+- Require Paseo 0.20.2 or later on the daemon and app, and pin the development SDK to 0.20.2. No stored-data or feature behavior changes.
+
 ## 0.134.2 - 2026-12-09
 
 - Bind turn recaps to the exact completed turn, so a delayed hook cannot summarize newer work with an older outcome.
