@@ -1,6 +1,7 @@
 import { settingsRpc } from "@getpaseo/plugin";
 import { leaveTimelinePresetAfterEdit, type ChatSettings } from "./shared/chat-view";
 import { registerBranches } from "./client/branches/register";
+import { registerMcpManagerClient } from "./client/mcp-manager/register";
 import { registerSettingsTabs } from "./client/settings-pages";
 import { openSettingsPage, provideSettingsPage } from "./client/settings-navigation";
 import { registerPaneSplits } from "./client/pane-splits";
@@ -71,6 +72,7 @@ interface ListSubscription<Snapshot> {
 }
 
 export default function contribute(client: PluginClientContext) {
+  const stopMcpManager = registerMcpManagerClient(client);
   const stopSettingsTabs = registerSettingsTabs(client);
   const stopBranches = registerBranches(client);
   const stopPaneSplits = registerPaneSplits(client);
@@ -479,6 +481,7 @@ export default function contribute(client: PluginClientContext) {
   }, () => attentionReady.set(true));
 
   return () => {
+    stopMcpManager();
     stopAutoFix();
     stopSettingsTabs();
     stopBranches();

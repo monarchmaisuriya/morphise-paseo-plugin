@@ -1,4 +1,5 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
+import { registerMcpManagerServer } from "./server/mcp-manager/register";
 import { registerBranches } from "./server/branches";
 import { registerAgentTreeNotifications } from "./server/agent-tree-notifications/register";
 import { registerWorkspaceBrowserServer } from "./server/workspace-browser";
@@ -37,6 +38,7 @@ import { taskSettings } from "./shared/tasks";
 import { bookmarksWatch, profileWatch, tasksWatch } from "./shared/watch";
 
 export default function contribute(server: PluginServerContext) {
+  const stopMcpManager = registerMcpManagerServer(server);
   registerEditorTargets(server);
   const stopProviderChecks = registerDailyProviderChecks(server, registerProviderUpdates(server));
   registerBranches(server);
@@ -112,6 +114,7 @@ export default function contribute(server: PluginServerContext) {
   server.handle(showResult, ({ requestId, ok, message }) => (windows.answer(requestId, ok, message), { ok: true as const }));
   const stopShowTool = server.addHook("agent.open.before", createShowHook({ enabled: showOn, tool: createShowTool({ windows, enabled: showOn, log: console.log }) }));
   return () => {
+    stopMcpManager();
     stopProviderChecks(); stopAgentTreeNotifications(); stopBrowserCheck();
     stopQuickChat();
     stopWork();
