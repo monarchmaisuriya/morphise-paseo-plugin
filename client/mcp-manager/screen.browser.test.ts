@@ -47,6 +47,7 @@ fixture.rpc = async (contract, input, host) => {
   if (fixture.fail === contract.name) throw Error('The configuration file changed elsewhere. Refresh and try again.');
   if (fixture.fail === contract.name + ':path') throw Error('EACCES: permission denied, open /Users/secret-path-canary/.claude.json');
   if (contract.name === 'mcp.config.list') return mcpOverviewSchema.parse(fixture.overview[host]());
+  if (contract.name === 'mcp.config.signin') return { url: 'https://example.invalid/authorize?redirect_uri=http%3A%2F%2Flocalhost%3A1%2Fcb' };
   if (contract.name === 'mcp.config.status') return host === 'host-a' ? { providers: { claude: { docs: 'connected', remote: 'needs-auth' }, codex: { search: 'disabled' } } } : { providers: {} };
   if (contract.name === 'mcp.config.move') { fixture.moved = true; return { results: [{ server: 'old_events', provider: 'Claude Code', moved: true, reason: 'Added to ~/.claude.json.' }, { server: 'old_events', provider: 'Codex', moved: false, reason: 'Codex does not support SSE servers.' }] }; }
   fixture.revision++;
@@ -71,7 +72,7 @@ function render() {
   </div></QueryClientProvider>);
 }
 render();`;
-  const client = `import { useCallback } from 'react';export function useRpc(contract) { const host = window.fixture.host; return useCallback(async input => contract.output.parseAsync(await window.fixture.rpc(contract, input, host)), [contract, host]); }`;
+  const client = `import { useCallback } from 'react';export async function openExternalUrl(url) { window.fixture.opened_urls = [...(window.fixture.opened_urls ?? []), url]; }export function useRpc(contract) { const host = window.fixture.host; return useCallback(async input => contract.output.parseAsync(await window.fixture.rpc(contract, input, host)), [contract, host]); }`;
   // Only host services are faked: the registered screen, UI kit and React Native Web are real.
   const host = `
 import React from 'react';
@@ -150,12 +151,16 @@ browserTest.each([
     assert.equal(await page.getByRole('group', { name: 'Claude Code' }).isVisible(), true, 'provider is the section title, as in Paseo settings');
     assert.equal(await text('Only the first 100 project folders are shown.').count(), 0, 'no project scanning notice');
     await page.getByLabel('Status: Connected').waitFor();
-    const dot = await page.getByLabel('Status: Connected').boundingBox();
-    assert.ok(dot && dot.width <= 8 && dot.height <= 8, 'status is a small dot, not a word: ' + JSON.stringify(dot));
-    assert.equal(await page.getByLabel('Status: Needs sign-in').count(), 1);
-    assert.equal(await text('Connected').count(), 0, 'no status words in the row');
+    assert.equal(await page.getByLabel('Status: Connected').locator('[data-icon="CircleCheck"]').count(), 1, 'status has an icon');
+    assert.equal(await page.getByLabel('Status: Connected').innerText(), 'Connected', 'and a short label');
+    assert.equal(await page.getByLabel('Status: Sign in needed').count(), 1);
     const toggle = await page.getByRole('switch', { name: 'docs on' }).boundingBox();
-    assert.ok(toggle && toggle.width <= 36 && toggle.height <= 22, 'switch uses the small size: ' + JSON.stringify(toggle));
+    assert.ok(toggle && toggle.width <= 30 && toggle.height <= 18, 'switch is the compact size: ' + JSON.stringify(toggle));
+    assert.equal(await button('Sign in to docs').count(), 0, 'no sign-in for a connected server');
+    await button('Sign in to remote').click();
+    await page.waitForFunction(() => window.fixture.opened_urls?.length === 1);
+    assert.deepEqual(await calls('mcp.config.signin'), [{ provider: 'claude', name: 'remote' }]);
+    assert.ok((await page.evaluate(() => window.fixture.opened_urls[0])).startsWith('https://example.invalid/authorize'), 'the provider link opens in the browser');
     assert.match(await page.locator('body').innerText(), /Local · npx -y docs · 1 secret/, 'one-line summary per server');
     assert.equal(await page.getByRole('switch', { name: 'docs on' }).isChecked(), true, 'Claude servers have a switch');
     assert.equal(await text('remote on').count(), 0, 'no switch where the file offers none');

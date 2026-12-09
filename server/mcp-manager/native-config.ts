@@ -4,6 +4,7 @@ import { claudeEnabled, claudeToggle, ConfigError, sameConnection, valueAt, deco
 import { hostContext, record, type Paseo, type ProviderContext } from "./context";
 import { loadFile, revisionOf, writeFileChange, type LoadedFile } from "./documents";
 import { createStatusReader } from "./status";
+import { createSignIn, signInFamilies } from "./sign-in";
 import { copilotSettingsPath, familyTransports, homeLabel, sourceSpecs, type SourceSpec } from "./sources";
 
 type RecordValue = Record<string, unknown>;
@@ -32,9 +33,10 @@ function listPaths(family: string, root: RecordValue, name: string): KeyPath[] {
   return sameDocumentLists(family, root).filter(path => familyKey(family) !== "claude" || !record(valueAt(root, [path[0]!, path[1]!, "mcpServers", name])));
 }
 
-export function createNativeConfig(options: { store: LegacyStore; backupDirectory: string; home?: string; env?: Record<string, string | undefined>; timeoutMs?: number; status?: ReturnType<typeof createStatusReader> }) {
+export function createNativeConfig(options: { store: LegacyStore; backupDirectory: string; home?: string; env?: Record<string, string | undefined>; timeoutMs?: number; status?: ReturnType<typeof createStatusReader>; signIn?: ReturnType<typeof createSignIn> }) {
   const timeout = options.timeoutMs ?? 10_000;
   const statusReader = options.status ?? createStatusReader();
+  const signInRunner = options.signIn ?? createSignIn({ home: options.home });
 
   async function context(paseo: Paseo, extraProviders: string[] = []) {
     return hostContext(paseo, { home: options.home, env: options.env, deadline: Date.now() + timeout, extraProviders });
@@ -278,5 +280,18 @@ export function createNativeConfig(options: { store: LegacyStore; backupDirector
     return { providers };
   }
 
-  return { list, save, remove, toggle, move, deleteLegacy, status };
+  // Same scope as status: the CLI signs in against its own default configuration, so only those providers.
+  async function signIn(paseo: Paseo, input: { provider: string; name: string }) {
+    const provider = (await context(paseo)).providers.find(item => item.id === input.provider);
+    if (!provider?.family || !signInFamilies.has(provider.family) || Object.keys(provider.env ?? {}).some(key => key !== "HOME")) throw new ConfigError("Sign in to this server from the provider itself.");
+    const spec = (await specsFor(provider, [])).find(item => item.primary);
+    const file = spec ? await loadFile(spec.path, spec.format, lenient(provider.family)) : undefined;
+    if (!file || file.state !== "ok" || !locate(provider.family, file.value).some(item => item.name === input.name)) throw new ConfigError("This server is not in the provider's configuration. Refresh and try again.");
+    const started = await signInRunner.start(provider.family, input.name);
+    if ("error" in started) throw new ConfigError(started.error);
+    statusReader.forget(provider.family);
+    return started;
+  }
+
+  return { list, save, remove, toggle, move, deleteLegacy, status, signIn, stop: signInRunner.stopAll };
 }
