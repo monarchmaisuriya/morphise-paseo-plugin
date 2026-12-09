@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.137.0 - 2026-12-09
+
+- Add MCP servers in the sidebar and Command Center: create, edit, enable, assign providers and delete host-local stdio, HTTP and SSE definitions from one compact screen.
+- Keep environment/header values write-only on the daemon. Revision checks reject stale edits; changing connection details requires replacing or removing retained credentials.
+- Inject enabled definitions only into explicitly assigned interactive providers on subsequent session opens. No native CLI configuration edits, automatic running-session restart, connection probes, OAuth gateway or catalog dependency.
+
 ## 0.136.0 - 2026-12-09
 
 - Show published HTML and output-image thumbnails alongside the completed final answer, rather than requiring activity expansion. Preview screenshots remain in activity. Streaming replies keep the native rendering path.

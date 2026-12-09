@@ -52,6 +52,16 @@ Search Morphise settings by feature, including `loader`, `spinner`, and `autofix
 
 Visual settings use local samples where available. **Show summary** lists current switch/select choices without hiding controls or validation. Sidebar, custom controls, commands, prompts, Quick Chat and the status bar have additional local examples. Nonvisual features use labelled behavior explanations rather than running an operation. Profile samples follow the shared draft; immediate-save screens show confirmed settings. Previews do not execute commands or CSS, connect accounts, create chats, enable Auto-fix, send prompts, or search saved values and secrets. Illustrations are labelled where they are not exact replicas of the live layout.
 
+## MCP servers
+
+Open **MCP servers** from the sidebar's plug icon or Command Center. Add a local process (stdio), HTTP or SSE definition, select providers and explicitly enable it. Each connected host keeps its own list; the screen's host picker selects where changes are saved. Changes apply to subsequent interactive agent opens, not already-running sessions or background/history opens. Morphise never edits native CLI configuration or automatically restarts agents.
+
+Commands and arguments are visible configuration. Put credentials in environment variables or headers: their saved values are not returned to the app. Keep an existing value, replace it with an empty secure field, or remove the row. Changing command/arguments, transport or URL requires replacing or removing retained values. URLs accept HTTPS or loopback HTTP, without embedded credentials, query or fragment. Definitions live unencrypted under `PASEO_HOME/plugin-data/morphise/mcp/servers.json`, with owner-only directory/file permissions; processes running as the daemon's OS user can read them. Concurrent edits use revisions and stale saves are refused rather than overwriting changes. Uninstalling may leave this private data directory; remove it manually only after preserving needed configuration.
+
+Provider compatibility is not reported by Paseo's provider catalog. Explicit assignment is available for discovered providers, including custom ones, but MCP and transport support varies and Paseo may reject an unsupported open. Native CLI definitions with the same name may take precedence depending on provider; use unique names. Configured does not mean connected. Saving never tests a connection or runs a command; an enabled stdio command can run when its assigned agent opens. OAuth sign-in, connection testing, profiles, catalogs and reading/editing other tools' definitions are not included. Limits: 100 servers, 100 provider assignments and arguments per server, 50 environment/header values, 64 KiB per server and 1 MiB total saved data. A filesystem lock protects writes across plugin processes; busy saves fail explicitly instead of overwriting each other. If a crashed process leaves a lock, stop all daemon/plugin processes using that data directory and remove only the `servers.lock` file before retrying. Never remove a lock while a writer may still be active. External manual editing while the manager runs is unsupported.
+
+Feature inspiration: [MCP Switchboard](https://github.com/john-lo7798/paseo-mcp-switchboard), inspected at commit `1f6c57c73c9189a379e2f5bb05c5cc52aadf937f`. This manager is independently implemented; no source, assets or tests from that plugin are included.
+
 ## Auto-fix pull requests
 
 Auto-fix is opt-in per agent. In a Git workspace, each chat has an **Auto-fix** pill under its message box; it shows the chat's Auto-fix status and opens an agent panel with status, the bound GitHub pull request, recent activity, an enable switch and Check now. `/autofix` enables the branch's PR, `/autofix <GitHub PR URL>` selects one, `/autofix now` checks, and `/autofix off` disables and revokes consent. The Command Center also has Toggle Auto-fix. Requires Paseo 0.20.2 or later on the daemon and app, plus an authenticated GitHub CLI on the daemon.
@@ -155,13 +165,13 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 Requires Paseo 0.20.2 or later.
 
 ```bash
-paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.136.0
+paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.137.0
 ```
 
 To update from an earlier version, keeping your settings:
 
 ```bash
-paseo plugin update morphise --ref v0.136.0
+paseo plugin update morphise --ref v0.137.0
 ```
 
 ## Credits and licences
