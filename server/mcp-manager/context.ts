@@ -1,5 +1,5 @@
 import { homedir } from "node:os";
-import { isAbsolute, resolve } from "node:path";
+import { isAbsolute } from "node:path";
 import type { PluginHandlerContext } from "@getpaseo/plugin/server";
 
 export type Paseo = PluginHandlerContext["paseo"];
@@ -48,7 +48,7 @@ export function nativeContext(id: string, providers: RecordValue, base: Record<s
 }
 
 export interface ProviderContext { id: string; label: string; available: boolean; family?: string; env?: Record<string, string>; home: string; notices: string[] }
-export interface HostContext { providers: ProviderContext[]; roots: string[]; notices: string[] }
+export interface HostContext { providers: ProviderContext[]; notices: string[] }
 
 export async function bounded<T>(deadline: number, action: () => Promise<T>): Promise<T> {
   const remaining = deadline - Date.now();
@@ -58,44 +58,13 @@ export async function bounded<T>(deadline: number, action: () => Promise<T>): Pr
   finally { if (timer !== undefined) clearTimeout(timer); }
 }
 
-// Resolves which native family and environment each connected provider uses, plus registered project roots.
+// Resolves which native family and environment each connected provider uses.
 export async function hostContext(paseo: Paseo, options: { home?: string; env?: Record<string, string | undefined>; deadline: number; extraProviders?: string[] }): Promise<HostContext> {
   const notices: string[] = [];
   const [catalog, config] = await Promise.allSettled([bounded(options.deadline, () => paseo.providers.snapshot()), bounded(options.deadline, () => paseo.config.get())]);
   if (catalog.status === "rejected") notices.push("Provider list is unavailable. Use Refresh to try again.");
   if (config.status === "rejected") notices.push("Daemon configuration is unavailable, so provider configuration files cannot be located.");
   const overrides = config.status === "fulfilled" && record(config.value.config.providers) ? config.value.config.providers : {};
-  const roots = new Set<string>();
-  let rootsLimited = false;
-  function addRoot(path: unknown) {
-    if (typeof path !== "string" || !isAbsolute(path)) return;
-    const root = resolve(path);
-    if (roots.size < 100 || roots.has(root)) roots.add(root);
-    else rootsLimited = true;
-  }
-  await Promise.all([
-    (async () => {
-      try {
-        let cursor: string | undefined;
-        const cursors = new Set<string>();
-        for (let page = 0; page < 100; page++) {
-          const result = await bounded(options.deadline, () => paseo.workspaces.list({ page: { limit: 100, ...(cursor ? { cursor } : {}) } }));
-          for (const workspace of result.entries) { addRoot(workspace.workspaceDirectory); addRoot(workspace.projectRootPath); }
-          if (!result.pageInfo.hasMore) return;
-          const next = result.pageInfo.nextCursor;
-          if (!next || cursors.has(next) || rootsLimited || roots.size >= 100) { rootsLimited = true; return; }
-          cursors.add(next);
-          cursor = next;
-        }
-        rootsLimited = true;
-      } catch { notices.push("Workspace folders could not be fully read; some project files may be missing."); }
-    })(),
-    (async () => {
-      try { const result = await bounded(options.deadline, () => paseo.projects.list()); for (const project of result.projects) addRoot(project.projectRootPath); }
-      catch { notices.push("Registered projects could not be read; some project files may be missing."); }
-    })(),
-  ]);
-  if (rootsLimited) notices.push("Only the first 100 project folders are shown.");
   const seen = new Map<string, { label: string; available: boolean }>();
   if (catalog.status === "fulfilled") for (const entry of catalog.value.entries) if (!seen.has(entry.provider) && seen.size < 200) seen.set(entry.provider, { label: entry.label ?? entry.provider, available: entry.status === "ready" && entry.enabled !== false });
   for (const id of options.extraProviders ?? []) if (!seen.has(id) && seen.size < 200) seen.set(id, { label: id, available: false });
@@ -109,5 +78,5 @@ export async function hostContext(paseo: Paseo, options: { home?: string; env?: 
     if (context.family && context.env) { provider.family = context.family; provider.env = context.env; provider.home = context.env.HOME ?? provider.home; }
     return provider;
   });
-  return { providers, roots: [...roots], notices };
+  return { providers, notices };
 }

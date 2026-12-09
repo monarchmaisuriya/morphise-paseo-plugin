@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { ScrollView, Switch, Text, View } from "react-native";
 import { deleteLegacyMcp, deleteMcpConfig, moveLegacyMcps, readMcpConfig, saveMcpConfig, toggleMcpConfig, type McpMoveResult, type McpNativeServer, type McpOverview, type McpProviderConfig, type McpSaveInput, type McpSource, type McpTransport } from "../../shared/mcp-config";
-import { Button, ConfirmIconButton, Field, Icon, IconButton, MenuItem, PopoverHost, Segmented, Select, type Tokens, useTokens } from "../ui/kit";
+import { Button, ConfirmIconButton, Field, IconButton, MenuItem, PopoverHost, Segmented, Select, type Tokens, useTokens } from "../ui/kit";
 
 type SecretRow = { id: number; key: string; value: string | null };
 type EditorTarget = { provider: McpProviderConfig; source: McpSource | null; server: McpNativeServer | null };
@@ -16,11 +16,6 @@ function errorText(error: unknown): string {
   return error instanceof Error && error.message && error.message.length <= 300 && !error.message.includes("/") ? error.message.replace(/\.$/, "") : fallbackError;
 }
 function serverCount(provider: McpProviderConfig) { return provider.sources.reduce((total, source) => total + source.servers.length, 0); }
-function sourceTitle(source: McpSource) {
-  if (source.scope === "user") return "User";
-  if (source.scope === "local") return `Private to ${source.project ?? "project"}`;
-  return source.project ? `Project · ${source.project}` : "Project";
-}
 function detail(server: McpNativeServer) { return server.command ? [server.command, ...server.args].join(" ") : server.url; }
 
 function KeyValueFields({ t, title, rows, disabled, onChange }: { t: Tokens; title: string; rows: SecretRow[]; disabled: boolean; onChange(rows: SecretRow[]): void }) {
@@ -80,7 +75,7 @@ function ServerEditor({ t, target, busy, error, onSave, onClose }: { t: Tokens; 
           <Field t={t} label="Name" plain value={name} onChangeText={setName} disabled={busy} maxLength={128} autoFocus={!server} placeholder="github" />
           {server ? null : writable.length > 1 ? <View style={{ gap: 4 }}>
             <Text style={t.text.label}>File</Text>
-            <Select t={t} label="File" value={sourceId || null} onChange={setSourceId} options={writable.map((item) => ({ value: item.id, label: `${sourceTitle(item)} · ${item.label}` }))} />
+            <Select t={t} label="File" value={sourceId || null} onChange={setSourceId} options={writable.map((item) => ({ value: item.id, label: item.label }))} />
           </View> : <Text style={t.text.meta}>Saved to {source?.label}</Text>}
           {provider.transports.length > 1 ? <View style={{ gap: 4 }}>
             <Text style={t.text.label}>Transport</Text>
@@ -127,33 +122,29 @@ const stateText: Partial<Record<McpSource["state"], string>> = {
   unreadable: "This file could not be read",
 };
 
+// One Paseo settings section per configuration file: the first carries the provider's name and the add action,
+// so the detail pane reads like any other Paseo settings page.
 function ProviderDetail({ t, provider, locked, onAdd, onEdit, onDelete, onToggle }: { t: Tokens; provider: McpProviderConfig; locked: boolean; onAdd(): void; onEdit(source: McpSource, server: McpNativeServer): void; onDelete(source: McpSource, server: McpNativeServer): void; onToggle(source: McpSource, server: McpNativeServer, enabled: boolean): void }) {
   const shown = provider.sources.filter((source) => source.state !== "absent" || source.servers.length);
   const canAdd = provider.supported && provider.sources.some((source) => source.writable);
   const notes = provider.notices.filter((notice) => notice !== "Managing MCP servers is not supported for this provider.");
+  const add = canAdd ? <Button t={t} icon="Plus" size="sm" label="Add server" accessibilityLabel={`Add server to ${provider.label}`} disabled={locked} onPress={onAdd} /> : undefined;
+  const info = (source?: McpSource) => [source ? `${source.label}${source.writable ? "" : " (read only)"}` : "", ...notes].filter(Boolean).join(". ") || undefined;
+  if (!provider.supported) return <SettingsSection title={provider.label} info={info()}>
+    <SettingsCard><SettingsRow label="Managing MCP servers is not supported for this provider" hint="It has no configuration file Morphise knows how to edit" /></SettingsCard>
+  </SettingsSection>;
+  if (!shown.length) return <SettingsSection title={provider.label} info={info(provider.sources[0])} trailing={add}>
+    <SettingsCard><SettingsRow label="No servers yet" hint={provider.sources[0] ? `Servers you add are saved to ${provider.sources[0].label}` : "No configuration file found"} /></SettingsCard>
+  </SettingsSection>;
   return <View style={{ gap: t.space.lg }}>
-    <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.md }}>
-      <ProviderIcon provider={provider.id} size={20} />
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={t.text.heading} numberOfLines={1}>{provider.label}</Text>
-        <Text style={t.text.meta}>{provider.supported ? `${serverCount(provider)} ${serverCount(provider) === 1 ? "server" : "servers"}` : "Not supported"}{provider.available ? "" : " · Unavailable"}</Text>
-      </View>
-      {canAdd ? <Button t={t} variant="primary" icon="Plus" label="Add server" accessibilityLabel={`Add server to ${provider.label}`} disabled={locked} onPress={onAdd} /> : null}
-    </View>
-    {!provider.supported ? <SettingsCard><SettingsRow label="Managing MCP servers is not supported for this provider" hint={notes[0] ?? "It has no configuration file Morphise knows how to edit"} /></SettingsCard> : null}
-    {provider.supported && !shown.length ? <SettingsCard><SettingsRow label="No servers yet" hint="Servers you add are saved to this provider's own configuration file" /></SettingsCard> : null}
-    {shown.map((source) => <SettingsSection key={source.id} title={sourceTitle(source)} info={`${source.label}${source.writable ? "" : ". Read only: this provider reads the file but does not manage it"}`}>
+    {shown.map((source, index) => <SettingsSection key={source.id} title={index === 0 ? provider.label : source.label} info={info(source)} trailing={index === 0 ? add : undefined}>
       <SettingsCard>
-        {stateText[source.state] ? <SettingsRow label={source.label} hint={stateText[source.state]} error={stateText[source.state]} /> : null}
-        {source.state === "ok" && !source.servers.length ? <SettingsRow label="No servers in this file" hint={source.label} /> : null}
+        {stateText[source.state] ? <SettingsRow label={source.label} error={stateText[source.state]} /> : null}
+        {source.state === "ok" && !source.servers.length ? <SettingsRow label="No servers yet" hint={source.label} /> : null}
         {source.servers.map((server) => <ServerRow key={server.name} t={t} server={server} writable={source.writable} locked={locked}
           onEdit={() => onEdit(source, server)} onDelete={() => onDelete(source, server)} onToggle={(enabled) => onToggle(source, server, enabled)} />)}
       </SettingsCard>
     </SettingsSection>)}
-    {provider.supported && notes.length ? <View style={{ flexDirection: "row", gap: t.space.sm }}>
-      <Icon name="Info" size={14} color={t.c.foregroundMuted} />
-      <Text style={[t.text.meta, { flex: 1 }]}>{notes.join(" ")}</Text>
-    </View> : null}
   </View>;
 }
 
@@ -214,12 +205,12 @@ function McpManagerBody({ theme, layout, host }: PluginScreenProps) {
     onToggle={(source, server, enabled) => changing.mutate(() => toggle({ provider: current.id, sourceId: source.id, revision: source.toggleRevision, name: server.name, enabled }))} /> : null;
   const header = <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.sm }}>
     {layout.compact && !showList ? <IconButton t={t} icon="ChevronLeft" label="All providers" onPress={() => setShowList(true)} /> : null}
-    <Text style={[t.text.meta, { flex: 1 }]} numberOfLines={2}>{layout.compact && !showList ? "" : "MCP servers from each provider's own configuration. Changes apply to new chats and back up the file first."}</Text>
+    <Text style={[t.text.meta, { flex: 1 }]} numberOfLines={2}>{layout.compact && !showList ? "" : "Servers in each provider's global configuration. Changes apply to new chats; each file is backed up first."}</Text>
     <IconButton t={t} icon="RotateCcw" label={overview.isFetching ? "Refreshing" : "Refresh"} disabled={locked} onPress={() => { moving.reset(); void overview.refetch(); }} />
   </View>;
   const banners = <>
     {overview.isError ? <SettingsCard><SettingsRow label={data ? "Could not refresh" : "Could not load MCP servers"} error={data ? "Showing the last loaded list" : "Use Refresh to try again"} /></SettingsCard> : null}
-    {data?.notices.length ? <View style={{ flexDirection: "row", gap: t.space.sm }}><Icon name="TriangleAlert" size={14} color={t.c.statusWarning} /><Text style={[t.text.meta, { flex: 1 }]}>{data.notices.join(" ")}</Text></View> : null}
+    {data?.notices.length ? <SettingsCard>{data.notices.map((notice) => <SettingsRow key={notice} label={notice} />)}</SettingsCard> : null}
     {data?.legacy ? <MoveCard t={t} legacy={data.legacy} busy={busy} onMove={() => { if (!busy && data.legacy) moving.mutate({ revision: data.legacy.revision }); }} onDelete={(id) => { if (!busy && data.legacy) { const revision = data.legacy.revision; changing.mutate(() => deleteLegacy({ id, revision })); } }} /> : null}
     {moving.data ? <MoveResults t={t} result={moving.data} /> : null}
   </>;
@@ -236,7 +227,7 @@ function McpManagerBody({ theme, layout, host }: PluginScreenProps) {
         </> : <>
           {banners}
           {providers.length ? <View style={{ flexDirection: "row", alignItems: "flex-start", gap: t.space.xl }}>
-            <View style={{ width: 220 }}><ProviderList t={t} providers={providers} selected={current?.id ?? null} onSelect={setSelected} /></View>
+            <View style={{ width: 240 }}><ProviderList t={t} providers={providers} selected={current?.id ?? null} onSelect={setSelected} /></View>
             <View style={{ flex: 1, minWidth: 0 }}>{detailView}</View>
           </View> : null}
         </>}

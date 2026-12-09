@@ -115,7 +115,7 @@ export function applyDocumentEdits(text: string, format: SourceFormat, lenient: 
 // Per-file serialized writes. A write is refused when the file no longer matches the revision the caller saw,
 // both before the edit and again immediately before the atomic rename.
 export async function writeFileChange(options: {
-  path: string; format: SourceFormat; lenient: boolean; expected: string; mustExist?: string; backupDirectory: string; initial?: string;
+  path: string; format: SourceFormat; lenient: boolean; expected: string; backupDirectory: string; initial?: string;
   edit(value: RecordValue, text: string): Edit[]; verify(value: RecordValue): void;
 }): Promise<string> {
   let target = options.path;
@@ -147,8 +147,6 @@ async function commit(target: string, options: Parameters<typeof writeFileChange
     try { const info = await stat(parent); if (!info.isDirectory()) throw new ConfigError("The configuration folder is not a directory."); }
     catch (error) {
       if (error instanceof ConfigError) throw error;
-      // A project file may create its own subfolder (.codex, .github), never the project folder itself.
-      if (options.mustExist) { try { await stat(options.mustExist); } catch { throw new ConfigError("The project folder for this configuration file does not exist."); } }
       await mkdir(parent, { recursive: true, mode: 0o700 });
     }
   }

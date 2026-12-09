@@ -4,7 +4,7 @@ Morphise's interface is English-only, regardless of the Paseo app language. User
 
 ## What you can change
 
-**MCP servers** opens from its sidebar plug icon or the Command Center: one list per connected provider of the MCP servers in its own user and project configuration files (Claude Code, Codex, OpenCode, Pi, oh-my-pi, Copilot CLI, Antigravity, Muse Code). Add, edit, delete and switch servers on or off; changes are written into the provider's file, keeping comments and other settings, with a backup of the file first and a refusal if the file changed since it was loaded. Secret values are never sent to the app. Servers created by earlier Morphise versions can be moved into the provider files. See README for files, backups and limits.
+**MCP servers** opens from its sidebar plug icon or the Command Center: providers on the left, and the selected provider's MCP servers from its global (user-level) configuration file (Claude Code, Codex, OpenCode, Pi, oh-my-pi, Copilot CLI, Antigravity, Muse Code). Add, edit, delete and switch servers on or off; changes are written into that file, keeping comments and other settings, with a backup first and a refusal if the file changed since it was loaded. Project files are not touched. Secret values are never sent to the app. Servers created by earlier Morphise versions can be moved into the provider files. See README for files, backups and limits.
 
 Settings have six tabs: General, Sidebar, Chat, Agents, Look and Controls. A tab with several pages switches between them at its top, and General has a search that finds any page by topic. Section help sits in each section's info tip, so pages show controls and visual previews, not paragraphs.
 

@@ -88,36 +88,6 @@ it("keeps secret values unless replaced and refuses kept values when the destina
   await expect(api.save(host, { provider: "claude", sourceId: user.id, revision: user.revision, originalName: "docs", name: "docs", server: stdio("npx", ["-y", "docs"], { MISSING: null }) })).rejects.toThrow("kept value no longer exists");
 });
 
-it("adds, renames and switches off Claude private project servers through that project's disabled list", async () => {
-  const repo = join(home, "repo");
-  await mkdir(repo);
-  await fixture(join(home, ".claude.json"), JSON.stringify({ projects: { [repo]: { mcpServers: { local: { command: "x" } }, disabledMcpServers: ["local"], allowedTools: [] } } }, null, 2));
-  const api = service(), host = paseo(["claude"], { roots: [repo] });
-  let overview = await api.list(host);
-  let local = source(overview, "claude", "~/.claude.json (private to ~/repo)");
-  expect(local.servers[0]).toMatchObject({ name: "local", enabled: false, canToggle: true });
-  expect(source(overview, "claude", "~/.claude.json").servers[0]?.canToggle ?? false).toBe(false);
-  await api.save(host, { provider: "claude", sourceId: local.id, revision: local.revision, originalName: "local", name: "renamed", server: stdio("x") });
-  let value = JSON.parse(await read(join(home, ".claude.json")));
-  expect(Object.keys(value.projects[repo].mcpServers)).toEqual(["renamed"]);
-  expect(value.projects[repo].disabledMcpServers).toEqual(["renamed"]);
-  local = source(await api.list(host), "claude", "~/.claude.json (private to ~/repo)");
-  await api.toggle(host, { provider: "claude", sourceId: local.id, revision: local.revision, name: "renamed", enabled: true });
-  value = JSON.parse(await read(join(home, ".claude.json")));
-  expect(value.projects[repo].disabledMcpServers).toEqual([]);
-  expect(value.projects[repo].allowedTools).toEqual([]);
-});
-
-it("creates a project .mcp.json only inside an existing project folder", async () => {
-  const repo = join(home, "repo");
-  await mkdir(repo);
-  const api = service(), host = paseo(["claude"], { roots: [repo] });
-  const shared = source(await api.list(host), "claude", "~/repo/.mcp.json");
-  expect(shared).toMatchObject({ state: "absent", writable: true, revision: "absent" });
-  await api.save(host, { provider: "claude", sourceId: shared.id, revision: shared.revision, name: "team", server: remote("sse", "${API}/sse") });
-  expect(JSON.parse(await read(join(repo, ".mcp.json")))).toEqual({ mcpServers: { team: { type: "sse", url: "${API}/sse" } } });
-});
-
 it("patches Codex TOML in place, keeping comments and unrelated tables", async () => {
   const text = `# personal settings\nmodel = "o3"\n\n[mcp_servers.docs]\n# docs server\ncommand = "npx" # pinned\nargs = ["-y", "docs"]\nstartup_timeout_sec = 20\n\n[mcp_servers.docs.env]\nTOKEN = "secret-env-canary"\n\n[profiles.fast]\nmodel = "o4"\n`;
   await fixture(join(home, ".codex/config.toml"), text);
@@ -257,19 +227,6 @@ it("serializes concurrent writes to one file so the second sees the first as a c
   expect(Object.keys(JSON.parse(await read(join(home, ".pi/agent/mcp.json"))).mcpServers)).toHaveLength(1);
 });
 
-it("rejects names and read-only sources the provider does not accept", async () => {
-  const repo = join(home, "repo");
-  await fixture(join(repo, ".mcp.json"), '{"mcpServers":{"compat":{"command":"x"}}}');
-  const api = service(), host = paseo(["claude", "omp"], { roots: [repo] });
-  const overview = await api.list(host);
-  const compat = source(overview, "omp", "~/repo/.mcp.json");
-  expect(compat).toMatchObject({ writable: false });
-  await expect(api.remove(host, { provider: "omp", sourceId: compat.id, revision: compat.revision, name: "compat" })).rejects.toThrow("shown for reference");
-  const user = source(overview, "claude", "~/.claude.json");
-  await expect(api.save(host, { provider: "claude", sourceId: user.id, revision: user.revision, name: "bad\nname", server: stdio("x") })).rejects.toThrow("server name");
-  await expect(api.save(host, { provider: "claude", sourceId: "unknown", revision: "absent", name: "ok", server: stdio("x") })).rejects.toThrow("no longer available");
-});
-
 async function legacyStore(servers: Partial<McpServer>[]) {
   const store = createMcpStore(join(home, "legacy"));
   for (const server of servers) {
@@ -334,27 +291,6 @@ it("deletes an unassigned earlier server but refuses one still assigned", async 
   expect((await store.definitions()).map(server => server.name)).toEqual(["kept"]);
 });
 
-it("creates a project subfolder only inside an existing project, writes through symlinked folders and refuses dangling links", async () => {
-  const repo = join(home, "repo");
-  await mkdir(repo);
-  await mkdir(join(home, "dotfiles/codex"), { recursive: true });
-  await symlink(join(home, "dotfiles/codex"), join(home, ".codex"));
-  await symlink(join(home, "missing.json"), join(home, ".gemini-link"));
-  const api = service(), host = paseo(["codex"], { roots: [repo] });
-  let overview = await api.list(host);
-  const project = source(overview, "codex", "~/repo/.codex/config.toml");
-  await api.save(host, { provider: "codex", sourceId: project.id, revision: project.revision, name: "p", server: stdio("x") });
-  expect(await read(join(repo, ".codex/config.toml"))).toContain("[mcp_servers.p]");
-  const user = source(overview, "codex", "~/.codex/config.toml");
-  await api.save(host, { provider: "codex", sourceId: user.id, revision: user.revision, name: "u", server: stdio("x") });
-  expect(await read(join(home, "dotfiles/codex/config.toml"))).toContain("[mcp_servers.u]");
-  await mkdir(join(home, ".gemini/config"), { recursive: true });
-  await symlink(join(home, "missing.json"), join(home, ".gemini/config/mcp_config.json"));
-  overview = await service().list(paseo(["antigravity"]));
-  const g = source(overview, "antigravity", "~/.gemini/config/mcp_config.json");
-  await expect(service().save(paseo(["antigravity"]), { provider: "antigravity", sourceId: g.id, revision: g.revision, name: "x", server: stdio("x") })).rejects.toThrow("link to a missing file");
-});
-
 it("adds Codex servers to an inline mcp_servers table and keeps CRLF line endings", async () => {
   await fixture(join(home, ".codex/config.toml"), 'model = "o3"\r\nmcp_servers = { a = { command = "x" } }\r\n');
   const api = service(), host = paseo(["codex"]);
@@ -378,13 +314,49 @@ it("keeps dotted names and non-POSIX keys editable in strict-name providers", as
   expect(JSON.parse(await read(join(home, ".claude.json"))).mcpServers["foo.bar"]).toEqual({ command: "x", env: { "my-key": "v2" }, args: ["--flag"] });
 });
 
-it("writes Copilot stdio entries in project .mcp.json with a type Claude also reads", async () => {
+it("ignores project configuration files and private per-project Claude servers", async () => {
   const repo = join(home, "repo");
-  await fixture(join(repo, ".mcp.json"), '{"mcpServers":{}}');
-  const api = service(), host = paseo(["copilot"], { roots: [repo] });
-  const shared = source(await api.list(host), "copilot", "~/repo/.mcp.json");
-  await api.save(host, { provider: "copilot", sourceId: shared.id, revision: shared.revision, name: "t", server: stdio("x") });
-  expect(JSON.parse(await read(join(repo, ".mcp.json"))).mcpServers.t.type).toBe("stdio");
+  await fixture(join(repo, ".mcp.json"), '{"mcpServers":{"shared":{"command":"x"}}}');
+  await fixture(join(repo, ".codex/config.toml"), '[mcp_servers.project]\ncommand = "x"\n');
+  await fixture(join(home, ".claude.json"), JSON.stringify({ mcpServers: { global: { command: "g" } }, projects: { [repo]: { mcpServers: { private: { command: "p" } } } } }));
+  const overview = await service().list(paseo(["claude", "codex", "copilot", "omp"], { roots: [repo] }));
+  expect(overview.providers.map(provider => [provider.id, provider.sources.flatMap(source => source.servers.map(server => server.name))])).toEqual([["claude", ["global"]], ["codex", []], ["copilot", []], ["omp", []]]);
+  expect(JSON.stringify(overview)).not.toContain("repo");
+});
+
+it("renames a Claude user server in project disabled lists, but not where a project has its own server of that name", async () => {
+  const one = join(home, "one"), two = join(home, "two");
+  await fixture(join(home, ".claude.json"), JSON.stringify({ mcpServers: { docs: { command: "x" } }, projects: { [one]: { disabledMcpServers: ["docs"] }, [two]: { mcpServers: { docs: { command: "own" } }, disabledMcpServers: ["docs"] } } }, null, 2));
+  const api = service(), host = paseo(["claude"]);
+  const user = source(await api.list(host), "claude", "~/.claude.json");
+  expect(user.servers[0]).toMatchObject({ canToggle: false, enabled: null });
+  await expect(api.toggle(host, { provider: "claude", sourceId: user.id, revision: user.revision, name: "docs", enabled: false })).rejects.toThrow("/mcp menu");
+  await api.save(host, { provider: "claude", sourceId: user.id, revision: user.revision, originalName: "docs", name: "renamed", server: stdio("x") });
+  const value = JSON.parse(await read(join(home, ".claude.json")));
+  expect(Object.keys(value.mcpServers)).toEqual(["renamed"]);
+  expect(value.projects[one].disabledMcpServers).toEqual(["renamed"]);
+  expect(value.projects[two].disabledMcpServers).toEqual(["docs"]);
+});
+
+it("refuses read-only files, unknown sources and invalid names, and writes through symlinked folders", async () => {
+  await fixture(join(home, ".omp/agent/.mcp.json"), '{"mcpServers":{"compat":{"command":"x"}}}');
+  await mkdir(join(home, "dotfiles/codex"), { recursive: true });
+  await symlink(join(home, "dotfiles/codex"), join(home, ".codex"));
+  const api = service(), host = paseo(["claude", "omp", "codex"]);
+  const overview = await api.list(host);
+  const compat = source(overview, "omp", "~/.omp/agent/.mcp.json");
+  expect(compat).toMatchObject({ writable: false });
+  await expect(api.remove(host, { provider: "omp", sourceId: compat.id, revision: compat.revision, name: "compat" })).rejects.toThrow("shown for reference");
+  const user = source(overview, "claude", "~/.claude.json");
+  await expect(api.save(host, { provider: "claude", sourceId: user.id, revision: user.revision, name: "bad\nname", server: stdio("x") })).rejects.toThrow("server name");
+  await expect(api.save(host, { provider: "claude", sourceId: "unknown", revision: "absent", name: "ok", server: stdio("x") })).rejects.toThrow("no longer available");
+  const codex = source(overview, "codex", "~/.codex/config.toml");
+  await api.save(host, { provider: "codex", sourceId: codex.id, revision: codex.revision, name: "u", server: stdio("x") });
+  expect(await read(join(home, "dotfiles/codex/config.toml"))).toContain("[mcp_servers.u]");
+  await mkdir(join(home, ".gemini/config"), { recursive: true });
+  await symlink(join(home, "missing.json"), join(home, ".gemini/config/mcp_config.json"));
+  const g = source(await service().list(paseo(["antigravity"])), "antigravity", "~/.gemini/config/mcp_config.json");
+  await expect(service().save(paseo(["antigravity"]), { provider: "antigravity", sourceId: g.id, revision: g.revision, name: "x", server: stdio("x") })).rejects.toThrow("link to a missing file");
 });
 
 it("skips a move when the provider file already has that server name and keeps the earlier entry", async () => {

@@ -1,20 +1,13 @@
 import { stat } from "node:fs/promises";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { isAbsolute, join, relative, resolve } from "node:path";
 import type { McpTransport } from "../../shared/mcp-config";
 
 export type SourceFormat = "json" | "toml";
-export type SourceScope = "user" | "project" | "local";
 export interface SourceSpec {
-  path: string; scope: SourceScope; format: SourceFormat; writable: boolean;
+  path: string; format: SourceFormat; writable: boolean;
   // Absent files are only offered as targets for new servers, never listed.
   primary: boolean;
-  // Claude keeps private per-project servers inside ~/.claude.json under this registered root.
-  projectRoot?: string;
-  // Copilot project files may hold a bare map of servers instead of an mcpServers object.
-  bareMap?: boolean;
   initial?: string;
-  // The registered project folder a project file belongs to; it must exist before Morphise creates the file.
-  root?: string;
 }
 // Native path/schema references (provider files are read and patched, never executed):
 // Claude: https://code.claude.com/docs/en/mcp and https://code.claude.com/docs/en/settings
@@ -43,30 +36,13 @@ async function exists(path: string): Promise<boolean> {
   }
 }
 
-// Registered roots plus their ancestors up to the enclosing Git repository; without a boundary only the root itself.
-export async function projectFolders(home: string, roots: readonly string[], notices: string[]): Promise<string[]> {
-  const folders = new Set<string>();
-  for (const root of [...new Set(roots.filter(isAbsolute).map(path => resolve(path)))].slice(0, 100)) {
-    const chain: string[] = [];
-    let current = root, boundary = false;
-    for (let depth = 0; depth < 20 && current !== dirname(current) && current !== home; depth++) {
-      chain.push(current);
-      try { if (await exists(join(current, ".git"))) { boundary = true; break; } }
-      catch { notices.push("A project folder could not be inspected; parent folders were skipped."); break; }
-      current = dirname(current);
-    }
-    for (const path of boundary ? chain : [root]) if (path !== home && path !== dirname(path)) folders.add(path);
-  }
-  return [...folders];
-}
-
-export async function sourceSpecs(input: { family: string; home: string; env: Record<string, string>; roots: readonly string[]; notices: string[] }): Promise<SourceSpec[]> {
+// User-level (global) configuration only. Project files (.mcp.json, .codex/, opencode.json in a
+// repository) are neither listed nor edited.
+export async function sourceSpecs(input: { family: string; home: string; env: Record<string, string>; notices: string[] }): Promise<SourceSpec[]> {
   const { family, env, notices } = input, home = resolve(input.home);
-  const roots = [...new Set(input.roots.filter(isAbsolute).map(path => resolve(path)))].filter(root => root !== home);
-  const folders = await projectFolders(home, roots, notices);
   const specs: SourceSpec[] = [];
-  const add = (spec: Omit<SourceSpec, "format" | "writable" | "primary"> & Partial<SourceSpec>) => {
-    if (!specs.some(item => item.path === spec.path && item.projectRoot === spec.projectRoot)) specs.push({ format: "json", writable: true, primary: false, ...spec });
+  const add = (spec: Pick<SourceSpec, "path"> & Partial<SourceSpec>) => {
+    if (!specs.some(item => item.path === spec.path)) specs.push({ format: "json", writable: true, primary: false, ...spec });
   };
   function directory(key: string, fallback: string): string {
     const value = env[key];
@@ -75,47 +51,32 @@ export async function sourceSpecs(input: { family: string; home: string; env: Re
     return value;
   }
   const configHome = directory("XDG_CONFIG_HOME", join(home, ".config"));
-  const projectPrimary = (path: (root: string) => string, extra: Partial<SourceSpec> = {}) => {
-    for (const folder of folders) add({ path: path(folder), scope: "project", primary: roots.includes(folder), root: folder, ...extra });
-  };
   switch (family) {
     case "claude": {
       const user = env.CLAUDE_CONFIG_DIR ? join(directory("CLAUDE_CONFIG_DIR", join(home, ".claude")), ".claude.json") : join(home, ".claude.json");
-      add({ path: user, scope: "user", primary: true });
-      for (const root of roots) add({ path: user, scope: "local", projectRoot: root });
-      projectPrimary(root => join(root, ".mcp.json"));
-      notices.push("Claude stores on/off per project. Switch user and shared project servers on or off from Claude's /mcp menu.");
+      add({ path: user, primary: true });
+      notices.push("Claude stores on/off per project, so switch these servers on or off from Claude's /mcp menu.");
       break;
     }
     case "codex": {
-      add({ path: join(directory("CODEX_HOME", join(home, ".codex")), "config.toml"), scope: "user", format: "toml", primary: true });
-      projectPrimary(root => join(root, ".codex/config.toml"), { format: "toml" });
-      notices.push("Codex reads project files only for trusted projects.");
+      add({ path: join(directory("CODEX_HOME", join(home, ".codex")), "config.toml"), format: "toml", primary: true });
       break;
     }
     case "opencode": case "opencode-v1": case "opencode-v2": {
       const userDir = join(configHome, "opencode");
       const pick = async (dir: string) => await exists(join(dir, "opencode.jsonc")) && !(await exists(join(dir, "opencode.json"))) ? join(dir, "opencode.jsonc") : join(dir, "opencode.json");
-      add({ path: await pick(userDir), scope: "user", primary: true });
-      for (const dir of [userDir]) add({ path: join(dir, "opencode.jsonc"), scope: "user" });
-      if (env.OPENCODE_CONFIG_DIR) { const dir = directory("OPENCODE_CONFIG_DIR", userDir); add({ path: join(dir, "opencode.json"), scope: "user" }); add({ path: join(dir, "opencode.jsonc"), scope: "user" }); }
+      add({ path: await pick(userDir), primary: true });
+      add({ path: join(userDir, "opencode.jsonc") });
+      if (env.OPENCODE_CONFIG_DIR) { const dir = directory("OPENCODE_CONFIG_DIR", userDir); add({ path: join(dir, "opencode.json") }); add({ path: join(dir, "opencode.jsonc") }); }
       if (env.OPENCODE_CONFIG) {
-        if (isAbsolute(env.OPENCODE_CONFIG)) add({ path: env.OPENCODE_CONFIG, scope: "user" });
+        if (isAbsolute(env.OPENCODE_CONFIG)) add({ path: env.OPENCODE_CONFIG });
         else notices.push("OPENCODE_CONFIG is not an absolute path and is not shown.");
       }
-      for (const folder of folders) {
-        add({ path: await pick(folder), scope: "project", primary: roots.includes(folder), root: folder });
-        add({ path: join(folder, "opencode.jsonc"), scope: "project", root: folder });
-        add({ path: join(folder, ".opencode/opencode.json"), scope: "project", root: folder });
-        add({ path: join(folder, ".opencode/opencode.jsonc"), scope: "project", root: folder });
-      }
       if (env.OPENCODE_CONFIG_CONTENT !== undefined) notices.push("Servers set through OPENCODE_CONFIG_CONTENT come from the environment and are not shown.");
-      notices.push("OpenCode merges these files; a project file overrides a user file with the same server name.");
       break;
     }
     case "pi": {
-      add({ path: join(directory("PI_CODING_AGENT_DIR", join(home, ".pi/agent")), "mcp.json"), scope: "user", primary: true });
-      projectPrimary(root => join(root, ".pi/mcp.json"));
+      add({ path: join(directory("PI_CODING_AGENT_DIR", join(home, ".pi/agent")), "mcp.json"), primary: true });
       break;
     }
     case "omp": {
@@ -126,31 +87,21 @@ export async function sourceSpecs(input: { family: string; home: string; env: Re
         if (!/^[a-zA-Z0-9_-]+$/.test(profile)) { notices.push("The OMP profile name is not valid, so its files cannot be located."); break; }
         agentDir = join(configRoot, "profiles", profile, "agent");
       }
-      add({ path: join(agentDir, "mcp.json"), scope: "user", primary: true });
-      add({ path: join(agentDir, ".mcp.json"), scope: "user", writable: false });
-      projectPrimary(root => join(root, ".omp/mcp.json"));
-      for (const folder of folders) {
-        add({ path: join(folder, ".omp/.mcp.json"), scope: "project", writable: false });
-        add({ path: join(folder, "mcp.json"), scope: "project", writable: false });
-        add({ path: join(folder, ".mcp.json"), scope: "project", writable: false });
-      }
+      add({ path: join(agentDir, "mcp.json"), primary: true });
+      add({ path: join(agentDir, ".mcp.json"), writable: false });
       break;
     }
     case "copilot": {
       const dir = directory("COPILOT_HOME", join(home, ".copilot"));
-      add({ path: join(dir, "mcp-config.json"), scope: "user", primary: true });
-      projectPrimary(root => join(root, ".github/mcp.json"), { bareMap: true });
-      for (const folder of folders) add({ path: join(folder, ".mcp.json"), scope: "project", bareMap: true, root: folder });
+      add({ path: join(dir, "mcp-config.json"), primary: true });
       break;
     }
     case "antigravity": {
-      add({ path: join(home, ".gemini/config/mcp_config.json"), scope: "user", primary: true });
-      projectPrimary(root => join(root, ".agents/mcp_config.json"));
+      add({ path: join(home, ".gemini/config/mcp_config.json"), primary: true });
       break;
     }
     case "muse": {
-      add({ path: join(configHome, "muse/settings.json"), scope: "user", primary: true, initial: '{\n  "schema_version": 1\n}\n' });
-      for (const folder of folders) add({ path: join(folder, ".mcp.json"), scope: "project", writable: false });
+      add({ path: join(configHome, "muse/settings.json"), primary: true, initial: '{\n  "schema_version": 1\n}\n' });
       break;
     }
   }

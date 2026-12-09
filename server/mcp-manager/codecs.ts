@@ -1,6 +1,5 @@
 import type { McpTransport } from "../../shared/mcp-config";
 import { record } from "./context";
-import type { SourceSpec } from "./sources";
 
 type RecordValue = Record<string, unknown>;
 export type KeyPath = string[];
@@ -34,31 +33,24 @@ function mapEntries(root: RecordValue, path: KeyPath, layout?: Located["layout"]
   if (!record(map)) return [];
   return Object.entries(map).filter(([name, raw]) => record(raw) && !skip.includes(name)).map(([name, raw]) => ({ name, path: [...path, name], raw: raw as RecordValue, ...(layout ? { layout } : {}) }));
 }
-function container(family: string, spec: SourceSpec, root: RecordValue): KeyPath {
+function container(family: string, root: RecordValue): KeyPath {
   switch (familyKey(family)) {
-    case "claude": return spec.projectRoot ? ["projects", spec.projectRoot, "mcpServers"] : ["mcpServers"];
     case "codex": return ["mcp_servers"];
     case "muse": return ["mcp_servers"];
     case "pi": return record(root["mcp-servers"]) && !record(root.mcpServers) ? ["mcp-servers"] : ["mcpServers"];
     default: return ["mcpServers"];
   }
 }
-function copilotBare(spec: SourceSpec, root: RecordValue): boolean {
-  return Boolean(spec.bareMap) && !record(root.mcpServers) && Object.entries(root).some(([key, value]) => key !== "$schema" && record(value));
-}
-
-export function locate(family: string, spec: SourceSpec, root: RecordValue): Located[] {
+export function locate(family: string, root: RecordValue): Located[] {
   if (familyKey(family) === "opencode") {
     return [...mapEntries(root, ["mcp", "servers"], "current"), ...mapEntries(root, ["mcp"], "v1", opencodeReserved)];
   }
-  if (familyKey(family) === "copilot" && copilotBare(spec, root)) return mapEntries(root, [], undefined, ["$schema"]);
-  return mapEntries(root, container(family, spec, root));
+  return mapEntries(root, container(family, root));
 }
 
-export function newEntryPath(family: string, spec: SourceSpec, root: RecordValue, name: string): { path: KeyPath; layout?: Located["layout"] } {
+export function newEntryPath(family: string, root: RecordValue, name: string): { path: KeyPath; layout?: Located["layout"] } {
   if (familyKey(family) === "opencode") return record(at(root, ["mcp", "servers"])) ? { path: ["mcp", "servers", name], layout: "current" } : { path: ["mcp", name], layout: "v1" };
-  if (familyKey(family) === "copilot" && copilotBare(spec, root)) return { path: [name] };
-  return { path: [...container(family, spec, root), name] };
+  return { path: [...container(family, root), name] };
 }
 
 const strings = (value: unknown): value is string[] => Array.isArray(value) && value.every(item => typeof item === "string");
@@ -180,10 +172,12 @@ export function listEdits(root: RecordValue, lists: KeyPath[], from: string, to:
   return edits;
 }
 
-export function sameDocumentLists(family: string, spec: SourceSpec, root: RecordValue): KeyPath[] {
+// Name lists that refer to user-level servers in the same file; a rename or delete keeps them in step.
+export function sameDocumentLists(family: string, root: RecordValue): KeyPath[] {
   const key = familyKey(family);
-  if (key === "omp" && spec.scope === "user") return [["disabledServers"], ["enabledServers"]];
-  if (key === "claude" && spec.scope !== "project" && record(root.projects)) return Object.keys(root.projects).map(project => ["projects", project, "disabledMcpServers"]);
+  if (key === "omp") return [["disabledServers"], ["enabledServers"]];
+  // A project with its own private server of the same name owns that list entry.
+  if (key === "claude" && record(root.projects)) return Object.keys(root.projects).map(project => ["projects", project, "disabledMcpServers"]);
   return [];
 }
 
