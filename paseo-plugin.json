@@ -5,7 +5,7 @@
   "icon": "morphise.png",
   "media": ["assets/workspace.jpg", "assets/board.jpg", "assets/editor.jpg", "assets/settings.jpg", "assets/remote-details.png"],
   "requirements": {
-    "paseo": ">=0.19.1"
+    "paseo": ">=0.20.2"
   },
   "build": [["npm", "ci", "--omit=dev", "--ignore-scripts"]]
 }

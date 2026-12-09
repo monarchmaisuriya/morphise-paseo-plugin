@@ -1,6 +1,6 @@
 # morphise
 
-Requires Paseo 0.19.1 or later. Provider artwork follows the selected host; Morphise keeps its own accent colours. Tab colours follow provider changes and reconnects, with directory observations released when the last agent tab closes. Existing selected-text queue behavior is unchanged.
+Requires Paseo 0.20.2 or later. Provider artwork follows the selected host; Morphise keeps its own accent colours. Tab colours follow provider changes and reconnects, with directory observations released when the last agent tab closes. Existing selected-text queue behavior is unchanged.
 
 Morphise's interface is English-only, independent of Paseo's app language. Translation services and full localization are not included. User-written text, filenames and provider output keep their original language.
 
@@ -54,7 +54,7 @@ Visual settings use local samples where available. **Show summary** lists curren
 
 ## Auto-fix pull requests
 
-Auto-fix is opt-in per agent. In a Git workspace, each chat has an **Auto-fix** pill under its message box; it shows the chat's Auto-fix status and opens an agent panel with status, the bound GitHub pull request, recent activity, an enable switch and Check now. `/autofix` enables the branch's PR, `/autofix <GitHub PR URL>` selects one, `/autofix now` checks, and `/autofix off` disables and revokes consent. The Command Center also has Toggle Auto-fix. Requires Paseo 0.18.2 or later on the daemon and app, plus an authenticated GitHub CLI on the daemon.
+Auto-fix is opt-in per agent. In a Git workspace, each chat has an **Auto-fix** pill under its message box; it shows the chat's Auto-fix status and opens an agent panel with status, the bound GitHub pull request, recent activity, an enable switch and Check now. `/autofix` enables the branch's PR, `/autofix <GitHub PR URL>` selects one, `/autofix now` checks, and `/autofix off` disables and revokes consent. The Command Center also has Toggle Auto-fix. Requires Paseo 0.20.2 or later on the daemon and app, plus an authenticated GitHub CLI on the daemon.
 
 The watcher reads settled CI failures, requested changes, unresolved review threads, optional PR conversation comments and merge conflicts. It batches actionable facts while the agent works and submits a follow-up after observing idle. If a new turn starts during delivery, host queue admission waits rather than interrupting or steering that turn. Each problem has a bounded attempt budget (three by default), then pauses. Merged/closed PRs stop polling. Settings control polling (15-3600 seconds, default 60), triggers, attempts (1-10), review-handling requests, notifications, bot filtering and extra prompt text. Automatic PR detection is off by default and cannot opt in a never-consented agent.
 
@@ -152,16 +152,16 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 
 ## Install
 
-Requires Paseo 0.18.2 or later.
+Requires Paseo 0.20.2 or later.
 
 ```bash
-paseo plugin install github:monarchmaisuriya/morphise --ref v0.23.0
+paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.134.3
 ```
 
 To update from an earlier version, keeping your settings:
 
 ```bash
-paseo plugin update morphise --ref v0.23.0
+paseo plugin update morphise --ref v0.134.3
 ```
 
 ## Credits and licences
