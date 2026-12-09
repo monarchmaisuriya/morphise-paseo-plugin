@@ -18,7 +18,7 @@ export const mcpNativeServerSchema = z.object({
 });
 export type McpNativeServer = z.output<typeof mcpNativeServerSchema>;
 export const mcpSourceSchema = z.object({
-  id: z.string().max(64), label: z.string().max(2048), scope: z.enum(["user", "project", "local"]),
+  id: z.string().max(64), label: z.string().max(2048), scope: z.enum(["user", "project", "local"]), project: z.string().max(256).nullable(),
   state: z.enum(["ok", "absent", "invalid", "too-large", "unreadable"]),
   writable: z.boolean(), revision: z.string().max(128), toggleRevision: z.string().max(128), servers: z.array(mcpNativeServerSchema).max(2000),
 });

@@ -1,72 +1,67 @@
 import { type PluginScreenProps, useRpc } from "@getpaseo/plugin/client";
-import { SettingsCard, SettingsInput, SettingsSwitch } from "@getpaseo/plugin/client/ui";
+import { Modal, ProviderIcon, SettingsCard, SettingsRow, SettingsSection, useToast } from "@getpaseo/plugin/client/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { ScrollView, Switch, Text, View } from "react-native";
 import { deleteLegacyMcp, deleteMcpConfig, moveLegacyMcps, readMcpConfig, saveMcpConfig, toggleMcpConfig, type McpMoveResult, type McpNativeServer, type McpOverview, type McpProviderConfig, type McpSaveInput, type McpSource, type McpTransport } from "../../shared/mcp-config";
-import { Button, Field, Segmented, type Tokens, useTokens } from "../ui/kit";
+import { Button, ConfirmIconButton, Field, Icon, IconButton, MenuItem, PopoverHost, Segmented, Select, type Tokens, useTokens } from "../ui/kit";
 
 type SecretRow = { id: number; key: string; value: string | null };
 type EditorTarget = { provider: McpProviderConfig; source: McpSource | null; server: McpNativeServer | null };
-const transportLabels: Record<McpNativeServer["transport"], string> = { stdio: "Local process", http: "HTTP", sse: "SSE", unknown: "Unrecognized" };
-const scopeLabels: Record<McpSource["scope"], string> = { user: "User", project: "Project", local: "Private to project" };
-const stateLabels: Partial<Record<McpSource["state"], string>> = {
-  absent: "No file yet. Adding a server creates it.",
-  invalid: "Could not parse; not editable.",
-  "too-large": "File is larger than 8 MiB; not editable here.",
-  unreadable: "File could not be read; not editable.",
-};
-const actionRow = { flexDirection: "row" as const, flexWrap: "wrap" as const, alignItems: "center" as const, gap: 8 };
-const fallbackError = "The change was not saved. Refresh and try again.";
+const transportLabels: Record<McpNativeServer["transport"], string> = { stdio: "Local", http: "HTTP", sse: "SSE", unknown: "Unrecognized" };
+const fallbackError = "The change was not saved. Refresh and try again";
 
 function errorText(error: unknown): string {
-  // Server errors are already written for this screen; anything else is replaced.
-  return error instanceof Error && error.message && error.message.length <= 300 && !error.message.includes("/") ? error.message : fallbackError;
+  // Server errors are written for this screen; anything else (paths, stack text) is replaced.
+  return error instanceof Error && error.message && error.message.length <= 300 && !error.message.includes("/") ? error.message.replace(/\.$/, "") : fallbackError;
 }
+function serverCount(provider: McpProviderConfig) { return provider.sources.reduce((total, source) => total + source.servers.length, 0); }
+function sourceTitle(source: McpSource) {
+  if (source.scope === "user") return "User";
+  if (source.scope === "local") return `Private to ${source.project ?? "project"}`;
+  return source.project ? `Project · ${source.project}` : "Project";
+}
+function detail(server: McpNativeServer) { return server.command ? [server.command, ...server.args].join(" ") : server.url; }
 
-function SecretFields({ t, title, rows, disabled, onChange }: { t: Tokens; title: string; rows: SecretRow[]; disabled: boolean; onChange(rows: SecretRow[]): void }) {
+function KeyValueFields({ t, title, rows, disabled, onChange }: { t: Tokens; title: string; rows: SecretRow[]; disabled: boolean; onChange(rows: SecretRow[]): void }) {
   const nextId = useRef(Math.max(0, ...rows.map((row) => row.id)) + 1);
-  return <View style={{ gap: 8 }}>
-    <Text style={t.text.heading}>{title}</Text>
-    {rows.map((row) => <View key={row.id} style={{ gap: 8 }}>
-      <View style={actionRow}>
-        <Field t={t} grow plain label={`${title} key`} value={row.key} disabled={disabled || row.value === null} onChangeText={(key) => onChange(rows.map((item) => item.id === row.id ? { ...item, key } : item))} />
-        <Button t={t} label="Remove" accessibilityLabel={`Remove ${title.toLowerCase()} key ${row.key || "new key"}`} disabled={disabled} onPress={() => onChange(rows.filter((item) => item.id !== row.id))} />
-      </View>
-      <SettingsCard><SettingsInput label={`Value for ${row.key || "new key"}`} initialValue={row.value ?? ""} secureTextEntry disabled={disabled} placeholder={row.value === null ? "Saved value" : "Enter value"} hint={row.value === null ? "Saved value kept until you type a replacement" : "Replacement value (empty is allowed)"} onChangeText={(value) => onChange(rows.map((item) => item.id === row.id ? { ...item, value: item.value === null && value === "" ? null : value } : item))} /></SettingsCard>
-      {row.value === null ? <Button t={t} variant="ghost" label="Replace with empty value" disabled={disabled} onPress={() => onChange(rows.map((item) => item.id === row.id ? { ...item, value: "" } : item))} /> : null}
+  const noun = title === "Headers" ? "header" : "variable";
+  return <View style={{ gap: t.space.sm }}>
+    <Text style={t.text.label}>{title}</Text>
+    {rows.map((row) => <View key={row.id} style={{ flexDirection: "row", alignItems: "flex-start", gap: t.space.sm }}>
+      <View style={{ flex: 2, minWidth: 0 }}><Field t={t} plain value={row.key} accessibilityLabel={`${title} key`} placeholder="KEY" disabled={disabled || row.value === null} onChangeText={(key) => onChange(rows.map((item) => item.id === row.id ? { ...item, key } : item))} /></View>
+      <View style={{ flex: 3, minWidth: 0 }}><Field t={t} plain secure value={row.value ?? ""} accessibilityLabel={`Value for ${row.key || "new key"}`} placeholder={row.value === null ? "Saved value, type to replace" : "Value"} disabled={disabled} onChangeText={(value) => onChange(rows.map((item) => item.id === row.id ? { ...item, value: item.value === null && value === "" ? null : value } : item))} /></View>
+      <IconButton t={t} icon="X" label={`Remove ${noun} ${row.key || "new key"}`} disabled={disabled} onPress={() => onChange(rows.filter((item) => item.id !== row.id))} />
     </View>)}
-    <View style={{ alignSelf: "flex-start" }}><Button t={t} icon="Plus" label={title === "Headers" ? "Add header" : "Add environment variable"} disabled={disabled || rows.length >= 50} onPress={() => onChange([...rows, { id: nextId.current++, key: "", value: "" }])} /></View>
+    <View style={{ alignSelf: "flex-start" }}><Button t={t} variant="ghost" icon="Plus" size="sm" label={`Add ${noun}`} disabled={disabled || rows.length >= 50} onPress={() => onChange([...rows, { id: nextId.current++, key: "", value: "" }])} /></View>
   </View>;
 }
 
-function McpEditor({ t, target, busy, error, onSave, onCancel }: { t: Tokens; target: EditorTarget; busy: boolean; error: unknown; onSave(value: McpSaveInput): void; onCancel(): void }) {
+function ServerEditor({ t, target, busy, error, onSave, onClose }: { t: Tokens; target: EditorTarget; busy: boolean; error: unknown; onSave(value: McpSaveInput): void; onClose(): void }) {
   const { provider, server } = target;
-  const writableSources = provider.sources.filter((item) => item.writable);
-  const [sourceId, setSourceId] = useState(target.source?.id ?? writableSources[0]?.id ?? "");
+  const writable = provider.sources.filter((item) => item.writable);
+  const [sourceId, setSourceId] = useState(target.source?.id ?? writable[0]?.id ?? "");
   const source = provider.sources.find((item) => item.id === sourceId) ?? null;
   const [name, setName] = useState(server?.name ?? "");
   const [transport, setTransport] = useState<McpTransport>(server && server.transport !== "unknown" ? server.transport : provider.transports[0] ?? "stdio");
   const [command, setCommand] = useState(server?.command ?? "");
-  const [args, setArgs] = useState(() => (server?.args ?? []).map((value, id) => ({ id, value })));
-  const nextArgumentId = useRef(args.length);
+  const [args, setArgs] = useState((server?.args ?? []).join("\n"));
   const [url, setUrl] = useState(server?.url ?? "");
   const [env, setEnv] = useState<SecretRow[]>((server?.envKeys ?? []).map((key, id) => ({ id, key, value: null })));
   const [headers, setHeaders] = useState<SecretRow[]>((server?.headerKeys ?? []).map((key, id) => ({ id, key, value: null })));
   const [validation, setValidation] = useState<string | null>(null);
+  const argumentValues = args.split("\n").filter((line) => line.trim() !== "");
   const submit = () => {
     const rows = transport === "stdio" ? env : headers;
-    const argumentValues = args.map((arg) => arg.value);
-    if (!source) return setValidation("Choose a configuration file");
-    if (!name.trim()) return setValidation("Enter a server name");
+    if (!source) return setValidation("Choose a file");
+    if (!name.trim()) return setValidation("Enter a name");
     if (name !== server?.name && source.servers.some((item) => item.name === name)) return setValidation("A server with this name already exists in this file");
-    if (new Set(rows.map((row) => transport === "stdio" ? row.key : row.key.toLowerCase())).size !== rows.length) return setValidation("Use each key only once (header keys are case-insensitive)");
-    if (transport === "stdio" && rows.some((row) => !/^[A-Za-z_][A-Za-z0-9_]*$/.test(row.key))) return setValidation("Environment variable keys must start with a letter or underscore and contain only letters, numbers or underscores");
-    if (transport !== "stdio" && rows.some((row) => !/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(row.key))) return setValidation("Header keys must be valid HTTP names without spaces or colons");
+    if (rows.some((row) => !row.key.trim())) return setValidation("Every value needs a key");
+    if (new Set(rows.map((row) => transport === "stdio" ? row.key : row.key.toLowerCase())).size !== rows.length) return setValidation("Use each key once");
     if (transport === "stdio" && !command.trim()) return setValidation("Enter a command");
-    if (transport !== "stdio" && !url.trim()) return setValidation("Enter a server URL");
+    if (transport !== "stdio" && !url.trim()) return setValidation("Enter a URL");
     const connectionChanged = server && (transport !== server.transport || (transport === "stdio" ? command !== server.command || JSON.stringify(argumentValues) !== JSON.stringify(server.args) : url !== server.url));
-    if (connectionChanged && rows.some((row) => row.value === null)) return setValidation("Changing connection details requires replacing or removing saved values.");
+    if (connectionChanged && rows.some((row) => row.value === null)) return setValidation("The connection changed, so re-enter or remove the saved values");
     setValidation(null);
     onSave({
       provider: provider.id, sourceId: source.id, revision: source.revision, ...(server ? { originalName: server.name } : {}), name,
@@ -77,147 +72,179 @@ function McpEditor({ t, target, busy, error, onSave, onCancel }: { t: Tokens; ta
       },
     });
   };
-  return <View style={{ gap: 16, padding: t.inset, borderWidth: 1, borderColor: t.c.border, borderRadius: t.radius.panel }}>
-    <Text style={t.text.heading}>{server ? `Edit ${server.name}` : `Add server to ${provider.label}`}</Text>
-    {server ? <Text style={t.text.meta}>File: {source?.label}</Text> : <View style={{ gap: 8 }}>
-      <Text style={t.text.label}>Configuration file</Text>
-      <SettingsCard>{writableSources.map((item) => <SettingsSwitch key={item.id} label={item.label} hint={scopeLabels[item.scope]} value={item.id === sourceId} disabled={busy} onValueChange={(checked) => { if (checked) setSourceId(item.id); }} />)}</SettingsCard>
-    </View>}
-    <Field t={t} label="Server name" plain value={name} onChangeText={setName} disabled={busy} maxLength={128} />
-    {provider.transports.length > 1 ? <View style={{ gap: 8 }}><Text style={t.text.label}>Transport</Text><Segmented t={t} label="Transport" value={transport} onChange={(next) => { if (!busy) setTransport(next); }} options={provider.transports.map((value) => ({ value, label: transportLabels[value] }))} /></View> : null}
-    {server?.extraKeys.length ? <Text style={t.text.meta}>Also set in the file and kept unchanged: {server.extraKeys.join(", ")}</Text> : null}
-    <Text style={t.text.meta}>Put credentials in environment variables or headers, not command arguments or URL. Values such as ${"{"}TOKEN{"}"} are written as typed.</Text>
-    {transport === "stdio" ? <>
-      <Field t={t} label="Command" plain value={command} onChangeText={setCommand} disabled={busy} maxLength={4096} />
-      <View style={{ gap: 8 }}>
-        <Text style={t.text.heading}>Arguments</Text>
-        {args.map((arg, index) => <View key={arg.id} style={{ gap: 8 }}>
-          <Field t={t} label={`Argument ${index + 1}`} plain multiline value={arg.value} maxLength={4096} onChangeText={(value) => setArgs(args.map((item) => item.id === arg.id ? { ...item, value } : item))} disabled={busy} />
-          <View style={{ alignSelf: "flex-start" }}><Button t={t} label={`Remove argument ${index + 1}`} disabled={busy} onPress={() => setArgs(args.filter((item) => item.id !== arg.id))} /></View>
-        </View>)}
-        <View style={{ alignSelf: "flex-start" }}><Button t={t} label="Add argument" icon="Plus" disabled={busy || args.length >= 100} onPress={() => setArgs([...args, { id: nextArgumentId.current++, value: "" }])} /></View>
+  const message = validation ?? (error ? errorText(error) : null);
+  return <Modal title={server ? `Edit ${server.name}` : `Add server to ${provider.label}`} icon={<ProviderIcon provider={provider.id} size={16} />} open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
+    <Modal.Content scrollable={false} contentContainerStyle={{ padding: 0, gap: 0, flex: 1 }}>
+      <PopoverHost>
+        <ScrollView style={{ flex: 1, minHeight: 0 }} contentContainerStyle={{ padding: t.inset, gap: t.space.lg }} keyboardShouldPersistTaps="handled">
+          <Field t={t} label="Name" plain value={name} onChangeText={setName} disabled={busy} maxLength={128} autoFocus={!server} placeholder="github" />
+          {server ? null : writable.length > 1 ? <View style={{ gap: 4 }}>
+            <Text style={t.text.label}>File</Text>
+            <Select t={t} label="File" value={sourceId || null} onChange={setSourceId} options={writable.map((item) => ({ value: item.id, label: `${sourceTitle(item)} · ${item.label}` }))} />
+          </View> : <Text style={t.text.meta}>Saved to {source?.label}</Text>}
+          {provider.transports.length > 1 ? <View style={{ gap: 4 }}>
+            <Text style={t.text.label}>Transport</Text>
+            <Segmented t={t} label="Transport" value={transport} onChange={(next) => { if (!busy) setTransport(next); }} options={provider.transports.map((value) => ({ value, label: value === "stdio" ? "Local command" : transportLabels[value] }))} />
+          </View> : null}
+          {transport === "stdio" ? <>
+            <Field t={t} label="Command" plain value={command} onChangeText={setCommand} disabled={busy} maxLength={4096} placeholder="npx" />
+            <Field t={t} label="Arguments" hint="One per line" plain multiline value={args} onChangeText={setArgs} disabled={busy} placeholder={"-y\n@modelcontextprotocol/server-github"} />
+            <KeyValueFields t={t} title="Environment variables" rows={env} disabled={busy} onChange={setEnv} />
+          </> : <>
+            <Field t={t} label="URL" plain value={url} onChangeText={setUrl} disabled={busy} maxLength={2048} placeholder="https://example.com/mcp" />
+            <KeyValueFields t={t} title="Headers" rows={headers} disabled={busy} onChange={setHeaders} />
+          </>}
+          <Text style={t.text.meta}>Keep credentials in {transport === "stdio" ? "environment variables" : "headers"}. Saved values stay on this host and are never shown. {"${VAR}"} is written as typed.{server?.extraKeys.length ? ` Other settings in the file are kept: ${server.extraKeys.join(", ")}.` : ""}</Text>
+        </ScrollView>
+        <View style={{ padding: t.inset, gap: t.space.sm, borderTopWidth: 1, borderTopColor: t.c.border, backgroundColor: t.c.surface0 }}>
+          {message ? <Text accessibilityRole="alert" style={t.text.danger}>{message}</Text> : null}
+          <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: t.space.sm }}>
+            <Button t={t} label="Cancel" disabled={busy} onPress={onClose} />
+            <Button t={t} variant="primary" label={busy ? "Saving..." : server ? "Save" : "Add server"} disabled={busy} onPress={submit} />
+          </View>
+        </View>
+      </PopoverHost>
+    </Modal.Content>
+  </Modal>;
+}
+
+function ServerRow({ t, server, writable, locked, onEdit, onDelete, onToggle }: { t: Tokens; server: McpNativeServer; writable: boolean; locked: boolean; onEdit(): void; onDelete(): void; onToggle(enabled: boolean): void }) {
+  const off = server.enabled === false;
+  const keys = server.envKeys.length + server.headerKeys.length;
+  const hint = [transportLabels[server.transport], detail(server), keys ? `${keys} ${keys === 1 ? "secret" : "secrets"}` : ""].filter(Boolean).join(" · ");
+  return <SettingsRow label={server.name} hint={server.editable || !writable ? hint : `${hint} · edit in the file`}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.xs, opacity: off ? 0.9 : 1 }}>
+      {server.canToggle ? <Switch accessibilityLabel={`${server.name} on`} value={!off} disabled={locked} onValueChange={onToggle} /> : null}
+      {server.editable ? <IconButton t={t} icon="Pencil" label={`Edit ${server.name}`} disabled={locked} onPress={onEdit} /> : null}
+      {writable ? <ConfirmIconButton t={t} label={`Delete ${server.name}`} confirmLabel={`Press again to delete ${server.name}`} disabled={locked} onConfirm={onDelete} /> : null}
+    </View>
+  </SettingsRow>;
+}
+
+const stateText: Partial<Record<McpSource["state"], string>> = {
+  invalid: "This file could not be parsed. Fix it in an editor, then refresh",
+  "too-large": "This file is larger than 8 MiB and is not edited here",
+  unreadable: "This file could not be read",
+};
+
+function ProviderDetail({ t, provider, locked, onAdd, onEdit, onDelete, onToggle }: { t: Tokens; provider: McpProviderConfig; locked: boolean; onAdd(): void; onEdit(source: McpSource, server: McpNativeServer): void; onDelete(source: McpSource, server: McpNativeServer): void; onToggle(source: McpSource, server: McpNativeServer, enabled: boolean): void }) {
+  const shown = provider.sources.filter((source) => source.state !== "absent" || source.servers.length);
+  const canAdd = provider.supported && provider.sources.some((source) => source.writable);
+  const notes = provider.notices.filter((notice) => notice !== "Managing MCP servers is not supported for this provider.");
+  return <View style={{ gap: t.space.lg }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.md }}>
+      <ProviderIcon provider={provider.id} size={20} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={t.text.heading} numberOfLines={1}>{provider.label}</Text>
+        <Text style={t.text.meta}>{provider.supported ? `${serverCount(provider)} ${serverCount(provider) === 1 ? "server" : "servers"}` : "Not supported"}{provider.available ? "" : " · Unavailable"}</Text>
       </View>
-      <SecretFields key="env" t={t} title="Environment variables" rows={env} disabled={busy} onChange={setEnv} />
-    </> : <>
-      <Field t={t} label="Server URL" plain value={url} onChangeText={setUrl} disabled={busy} maxLength={2048} />
-      <SecretFields key="headers" t={t} title="Headers" rows={headers} disabled={busy} onChange={setHeaders} />
-    </>}
-    {validation ? <Text accessibilityRole="alert" style={t.text.danger}>{validation}</Text> : null}
-    {error ? <Text accessibilityRole="alert" style={t.text.danger}>{errorText(error)}</Text> : null}
-    <View style={actionRow}><Button t={t} variant="primary" label={busy ? "Saving..." : "Save changes"} disabled={busy} onPress={submit} /><Button t={t} variant="ghost" label="Cancel" disabled={busy} onPress={onCancel} /></View>
+      {canAdd ? <Button t={t} variant="primary" icon="Plus" label="Add server" accessibilityLabel={`Add server to ${provider.label}`} disabled={locked} onPress={onAdd} /> : null}
+    </View>
+    {!provider.supported ? <SettingsCard><SettingsRow label="Managing MCP servers is not supported for this provider" hint={notes[0] ?? "It has no configuration file Morphise knows how to edit"} /></SettingsCard> : null}
+    {provider.supported && !shown.length ? <SettingsCard><SettingsRow label="No servers yet" hint="Servers you add are saved to this provider's own configuration file" /></SettingsCard> : null}
+    {shown.map((source) => <SettingsSection key={source.id} title={sourceTitle(source)} info={`${source.label}${source.writable ? "" : ". Read only: this provider reads the file but does not manage it"}`}>
+      <SettingsCard>
+        {stateText[source.state] ? <SettingsRow label={source.label} hint={stateText[source.state]} error={stateText[source.state]} /> : null}
+        {source.state === "ok" && !source.servers.length ? <SettingsRow label="No servers in this file" hint={source.label} /> : null}
+        {source.servers.map((server) => <ServerRow key={server.name} t={t} server={server} writable={source.writable} locked={locked}
+          onEdit={() => onEdit(source, server)} onDelete={() => onDelete(source, server)} onToggle={(enabled) => onToggle(source, server, enabled)} />)}
+      </SettingsCard>
+    </SettingsSection>)}
+    {provider.supported && notes.length ? <View style={{ flexDirection: "row", gap: t.space.sm }}>
+      <Icon name="Info" size={14} color={t.c.foregroundMuted} />
+      <Text style={[t.text.meta, { flex: 1 }]}>{notes.join(" ")}</Text>
+    </View> : null}
   </View>;
 }
 
-function ServerRow({ t, provider, source, server, locked, editing, onEdit, onDelete, onToggle, editor }: { t: Tokens; provider: McpProviderConfig; source: McpSource; server: McpNativeServer; locked: boolean; editing: boolean; onEdit(): void; onDelete(): void; onToggle(enabled: boolean): void; editor: ReactNode }) {
-  const [confirm, setConfirm] = useState(false);
-  const detail = server.transport === "stdio" ? [server.command, ...server.args].join(" ") : server.url;
-  const keys = [...server.envKeys, ...server.headerKeys];
-  return <View style={{ gap: 8, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: t.c.border }}>
-    <View style={actionRow}>
-      <View style={{ flex: 1, minWidth: 160, gap: 4 }}>
-        <Text numberOfLines={2} style={t.text.body}>{server.name}</Text>
-        <Text style={t.text.meta}>{transportLabels[server.transport]}{server.enabled === false ? " · Off" : ""}</Text>
-        {detail ? <Text selectable numberOfLines={2} style={t.text.meta}>{detail}</Text> : null}
-        {keys.length ? <Text style={t.text.meta}>Keys: {keys.join(", ")}</Text> : null}
-      </View>
-      {server.canToggle ? <Switch accessibilityLabel={`${server.name} on`} value={server.enabled !== false} disabled={locked} onValueChange={onToggle} /> : null}
-      {server.editable ? <Button t={t} label="Edit" accessibilityLabel={`Edit ${server.name} in ${provider.label}`} disabled={locked} onPress={onEdit} /> : null}
-      {source.writable ? <Button t={t} label="Delete" accessibilityLabel={`Delete ${server.name} from ${provider.label}`} disabled={locked} onPress={() => setConfirm(true)} /> : null}
-    </View>
-    {source.writable && !server.editable ? <Text style={t.text.meta}>Uses settings this screen cannot edit. Change it in the file directly.</Text> : null}
-    {confirm ? <View style={{ gap: 8 }}>
-      <Text style={t.text.body}>Delete {server.name} from {source.label}?</Text>
-      <Text style={t.text.meta}>A backup of the file is saved first.</Text>
-      <View style={actionRow}><Button t={t} variant="danger" label={`Delete ${server.name}`} disabled={locked} onPress={() => { setConfirm(false); onDelete(); }} /><Button t={t} label="Cancel" onPress={() => setConfirm(false)} /></View>
-    </View> : null}
-    {editing ? editor : null}
+function ProviderList({ t, providers, selected, onSelect }: { t: Tokens; providers: McpProviderConfig[]; selected: string | null; onSelect(id: string): void }) {
+  return <View accessibilityRole="tablist" accessibilityLabel="Providers" style={{ gap: 2 }}>
+    {providers.map((provider) => <MenuItem key={provider.id} t={t} role="tab" selected={provider.id === selected} label={provider.label}
+      leading={<ProviderIcon provider={provider.id} size={16} />} tone={provider.supported ? undefined : t.c.foregroundMuted}
+      hint={provider.supported ? String(serverCount(provider)) : "Not supported"} onPress={() => onSelect(provider.id)} />)}
   </View>;
+}
+
+function MoveCard({ t, legacy, busy, onMove, onDelete }: { t: Tokens; legacy: NonNullable<McpOverview["legacy"]>; busy: boolean; onMove(): void; onDelete(id: string): void }) {
+  const assigned = legacy.servers.filter((server) => server.providers.length);
+  return <SettingsSection title="Servers from an earlier Morphise version" info="Morphise still adds these to new chats. Moving writes each one into its providers' own configuration files, so they appear in the lists below. A provider that cannot take a server keeps getting it from Morphise.">
+    <SettingsCard>
+      {legacy.servers.map((server) => <SettingsRow key={server.id} label={server.name} hint={server.providers.length ? server.providers.join(", ") : "Not assigned to any provider"}>
+        {server.providers.length ? null : <Button t={t} label="Delete" accessibilityLabel={`Delete saved server ${server.name}`} disabled={busy} onPress={() => onDelete(server.id)} />}
+      </SettingsRow>)}
+      {assigned.length ? <SettingsRow label="Move into provider files" hint={`${assigned.length} ${assigned.length === 1 ? "server" : "servers"} · each file is backed up first`}>
+        <Button t={t} label={busy ? "Moving..." : "Move"} accessibilityLabel="Move into provider files" disabled={busy} onPress={onMove} />
+      </SettingsRow> : null}
+    </SettingsCard>
+  </SettingsSection>;
 }
 
 function MoveResults({ t, result }: { t: Tokens; result: McpMoveResult }) {
-  return <View accessibilityLiveRegion="polite" style={{ gap: 4 }}>
-    {result.results.map((item, index) => <Text key={index} style={item.moved ? t.text.meta : t.text.danger}>{item.server} to {item.provider}: {item.moved ? "Moved. " : "Skipped. "}{item.reason}</Text>)}
-  </View>;
-}
-
-function MoveBanner({ t, legacy, busy, error, onMove, onDelete }: { t: Tokens; legacy: NonNullable<McpOverview["legacy"]>; busy: boolean; error: unknown; onMove(): void; onDelete(id: string): void }) {
-  return <View style={{ gap: 8, padding: t.inset, borderWidth: 1, borderColor: t.c.border, borderRadius: t.radius.panel }}>
-    <Text style={t.text.heading}>Servers saved by an earlier Morphise version</Text>
-    <Text style={t.text.meta}>Morphise still adds these to new chats. Moving writes each one into its providers' user configuration file (credentials are stored there as plain text, like the provider's own servers). Providers that cannot take a server keep getting it from Morphise.</Text>
-    {legacy.servers.map((server) => <View key={server.id} style={actionRow}>
-      <Text style={{ ...t.text.meta, flexShrink: 1 }}>{server.name}: {server.providers.length ? server.providers.join(", ") : "Not assigned to any provider"}</Text>
-      {server.providers.length ? null : <Button t={t} variant="danger" label="Delete" accessibilityLabel={`Delete saved server ${server.name}`} disabled={busy} onPress={() => onDelete(server.id)} />}
-    </View>)}
-    {legacy.servers.some((server) => server.providers.length) ? <View style={{ alignSelf: "flex-start" }}><Button t={t} variant="primary" label={busy ? "Moving..." : "Move into provider files"} disabled={busy} onPress={onMove} /></View> : null}
-    {error ? <Text accessibilityRole="alert" style={t.text.danger}>{errorText(error)}</Text> : null}
-  </View>;
-}
-
-function ProviderGroup({ t, provider, locked, editor, renderEditor, onAdd, onEdit, onDelete, onToggle }: { t: Tokens; provider: McpProviderConfig; locked: boolean; editor: EditorTarget | null; renderEditor(): ReactNode; onAdd(): void; onEdit(source: McpSource, server: McpNativeServer): void; onDelete(source: McpSource, server: McpNativeServer): void; onToggle(source: McpSource, server: McpNativeServer, enabled: boolean): void }) {
-  const count = provider.sources.reduce((total, source) => total + source.servers.length, 0);
-  const canAdd = provider.supported && provider.sources.some((source) => source.writable);
-  return <View style={{ gap: 8 }}>
-    <View style={{ ...actionRow, justifyContent: "space-between" }}>
-      <View style={{ flexShrink: 1, gap: 2 }}>
-        <Text style={t.text.heading}>{provider.label}</Text>
-        <Text style={t.text.meta}>{provider.supported ? `${count} ${count === 1 ? "server" : "servers"}` : "Not managed"}{provider.available ? "" : " · Provider unavailable"}</Text>
-      </View>
-      {canAdd ? <Button t={t} icon="Plus" label="Add server" accessibilityLabel={`Add server to ${provider.label}`} disabled={locked} onPress={onAdd} /> : null}
-    </View>
-    {provider.notices.map((notice, index) => <Text key={index} style={t.text.meta}>{notice}</Text>)}
-    {editor && editor.provider.id === provider.id && !editor.server ? renderEditor() : null}
-    {provider.sources.map((source) => <View key={source.id} style={{ gap: 4, paddingLeft: t.space.sm }}>
-      <Text selectable style={t.text.label}>{source.label} · {scopeLabels[source.scope]}{source.writable ? "" : " · Read-only"}</Text>
-      {stateLabels[source.state] ? <Text style={source.state === "absent" ? t.text.meta : t.text.danger}>{stateLabels[source.state]}</Text> : null}
-      {source.state === "ok" && !source.servers.length ? <Text style={t.text.meta}>No servers in this file.</Text> : null}
-      {source.servers.map((server) => <ServerRow key={server.name} t={t} provider={provider} source={source} server={server} locked={locked}
-        editing={editor?.provider.id === provider.id && editor.source?.id === source.id && editor.server?.name === server.name} editor={renderEditor()}
-        onEdit={() => onEdit(source, server)} onDelete={() => onDelete(source, server)} onToggle={(enabled) => onToggle(source, server, enabled)} />)}
-    </View>)}
-  </View>;
+  return <SettingsSection title="Move results">
+    <SettingsCard>{result.results.map((item, index) => <SettingsRow key={index} label={`${item.server} → ${item.provider}`} hint={item.moved ? item.reason : undefined} error={item.moved ? null : item.reason} />)}</SettingsCard>
+  </SettingsSection>;
 }
 
 function McpManagerBody({ theme, layout, host }: PluginScreenProps) {
   const t = useTokens(theme, layout.compact);
-  const deleteLegacy = useRpc(deleteLegacyMcp);
-  const read = useRpc(readMcpConfig), save = useRpc(saveMcpConfig), remove = useRpc(deleteMcpConfig), toggle = useRpc(toggleMcpConfig), move = useRpc(moveLegacyMcps);
+  const toast = useToast();
+  const read = useRpc(readMcpConfig), save = useRpc(saveMcpConfig), remove = useRpc(deleteMcpConfig), toggle = useRpc(toggleMcpConfig), move = useRpc(moveLegacyMcps), deleteLegacy = useRpc(deleteLegacyMcp);
   const cache = useQueryClient();
   const queryKey = ["morphise", "mcp-config", host.id];
   const overview = useQuery({ queryKey, queryFn: () => read({}), retry: false, staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false });
   const [editor, setEditor] = useState<EditorTarget | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [showList, setShowList] = useState(true);
   const refresh = () => cache.invalidateQueries({ queryKey });
-  const done = (message: string) => (result: { notice?: string }) => { setNotice(result.notice ?? message); setEditor(null); void refresh(); };
-  const saving = useMutation({ mutationFn: save, retry: false, onSuccess: done("Server saved. A backup of the previous file was kept.") });
-  const changing = useMutation({ mutationFn: (action: () => Promise<{ notice?: string }>) => action(), retry: false, onSuccess: done("Change saved. A backup of the previous file was kept.") });
-  const moving = useMutation({ mutationFn: move, retry: false, onSettled: () => { void refresh(); } });
+  const done = (message: string) => (result: { notice?: string }) => { toast.show(result.notice ?? message, { variant: "success" }); setEditor(null); void refresh(); };
+  const saving = useMutation({ mutationFn: save, retry: false, onSuccess: done("Server saved") });
+  const changing = useMutation({ mutationFn: (action: () => Promise<{ notice?: string }>) => action(), retry: false, onSuccess: done("Change saved"), onError: (error) => toast.error(errorText(error)) });
+  const moving = useMutation({ mutationFn: move, retry: false, onSettled: () => { void refresh(); }, onError: (error) => toast.error(errorText(error)) });
   const busy = saving.isPending || changing.isPending || moving.isPending;
   const locked = busy || overview.isFetching || editor !== null;
-  const start = (target: EditorTarget) => { saving.reset(); changing.reset(); setNotice(null); setEditor(target); };
-  const renderEditor = () => editor ? <McpEditor key={`${editor.provider.id}:${editor.source?.id}:${editor.server?.name}`} t={t} target={editor} busy={saving.isPending} error={saving.error} onSave={(value) => { if (!saving.isPending) saving.mutate(value); }} onCancel={() => setEditor(null)} /> : null;
   const data = overview.data;
-  return <ScrollView style={{ flex: 1, backgroundColor: t.c.surface0 }} contentContainerStyle={{ padding: t.inset, alignItems: "center" }} keyboardShouldPersistTaps="handled">
-    <View style={{ width: "100%", maxWidth: 720, gap: 16 }}>
-      <View style={{ ...actionRow, justifyContent: "space-between" }}>
-        <Text style={{ ...t.text.meta, flexShrink: 1 }}>Servers each provider loads from its own configuration files. Changes apply to chats started afterwards.</Text>
-        <Button t={t} variant="ghost" label={overview.isFetching ? "Refreshing..." : "Refresh"} icon="RotateCcw" disabled={locked} onPress={() => { setNotice(null); changing.reset(); moving.reset(); void overview.refetch(); }} />
+  const providers = data?.providers ?? [];
+  const current = providers.find((item) => item.id === selected) ?? providers.find((item) => item.supported && serverCount(item)) ?? providers[0] ?? null;
+  const open = (target: EditorTarget) => { saving.reset(); setEditor(target); };
+  const pick = (id: string) => { setSelected(id); setShowList(false); };
+  const detailView = current ? <ProviderDetail t={t} provider={current} locked={locked}
+    onAdd={() => open({ provider: current, source: null, server: null })}
+    onEdit={(source, server) => open({ provider: current, source, server })}
+    onDelete={(source, server) => changing.mutate(() => remove({ provider: current.id, sourceId: source.id, revision: source.revision, name: server.name }))}
+    onToggle={(source, server, enabled) => changing.mutate(() => toggle({ provider: current.id, sourceId: source.id, revision: source.toggleRevision, name: server.name, enabled }))} /> : null;
+  const header = <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.sm }}>
+    {layout.compact && !showList ? <IconButton t={t} icon="ChevronLeft" label="All providers" onPress={() => setShowList(true)} /> : null}
+    <Text style={[t.text.meta, { flex: 1 }]} numberOfLines={2}>{layout.compact && !showList ? "" : "MCP servers from each provider's own configuration. Changes apply to new chats and back up the file first."}</Text>
+    <IconButton t={t} icon="RotateCcw" label={overview.isFetching ? "Refreshing" : "Refresh"} disabled={locked} onPress={() => { moving.reset(); void overview.refetch(); }} />
+  </View>;
+  const banners = <>
+    {overview.isError ? <SettingsCard><SettingsRow label={data ? "Could not refresh" : "Could not load MCP servers"} error={data ? "Showing the last loaded list" : "Use Refresh to try again"} /></SettingsCard> : null}
+    {data?.notices.length ? <View style={{ flexDirection: "row", gap: t.space.sm }}><Icon name="TriangleAlert" size={14} color={t.c.statusWarning} /><Text style={[t.text.meta, { flex: 1 }]}>{data.notices.join(" ")}</Text></View> : null}
+    {data?.legacy ? <MoveCard t={t} legacy={data.legacy} busy={busy} onMove={() => { if (!busy && data.legacy) moving.mutate({ revision: data.legacy.revision }); }} onDelete={(id) => { if (!busy && data.legacy) { const revision = data.legacy.revision; changing.mutate(() => deleteLegacy({ id, revision })); } }} /> : null}
+    {moving.data ? <MoveResults t={t} result={moving.data} /> : null}
+  </>;
+  return <View style={{ flex: 1, backgroundColor: t.c.surface0 }}>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: t.inset, alignItems: "center" }} keyboardShouldPersistTaps="handled">
+      <View style={{ width: "100%", maxWidth: 960, gap: t.space.lg }}>
+        {header}
+        {overview.isPending ? <Text style={t.text.meta}>Loading...</Text> : null}
+        {data && !providers.length ? <SettingsCard><SettingsRow label="No providers on this host" hint="Connect a provider in Paseo's settings" /></SettingsCard> : null}
+        {layout.compact ? <>
+          {showList ? banners : null}
+          {showList && providers.length ? <ProviderList t={t} providers={providers} selected={null} onSelect={pick} /> : null}
+          {!showList ? detailView : null}
+        </> : <>
+          {banners}
+          {providers.length ? <View style={{ flexDirection: "row", alignItems: "flex-start", gap: t.space.xl }}>
+            <View style={{ width: 220 }}><ProviderList t={t} providers={providers} selected={current?.id ?? null} onSelect={setSelected} /></View>
+            <View style={{ flex: 1, minWidth: 0 }}>{detailView}</View>
+          </View> : null}
+        </>}
+        {data ? <Text style={t.text.meta}>Backups: {data.backupDirectory}</Text> : null}
       </View>
-      {data ? <Text style={t.text.meta}>Every change saves a backup of the file in {data.backupDirectory}. A provider that is running may rewrite its own file; if it does, refresh and try again.</Text> : null}
-      {overview.isPending ? <Text style={t.text.meta}>Loading MCP servers...</Text> : null}
-      {overview.isError ? <Text accessibilityRole="alert" style={t.text.danger}>{data ? "Unable to refresh. Showing the last loaded list." : "Unable to load MCP servers. Use Refresh to try again."}</Text> : null}
-      {notice ? <Text accessibilityLiveRegion="polite" style={t.text.meta}>{notice}</Text> : null}
-      {changing.isError ? <Text accessibilityRole="alert" style={t.text.danger}>{errorText(changing.error)}</Text> : null}
-      {data?.legacy ? <MoveBanner t={t} legacy={data.legacy} busy={moving.isPending} error={moving.error} onMove={() => { if (!busy && data.legacy) moving.mutate({ revision: data.legacy.revision }); }} onDelete={(id) => { if (!busy && data.legacy) { const revision = data.legacy.revision; changing.mutate(() => deleteLegacy({ id, revision })); } }} /> : null}
-      {moving.data ? <MoveResults t={t} result={moving.data} /> : null}
-      {data?.notices.map((item, index) => <Text key={index} style={t.text.meta}>{item}</Text>)}
-      {data && !data.providers.length ? <Text style={t.text.meta}>No providers are connected to this host.</Text> : null}
-      {data?.providers.map((provider) => <ProviderGroup key={provider.id} t={t} provider={provider} locked={locked} editor={editor} renderEditor={renderEditor}
-        onAdd={() => start({ provider, source: null, server: null })}
-        onEdit={(source, server) => start({ provider, source, server })}
-        onDelete={(source, server) => changing.mutate(() => remove({ provider: provider.id, sourceId: source.id, revision: source.revision, name: server.name }))}
-        onToggle={(source, server, enabled) => changing.mutate(() => toggle({ provider: provider.id, sourceId: source.id, revision: source.toggleRevision, name: server.name, enabled }))} />)}
-    </View>
-  </ScrollView>;
+    </ScrollView>
+    {editor ? <ServerEditor key={`${editor.provider.id}:${editor.source?.id}:${editor.server?.name}`} t={t} target={editor} busy={saving.isPending} error={saving.error} onSave={(value) => { if (!saving.isPending) saving.mutate(value); }} onClose={() => setEditor(null)} /> : null}
+  </View>;
 }
 
 export function McpManagerScreen(props: PluginScreenProps) {

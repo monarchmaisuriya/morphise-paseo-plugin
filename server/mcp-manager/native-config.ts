@@ -1,3 +1,4 @@
+import { basename } from "node:path";
 import type { McpMoveResult, McpNativeServer, McpOverview, McpProviderConfig, McpSaveInput, McpSource, McpTransport } from "../../shared/mcp-config";
 import type { McpList, McpServer } from "../../shared/mcp-manager";
 import { ConfigError, sameConnection, valueAt, decode, entryEnabled, entryToggle, encode, familyKey, fieldEdits, listEdits, locate, nameList, newEntryPath, ompListState, ompToggleLists, sameDocumentLists, validateConnection, validateName, type Connection, type Edit, type KeyPath, type Located } from "./codecs";
@@ -65,7 +66,8 @@ export function createNativeConfig(options: { store: LegacyStore; backupDirector
       };
     });
     const state = spec.writable || file.state !== "ok" ? file.state : "ok";
-    return { id: sourceId(spec), label, scope: spec.scope, state, writable, revision: file.revision, toggleRevision: key === "copilot" ? copilotSettings?.revision ?? file.revision : file.revision, servers };
+    const folder = spec.projectRoot ?? spec.root;
+    return { id: sourceId(spec), label, scope: spec.scope, project: folder ? basename(folder) : null, state, writable, revision: file.revision, toggleRevision: key === "copilot" ? copilotSettings?.revision ?? file.revision : file.revision, servers };
   }
 
   async function list(paseo: Paseo): Promise<McpOverview> {
