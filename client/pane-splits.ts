@@ -50,27 +50,26 @@ export function closeFocusedSplit(layout: Layout): Result {
   return { ok: true };
 }
 
-const ACTIONS: readonly { id: string; title: string; icon: string; keywords: string[]; run(layout: Layout): Result }[] = [
-  { id: "split-right", title: "Split right", icon: "Columns2", keywords: ["split", "pane", "side by side", "panel"], run: (layout) => splitFocusedPane(layout, "right") },
-  { id: "split-down", title: "Split down", icon: "Rows2", keywords: ["split", "pane", "below", "panel"], run: (layout) => splitFocusedPane(layout, "bottom") },
-  { id: "move-tab-right", title: "Move tab to a new split on the right", icon: "Columns2", keywords: ["split", "move", "tab", "panel"], run: (layout) => moveTabToSplit(layout, "right") },
-  { id: "move-tab-down", title: "Move tab to a new split below", icon: "Rows2", keywords: ["split", "move", "tab", "panel"], run: (layout) => moveTabToSplit(layout, "bottom") },
-  { id: "focus-next-split", title: "Focus next split", icon: "ArrowRightLeft", keywords: ["split", "pane", "switch", "panel"], run: focusNextSplit },
-  { id: "close-split", title: "Close split", icon: "X", keywords: ["split", "pane", "close", "panel"], run: closeFocusedSplit },
+const ACTIONS: readonly { id: string; action: string; title: string; icon: string; keywords: string[]; run(layout: Layout): Result }[] = [
+  { id: "split-right", action: "pane.split.right", title: "Split right", icon: "Columns2", keywords: ["split", "pane", "side by side", "panel"], run: (layout) => splitFocusedPane(layout, "right") },
+  { id: "split-down", action: "pane.split.down", title: "Split down", icon: "Rows2", keywords: ["split", "pane", "below", "panel"], run: (layout) => splitFocusedPane(layout, "bottom") },
+  { id: "move-tab-right", action: "pane.tab.move.right", title: "Move tab to a new split on the right", icon: "Columns2", keywords: ["split", "move", "tab", "panel"], run: (layout) => moveTabToSplit(layout, "right") },
+  { id: "move-tab-down", action: "pane.tab.move.down", title: "Move tab to a new split below", icon: "Rows2", keywords: ["split", "move", "tab", "panel"], run: (layout) => moveTabToSplit(layout, "bottom") },
+  { id: "focus-next-split", action: "pane.focus.next", title: "Focus next split", icon: "ArrowRightLeft", keywords: ["split", "pane", "switch", "panel"], run: focusNextSplit },
+  { id: "close-split", action: "pane.close", title: "Close split", icon: "X", keywords: ["split", "pane", "close", "panel"], run: closeFocusedSplit },
 ];
 
-/** The split actions as workspace Command Center items. A refused action fails with its reason, which Paseo reports. */
+/** Rebindable split actions and their Command Center rows. Paseo reports refusals with their reason. */
 export function registerPaneSplits(client: PluginClientContext) {
-  const removers = ACTIONS.map((action) => client.addCommandCenterItem({
-    id: action.id,
+  const removers = ACTIONS.flatMap((action) => [client.addAction({
+    id: action.action,
     title: action.title,
     icon: action.icon,
     context: "workspace",
-    keywords: action.keywords,
-    onSelect: ({ workspaceLayout }) => {
+    run: ({ workspaceLayout }) => {
       const result = action.run(workspaceLayout);
       if (!result.ok) throw new Error(`${action.title}: ${result.reason}`);
     },
-  }));
-  return () => removers.forEach((remove) => remove());
+  }), client.addCommandCenterItem({ id: action.id, action: action.action, keywords: action.keywords })]);
+  return () => [...removers].reverse().forEach((remove) => remove());
 }

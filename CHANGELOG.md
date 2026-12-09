@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.135.0 - 2026-12-09
+
+- Expose six existing pane-layout commands and Tasks, Today and Workbench navigation as host-rebindable actions under Settings, Shortcuts.
+- Keep existing Command Center rows linked to those actions, with no duplicate rows, default key assignments or global keyboard listeners.
+
 ## 0.134.3 - 2026-12-09
 
 - Require Paseo 0.20.2 or later on the daemon and app, and pin the development SDK to 0.20.2. No stored-data or feature behavior changes.

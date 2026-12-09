@@ -23,6 +23,7 @@ import { createDispatchScreen, DISPATCH_ICON, DISPATCH_SCREEN_ID } from "./dispa
 import { createWorkbenchScreen, createWorkbenchSidebarItem, WORKBENCH_SCREEN_ID, LEGACY_SCREENS } from "./workbench";
 import { createTasksScreen, createTasksSidebarItem } from "./task-hub";
 import { TASKS_SCREEN_ID } from "../shared/task-navigation";
+import { registerTaskNavigationActions } from "./task-navigation-actions";
 import { createSidebarView } from "./sidebar-view";
 import type { RowActions } from "./chat-rows";
 import { registerChatRows } from "./polish/rows/register";
@@ -295,16 +296,7 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
         );
         track(client.addSidebarHeaderItem({ id: "workbench", title: "Workbench", Component: createWorkbenchSidebarItem(tasks) }));
         track(client.addSidebarHeaderItem({ id: "tasks", title: "Tasks", Component: createTasksSidebarItem(tasks) }));
-        track(
-          client.addCommandCenterItem({
-            id: "morphise-inbox",
-            title: "Open Workbench: agents waiting on you",
-            icon: "Hand",
-            keywords: ["workbench", "inbox", "waiting", "permission", "failed", "finished", "attention"],
-            context: "global",
-            onSelect: ({ openScreen }) => openScreen({ screenId: WORKBENCH_SCREEN_ID, params: { view: "agents" } }),
-          }),
-        );
+        track(registerTaskNavigationActions(client, WORKBENCH_SCREEN_ID));
         track(client.addScreen({ id: DISPATCH_SCREEN_ID, title: "Dispatch", Component: createDispatchScreen(tasks) }));
         track(
           client.addCommandCenterItem({
@@ -316,22 +308,6 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
             onSelect: ({ openScreen }) => openScreen({ screenId: DISPATCH_SCREEN_ID }),
           }),
         );
-        const global = [
-          { id: "morphise-tasks", title: "Open Tasks", tab: "board" },
-          { id: "morphise-tasks-today", title: "Open today's tasks and reminders", tab: "today" },
-        ];
-        for (const item of global) {
-          track(
-            client.addCommandCenterItem({
-              id: item.id,
-              title: item.title,
-              icon: "ListTodo",
-              keywords: ["workbench", "tasks", "board", "kanban", "todo", "reminders"],
-              context: "global",
-              onSelect: ({ openScreen }) => openScreen({ screenId: TASKS_SCREEN_ID, params: { view: item.tab } }),
-            }),
-          );
-        }
         track(
           client.addCommandCenterItem({
             id: "morphise-tasks-workspace",
