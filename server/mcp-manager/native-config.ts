@@ -1,8 +1,9 @@
-import type { McpMoveResult, McpNativeServer, McpOverview, McpProviderConfig, McpSaveInput, McpSource, McpTransport } from "../../shared/mcp-config";
+import type { McpStatus, McpMoveResult, McpNativeServer, McpOverview, McpProviderConfig, McpSaveInput, McpSource, McpTransport } from "../../shared/mcp-config";
 import type { McpList, McpServer } from "../../shared/mcp-manager";
-import { ConfigError, sameConnection, valueAt, decode, entryEnabled, entryToggle, encode, familyKey, fieldEdits, listEdits, locate, nameList, newEntryPath, ompListState, ompToggleLists, sameDocumentLists, validateConnection, validateName, type Connection, type Edit, type KeyPath, type Located } from "./codecs";
+import { claudeEnabled, claudeToggle, ConfigError, sameConnection, valueAt, decode, entryEnabled, entryToggle, encode, familyKey, fieldEdits, listEdits, locate, nameList, newEntryPath, ompListState, ompToggleLists, sameDocumentLists, validateConnection, validateName, type Connection, type Edit, type KeyPath, type Located } from "./codecs";
 import { hostContext, record, type Paseo, type ProviderContext } from "./context";
 import { loadFile, revisionOf, writeFileChange, type LoadedFile } from "./documents";
+import { createStatusReader } from "./status";
 import { copilotSettingsPath, familyTransports, homeLabel, sourceSpecs, type SourceSpec } from "./sources";
 
 type RecordValue = Record<string, unknown>;
@@ -31,8 +32,9 @@ function listPaths(family: string, root: RecordValue, name: string): KeyPath[] {
   return sameDocumentLists(family, root).filter(path => familyKey(family) !== "claude" || !record(valueAt(root, [path[0]!, path[1]!, "mcpServers", name])));
 }
 
-export function createNativeConfig(options: { store: LegacyStore; backupDirectory: string; home?: string; env?: Record<string, string | undefined>; timeoutMs?: number }) {
+export function createNativeConfig(options: { store: LegacyStore; backupDirectory: string; home?: string; env?: Record<string, string | undefined>; timeoutMs?: number; status?: ReturnType<typeof createStatusReader> }) {
   const timeout = options.timeoutMs ?? 10_000;
+  const statusReader = options.status ?? createStatusReader();
 
   async function context(paseo: Paseo, extraProviders: string[] = []) {
     return hostContext(paseo, { home: options.home, env: options.env, deadline: Date.now() + timeout, extraProviders });
@@ -49,7 +51,11 @@ export function createNativeConfig(options: { store: LegacyStore; backupDirector
       const decoded = decode(family, entry);
       let enabled = entryEnabled(family, entry), canToggle = writable && togglesAtUserScope.has(key);
       if (key === "omp") enabled = ompListState(file.value, entry.name) ?? enabled;
-      if (key === "claude") { canToggle = false; enabled = null; }
+      if (key === "claude") {
+        // With no projects recorded yet there is nowhere to store "off".
+        canToggle = writable && record(file.value.projects) && Object.keys(file.value.projects).length > 0;
+        enabled = claudeEnabled(file.value, entry.name);
+      }
       if (key === "copilot") {
         canToggle = writable && copilotSettings !== undefined && (copilotSettings.state === "ok" || copilotSettings.state === "absent");
         enabled = copilotSettings?.state === "ok" ? !nameList(copilotSettings.value, ["disabledMcpServers"]).includes(entry.name) : copilotSettings?.state === "absent" ? true : null;
@@ -187,11 +193,15 @@ export function createNativeConfig(options: { store: LegacyStore; backupDirector
       const revision = await copilotList(t, list => input.enabled ? list.filter(item => item !== input.name) : list.includes(input.name) ? null : [...list, input.name], input.revision);
       return { revision: revision ?? input.revision };
     }
-    if (key === "claude") throw new ConfigError("Claude stores on/off per project. Use Claude's /mcp menu for this server.");
     const revision = await write(t, input.revision, root => {
       const existing = find(t.family, root, input.name);
+      if (key === "claude") {
+        const edits = claudeToggle(root, input.name, input.enabled);
+        if (!edits.length && !input.enabled) throw new ConfigError("Claude has no projects to store this setting in yet. Open Claude once, then try again.");
+        return edits;
+      }
       return [...entryToggle(t.family, existing, input.enabled), ...(key === "omp" ? ompToggleLists(root, input.name, input.enabled) : [])];
-    }, () => undefined);
+    }, root => { if (key === "claude" && claudeEnabled(root, input.name) !== input.enabled) throw new ConfigError("The change could not be verified, so it was not saved."); });
     return { revision };
   }
 
@@ -255,5 +265,18 @@ export function createNativeConfig(options: { store: LegacyStore; backupDirector
     return { revision: (await options.store.remove(input)).revision, notice: "Saved server deleted." };
   }
 
-  return { list, save, remove, toggle, move, deleteLegacy };
+  // Only providers whose family has a status command and the daemon's default configuration location are asked,
+  // because the CLI reads its own default files, not a custom provider's overridden ones.
+  async function status(paseo: Paseo, input: { refresh: boolean }): Promise<McpStatus> {
+    const host = await context(paseo);
+    const providers: McpStatus["providers"] = {};
+    await Promise.all(host.providers.map(async provider => {
+      if (!provider.family || !["claude", "codex"].includes(provider.family) || Object.keys(provider.env ?? {}).some(key => key !== "HOME")) return;
+      const found = await statusReader.get(provider.family, input.refresh);
+      if (found.size) providers[provider.id] = Object.fromEntries([...found].slice(0, 2000));
+    }));
+    return { providers };
+  }
+
+  return { list, save, remove, toggle, move, deleteLegacy, status };
 }

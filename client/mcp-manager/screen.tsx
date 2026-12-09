@@ -3,7 +3,7 @@ import { Modal, ProviderIcon, SettingsCard, SettingsRow, SettingsSection, useToa
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Pressable, ScrollView, Switch, Text, View } from "react-native";
-import { deleteLegacyMcp, deleteMcpConfig, moveLegacyMcps, readMcpConfig, saveMcpConfig, toggleMcpConfig, type McpMoveResult, type McpNativeServer, type McpOverview, type McpProviderConfig, type McpSaveInput, type McpSource, type McpTransport } from "../../shared/mcp-config";
+import { deleteLegacyMcp, deleteMcpConfig, moveLegacyMcps, readMcpConfig, readMcpStatus, type McpServerStatus, saveMcpConfig, toggleMcpConfig, type McpMoveResult, type McpNativeServer, type McpOverview, type McpProviderConfig, type McpSaveInput, type McpSource, type McpTransport } from "../../shared/mcp-config";
 import { Button, ConfirmIconButton, Field, IconButton, PopoverHost, Segmented, Select, type Tokens, useHover, useTokens } from "../ui/kit";
 
 type SecretRow = { id: number; key: string; value: string | null };
@@ -103,12 +103,23 @@ function ServerEditor({ t, target, busy, error, onSave, onClose }: { t: Tokens; 
   </Modal>;
 }
 
-function ServerRow({ t, server, writable, locked, onEdit, onDelete, onToggle }: { t: Tokens; server: McpNativeServer; writable: boolean; locked: boolean; onEdit(): void; onDelete(): void; onToggle(enabled: boolean): void }) {
+const statusLabels: Record<McpServerStatus, string> = { connected: "Connected", "needs-auth": "Needs sign-in", failed: "Failed to connect", disabled: "Off" };
+function statusColor(t: Tokens, status: McpServerStatus) {
+  return status === "connected" ? t.c.statusSuccess : status === "needs-auth" ? t.c.statusWarning : status === "failed" ? t.c.statusDanger : t.c.foregroundMuted;
+}
+
+// The status is one coloured word at the start of the hint, the provider's own report; nothing when it has none.
+function ServerRow({ t, server, status, writable, locked, onEdit, onDelete, onToggle }: { t: Tokens; server: McpNativeServer; status: McpServerStatus | undefined; writable: boolean; locked: boolean; onEdit(): void; onDelete(): void; onToggle(enabled: boolean): void }) {
   const off = server.enabled === false;
   const keys = server.envKeys.length + server.headerKeys.length;
-  const hint = [transportLabels[server.transport], detail(server), keys ? `${keys} ${keys === 1 ? "secret" : "secrets"}` : ""].filter(Boolean).join(" · ");
-  return <SettingsRow label={server.name} hint={server.editable || !writable ? hint : `${hint} · edit in the file`}>
-    <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.xs, opacity: off ? 0.9 : 1 }}>
+  const summary = [transportLabels[server.transport], detail(server), keys ? `${keys} ${keys === 1 ? "secret" : "secrets"}` : "", server.editable || !writable ? "" : "edit in the file"].filter(Boolean).join(" · ");
+  const shown = off ? undefined : status === "disabled" ? undefined : status;
+  const hint = <Text numberOfLines={2} style={t.text.meta}>
+    {shown ? <Text accessibilityLabel={`Status: ${statusLabels[shown]}`} style={{ color: statusColor(t, shown) }}>{"● "}{statusLabels[shown]}{" · "}</Text> : null}
+    {summary}
+  </Text>;
+  return <SettingsRow label={server.name} hint={hint as unknown as string}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.xs }}>
       {server.canToggle ? <Switch accessibilityLabel={`${server.name} on`} value={!off} disabled={locked} onValueChange={onToggle} /> : null}
       {server.editable ? <IconButton t={t} icon="Pencil" label={`Edit ${server.name}`} disabled={locked} onPress={onEdit} /> : null}
       {writable ? <ConfirmIconButton t={t} label={`Delete ${server.name}`} confirmLabel={`Press again to delete ${server.name}`} disabled={locked} onConfirm={onDelete} /> : null}
@@ -124,7 +135,7 @@ const stateText: Partial<Record<McpSource["state"], string>> = {
 
 // One Paseo settings section per configuration file: the first carries the provider's name and the add action,
 // so the detail pane reads like any other Paseo settings page.
-function ProviderDetail({ t, provider, locked, onAdd, onEdit, onDelete, onToggle }: { t: Tokens; provider: McpProviderConfig; locked: boolean; onAdd(): void; onEdit(source: McpSource, server: McpNativeServer): void; onDelete(source: McpSource, server: McpNativeServer): void; onToggle(source: McpSource, server: McpNativeServer, enabled: boolean): void }) {
+function ProviderDetail({ t, provider, statuses, locked, onAdd, onEdit, onDelete, onToggle }: { t: Tokens; provider: McpProviderConfig; statuses: Record<string, McpServerStatus> | undefined; locked: boolean; onAdd(): void; onEdit(source: McpSource, server: McpNativeServer): void; onDelete(source: McpSource, server: McpNativeServer): void; onToggle(source: McpSource, server: McpNativeServer, enabled: boolean): void }) {
   const shown = provider.sources.filter((source) => source.state !== "absent" || source.servers.length);
   const canAdd = provider.supported && provider.sources.some((source) => source.writable);
   const notes = provider.notices.filter((notice) => notice !== "Managing MCP servers is not supported for this provider.");
@@ -141,7 +152,7 @@ function ProviderDetail({ t, provider, locked, onAdd, onEdit, onDelete, onToggle
       <SettingsCard>
         {stateText[source.state] ? <SettingsRow label={source.label} error={stateText[source.state]} /> : null}
         {source.state === "ok" && !source.servers.length ? <SettingsRow label="No servers yet" hint={source.label} /> : null}
-        {source.servers.map((server) => <ServerRow key={server.name} t={t} server={server} writable={source.writable} locked={locked}
+        {source.servers.map((server) => <ServerRow key={server.name} t={t} server={server} status={statuses?.[server.name]} writable={source.writable} locked={locked}
           onEdit={() => onEdit(source, server)} onDelete={() => onDelete(source, server)} onToggle={(enabled) => onToggle(source, server, enabled)} />)}
       </SettingsCard>
     </SettingsSection>)}
@@ -189,10 +200,14 @@ function MoveResults({ t, result }: { t: Tokens; result: McpMoveResult }) {
 function McpManagerBody({ theme, layout, host }: PluginScreenProps) {
   const t = useTokens(theme, layout.compact);
   const toast = useToast();
+  const readStatus = useRpc(readMcpStatus);
   const read = useRpc(readMcpConfig), save = useRpc(saveMcpConfig), remove = useRpc(deleteMcpConfig), toggle = useRpc(toggleMcpConfig), move = useRpc(moveLegacyMcps), deleteLegacy = useRpc(deleteLegacyMcp);
   const cache = useQueryClient();
   const queryKey = ["morphise", "mcp-config", host.id];
   const overview = useQuery({ queryKey, queryFn: () => read({}), retry: false, staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false });
+  const statusRefresh = useRef(false);
+  // Separate from the list so files show at once; the provider CLIs take several seconds to check every server.
+  const liveStatus = useQuery({ queryKey: [...queryKey, "status"], queryFn: () => { const refresh = statusRefresh.current; statusRefresh.current = false; return readStatus({ refresh }); }, retry: false, staleTime: 60_000, refetchOnWindowFocus: false, refetchOnReconnect: false });
   const [editor, setEditor] = useState<EditorTarget | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [showList, setShowList] = useState(true);
@@ -208,12 +223,12 @@ function McpManagerBody({ theme, layout, host }: PluginScreenProps) {
   const current = providers.find((item) => item.id === selected) ?? providers.find((item) => item.supported && serverCount(item)) ?? providers[0] ?? null;
   const open = (target: EditorTarget) => { saving.reset(); setEditor(target); };
   const pick = (id: string) => { setSelected(id); setShowList(false); };
-  const detailView = current ? <ProviderDetail t={t} provider={current} locked={locked}
+  const detailView = current ? <ProviderDetail t={t} provider={current} statuses={liveStatus.data?.providers[current.id]} locked={locked}
     onAdd={() => open({ provider: current, source: null, server: null })}
     onEdit={(source, server) => open({ provider: current, source, server })}
     onDelete={(source, server) => changing.mutate(() => remove({ provider: current.id, sourceId: source.id, revision: source.revision, name: server.name }))}
     onToggle={(source, server, enabled) => changing.mutate(() => toggle({ provider: current.id, sourceId: source.id, revision: source.toggleRevision, name: server.name, enabled }))} /> : null;
-  const refreshButton = <IconButton t={t} icon="RotateCcw" label={overview.isFetching ? "Refreshing" : "Refresh"} disabled={locked} onPress={() => { moving.reset(); void overview.refetch(); }} />;
+  const refreshButton = <IconButton t={t} icon="RotateCcw" label={overview.isFetching ? "Refreshing" : "Refresh"} disabled={locked} onPress={() => { moving.reset(); void overview.refetch(); statusRefresh.current = true; void liveStatus.refetch(); }} />;
   const banners = <>
     {overview.isError ? <SettingsCard><SettingsRow label={data ? "Could not refresh" : "Could not load MCP servers"} error={data ? "Showing the last loaded list" : "Use Refresh to try again"} /></SettingsCard> : null}
     {data?.notices.length ? <SettingsCard>{data.notices.map((notice) => <SettingsRow key={notice} label={notice} />)}</SettingsCard> : null}

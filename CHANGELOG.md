@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.143.0 - 2026-12-09
+
+- Claude Code servers get an on/off switch. Claude keeps on/off per project, so the switch writes `disabledMcpServers` in every project Claude has recorded in `~/.claude.json`, leaving projects with their own server of that name alone; a server reads as off only when it is off in all of them.
+- Each server shows its live status as one coloured word before its summary: Connected, Needs sign-in or Failed to connect. It comes from `claude mcp list` and `codex mcp list --json`, loads after the list without delaying it, is reused for a minute, and Refresh checks again. Providers without a status command show none.
+
 ## 0.142.0 - 2026-12-09
 
 - MCP servers uses the same shell as Paseo Settings: a full-height provider list on the left with a divider, muted rows that turn foreground when selected, and the selected provider in a centered 720px detail column that scrolls on its own. Refresh moved to the list header; the backup note moved under the servers.

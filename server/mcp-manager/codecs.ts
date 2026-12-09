@@ -203,3 +203,24 @@ export function sameConnection(decoded: Decoded, value: Connection): boolean {
   return decoded.transport === value.transport && decoded.command === value.command && decoded.url === value.url
     && JSON.stringify(decoded.args) === JSON.stringify(value.args) && JSON.stringify(decoded.env) === JSON.stringify(value.env) && JSON.stringify(decoded.headers) === JSON.stringify(value.headers);
 }
+
+// Claude keeps on/off per project (https://code.claude.com/docs/en/mcp, "Disable a server without removing it"):
+// `projects[<path>].disabledMcpServers`. A user-level server counts as off when every project that does not define
+// its own server of that name lists it, and switching it applies to all of those projects.
+function claudeProjects(root: RecordValue, name: string): string[] {
+  const projects = root.projects;
+  if (!record(projects)) return [];
+  return Object.keys(projects).filter(project => !record(at(root, ["projects", project, "mcpServers", name])));
+}
+export function claudeEnabled(root: RecordValue, name: string): boolean {
+  const projects = claudeProjects(root, name);
+  if (!projects.length) return true;
+  return !projects.every(project => nameList(root, ["projects", project, "disabledMcpServers"]).includes(name));
+}
+export function claudeToggle(root: RecordValue, name: string, enabled: boolean): Edit[] {
+  return claudeProjects(root, name).flatMap(project => {
+    const path = ["projects", project, "disabledMcpServers"], list = nameList(root, path);
+    if (enabled) return list.includes(name) ? [{ path, value: list.filter(item => item !== name) }] : [];
+    return list.includes(name) ? [] : [{ path, value: [...list, name] }];
+  });
+}

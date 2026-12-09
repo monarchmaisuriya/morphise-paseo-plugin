@@ -22,7 +22,7 @@ const fixture = window.fixture = {
       providers: [
         { id: 'claude', label: 'Claude Code', available: true, supported: true, transports: ['stdio', 'http', 'sse'], notices: ['Claude stores on/off per project.'], sources: [
           { id: 'claude-user', label: '~/.claude.json', state: 'ok', writable: true, revision: 'r' + fixture.revision, toggleRevision: 'r' + fixture.revision, servers: [
-            server('docs', { envKeys: ['TOKEN'], canToggle: false, enabled: null }),
+            server('docs', { envKeys: ['TOKEN'], canToggle: true, enabled: true }),
             server('remote', { transport: 'http', command: '', args: [], url: 'https://example.invalid/mcp', headerKeys: ['Authorization'], canToggle: false, enabled: null, extraKeys: ['timeout'] }),
           ] },
           { id: 'claude-second', label: '~/.claude/alt.json', state: 'absent', writable: true, revision: 'absent', toggleRevision: 'absent', servers: [] },
@@ -47,6 +47,7 @@ fixture.rpc = async (contract, input, host) => {
   if (fixture.fail === contract.name) throw Error('The configuration file changed elsewhere. Refresh and try again.');
   if (fixture.fail === contract.name + ':path') throw Error('EACCES: permission denied, open /Users/secret-path-canary/.claude.json');
   if (contract.name === 'mcp.config.list') return mcpOverviewSchema.parse(fixture.overview[host]());
+  if (contract.name === 'mcp.config.status') return host === 'host-a' ? { providers: { claude: { docs: 'connected', remote: 'needs-auth' }, codex: { search: 'disabled' } } } : { providers: {} };
   if (contract.name === 'mcp.config.move') { fixture.moved = true; return { results: [{ server: 'old_events', provider: 'Claude Code', moved: true, reason: 'Added to ~/.claude.json.' }, { server: 'old_events', provider: 'Codex', moved: false, reason: 'Codex does not support SSE servers.' }] }; }
   fixture.revision++;
   return contract.name === 'mcp.config.legacy.delete' ? { revision: 'next', notice: 'Saved server deleted.' } : { revision: 'next' };
@@ -148,9 +149,12 @@ browserTest.each([
     assert.equal(await page.getByRole('radio', { name: 'Managed' }).count(), 0, 'no Inventory/Managed tabs');
     assert.equal(await page.getByRole('group', { name: 'Claude Code' }).isVisible(), true, 'provider is the section title, as in Paseo settings');
     assert.equal(await text('Only the first 100 project folders are shown.').count(), 0, 'no project scanning notice');
-    assert.equal(await text('Local · npx -y docs · 1 secret').isVisible(), true, 'one-line summary per server');
-    assert.equal(await text('HTTP · https://example.invalid/mcp · 1 secret').isVisible(), true);
-    assert.equal(await text('docs on').count(), 0, 'no switch where the provider keeps on/off elsewhere');
+    await page.getByLabel('Status: Connected').waitFor();
+    assert.match(await page.getByLabel('Status: Connected').innerText(), /^● Connected · $/, 'status is one coloured word before the summary');
+    assert.equal(await page.getByLabel('Status: Needs sign-in').isVisible(), true);
+    assert.match(await page.locator('body').innerText(), /Local · npx -y docs · 1 secret/, 'one-line summary per server');
+    assert.equal(await page.getByRole('switch', { name: 'docs on' }).isChecked(), true, 'Claude servers have a switch');
+    assert.equal(await text('remote on').count(), 0, 'no switch where the file offers none');
     assert.equal(await button('Edit docs').isVisible(), true);
     assert.equal(await button('Add server to Claude Code').isVisible(), true, 'one primary action');
     assert.doesNotMatch(await page.locator('body').innerHTML(), /TOKEN|Authorization/, 'secret key names are counted, not listed in rows');
@@ -162,6 +166,7 @@ browserTest.each([
     await provider('Codex');
     await text('search').waitFor();
     assert.equal(await page.getByRole('switch', { name: 'search on' }).isChecked(), false, 'switched-off server shows off');
+    assert.equal(await page.getByLabel(/^Status:/).count(), 0, 'a switched-off server shows no status word');
     assert.equal(await text('Unrecognized · npx -y odd · edit in the file').isVisible(), true, 'unrecognized entry explained');
     assert.equal(await button('Edit odd').count(), 0);
     await provider('Pi');
