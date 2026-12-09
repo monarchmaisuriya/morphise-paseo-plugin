@@ -306,3 +306,13 @@ it("propagates disk errors without exposing paths and recovers without cached ch
   expect(await store.list()).toEqual(first);
   expect((await store.save(input({ revision: first.revision, name: "second" }))).servers).toHaveLength(2);
 });
+
+it("removes moved providers and deletes an entry with none left, refusing a stale revision", async () => {
+  const store = createMcpStore(join(root, "move"));
+  let current = await store.save(input({ name: "one", providers: ["a", "b"] }));
+  current = await store.save(input({ revision: current.revision, name: "two", providers: ["a"] }));
+  const [one, two] = current.servers;
+  await expect(store.removeProviders({ revision: "stale", moved: [{ id: one!.id, providers: ["a"] }] })).rejects.toThrow("changed elsewhere");
+  const after = await store.removeProviders({ revision: current.revision, moved: [{ id: one!.id, providers: ["a"] }, { id: two!.id, providers: ["a"] }] });
+  expect(after.servers.map((server) => [server.name, server.providers])).toEqual([["one", ["b"]]]);
+});

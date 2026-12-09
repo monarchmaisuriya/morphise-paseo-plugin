@@ -1,10 +1,11 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { PluginServerContext, PluginSessionOpenRequest } from "@getpaseo/plugin/server";
-import { deleteMcp, listMcps, listMcpProviders, saveMcp, type McpProvider, type McpServer } from "../../shared/mcp-manager";
+import { deleteLegacyMcp, deleteMcpConfig, moveLegacyMcps, readMcpConfig, saveMcpConfig, toggleMcpConfig } from "../../shared/mcp-config";
+import type { McpServer } from "../../shared/mcp-manager";
 import { createMcpStore } from "./store";
-import { createMcpInventory } from "./inventory";
-import { readMcpInventory } from "../../shared/mcp-inventory";
+import { ConfigError } from "./codecs";
+import { createNativeConfig, type LegacyStore } from "./native-config";
 
 export function mcpInjection(servers: readonly McpServer[], request: { provider: string; purpose: string; background: boolean }): PluginSessionOpenRequest["mcpServers"] {
   const selected: PluginSessionOpenRequest["mcpServers"] = {};
@@ -18,33 +19,20 @@ export function mcpInjection(servers: readonly McpServer[], request: { provider:
   return selected;
 }
 
-// The public provider catalog has no MCP capability flag. Unknown/custom providers remain
-// selectable explicitly; the host performs the authoritative compatibility check on open.
-export function mcpProviderSupport(provider: string): McpProvider["support"] {
-  return ["claude", "codex", "copilot", "opencode", "omp"].includes(provider) ? "supported" : "unknown";
-}
-
-type ManagerStore = Pick<ReturnType<typeof createMcpStore>, "list" | "save" | "remove" | "definitions"> & Partial<Pick<ReturnType<typeof createMcpStore>, "inventory">>;
-
-export function registerMcpManagerServer(server: PluginServerContext, store: ManagerStore = createMcpStore(join(process.env.PASEO_HOME || join(homedir(), ".paseo"), "plugin-data", "morphise", "mcp"))) {
-  const inventory = createMcpInventory({ managed: () => {
-    if (!store.inventory) throw new Error("Read-only managed inventory is unavailable.");
-    return store.inventory();
-  } });
-  server.handle(readMcpInventory, (_input, { paseo }) => inventory(paseo));
-  server.handle(listMcps, () => store.list());
-  server.handle(saveMcp, async (input, { paseo }) => {
-    if (input.enabled) {
-      const snapshot = await paseo.providers.snapshot();
-      if (input.providers.some((id) => !snapshot.entries.some((entry) => entry.provider === id))) throw new Error("A selected provider is unavailable. Refresh providers before enabling this server.");
-    }
-    return store.save(input);
+export function registerMcpManagerServer(server: PluginServerContext, store: LegacyStore = createMcpStore(join(process.env.PASEO_HOME || join(homedir(), ".paseo"), "plugin-data", "morphise", "mcp")), backupDirectory = join(process.env.PASEO_HOME || join(homedir(), ".paseo"), "plugin-data", "morphise", "mcp-backups")) {
+  const config = createNativeConfig({ store, backupDirectory });
+  // Only messages written for the screen reach the client; file system errors can carry paths and contents.
+  const safe = <T>(action: () => Promise<T>) => action().catch((error: unknown) => {
+    throw error instanceof ConfigError ? error : new Error("The configuration file could not be updated. Refresh and try again.");
   });
-  server.handle(deleteMcp, (input) => store.remove(input));
-  server.handle(listMcpProviders, async (_input, { paseo }) => {
-    const snapshot = await paseo.providers.snapshot();
-    return snapshot.entries.map((entry) => ({ id: entry.provider, label: entry.label ?? entry.provider, available: entry.enabled && entry.status === "ready", support: mcpProviderSupport(entry.provider) }));
-  });
+  server.handle(readMcpConfig, (_input, { paseo }) => safe(() => config.list(paseo)));
+  server.handle(saveMcpConfig, (input, { paseo }) => safe(() => config.save(paseo, input)));
+  server.handle(deleteMcpConfig, (input, { paseo }) => safe(() => config.remove(paseo, input)));
+  server.handle(toggleMcpConfig, (input, { paseo }) => safe(() => config.toggle(paseo, input)));
+  server.handle(moveLegacyMcps, (input, { paseo }) => safe(() => config.move(paseo, input)));
+  server.handle(deleteLegacyMcp, (input) => safe(() => config.deleteLegacy(input)));
+  // Scaffold: servers saved by Morphise 0.137-0.138 keep reaching chats until they are moved into provider files.
+  // Remove this hook and store.ts once the maintainer host shows no earlier Morphise servers.
   return server.addHook("agent.open.before", async ({ request }) => {
     if (request.purpose !== "interactive" || request.background) return;
     const definitions = await store.definitions();

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.139.0 - 2026-12-09
+
+- MCP servers is now one screen that manages each connected provider's own MCP configuration: one list per provider with every server in its user and project files, and add, edit, delete and on/off written into that file (Claude Code, Codex, OpenCode, Pi, oh-my-pi, Copilot CLI, Antigravity, Muse Code). The Inventory and Managed tabs are gone.
+- Edits change only the affected entry and keep comments, formatting and unknown fields. Every write saves a backup under `PASEO_HOME/plugin-data/morphise/mcp-backups/` and is refused if the file changed since it was loaded.
+- Servers created by Morphise 0.137 to 0.138 can be moved into the provider files; providers that cannot take a server keep receiving it from Morphise until it can be moved.
+
 ## 0.138.0 - 2026-12-09
 
 - Open MCP servers to an inventory-first dashboard of existing native provider declarations and Morphise-managed assignments, grouped by provider and source. Managed editing remains available separately.
