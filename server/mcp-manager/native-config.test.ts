@@ -359,12 +359,12 @@ it("renames a Claude user server in project disabled lists, but not where a proj
   expect(value.projects[two].disabledMcpServers).toEqual(["docs"]);
 });
 
-it("reports live status only for default-location Claude and Codex providers", async () => {
-  const get = vi.fn(async (family: string) => new Map(family === "claude" ? [["docs", "connected" as const]] : [["notion", "needs-auth" as const]]));
+it("reports live status only for default-location Claude, Codex and OpenCode providers", async () => {
+  const get = vi.fn(async (family: string) => new Map(family === "claude" ? [["docs", "connected" as const]] : family === "codex" ? [["notion", "needs-auth" as const]] : [["web", "failed" as const]]));
   const api = createNativeConfig({ store: emptyStore, backupDirectory: backups, home, env: {}, status: { get } });
-  const result = await api.status(paseo(["claude", "codex", "pi", "work-codex"], { overrides: { "work-codex": { extends: "codex", env: { CODEX_HOME: join(home, "work") } } } }), { refresh: true });
-  expect(result).toEqual({ providers: { claude: { docs: "connected" }, codex: { notion: "needs-auth" } } });
-  expect(get.mock.calls).toEqual([["claude", true], ["codex", true]]);
+  const result = await api.status(paseo(["claude", "codex", "opencode", "pi", "work-codex"], { overrides: { "work-codex": { extends: "codex", env: { CODEX_HOME: join(home, "work") } } } }), { refresh: true });
+  expect(result).toEqual({ providers: { claude: { docs: "connected" }, codex: { notion: "needs-auth" }, opencode: { web: "failed" } } });
+  expect(get.mock.calls).toEqual([["claude", true], ["codex", true], ["opencode", true]]);
 });
 
 it("refuses read-only files, unknown sources and invalid names, and writes through symlinked folders", async () => {

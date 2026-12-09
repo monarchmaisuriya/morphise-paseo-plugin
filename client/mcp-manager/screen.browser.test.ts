@@ -150,8 +150,12 @@ browserTest.each([
     assert.equal(await page.getByRole('group', { name: 'Claude Code' }).isVisible(), true, 'provider is the section title, as in Paseo settings');
     assert.equal(await text('Only the first 100 project folders are shown.').count(), 0, 'no project scanning notice');
     await page.getByLabel('Status: Connected').waitFor();
-    assert.match(await page.getByLabel('Status: Connected').innerText(), /^● Connected · $/, 'status is one coloured word before the summary');
-    assert.equal(await page.getByLabel('Status: Needs sign-in').isVisible(), true);
+    const dot = await page.getByLabel('Status: Connected').boundingBox();
+    assert.ok(dot && dot.width <= 8 && dot.height <= 8, 'status is a small dot, not a word: ' + JSON.stringify(dot));
+    assert.equal(await page.getByLabel('Status: Needs sign-in').count(), 1);
+    assert.equal(await text('Connected').count(), 0, 'no status words in the row');
+    const toggle = await page.getByRole('switch', { name: 'docs on' }).boundingBox();
+    assert.ok(toggle && toggle.width <= 36 && toggle.height <= 22, 'switch uses the small size: ' + JSON.stringify(toggle));
     assert.match(await page.locator('body').innerText(), /Local · npx -y docs · 1 secret/, 'one-line summary per server');
     assert.equal(await page.getByRole('switch', { name: 'docs on' }).isChecked(), true, 'Claude servers have a switch');
     assert.equal(await text('remote on').count(), 0, 'no switch where the file offers none');
