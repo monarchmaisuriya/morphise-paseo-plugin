@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.147.0 - 2026-12-10
+
+- New switch under Settings, Messages, Commands: send output to the agent when a run finishes. Off by default. When on, a command from a Run button, `/run` or Rerun that exits (successfully or not) or can't start goes to the chat's agent on its own, exactly as Send would send it: long output as a summary with the full log saved, steered into a turn that is running, and once only. Runs you stop are not sent, and nothing is sent while the agent waits for your approval; the card keeps its Send button then.
+
 ## 0.146.3 - 2026-12-10
 
 - The chat's follow-up task line waits until the chat's turn finishes; only the plan card stays at the end of a chat during a live reply.

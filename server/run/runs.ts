@@ -17,6 +17,9 @@ export interface RunsDeps {
   terminal?: "auto" | "off";
   // Where node-pty comes from; tests pass a stand-in.
   loadPty?: () => PtyModule | null;
+  // Told once when a command ends on its own: it exited, or it couldn't start. Not for runs the user
+  // stopped, nor for runs the plugin's own shutdown interrupts.
+  onEnded?: (agentId: string, runId: string, phase: Phase) => void;
 }
 
 export interface StartInput {
@@ -251,13 +254,24 @@ export function createRunRegistry(deps: RunsDeps): RunRegistry {
           ? { kind: "ok", ...clock }
           : { kind: "failed", ...clock, exitCode: code, signal, message: null };
     transition(run, next);
+    if (next.kind !== "stopped") ended(run);
     evict();
   }
 
   function failToStart(run: Run, reason: string) {
     if (run.phase.kind !== "running") return;
     transition(run, { kind: "failed", startedAt: run.phase.startedAt, endedAt: deps.now(), exitCode: null, signal: null, message: reason });
+    ended(run);
     evict();
+  }
+
+  function ended(run: Run) {
+    if (closed || !deps.onEnded) return;
+    try {
+      deps.onEnded(run.agentId, run.id, run.phase);
+    } catch (error) {
+      console.error(`[morphise] the run-ended listener failed for ${run.id}`, error);
+    }
   }
 
   function ingest(run: Run, text: string) {

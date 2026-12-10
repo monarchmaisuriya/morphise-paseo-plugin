@@ -4,7 +4,8 @@ import { join } from "node:path";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { lineText, type RunRow } from "../../shared/run/row";
-import { start } from "../../shared/run/rpc";
+import { profileSettings } from "../../shared/document";
+import { start, stop as stopRun } from "../../shared/run/rpc";
 import { createLogStore, defaultLogRoot } from "./logs";
 import { agentFolder, registerRun } from "./register";
 
@@ -121,5 +122,75 @@ describe("saved logs", () => {
       await stop();
     }
     expect(hooks.size).toBe(0);
+  });
+});
+
+describe("sending a finished run to its agent automatically", () => {
+  // A daemon that also records what reaches the agent, and a saved profile with the switch on or off.
+  function sendingPaseo(cwd: string) {
+    const { paseo, appended } = fakePaseo({ "agent-1": cwd });
+    const sent: { text: string; attachment: string }[] = [];
+    const ref = paseo.agents.ref;
+    const agents = {
+      ref: (id: string) => ({
+        ...ref(id),
+        status: "idle" as const,
+        pendingPermissions: [] as unknown[],
+        send: async (text: string, options: { attachments: { text: string }[] }) => void sent.push({ text, attachment: options.attachments[0]!.text }),
+      }),
+    };
+    return { paseo: { agents }, appended, sent };
+  }
+  const profileWith = (runAutoSend: boolean | undefined) => ({
+    read: async () => ({
+      status: "ready" as const,
+      revision: "r",
+      values: profileSettings.schema.parse({ activeLayout: "default", layouts: [{ id: "default", name: "Default", profile: { chat: runAutoSend === undefined ? {} : { polish: { runAutoSend } } } }], prompts: [] }),
+    }),
+  });
+
+  async function finish(command: string, runAutoSend: boolean | undefined, stopIt = false) {
+    const cwd = mkdtempSync(join(tmpdir(), "morphise-run-auto-"));
+    const { paseo, appended, sent } = sendingPaseo(cwd);
+    const { server, handlers } = fakeServer();
+    const stop = registerRun(server, profileWith(runAutoSend) as never);
+    try {
+      const { runId } = (await handlers.get(start.name)!(start.input.parse({ agentId: "agent-1", command }), { paseo })) as { runId: string };
+      if (stopIt) {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        await handlers.get(stopRun.name)!({ runId, force: false }, { paseo });
+      }
+      const deadline = Date.now() + 10_000;
+      while (!appended.some((row) => row.runId === runId && row.phase.kind !== "running")) {
+        if (Date.now() > deadline) throw new Error("timed out waiting for the run to end");
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      return { sent, appended: appended.filter((row) => row.runId === runId) };
+    } finally {
+      await stop();
+    }
+  }
+
+  posix("sends the output once when the switch is on, and the card shows it sent", async () => {
+    const { sent, appended } = await finish("echo hello-auto", true);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.attachment).toContain("hello-auto");
+    expect(appended.at(-1)!.sentAt).not.toBeNull();
+  });
+
+  posix("sends a failed exit too", async () => {
+    const { sent } = await finish("echo broken; exit 3", true);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.attachment).toContain("exit 3");
+  });
+
+  posix("sends nothing when the switch is off or unset", async () => {
+    expect((await finish("echo quiet", false)).sent).toEqual([]);
+    expect((await finish("echo quiet", undefined)).sent).toEqual([]);
+  });
+
+  posix("sends nothing for a run the user stopped", async () => {
+    expect((await finish("sleep 30", true, true)).sent).toEqual([]);
   });
 });

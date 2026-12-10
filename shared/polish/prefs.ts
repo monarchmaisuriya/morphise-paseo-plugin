@@ -146,12 +146,15 @@ export const polishSchema = tolerant({
   // The shell a Run button uses: the one the block's fence names (```bash runs in bash), or always the
   // login shell. `/run` always uses the login shell.
   runShell: z.enum(["block", "login"]).optional(),
+  // Every run that ends on its own (exit 0, a failed exit, or a command that couldn't start) goes to the chat's agent as
+  // Send would send it. Off unless turned on; runs the user stops are never sent.
+  runAutoSend: z.boolean().optional(),
 });
 export type PolishSettings = z.output<typeof polishSchema>;
 
 // Each option's default; a saved value equal to it is removed (older Morphise versions reject keys
 // they do not know, so an unchanged profile carries none).
-export const POLISH_DEFAULTS: Partial<Record<keyof PolishSettings, unknown>> = { mergeMin: 2, diffLineNumbers: true, thoughtFirstLine: false, barButtons: "both", barPosition: "above", sideModel: "", thumbCorners: "rounded", replyWidth: "paseo", floatingRadius: 10, floatingGap: 8, loaderColor: "paseo", loaderSpeed: "normal", loaderDirection: "normal", loaderWeight: "regular", loaderCustomColor: "", pageHeight: 0, uiFont: "paseo", markdownStyle: "paseo", hoverPreviews: false, hoverDelay: 1, previewWrap: true, previewLineNumbers: true, previewStripes: false, tableCopy: false, runButtons: true, runOutput: "block", runLines: 15, runPanelButtons: "icons", runCard: "line", runShell: "block", merge: true, failedOpen: true, images: "native", imageStacks: false, imageStackOpen: "hover", selection: true, restyle: false, window: "paseo", loader: "dots", loaderSize: "s", diagrams: "mermaid", iconSet: "lucide", html: true, syntax: "one-dark-darker-mariana" };
+export const POLISH_DEFAULTS: Partial<Record<keyof PolishSettings, unknown>> = { mergeMin: 2, diffLineNumbers: true, thoughtFirstLine: false, barButtons: "both", barPosition: "above", sideModel: "", thumbCorners: "rounded", replyWidth: "paseo", floatingRadius: 10, floatingGap: 8, loaderColor: "paseo", loaderSpeed: "normal", loaderDirection: "normal", loaderWeight: "regular", loaderCustomColor: "", pageHeight: 0, uiFont: "paseo", markdownStyle: "paseo", hoverPreviews: false, hoverDelay: 1, previewWrap: true, previewLineNumbers: true, previewStripes: false, tableCopy: false, runButtons: true, runOutput: "block", runLines: 15, runPanelButtons: "icons", runCard: "line", runShell: "block", runAutoSend: false, merge: true, failedOpen: true, images: "native", imageStacks: false, imageStackOpen: "hover", selection: true, restyle: false, window: "paseo", loader: "dots", loaderSize: "s", diagrams: "mermaid", iconSet: "lucide", html: true, syntax: "one-dark-darker-mariana" };
 
 // The chat Prefs, as the ported code reads them.
 export interface Prefs {
@@ -235,6 +238,7 @@ export interface Prefs {
   runPanelButtons: "icons" | "both";
   runCard: "line" | "hidden";
   runShell: "block" | "login";
+  runAutoSend: boolean;
 }
 
 const hidden = (kinds: readonly string[] | undefined): Hideable[] => HIDEABLE.filter((kind) => kinds?.includes(kind));
@@ -322,5 +326,6 @@ export function polishPrefs(chat: ChatSettings | undefined): Prefs {
     runPanelButtons: polish.runPanelButtons ?? "icons",
     runCard: polish.runCard ?? "line",
     runShell: polish.runShell ?? "block",
+    runAutoSend: polish.runAutoSend === true,
   };
 }
