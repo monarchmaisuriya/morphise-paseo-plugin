@@ -55,6 +55,7 @@ describe("messages mock", () => {
 describe("steps and pages mocks", () => {
   it("places the steps card in the chat or the sidebar, naming the chat for a whole workspace", () => {
     expect(stepsPlacement({ position: "chat", scope: "open" })).toMatchObject({ inline: true, title: null });
+    expect(stepsPlacement({ position: "footer", scope: "workspace" })).toMatchObject({ inline: false, inChat: true, label: "At the end of the chat", title: null });
     expect(stepsPlacement({ position: "bottom", scope: "open" })).toMatchObject({ inline: false, label: "At the bottom of the sidebar", title: null });
     expect(stepsPlacement({ position: "top", scope: "workspace" }).title).not.toBeNull();
   });

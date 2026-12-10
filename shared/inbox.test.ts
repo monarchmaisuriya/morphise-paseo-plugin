@@ -8,6 +8,7 @@ describe("summarizePermission", () => {
   it("shows the command a shell request wants to run", () => {
     const request = summarizePermission(shell);
     expect(request).toMatchObject({ id: "p1", tool: "Bash", subject: "npm test -- auth", body: "", answerInChat: false, choices: [] });
+    expect(summarizePermission({ ...shell, name: "CodexMcpElicitation", mcp: { server: "linear", tool: "create_issue" } })?.tool).toBe("linear › create_issue");
     expect(previewLine({ reason: "permission", permission: request, error: "" })).toBe("Bash: npm test -- auth");
   });
 

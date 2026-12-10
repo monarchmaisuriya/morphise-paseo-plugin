@@ -1,11 +1,15 @@
 import type { PluginTheme } from "@getpaseo/plugin";
-import { type AgentRef, getPaseoClient, type PluginTimelineItemProps, useAgent, type usePaseo } from "@getpaseo/plugin/client";
+import { type AgentRef, getPaseoClient, type PluginChatFooterItemProps, type PluginClientContext, type PluginTimelineItemProps, useAgent, type usePaseo } from "@getpaseo/plugin/client";
 import { useEffect, useState } from "react";
 import { Animated, Pressable, ScrollView, Text, View } from "react-native";
 import { z } from "zod";
 import { chatName } from "../shared/chat-status";
-import { cardMode, latestPlan, listedSteps, planHeadline, readSteps, type Step, stepCounts, type StepsOptions, timeOf } from "../shared/steps";
+import { footerTask } from "../shared/chat-footer";
+import type { Reminder } from "../shared/reminders";
+import { cardMode, isLiveUpdate, latestPlan, listedSteps, planHeadline, readSteps, type Step, stepCounts, type StepsOptions, timeOf } from "../shared/steps";
 import { createValueStore, useValue, type ValueStore } from "./profile-store";
+import { useReminderClock } from "./reminder-clock";
+import { type TaskStore, tasksOf } from "./task-store";
 import { Icon, IconButton, type Tokens, useTokens } from "./ui/kit";
 import { usePulse } from "./ui/pulse";
 import { alpha, Expand, Row, useIndent, useSpacing, useStyles } from "./polish/rows/row";
@@ -348,16 +352,72 @@ export function createChatStepsRow(paseo: Paseo, options: () => StepsOptions) {
     const t = useTokens(theme, layout.compact);
     const plan = usePlan({ hostId: host.id, agentId }, paseo);
     const own = item.data.steps;
-    // Only the newest plan update is the live card, found by when it was posted (by content only
-    // when Paseo gave no time). Until the chat's plan is read, or when it cannot be, every update
-    // is one line, so a chat never shows two live cards.
-    const current = plan.status === "ready" && plan.steps !== null && (plan.latestAt !== null ? plan.latestAt === timestamp.getTime() : JSON.stringify(plan.steps) === JSON.stringify(own));
+    // Only the newest plan update is the live card (none while the card is at the end of the chat). Until the chat's plan
+    // is read, or when it cannot be, every update is one line, so a chat never shows two live cards.
+    const shown = options();
+    const current = isLiveUpdate(shown.position, plan, own, timestamp.getTime());
     // Every update stays in the chat as a step of its progress ("Working on …", "Finished …"),
     // folded, opening to the plan as it stood then; the newest follows "Start folded".
     if (!current) {
       const { done, total } = stepCounts(own);
       return <InlinePlan steps={own} mode={done === total ? "done" : "plan"} theme={theme} compact={layout.compact} startFolded />;
     }
-    return <StepsCardView plan={plan} t={t} options={options()} theme={theme} inline />;
+    return <StepsCardView plan={plan} t={t} options={shown} theme={theme} inline />;
   };
+}
+
+// ---------- At the end of the chat ----------
+
+export interface ChatFooterDeps {
+  paseo: Paseo;
+  tasks: TaskStore;
+  options(): StepsOptions;
+  // Whether the steps card is on and set to the end of the chat; the task line shows either way.
+  stepsShown(): boolean;
+  openTask(taskId: string): void;
+}
+
+// The chat's footer (Paseo 0.20.3 and later): the live plan, then the chat's open follow-up
+// task. Nothing when the chat has neither, so an empty chat keeps Paseo's own prompts.
+export function createChatFooter(deps: ChatFooterDeps) {
+  return function ChatFooter({ agentId, host, theme, layout }: PluginChatFooterItemProps) {
+    const t = useTokens(theme, layout.compact);
+    const showSteps = deps.stepsShown();
+    const plan = usePlan(showSteps ? { hostId: host.id, agentId } : null, deps.paseo);
+    const taskList = tasksOf(useValue(deps.tasks));
+    const reminders = taskList.tasks.flatMap((task): Reminder[] => (task.links.agentId === agentId && task.reminder ? [task.reminder] : []));
+    const now = useReminderClock(reminders, false);
+    const task = footerTask(taskList, agentId, now);
+    // The card as the sidebar draws it, so "When", "After the last step", the step limit and × all apply here too.
+    const card = showSteps ? <StepsCardView plan={plan} t={t} options={deps.options()} /> : null;
+    if (!task && !(showSteps && plan.steps?.length)) return null;
+    return (
+      <View>
+        {card}
+        {task ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Open the follow-up task ${task.title}`}
+            onPress={() => deps.openTask(task.id)}
+            style={{ flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: 8, marginVertical: 3, paddingHorizontal: 8, paddingVertical: 8, borderRadius: radius.lg, borderWidth: 1, borderColor: t.c.border, backgroundColor: t.c.surface1 }}
+          >
+            <Icon name="ListTodo" size={13} color={t.c.foregroundMuted} />
+            <Text style={{ flex: 1, fontSize: fontSize.sm, color: t.c.foreground }} numberOfLines={1}>
+              {task.title}
+            </Text>
+            {task.checklist ? <Text style={{ fontSize: fontSize.sm, color: t.c.foregroundMuted }}>{task.checklist}</Text> : null}
+            {task.when ? <Text style={{ fontSize: fontSize.sm, color: t.c.foregroundMuted }}>{task.when}</Text> : null}
+            <Icon name="ChevronRight" size={14} color={t.c.foregroundMuted} />
+          </Pressable>
+        ) : null}
+      </View>
+    );
+  };
+}
+
+// The steps card and the follow-up task at the end of each chat. Paseo before 0.20.3 has no chat footer; there the card
+// stays in the chat (shared/steps.ts stepsPlace).
+export function registerChatFooter(client: PluginClientContext, deps: ChatFooterDeps): () => void {
+  if (!client.addChatFooterItem) return () => {};
+  return client.addChatFooterItem({ id: "plan-and-task", Component: createChatFooter(deps) });
 }

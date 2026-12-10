@@ -1204,6 +1204,22 @@ describe("rate-limited and rejected sends retry to success", () => {
   }
 });
 
+test("a send that throws logs the error before retrying", async () => {
+  const logs: string[] = [];
+  const { scheduler, reader, notifications, notifier } = createHarness({
+    fallbackRetryDelaysMs: [100, 200, 300],
+    logger: (line) => logs.push(line),
+  });
+  reader.agents = [listedAgent("parent", { title: "Parent" })];
+  reader.timeline = [timelineEntry("turn-1", "assistant_message", "Delivered")];
+  notifications.sendResults.push(new Error("socket closed"), { status: "sent", notificationId: "retry-sent" });
+
+  notifier.onTurnAfter({ agent: hookAgent("parent"), turnId: "turn-1", outcome: { kind: "completed" } });
+  await scheduler.advance(TURN_DEBOUNCE_MS);
+
+  assert.ok(logs.some((line) => line.includes("event=notification.send") && line.includes("status=rejected") && line.includes('error="socket closed"')));
+});
+
 test("fallback delivery keeps suppression through a rate-limited send retry", async () => {
   const { scheduler, reader, notifications, notifier } = createHarness({
     fallbackRetryDelaysMs: [100, 200, 300],

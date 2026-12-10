@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { readSiteIcon } from "../shared/link-icons";
+import { createFailureMemory } from "./failure-memory";
 
 const MAX_PAGE_BYTES = 512 * 1024;
 const MAX_ICON_BYTES = 256 * 1024;
@@ -72,7 +73,7 @@ async function limitedBody(response: Response, max: number): Promise<Buffer | nu
  */
 export function createSiteIcons({ cacheDir: dir, fetch, now }: { cacheDir: string | (() => string); fetch: typeof globalThis.fetch; now: () => number }) {
   const cacheDirOf = typeof dir === "string" ? () => dir : dir;
-  const failedAt = new Map<string, number>();
+  const failures = createFailureMemory(now, FAILURE_MS);
   const pending = new Map<string, Promise<SiteIcon | null>>();
   const get = (url: string) => fetch(url, { redirect: "follow", signal: AbortSignal.timeout(TIMEOUT_MS) as RequestInit["signal"], headers: { Accept: "text/html,image/*;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (Morphise link icons)" } });
   // A redirect may only land on another public host.
@@ -124,14 +125,13 @@ export function createSiteIcons({ cacheDir: dir, fetch, now }: { cacheDir: strin
   async function load(host: string): Promise<SiteIcon | null> {
     const hit = await cached(host);
     if (hit) return hit;
-    const failed = failedAt.get(host);
-    if (failed !== undefined && now() - failed < FAILURE_MS) return null;
+    if (failures.recent(host)) return null;
     const icon = await download(host);
     if (!icon) {
-      failedAt.set(host, now());
+      failures.note(host);
       return null;
     }
-    failedAt.delete(host);
+    failures.clear(host);
     const folder = cacheDirOf();
     await mkdir(folder, { recursive: true });
     const file = join(folder, `${host}.${EXTENSION[icon.type]}`);

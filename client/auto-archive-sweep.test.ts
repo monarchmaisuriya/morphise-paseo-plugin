@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MARK_KEY } from "../shared/row-meta";
-import { createArchiveSweep, listEveryWorkspace } from "./auto-archive-sweep";
+import { createArchiveSweep } from "./auto-archive-sweep";
 import { reduceWorkspaceInfo } from "./workspaces";
 
 const now = new Date("2026-11-20T12:00:00Z");
@@ -28,10 +28,11 @@ function fakeHost(list: ReturnType<typeof record>[], options: { fresh?: Record<s
   const errors: string[] = [];
   const sweep = createArchiveSweep({
     workspaces: () => reduceWorkspaceInfo(new Map(), { snapshot: list }).values(),
-    fetchWorkspaces: async () => {
+    fetchWorkspace: async (id) => {
       reads += 1;
       if (options.readRejects) throw new Error("connection lost");
-      return list.map((item) => (options.fresh && item.id in options.fresh ? options.fresh[item.id] : item)).filter((item) => item !== null);
+      const item = list.find((entry) => entry.id === id) ?? null;
+      return item && options.fresh && id in options.fresh ? options.fresh[id] : item;
     },
     archive: async (id) => {
       archived.push(id);
@@ -105,10 +106,10 @@ describe("createArchiveSweep", () => {
     expect(host.archived).toEqual(["due"]);
   });
 
-  it("reads the host's list once per sweep, however many workspaces are due", async () => {
-    const host = fakeHost([record("one"), record("two"), record("three")]);
+  it("reads only the due workspaces from the host, one each", async () => {
+    const host = fakeHost([record("one"), record("two"), record("dirty", { dirty: true }), record("three")]);
     await host.sweep(rule, now);
-    expect(host.reads()).toBe(1);
+    expect(host.reads()).toBe(3);
     expect(host.archived).toEqual(["one", "two", "three"]);
   });
 
@@ -116,21 +117,5 @@ describe("createArchiveSweep", () => {
     const host = fakeHost([record("dirty", { dirty: true })]);
     await host.sweep(rule, now);
     expect(host.reads()).toBe(0);
-  });
-});
-
-describe("listEveryWorkspace", () => {
-  it("follows the pages until the host has no more", async () => {
-    const pages: Record<string, { entries: { id: string }[]; pageInfo: { nextCursor: string | null } }> = {
-      first: { entries: [{ id: "a" }, { id: "b" }], pageInfo: { nextCursor: "2" } },
-      "2": { entries: [{ id: "c" }], pageInfo: { nextCursor: null } },
-    };
-    const asked: unknown[] = [];
-    const list = async (options: { page: { limit: number; cursor?: string } }) => {
-      asked.push(options);
-      return pages[options.page.cursor ?? "first"]!;
-    };
-    expect(await listEveryWorkspace(list)).toEqual([{ id: "a" }, { id: "b" }, { id: "c" }]);
-    expect(asked).toEqual([{ page: { limit: 200 } }, { page: { limit: 200, cursor: "2" } }]);
   });
 });

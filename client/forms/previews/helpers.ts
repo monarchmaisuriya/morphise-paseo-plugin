@@ -53,12 +53,14 @@ export function mockTheme(host: PluginTheme, profileTheme: Profile["theme"]): { 
   };
 }
 
-// Where the steps card shows, as a short label, and whether it is drawn as the chat's card or the sidebar's.
-export function stepsPlacement(options: Pick<StepsOptions, "position" | "scope">): { inline: boolean; label: string; title: string | null } {
-  const where = options.position === "chat" ? "In the chat, under each plan update" : options.position === "top" ? "At the top of the sidebar" : "At the bottom of the sidebar";
+// Where the steps card shows, as a short label; whether it sits in a chat (`inChat`) and whether it is drawn as the in-chat
+// row (`inline`) or as the card the sidebar and the end of the chat draw.
+export function stepsPlacement(options: Pick<StepsOptions, "position" | "scope">): { inline: boolean; inChat: boolean; label: string; title: string | null } {
+  const where = options.position === "footer" ? "At the end of the chat" : options.position === "chat" ? "In the chat, under each plan update" : options.position === "top" ? "At the top of the sidebar" : "At the bottom of the sidebar";
   const inline = options.position === "chat";
+  const inChat = inline || options.position === "footer";
   // In the sidebar with every chat of the workspace, each card names its chat.
-  return { inline, label: where, title: !inline && options.scope === "workspace" ? "Auth middleware" : null };
+  return { inline, inChat, label: where, title: !inChat && options.scope === "workspace" ? "Auth middleware" : null };
 }
 
 export function pageHeightNote(pageHeight: Prefs["pageHeight"]): string {

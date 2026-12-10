@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardMode, latestPlan, latestSteps, listedSteps, planHeadline, readSteps, stepCounts, stepsOptions, timeOf } from "./steps";
+import { cardMode, isLiveUpdate, latestPlan, latestSteps, listedSteps, stepsPlace, stepsRowsInChat, planHeadline, readSteps, stepCounts, stepsOptions, timeOf } from "./steps";
 
 const todo = (items: unknown[]) => ({ type: "todo", items });
 
@@ -55,8 +55,25 @@ describe("steps card options", () => {
   });
 
   it("fills unset options with the defaults", () => {
-    expect(stepsOptions(undefined)).toEqual({ show: "unfinished", doneSeconds: 8, position: "chat", scope: "open", startFolded: false, hideCompleted: false, maxSteps: null, progress: true });
+    expect(stepsOptions(undefined)).toEqual({ show: "unfinished", doneSeconds: 8, position: "footer", scope: "open", startFolded: false, hideCompleted: false, maxSteps: null, progress: true });
     expect(stepsOptions({ doneSeconds: 0, position: "top" })).toMatchObject({ doneSeconds: 0, position: "top" });
+  });
+
+  it("draws the card at the end of the chat only where Paseo has a chat footer, else in the chat", () => {
+    expect(stepsPlace("footer", true)).toBe("footer");
+    expect(stepsPlace("footer", false)).toBe("chat");
+    expect(stepsPlace("top", false)).toBe("top");
+    expect([stepsRowsInChat("footer"), stepsRowsInChat("chat"), stepsRowsInChat("bottom")]).toEqual([true, true, false]);
+  });
+
+  it("makes the newest in-chat update the live card, except while the card is at the end of the chat", () => {
+    const steps = [step("a", "in_progress")];
+    const plan = { status: "ready", steps, latestAt: 1000 };
+    expect(isLiveUpdate("chat", plan, steps, 1000)).toBe(true);
+    expect(isLiveUpdate("chat", plan, steps, 900)).toBe(false);
+    expect(isLiveUpdate("footer", plan, steps, 1000)).toBe(false);
+    expect(isLiveUpdate("chat", { ...plan, latestAt: null }, steps, 5)).toBe(true);
+    expect(isLiveUpdate("chat", { ...plan, status: "loading" }, steps, 1000)).toBe(false);
   });
 
   it("hides finished steps and keeps the current step in view past the limit", () => {

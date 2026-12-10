@@ -110,6 +110,9 @@ describe("tool rows", () => {
     expect([unknown("mcp__paseo__browser_reload").icon, unknown("paseo.capture_terminal").icon, unknown("mcp__paseo__create_schedule").icon]).toEqual(["AppWindow", "SquareTerminal", "CalendarClock"]);
     expect(unknown("github.create_issue").target).toBe("github › Create issue");
     expect(unknown("mcp__chat_polish__html_render").target).toBe("morphise_pages › Html render");
+    // Paseo 0.20.3 names the server and tool itself; a name in no known form still reads as server › tool.
+    expect(unknown("CodexMcpElicitation", null, null, { mcp: { server: "linear", tool: "list_issues" } }).target).toBe("linear › List issues");
+    expect(unknown("CodexMcpElicitation", null, null, { mcp: { server: "paseo", tool: "create_agent" } }).icon).toBe("Bot");
     const ask = unknown("AskUserQuestion", { description: "Pick one\nmore" }, null, { status: "running" });
     expect([ask.verb, ask.target, ask.icon]).toEqual(["Asking", "Pick one", "MessageCircleQuestion"]);
     const speak = unknown("speak", "Hello there");

@@ -27,6 +27,13 @@ describe("task links", () => {
     expect(claimTaskLink(params, "me", used)).toBeNull();
   });
 
+  it("remember only the latest taken tokens", () => {
+    const used = new Set<string>();
+    for (let index = 1; index <= 150; index++) claimTaskLink(taskLinkParams("t1", `me.${index}`), "me", used);
+    expect(used.size).toBe(100);
+    expect(claimTaskLink(taskLinkParams("t1", "me.150"), "me", used)).toBeNull();
+  });
+
   it("are refused by another instance (a reload or another host)", () => {
     expect(claimTaskLink(taskLinkParams("t1", "other.1"), "me", new Set())).toBeNull();
     // A prefix of the instance id is not the instance.

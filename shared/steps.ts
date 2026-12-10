@@ -69,7 +69,7 @@ export function cardMode(steps: readonly Step[] | null, finishedRecently: boolea
 // ---------- Options ----------
 
 export type StepsShow = "unfinished" | "always";
-export type StepsPosition = "bottom" | "top" | "chat";
+export type StepsPosition = "footer" | "bottom" | "top" | "chat";
 
 // The card's options as saved (every key optional, so older versions still read the profile).
 export interface StepsSettings {
@@ -87,7 +87,7 @@ export interface StepsOptions {
   show: StepsShow;
   // How long "All done" stays before the card hides itself (when show is "unfinished").
   doneSeconds: number;
-  // In the sidebar, or in the chat: each plan update the agent posts drawn as the card.
+  // At the end of the chat (Paseo's chat footer), in the sidebar, or in the chat: each plan update the agent posts drawn as the card.
   position: StepsPosition;
   // The open chat's plan, or every chat in the open workspace that has an unfinished plan.
   scope: "open" | "workspace";
@@ -104,13 +104,31 @@ export function stepsOptions(saved: StepsSettings | undefined): StepsOptions {
   return {
     show: saved?.show ?? "unfinished",
     doneSeconds: saved?.doneSeconds ?? DEFAULT_DONE_SECONDS,
-    position: saved?.position ?? "chat",
+    position: saved?.position ?? "footer",
     scope: saved?.scope ?? "open",
     startFolded: saved?.startFolded ?? false,
     hideCompleted: saved?.hideCompleted ?? false,
     maxSteps: saved?.maxSteps ?? null,
     progress: saved?.progress ?? true,
   };
+}
+
+// Where the card is drawn: the chat's footer needs Paseo 0.20.3 or later, so an older app draws it in the chat instead.
+export function stepsPlace(position: StepsPosition, hasChatFooter: boolean): StepsPosition {
+  return position === "footer" && !hasChatFooter ? "chat" : position;
+}
+
+// Whether each plan update the agent posts is drawn by Morphise in the chat: as the live card ("chat"), or as a folded
+// progress row while the live card is at the end of the chat ("footer").
+export function stepsRowsInChat(place: StepsPosition): boolean {
+  return place === "chat" || place === "footer";
+}
+
+// Whether a plan update drawn in the chat is the live card: never while the card is at the end of the chat; otherwise the
+// update the chat's plan was read from, matched by when it was posted (by content only when Paseo gave no time).
+export function isLiveUpdate(position: StepsPosition, plan: { status: string; steps: readonly Step[] | null; latestAt: number | null }, own: readonly Step[], postedAt: number): boolean {
+  if (position === "footer" || plan.status !== "ready" || plan.steps === null) return false;
+  return plan.latestAt !== null ? plan.latestAt === postedAt : JSON.stringify(plan.steps) === JSON.stringify(own);
 }
 
 // The steps the list draws, and how many it leaves out. Hidden finished steps are not counted as

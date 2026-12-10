@@ -148,7 +148,17 @@ const newWindowId = () => `${Date.now().toString(36)}-${Math.random().toString(3
 /** Starts this window's side. `reopen` re-subscribes (call it on each workspace snapshot, as the reminder keeper does). */
 export function startShow(client: PluginClientContext): { reopen(): void; stop(): void } {
   const windowId = newWindowId();
-  const report = createUseReporter((inFront) => void client.rpc(showUsed, { windowId, inFront }).catch(() => {}));
+  // Reports repeat on every focus change, so a daemon that is away logs once until a report gets through again.
+  let reportFailing = false;
+  const report = createUseReporter((inFront) =>
+    void client.rpc(showUsed, { windowId, inFront }).then(
+      () => (reportFailing = false),
+      (error: unknown) => {
+        if (!reportFailing) console.error("[morphise] Could not report this window's use for Show in Paseo", error);
+        reportFailing = true;
+      },
+    ),
+  );
   const keys = createTypingCheck({ web: Platform.OS === "web", keyboardUp: () => Keyboard.isVisible() });
   // Read once it is first needed; a failed read is not kept, so the next request reads again.
   let host: Promise<string> | null = null;
@@ -187,7 +197,9 @@ export function startShow(client: PluginClientContext): { reopen(): void; stop()
         report.reset();
         report(Platform.OS === "web" ? windowInFront() : AppState.currentState === "active");
       })
-      .catch(() => {});
+      .catch((error: unknown) => {
+        if (!stopped) console.error("[morphise] Show-in-Paseo channel did not open", error);
+      });
     release = handle;
   };
   const appState = Platform.OS === "web" ? null : AppState.addEventListener("change", (state) => report(state === "active"));

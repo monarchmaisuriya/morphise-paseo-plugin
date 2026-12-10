@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.146.0 - 2026-12-10
+- The steps card shows at the end of each chat by default (Paseo 0.20.3's chat footer), with the chat's open follow-up task under it; tap the task to open it. Plan updates in the chat stay as folded progress rows. Paseo before 0.20.3 draws the card in the chat as before. Settings, Sidebar, Steps card, Where has the new "At the end of the chat" choice.
+- MCP tool rows, tool summaries and permission requests name the server and tool Paseo reports (0.20.3), so Codex MCP calls read "linear › List issues" instead of a bare elicitation.
+- Auto-archive reads only the due workspaces from the host before archiving, instead of every workspace.
+- Fixed: three settings subscriptions were never released when Morphise stopped; failed notification sends, window-use reports and an unopened Show-in-Paseo channel are logged with their error instead of dropped; website-icon and avatar failures and taken task links no longer pile up in memory.
+- Built against `@getpaseo/plugin` 0.20.3; still runs on Paseo 0.20.2.
+
 ## 0.145.0 - 2026-12-09
 
 - Sign in or reconnect remote MCP servers from MCP servers: Sign in appears on Claude Code, Codex and OpenCode servers that need sign-in or failed. It runs the provider's own login command and opens the authorization page in the browser; only an https page that returns to the daemon's computer is opened.

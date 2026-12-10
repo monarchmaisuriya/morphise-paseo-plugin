@@ -400,10 +400,11 @@ export function createSmartNotifier(options: SmartNotifierOptions): SmartNotifie
   ): Promise<void> {
     if (!isCurrent(rootId, token)) return;
     let result: NotificationSendResult | null = null;
+    let failure: unknown = null;
     try {
       result = await options.notifications.send(input);
-    } catch {
-      result = null;
+    } catch (error) {
+      failure = error;
     }
     if (!isCurrent(rootId, token)) return;
 
@@ -412,7 +413,7 @@ export function createSmartNotifier(options: SmartNotifierOptions): SmartNotifie
       clearRootState(rootId, token);
       return;
     }
-    logNotificationResult(rootId, turnId, input, result?.status ?? "rejected");
+    logNotificationResult(rootId, turnId, input, result?.status ?? "rejected", failure);
     scheduleRetry(rootId, token, () => deliverNotification(rootId, turnId, token, input));
   }
 
@@ -427,10 +428,11 @@ export function createSmartNotifier(options: SmartNotifierOptions): SmartNotifie
     const inFlight: InFlightStuckSend = { turnId, turnEnded: false };
     inFlightStuckSends.set(agentId, inFlight);
     let result: NotificationSendResult | null = null;
+    let failure: unknown = null;
     try {
       result = await options.notifications.send(input);
-    } catch {
-      result = null;
+    } catch (error) {
+      failure = error;
     }
 
     if (inFlightStuckSends.get(agentId) !== inFlight) return;
@@ -446,7 +448,7 @@ export function createSmartNotifier(options: SmartNotifierOptions): SmartNotifie
       return;
     }
 
-    logNotificationResult(agentId, turnId, input, result?.status ?? "rejected");
+    logNotificationResult(agentId, turnId, input, result?.status ?? "rejected", failure);
     if (inFlight.turnEnded) {
       if (inFlight.deferredFinish) {
         resetRootState(agentId);
@@ -796,9 +798,11 @@ export function createSmartNotifier(options: SmartNotifierOptions): SmartNotifie
     turnId: string | null,
     input: NotificationInput,
     status: string,
+    failure: unknown = null,
   ): void {
+    const error = failure === null ? "" : ` error=${JSON.stringify(failure instanceof Error ? failure.message : String(failure))}`;
     logger(
-      `event=notification.send agentId=${agentId} turnId=${turnId ?? "none"} kind=${notificationKind(input)} status=${status}`,
+      `event=notification.send agentId=${agentId} turnId=${turnId ?? "none"} kind=${notificationKind(input)} status=${status}${error}`,
     );
   }
 
