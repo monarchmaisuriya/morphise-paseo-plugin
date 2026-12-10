@@ -26,6 +26,68 @@ export function readSteps(item: unknown): Step[] | null {
   });
 }
 
+// When each task of the latest plan started and finished, as far as the chat's plan updates show: a task started when an
+// update first had it in progress, and finished when one first had it completed. Agents post no times of their own, so
+// these are the times Paseo stored each update; an update with no time is skipped. In the latest plan's order (the
+// order readSteps lists it in); null when no update has a plan. Tasks match by id, else by their text.
+export interface StepTime {
+  startedAt: number | null;
+  endedAt: number | null;
+}
+
+function taskItems(item: unknown): { key: string; status: StepStatus }[] | null {
+  const todo = record(item);
+  if (todo?.type !== "todo" || !Array.isArray(todo.items)) return null;
+  return todo.items.flatMap((value) => {
+    const task = record(value);
+    if (!task || typeof task.text !== "string") return [];
+    const status: StepStatus = task.status === "pending" || task.status === "in_progress" || task.status === "completed" ? task.status : task.completed === true ? "completed" : "pending";
+    return [{ key: typeof task.id === "string" && task.id ? `id:${task.id}` : `text:${task.text}`, status }];
+  });
+}
+
+export function stepTimes(updates: readonly { item: unknown; at: number | null }[]): StepTime[] | null {
+  const seen = new Map<string, StepTime>();
+  let latest: { key: string }[] | null = null;
+  for (const update of updates) {
+    const tasks = taskItems(update.item);
+    if (!tasks) continue;
+    latest = tasks;
+    if (update.at === null) continue;
+    for (const task of tasks) {
+      const time = seen.get(task.key) ?? { startedAt: null, endedAt: null };
+      if (task.status === "in_progress" && time.startedAt === null) time.startedAt = update.at;
+      if (task.status === "completed" && time.endedAt === null) time.endedAt = update.at;
+      if (task.status !== "completed") time.endedAt = null;
+      seen.set(task.key, time);
+    }
+  }
+  return latest?.map((task) => seen.get(task.key) ?? { startedAt: null, endedAt: null }) ?? null;
+}
+
+// A task's one muted fact in the plan's list: how long a finished task took, or when it finished if its start was not
+// seen; when the task in progress started; nothing for one not started.
+export function stepTimeText(step: Step, time: StepTime | undefined, clock: (at: number) => string, duration: (ms: number) => string): string | null {
+  if (!time) return null;
+  if (step.status === "completed") {
+    if (time.endedAt === null) return null;
+    return time.startedAt !== null && time.endedAt >= time.startedAt ? duration(time.endedAt - time.startedAt) : `done ${clock(time.endedAt)}`;
+  }
+  if (step.status === "in_progress" && time.startedAt !== null) return `since ${clock(time.startedAt)}`;
+  return null;
+}
+
+// How long the whole plan took: from its first started task to its last finished one, once every task is done and both
+// ends are known; null otherwise.
+export function planSpan(steps: readonly Step[], times: readonly StepTime[] | null): number | null {
+  if (!times || steps.length === 0 || steps.some((step) => step.status !== "completed")) return null;
+  const starts = times.flatMap((time) => (time.startedAt === null ? [] : [time.startedAt]));
+  const ends = times.flatMap((time) => (time.endedAt === null ? [] : [time.endedAt]));
+  if (starts.length === 0 || ends.length === 0) return null;
+  const span = Math.max(...ends) - Math.min(...starts);
+  return span > 0 ? span : null;
+}
+
 // The latest plan in a page of timeline entries, oldest first; null when the page has none.
 export function latestSteps(entries: readonly unknown[]): Step[] | null {
   for (let index = entries.length - 1; index >= 0; index--) {
@@ -141,9 +203,9 @@ export function tasksPillCss(place: StepsPosition, cardOn: boolean): string {
 
 // The plan box's one line, as the chat's review cards word theirs: what it is ("4 tasks", "Plan done"), then muted
 // facts ("2 done", the current step).
-export function footerPlanHeading(steps: readonly Step[]): { lead: string; rest: string } {
+export function footerPlanHeading(steps: readonly Step[], took: string | null = null): { lead: string; rest: string } {
   const { done, total } = stepCounts(steps);
-  if (total > 0 && done === total) return { lead: "Plan done", rest: ` · all ${total} ${total === 1 ? "task" : "tasks"}` };
+  if (total > 0 && done === total) return { lead: "Plan done", rest: ` · all ${total} ${total === 1 ? "task" : "tasks"}${took ? ` · ${took}` : ""}` };
   const current = steps.find((step) => step.status === "in_progress") ?? steps.find((step) => step.status === "pending");
   return { lead: `${total} ${total === 1 ? "task" : "tasks"}`, rest: ` · ${done} done${current ? ` · ${current.text}` : ""}` };
 }

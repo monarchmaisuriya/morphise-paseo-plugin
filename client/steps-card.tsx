@@ -5,8 +5,9 @@ import { Animated, Pressable, ScrollView, Text, View } from "react-native";
 import { z } from "zod";
 import { chatName } from "../shared/chat-status";
 import { footerInset, footerTask, turnInProgress } from "../shared/chat-footer";
+import { formatDuration } from "../shared/run/view";
 import type { Reminder } from "../shared/reminders";
-import { cardMode, footerPlanHeading, footerSteps, isLiveUpdate, latestPlan, listedSteps, planHeadline, readSteps, type Step, stepCounts, type StepsOptions, timeOf } from "../shared/steps";
+import { cardMode, footerPlanHeading, footerSteps, isLiveUpdate, latestPlan, listedSteps, planSpan, type StepTime, stepTimes, stepTimeText, planHeadline, readSteps, type Step, stepCounts, type StepsOptions, timeOf } from "../shared/steps";
 import { createValueStore, useValue, type ValueStore } from "./profile-store";
 import { useReminderClock } from "./reminder-clock";
 import { type TaskStore, tasksOf } from "./task-store";
@@ -35,9 +36,11 @@ interface Plan {
   steps: Step[] | null;
   latestAt: number | null;
   finishedAt: number | null;
+  // When each step started and finished, in the order of `steps` (shared/steps.ts stepTimes); null when unknown.
+  times: StepTime[] | null;
 }
 
-const NO_PLAN: Plan = { status: "loading", steps: null, latestAt: null, finishedAt: null };
+const NO_PLAN: Plan = { status: "loading", steps: null, latestAt: null, finishedAt: null, times: null };
 
 // The chat a feed follows: its host and id. Two hosts can have chats with the same id.
 export interface PlanTarget {
@@ -74,18 +77,24 @@ function startFeed(paseo: Paseo, agentId: string): Feed {
   // Live plans seen so far: a history read that started before one of them is older and must not
   // replace it.
   let liveSeen = 0;
+  // Every plan update seen, oldest first, so each step's start and finish can be read back (stepTimes).
+  let updates: { item: unknown; at: number | null }[] = [];
   const apply = (steps: Step[] | null, latestAt: number | null, live: boolean) => {
     if (!alive) return;
     const current = store.get();
     const wasOpen = current.steps?.some((step) => step.status !== "completed") ?? false;
     const nowDone = !!steps && steps.length > 0 && steps.every((step) => step.status === "completed");
-    store.set({ status: "ready", steps, latestAt, finishedAt: live && wasOpen && nowDone ? Date.now() : current.finishedAt });
+    store.set({ status: "ready", steps, latestAt, finishedAt: live && wasOpen && nowDone ? Date.now() : current.finishedAt, times: stepTimes(updates) });
   };
   const load = () => {
     const seenAtStart = liveSeen;
     void handle.timeline.refetch({ direction: "tail", limit: TAIL }).then(
       (page) => {
         if (liveSeen !== seenAtStart) return;
+        updates = page.entries.flatMap((entry) => {
+          const row = record(entry);
+          return readSteps(row?.item) ? [{ item: row?.item, at: timeOf(row?.timestamp) }] : [];
+        });
         const plan = latestPlan(page.entries);
         apply(plan?.steps ?? null, plan?.at ?? null, false);
       },
@@ -104,7 +113,10 @@ function startFeed(paseo: Paseo, agentId: string): Feed {
     const steps = readSteps(event.item);
     if (!steps) return;
     liveSeen++;
-    apply(steps, timeOf(record(update)?.timestamp) ?? timeOf(event.timestamp), true);
+    const at = timeOf(record(update)?.timestamp) ?? timeOf(event.timestamp);
+    // A live update with no stored time is stamped now, which is when it arrived.
+    updates = [...updates, { item: event.item, at: at ?? Date.now() }].slice(-TAIL);
+    apply(steps, at, true);
   });
   return {
     store,
@@ -200,7 +212,7 @@ function InlinePlan({ steps, mode, theme, compact, startFolded }: { steps: reado
   );
 }
 
-function InlineStep({ step, theme, textStyle }: { step: Step; theme: PluginTheme; textStyle: object }) {
+function InlineStep({ step, theme, textStyle, meta = null }: { step: Step; theme: PluginTheme; textStyle: object; meta?: string | null }) {
   const c = theme.colors;
   const pulse = usePulse(step.status === "in_progress");
   const now = step.status === "in_progress";
@@ -218,6 +230,7 @@ function InlineStep({ step, theme, textStyle }: { step: Step; theme: PluginTheme
       <Text style={[textStyle, { flex: 1, lineHeight: 18, color: now ? c.foreground : c.foregroundMuted, fontWeight: now ? "500" : "400", opacity: step.status === "completed" ? 0.75 : 1 }]} numberOfLines={2}>
         {step.text}
       </Text>
+      {meta ? <Text style={[textStyle, { lineHeight: 18, color: c.foregroundMuted, opacity: 0.75, flexShrink: 0 }]}>{meta}</Text> : null}
     </View>
   );
 }
@@ -381,12 +394,13 @@ export interface ChatFooterDeps {
 // a thin border and one line, "4 tasks · 2 done · current step", with a monochrome list icon first and the fold
 // chevron at the right end; pressing it lists every task. No fill and no dismiss: "When" and "After the last step"
 // decide whether it shows at all.
-function FooterPlan({ steps, theme, startFolded }: { steps: readonly Step[]; theme: PluginTheme; startFolded: boolean }) {
+function FooterPlan({ steps, times, theme, startFolded }: { steps: readonly Step[]; times: readonly StepTime[] | null; theme: PluginTheme; startFolded: boolean }) {
   const [open, setOpen] = useState(!startFolded);
   const c = theme.colors;
   const { done, total } = stepCounts(steps);
   const s = useStyles(theme);
-  const heading = footerPlanHeading(steps);
+  const span = planSpan(steps, times);
+  const heading = footerPlanHeading(steps, span === null ? null : formatDuration(span));
   return (
     <View accessibilityLabel={`Plan, ${done} of ${total} done`} style={{ borderWidth: 1, borderColor: c.border, borderRadius: 10, padding: 12 }}>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={open ? "Fold the plan" : "Show every task in the plan"} onPress={() => setOpen(!open)} hitSlop={6} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -400,13 +414,15 @@ function FooterPlan({ steps, theme, startFolded }: { steps: readonly Step[]; the
       {open ? (
         <View style={{ paddingTop: 8, paddingLeft: 23, gap: 2 }}>
           {steps.map((step, index) => (
-            <InlineStep key={`${index}:${step.text}`} step={step} theme={theme} textStyle={s.target} />
+            <InlineStep key={`${index}:${step.text}`} step={step} theme={theme} textStyle={s.target} meta={stepTimeText(step, times?.[index], clockText, formatDuration)} />
           ))}
         </View>
       ) : null}
     </View>
   );
 }
+
+const clockText = (at: number) => new Date(at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 
 // The chat's footer (Paseo 0.20.3 and later): the live plan, then the chat's open follow-up
 // task. Nothing when the chat has neither, so an empty chat keeps Paseo's own prompts.
@@ -431,7 +447,7 @@ export function createChatFooter(deps: ChatFooterDeps) {
       return () => clearTimeout(timer);
     }, [plan.finishedAt, doneForMs]);
     const steps = showSteps ? footerSteps(plan, options, planClock) : null;
-    const card = steps ? <FooterPlan steps={steps} theme={theme} startFolded={options.startFolded} /> : null;
+    const card = steps ? <FooterPlan steps={steps} times={plan.times} theme={theme} startFolded={options.startFolded} /> : null;
     if (!task && !card) return null;
     // Lined up with the review cards above it (shared/chat-footer.ts footerInset).
     return (

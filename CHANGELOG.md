@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.149.0 - 2026-12-10
+
+- The plan at the end of a chat shows when its tasks ran. Each finished task shows how long it took (or when it finished, if its start wasn't seen), the task in progress shows when it started, and a finished plan's heading adds how long the whole plan took ("Plan done · all 4 tasks · 41m 12s"). Agents post no times, so these come from when Paseo stored each plan update in the chat; tasks match by id, else by their text, and a reopened task loses its finish time.
+
 ## 0.148.4 - 2026-12-10
 
 - Fixed: the plan box at the end of a chat sat almost against the step row above it. Morphise's step rows pull the next item up 8 px, and a chat footer gets no gap from Paseo, so the box now adds the row's pull-back to Paseo's 16 px: it sits as far below the last row as a review card does.
