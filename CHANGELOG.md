@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.148.1 - 2026-12-10
+
+- Paseo's own "N/M tasks" pill above the composer is hidden while the plan shows as the card at the end of the chat, so the plan appears once. It comes back with any other "Where" choice or with the steps card off. Desktop and web only; phones keep the pill.
+
 ## 0.148.0 - 2026-12-10
 
 - The plan at the end of a chat is now one minimal line ("Plan 2/4" and the current step) that folds and unfolds to list every task, drawn like the chat's own step rows. The filled card, its progress bar and its dismiss button are gone; "When" and "After the last step" still decide when the plan shows. The step limit, "Hide finished steps" and the progress bar apply only to the sidebar and in-chat cards, so Settings hides them for "At the end of the chat".

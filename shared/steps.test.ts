@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardMode, footerSteps, isLiveUpdate, latestPlan, latestSteps, listedSteps, stepsPlace, stepsRowsInChat, planHeadline, readSteps, stepCounts, stepsOptions, timeOf } from "./steps";
+import { cardMode, footerSteps, isLiveUpdate, tasksPillCss, latestPlan, latestSteps, listedSteps, stepsPlace, stepsRowsInChat, planHeadline, readSteps, stepCounts, stepsOptions, timeOf } from "./steps";
 
 const todo = (items: unknown[]) => ({ type: "todo", items });
 
@@ -85,6 +85,13 @@ describe("steps card options", () => {
     expect(footerSteps({ steps: done, finishedAt: 1_000 }, options, 10_000)).toBeNull();
     expect(footerSteps({ steps: done, finishedAt: null }, { show: "always", doneSeconds: 8 }, 10_000)).toHaveLength(6);
     expect(footerSteps({ steps: null, finishedAt: null }, options, 0)).toBeNull();
+  });
+
+  it("hides Paseo's tasks pill only while the plan is the card at the end of the chat", () => {
+    expect(tasksPillCss("footer", true)).toBe('[data-testid="agent-task-list-header"] { display: none !important; }');
+    expect(tasksPillCss("footer", false)).toBe("");
+    expect(tasksPillCss("chat", true)).toBe("");
+    expect(tasksPillCss("bottom", true)).toBe("");
   });
 
   it("hides finished steps and keeps the current step in view past the limit", () => {
