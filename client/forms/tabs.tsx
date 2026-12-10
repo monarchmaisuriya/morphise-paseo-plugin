@@ -390,7 +390,7 @@ function viewFields(form: Form): { [Key in keyof ViewConfig]-?: ReactNode } {
         onChange={(value) => setOptional("autoArchive", value === "off" ? undefined : { days: Number(value) }, undefined)}
       />
     ),
-    stepsCard: <SwitchField label="Show the steps card" hint={steps.position === "chat" ? "A chat's plan (its to-do list) as a card in the chat. The sidebar shows none." : "A chat's plan (its to-do list) as a card in the sidebar."} value={view.stepsCard !== false} onChange={(value) => setOptional("stepsCard", value, true)} />,
+    stepsCard: <SwitchField label="Show the steps card" hint={steps.position === "footer" ? "A chat's plan (its to-do list) and its follow-up task as a card at the end of the chat. The sidebar shows none." : steps.position === "chat" ? "A chat's plan (its to-do list) as a card in the chat. The sidebar shows none." : "A chat's plan (its to-do list) as a card in the sidebar."} value={view.stepsCard !== false} onChange={(value) => setOptional("stepsCard", value, true)} />,
     steps:
       view.stepsCard !== false ? (
         <>
@@ -411,7 +411,7 @@ function viewFields(form: Form): { [Key in keyof ViewConfig]-?: ReactNode } {
               onChange={(value) => setSteps("doneSeconds", Number(value), DEFAULT_DONE_SECONDS)}
             />
           ) : null}
-          {steps.position !== "chat" ? <SelectField
+          {steps.position === "top" || steps.position === "bottom" ? <SelectField
             label="Whose plan"
             value={steps.scope}
             options={[
@@ -424,11 +424,12 @@ function viewFields(form: Form): { [Key in keyof ViewConfig]-?: ReactNode } {
             label="Where"
             value={steps.position}
             options={[
+              { value: "footer", label: "At the end of the chat (Paseo 0.20.3 or later)" },
               { value: "chat", label: "In the chat, where the agent posts its plan" },
               { value: "bottom", label: "Bottom of the sidebar" },
               { value: "top", label: "Top of the sidebar" },
             ]}
-            onChange={(value) => setSteps("position", value, "chat")}
+            onChange={(value) => setSteps("position", value, "footer")}
           />
           <SelectField
             label="Steps listed"

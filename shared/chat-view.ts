@@ -243,13 +243,19 @@ export function toolKind(detailType: string): ToolKind {
   return "other";
 }
 
-// An MCP tool's name ("mcp__acme-codebase__search_code") as its service and a readable action
-// ("acme-codebase", "Search code"); null for other tool names.
-export function mcpName(name: string): { service: string; action: string } | null {
-  const match = /^mcp__(.+?)__(.+)$/.exec(name);
+// An MCP tool as its service and a readable action ("acme-codebase", "Search code"): from the server and
+// tool Paseo names on the call (0.20.3 and later), or else from a Claude name ("mcp__acme-codebase__search_code");
+// null for other tools.
+export function mcpName(name: string, identity?: { server: string; tool: string } | null): { service: string; action: string } | null {
+  const match = identity ? [name, identity.server, identity.tool] : /^mcp__(.+?)__(.+)$/.exec(name);
   if (!match) return null;
   const words = match[2].replace(/[_-]+/g, " ").trim();
   return { service: match[1], action: words.charAt(0).toUpperCase() + words.slice(1) };
+}
+
+function mcpIdentity(value: unknown): { server: string; tool: string } | null {
+  const identity = record(value);
+  return identity && typeof identity.server === "string" && typeof identity.tool === "string" ? { server: identity.server, tool: identity.tool } : null;
 }
 
 function json(value: unknown): string {
@@ -395,7 +401,7 @@ export function summarizeToolCall(item: unknown): ToolSummary | null {
       break;
     case "unknown": {
       // MCP and other tools Paseo knows nothing about: the input, then the result, as JSON.
-      const mcp = mcpName(text(call.name));
+      const mcp = mcpName(text(call.name), mcpIdentity(call.mcp));
       subject = mcp ? mcp.service : "";
       const input = json(detail?.input);
       const output = json(detail?.output);

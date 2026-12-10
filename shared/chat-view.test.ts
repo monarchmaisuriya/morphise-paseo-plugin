@@ -217,6 +217,7 @@ describe("0.15 chat rules", () => {
   it("draws MCP tools with their service and input and result", () => {
     expect(mcpName("mcp__acme-codebase__search_code")).toEqual({ service: "acme-codebase", action: "Search code" });
     expect(mcpName("Bash")).toBeNull();
+    expect(summarizeToolCall({ type: "tool_call", callId: "c", name: "CodexMcpElicitation", mcp: { server: "linear", tool: "list_issues" }, detail: { type: "unknown", input: {}, output: "ok" }, status: "completed", error: null })).toMatchObject({ subject: "linear" });
     const summary = summarizeToolCall({ type: "tool_call", callId: "c", name: "mcp__x__read_file", detail: { type: "unknown", input: { path: "a" }, output: "ok" }, status: "completed", error: null });
     expect(summary).toMatchObject({ detail: "unknown", subject: "x", body: 'Input\n{\n  "path": "a"\n}\n\nResult\nok' });
     expect(rowFate("tool_call", { type: "tool_call", callId: "c", name: "mcp__x__y", detail: { type: "unknown", input: {}, output: {} }, status: "completed", error: null }, chatView({ toolCalls: "compact" }, [], false))).toEqual({ kind: "step", alone: "tool" });

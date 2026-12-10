@@ -13,7 +13,7 @@ import { registerStatusBar } from "./client/status-bar";
 import { quickChatAgentChange, visibleQuickChatAgent } from "./shared/quick-chat";
 import type { z } from "zod";
 import { type PluginClientContext, openExternalUrl } from "@getpaseo/plugin/client";
-import { createArchiveSweep, listEveryWorkspace } from "./client/auto-archive-sweep";
+import { createArchiveSweep } from "./client/auto-archive-sweep";
 import { type Directory, EMPTY_DIRECTORY, reduceAgents, reduceWorkspaces } from "./client/directory";
 import { createProfileEditor } from "./client/editor";
 import { connectStream } from "./client/profile-connection";
@@ -36,8 +36,9 @@ import { registerPages } from "./client/polish/pages.register";
 import { registerSelection } from "./client/polish/selection.register";
 import { registerWeb } from "./client/polish/web.register";
 import { registerRenderers } from "./client/renderers";
+import { registerChatFooter } from "./client/steps-card";
 import { registerRun } from "./client/run/register";
-import { stepsOptions } from "./shared/steps";
+import { stepsOptions, stepsPlace } from "./shared/steps";
 import { chimeWav } from "./client/chime";
 import { type AttentionList, reduceAttention } from "./client/attention";
 import { ANSWER_TAIL, bookmarkLastAnswer, bookmarkPage, bookmarkPassage, createBookmarkStore, createBookmarkWriter } from "./client/bookmark-store";
@@ -228,7 +229,21 @@ export default function contribute(client: PluginClientContext) {
     reminderSettings: () => profileOf(store.get()).reminders,
   };
   // Row renderers first and synchronously, before any setting arrives (client/renderers.ts says why).
-  const stopRenderers = registerRenderers(client, { tasks: surfaces, steps: () => stepsOptions(profileOf(store.get()).sidebar.view.steps) });
+  // The steps card's options, with its place as this app can draw it (shared/steps.ts stepsPlace).
+  const stepsShownHere = () => {
+    const options = stepsOptions(profileOf(store.get()).sidebar.view.steps);
+    return { ...options, position: stepsPlace(options.position, !!client.addChatFooterItem) };
+  };
+  const stopRenderers = registerRenderers(client, { tasks: surfaces, steps: stepsShownHere });
+  releases.push(
+    registerChatFooter(client, {
+      paseo: client.paseo,
+      tasks: taskStore,
+      options: stepsShownHere,
+      stepsShown: () => profileOf(store.get()).sidebar.view.stepsCard !== false && stepsShownHere().position === "footer",
+      openTask: surfaces.openTask,
+    }),
+  );
   const reconciler = createReconciler(createSections(client, deps, surfaces, switchLayout), (list) => problems.set(list));
   // The ported chat parts (credits in NOTICE.md); each follows the profile's chat
   // settings through client/polish/prefs.ts, fed by the "chat.polish" section.
@@ -250,9 +265,7 @@ export default function contribute(client: PluginClientContext) {
       directory,
       stats: statsOf(statsStore.get().event),
     });
-  store.subscribe(apply);
-  taskStore.subscribe(apply);
-  statsStore.subscribe(apply);
+  releases.push(store.subscribe(apply), taskStore.subscribe(apply), statsStore.subscribe(apply));
 
   const profile = connectStream(
     (onEvent, onClosed) => client.subscribe(profileWatch, {}, onEvent, { onClosed: ({ error }) => onClosed(error) }),
@@ -286,7 +299,7 @@ export default function contribute(client: PluginClientContext) {
   // Auto-archive, when the view's rule is on (client/auto-archive-sweep.ts).
   const sweep = createArchiveSweep({
     workspaces: () => workspaceList.get().values(),
-    fetchWorkspaces: () => listEveryWorkspace((options) => client.paseo.workspaces.list(options)),
+    fetchWorkspace: (id) => client.paseo.workspaces.ref(id).refresh(),
     archive: (id) => client.paseo.workspaces.archive(id),
     log: console,
   });

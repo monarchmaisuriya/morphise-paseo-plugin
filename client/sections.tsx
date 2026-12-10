@@ -30,7 +30,7 @@ import { registerChatRows } from "./polish/rows/register";
 import { createDetailsPanel, DETAILS_PANEL_ID, detailsStore } from "./details-panel";
 import { readImage, revealFile } from "../shared/files";
 import { lastTurnMarkdown } from "../shared/chat-view";
-import { stepsOptions } from "../shared/steps";
+import { stepsOptions, stepsPlace, stepsRowsInChat } from "../shared/steps";
 import { applyStyleSheet } from "./web";
 import { jumpToPrompt } from "./polish/web/prompts";
 import { copyText } from "@getpaseo/plugin/client/ui";
@@ -224,7 +224,7 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
       key: ({ profile }) => json([profile.chat, profile.timeline.hide, profile.sidebar.view.stepsCard, profile.sidebar.view.steps]),
       register({ profile }, track) {
         const steps = stepsOptions(profile.sidebar.view.steps);
-        const stepsInChat = profile.sidebar.view.stepsCard !== false && steps.position === "chat";
+        const stepsInChat = profile.sidebar.view.stepsCard !== false && stepsRowsInChat(stepsPlace(steps.position, !!client.addChatFooterItem));
         track(registerChatRows(client, rowActions, { chat: profile.chat, hidden: profile.timeline.hide, stepsInChat }));
       },
     },

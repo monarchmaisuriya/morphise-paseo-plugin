@@ -19,11 +19,18 @@ export function taskLinkParams(taskId: string, token: string): Record<string, st
   return { view: "tasks", task: taskId, opened: token };
 }
 
+// How many taken tokens are remembered; older ones belong to screens long since replaced.
+const USED_LINKS_KEPT = 100;
+
 // The task a link asks to open, once: only for a token this copy made and has not taken yet.
 export function claimTaskLink(params: Readonly<Record<string, string>>, instance: string, used: Set<string>): string | null {
   const { task, opened } = params;
   if (!task || !opened?.startsWith(`${instance}.`) || used.has(opened)) return null;
   used.add(opened);
+  for (const oldest of used) {
+    if (used.size <= USED_LINKS_KEPT) break;
+    used.delete(oldest);
+  }
   return task;
 }
 

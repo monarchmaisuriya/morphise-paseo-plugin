@@ -1,5 +1,6 @@
 import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { createFailureMemory } from "./failure-memory";
 
 const OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 const MAX_BYTES = 256 * 1024;
@@ -31,7 +32,7 @@ async function limitedBody(response: Response): Promise<Buffer | null> {
  */
 export function createGitHubAvatars({ cacheDir: dir, fetch, now }: { cacheDir: string | (() => string); fetch: typeof globalThis.fetch; now: () => number }) {
   const cacheDirOf = typeof dir === "string" ? () => dir : dir;
-  const failedAt = new Map<string, number>();
+  const failures = createFailureMemory(now, FAILURE_MS);
   const pending = new Map<string, Promise<Buffer | null>>();
 
   async function download(owner: string): Promise<Buffer | null> {
@@ -56,8 +57,7 @@ export function createGitHubAvatars({ cacheDir: dir, fetch, now }: { cacheDir: s
     } catch {
       // Not cached yet.
     }
-    const failed = failedAt.get(owner);
-    if (failed !== undefined && now() - failed < FAILURE_MS) return null;
+    if (failures.recent(owner)) return null;
     try {
       const bytes = await download(owner);
       if (!bytes) return null;
@@ -66,11 +66,11 @@ export function createGitHubAvatars({ cacheDir: dir, fetch, now }: { cacheDir: s
       const partial = `${file}.${process.pid}.partial`;
       await writeFile(partial, bytes);
       await rename(partial, file);
-      failedAt.delete(owner);
+      failures.clear(owner);
       console.log(`[morphise] github avatar fetched for ${owner}`);
       return bytes;
     } catch (error) {
-      failedAt.set(owner, now());
+      failures.note(owner);
       console.warn(`[morphise] github avatar unavailable for ${owner}: ${error instanceof Error ? error.message : String(error)}`);
       return null;
     }

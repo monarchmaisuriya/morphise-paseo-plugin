@@ -232,6 +232,32 @@ describe("this window's side, wired up", () => {
     expect(client.rpc.mock.calls.filter(([contract]) => contract === showUsed)).toHaveLength(2);
     show.stop();
   });
+
+  it("logs a failed use report once until a report gets through again", async () => {
+    const { client } = fakeClient();
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    client.rpc.mockRejectedValue(new Error("daemon away"));
+    const show = startShow(client as never);
+    show.reopen();
+    await flush();
+    show.reopen();
+    await flush();
+    expect(errors.mock.calls.filter(([message]) => String(message).includes("report this window's use"))).toHaveLength(1);
+    show.stop();
+    errors.mockRestore();
+  });
+
+  it("logs a channel that does not open", async () => {
+    const { client } = fakeClient();
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    client.subscribe = (() => Object.assign(() => {}, { ready: Promise.reject(new Error("refused")) })) as never;
+    const show = startShow(client as never);
+    show.reopen();
+    await flush();
+    expect(errors.mock.calls.some(([message]) => String(message).includes("channel did not open"))).toBe(true);
+    show.stop();
+    errors.mockRestore();
+  });
 });
 
 describe("telling whether M is typing", () => {

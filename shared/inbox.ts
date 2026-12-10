@@ -77,6 +77,14 @@ function inputText(input: unknown): string {
   }
 }
 
+// The tool a request asks for: "server › tool" when Paseo names the MCP server and tool (0.20.3 and later), else the
+// provider's own name, which for Codex MCP calls is only "CodexMcpElicitation".
+function toolLabel(request: Record<string, unknown>): string {
+  const mcp = record(request.mcp);
+  if (mcp && typeof mcp.server === "string" && typeof mcp.tool === "string") return `${mcp.server} › ${mcp.tool}`;
+  return text(request.name);
+}
+
 // Reads one of Paseo's pending permission requests; null when it is not one.
 export function summarizePermission(value: unknown): PermissionSummary | null {
   const request = record(value);
@@ -93,7 +101,7 @@ export function summarizePermission(value: unknown): PermissionSummary | null {
   return {
     id: request.id,
     kind,
-    tool: text(request.name),
+    tool: toolLabel(request),
     title: text(request.title),
     description: text(request.description),
     subject: cut(shown.subject, SUBJECT_MAX),

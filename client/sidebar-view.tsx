@@ -2239,8 +2239,8 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     };
 
     const steps = stepsOptions(config.steps);
-    // In the chat, the cards are drawn there instead (see the steps.chat section).
-    const stepsCards = config.stepsCard !== false && steps.position !== "chat" ? <StepsCards open={props.active.agent ?? null} chats={workspaceChats} paseo={paseo} t={t} options={steps} onShown={setHasSteps} /> : null;
+    // At the end of the chat or in the chat, the cards are drawn there instead (see the chat.timeline section).
+    const stepsCards = config.stepsCard !== false && (steps.position === "top" || steps.position === "bottom") ? <StepsCards open={props.active.agent ?? null} chats={workspaceChats} paseo={paseo} t={t} options={steps} onShown={setHasSteps} /> : null;
     return (
       <View ref={viewRef} testID="morphise-sidebar-root" style={[styles.scroll, { minHeight: 0 }]} onLayout={(event) => setSidebarHeight(event.nativeEvent.layout.height)}>
         <ShowTargets navigation={props.navigation} />

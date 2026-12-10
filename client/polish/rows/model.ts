@@ -136,9 +136,12 @@ const PASEO_ICONS: Array<[RegExp, string]> = [
   [/provider|model|profile/, "Cpu"],
   [/agent|user_input/, "Bot"],
 ];
-/** An MCP tool, "mcp__github__create_issue" (Claude) or "github.create_issue" (Codex), with its icon. Paseo's own server goes unnamed. */
-export function mcpTool(name: string) {
-  const m = /^mcp__(.+?)__(.+)$/.exec(name) ?? /^([\w-]+)\.([\w.-]+)$/.exec(name);
+/**
+ * An MCP tool with its icon, from the server and tool Paseo names on the call (0.20.3 and later), or else read from the name:
+ * "mcp__github__create_issue" (Claude) or "github.create_issue" (Codex). Paseo's own server goes unnamed.
+ */
+export function mcpTool(name: string, identity?: { server: string; tool: string }) {
+  const m = identity ? [name, identity.server, identity.tool] : /^mcp__(.+?)__(.+)$/.exec(name) ?? /^([\w-]+)\.([\w.-]+)$/.exec(name);
   if (!m) return undefined;
   const leaf = m[2]!.toLowerCase();
   if (!/^paseo/i.test(m[1]!)) return { server: m[1] === LEGACY_HTML_SERVER ? MORPHISE_HTML_SERVER : m[1]!, tool: readable(m[2]!), icon: "Blocks" };
@@ -230,7 +233,7 @@ const PROGRAM_ICONS: Record<string, string> = {
 
 type Described = Omit<ToolData, "status" | "error" | "kind">;
 
-function describe(d: ToolCallDetail, name: string, running: boolean, lang: Language): Described {
+function describe(d: ToolCallDetail, name: string, running: boolean, lang: Language, mcpIdentity?: { server: string; tool: string }): Described {
   const tr = (key: MessageKey) => translate(lang, key);
   switch (d.type) {
     case "shell":
@@ -382,7 +385,7 @@ function describe(d: ToolCallDetail, name: string, running: boolean, lang: Langu
         }
         return { icon: known[0], verb: tense(lang, running, known[1], known[2]), target: inputTarget(input), mono: false, detail: speech ? undefined : io };
       }
-      const mcp = mcpTool(name);
+      const mcp = mcpTool(name, mcpIdentity);
       if (mcp) return { icon: mcp.icon, verb: tense(lang, running, "tool.calling", "tool.called"), target: mcp.server ? `${mcp.server} › ${mcp.tool}` : mcp.tool, mono: false, detail: io };
       return { icon: "Wrench", verb: tense(lang, running, "tool.calling", "tool.called"), target: readable(name), mono: false, detail: io };
     }
@@ -438,7 +441,7 @@ function toolRow(item: Item<"tool_call">, lang: Language): ToolData {
   const base: Described =
     item.name === "task_notification" && item.detail.type === "plain_text"
       ? { icon: "Bell", verb: translate(lang, "tool.backgroundTask"), target: item.detail.label, mono: false }
-      : describe(item.detail, item.name, item.status === "running", lang);
+      : describe(item.detail, item.name, item.status === "running", lang, item.mcp);
   if (item.status === "canceled") return { ...base, kind, status: "canceled", icon: "CircleSlash", verb: translate(lang, "tool.canceled"), meta: undefined };
   if (item.status === "failed") {
     const body = errorBody(item.error) ?? "";

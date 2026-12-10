@@ -23,7 +23,7 @@ export function StepsCardPreview({ theme, steps, compact = false }: { theme: Plu
   return (
     <View style={{ ...PREVIEW_FRAME, gap: 10 }}>
       <PreviewNote theme={theme} text={place.label} />
-      {place.inline ? (
+      {place.inChat ? (
         <View style={{ padding: 14, gap: 10, borderRadius: radius.lg, backgroundColor: theme.colors.surface0 }}>
           <Text style={{ fontSize: fontSize.base, lineHeight: 19, color: theme.colors.foregroundMuted }}>I'll move the auth checks into one middleware, then run the tests.</Text>
           {/* Paseo leaves 16pt under each plugin row, which the row takes back in part; added here as the chat has it. */}
