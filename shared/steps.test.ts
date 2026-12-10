@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardMode, footerPlanHeading, footerSteps, isLiveUpdate, tasksPillCss, latestPlan, latestSteps, listedSteps, stepsPlace, stepsRowsInChat, planHeadline, readSteps, stepCounts, stepsOptions, timeOf } from "./steps";
+import { cardMode, footerPlanHeading, footerSteps, isLiveUpdate, planSpan, stepTimes, stepTimeText, tasksPillCss, latestPlan, latestSteps, listedSteps, stepsPlace, stepsRowsInChat, planHeadline, readSteps, stepCounts, stepsOptions, timeOf } from "./steps";
 
 const todo = (items: unknown[]) => ({ type: "todo", items });
 
@@ -136,5 +136,51 @@ describe("plan headline", () => {
     expect(planHeadline([step("Diagnosing the missed store", "in_progress"), step("Write the plan", "pending")])).toEqual({ verb: "Working on", target: "Diagnosing the missed store" });
     expect(planHeadline([step("Diagnose", "completed"), step("Write the plan", "completed"), step("Fix", "pending")])).toEqual({ verb: "Finished", target: "Write the plan" });
     expect(planHeadline([step("Diagnose", "completed"), step("Fix", "completed")])).toEqual({ verb: "Plan done", target: null });
+  });
+});
+
+describe("when each task ran", () => {
+  const update = (at: number | null, ...items: { text: string; status: "pending" | "in_progress" | "completed"; id?: string }[]) => ({ item: todo(items), at });
+  const step = (text: string, status: "pending" | "in_progress" | "completed") => ({ text, status });
+  const clock = (at: number) => `t${at}`;
+  const duration = (ms: number) => `${ms}ms`;
+
+  it("reads each task's start and finish from the updates that first show it running and done", () => {
+    const times = stepTimes([
+      update(100, { text: "a", status: "in_progress" }, { text: "b", status: "pending" }),
+      update(300, { text: "a", status: "completed" }, { text: "b", status: "in_progress" }),
+      update(450, { text: "a", status: "completed" }, { text: "b", status: "in_progress" }),
+    ]);
+    expect(times).toEqual([{ startedAt: 100, endedAt: 300 }, { startedAt: 300, endedAt: null }]);
+  });
+
+  it("matches tasks by id across renames, and forgets a finish when a task is reopened", () => {
+    const times = stepTimes([
+      update(100, { id: "1", text: "draft", status: "in_progress" }),
+      update(200, { id: "1", text: "draft", status: "completed" }),
+      update(250, { id: "1", text: "final wording", status: "in_progress" }),
+    ]);
+    expect(times).toEqual([{ startedAt: 100, endedAt: null }]);
+  });
+
+  it("skips updates without a time and gives nothing when no update had a plan", () => {
+    expect(stepTimes([update(null, { text: "a", status: "completed" })])).toEqual([{ startedAt: null, endedAt: null }]);
+    expect(stepTimes([{ item: { type: "assistant_message", text: "hi" }, at: 1 }])).toBeNull();
+  });
+
+  it("says how long a finished task took, when one in progress started, or when a task finished unseen", () => {
+    expect(stepTimeText(step("a", "completed"), { startedAt: 100, endedAt: 400 }, clock, duration)).toBe("300ms");
+    expect(stepTimeText(step("a", "completed"), { startedAt: null, endedAt: 400 }, clock, duration)).toBe("done t400");
+    expect(stepTimeText(step("a", "in_progress"), { startedAt: 100, endedAt: null }, clock, duration)).toBe("since t100");
+    expect(stepTimeText(step("a", "pending"), { startedAt: null, endedAt: null }, clock, duration)).toBeNull();
+    expect(stepTimeText(step("a", "completed"), undefined, clock, duration)).toBeNull();
+  });
+
+  it("gives the whole plan's span once every task is done, and puts it in the done heading", () => {
+    const done = [step("a", "completed"), step("b", "completed")];
+    expect(planSpan(done, [{ startedAt: 100, endedAt: 300 }, { startedAt: 300, endedAt: 900 }])).toBe(800);
+    expect(planSpan([step("a", "completed"), step("b", "in_progress")], [{ startedAt: 100, endedAt: 300 }, { startedAt: 300, endedAt: null }])).toBeNull();
+    expect(planSpan(done, null)).toBeNull();
+    expect(footerPlanHeading(done, "12m 05s")).toEqual({ lead: "Plan done", rest: " · all 2 tasks · 12m 05s" });
   });
 });
