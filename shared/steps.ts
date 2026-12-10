@@ -235,7 +235,10 @@ export function footerPlanHeading(steps: readonly Step[], took: string | null = 
 
 // The steps the chat's footer lists: every one, whatever the sidebar's step limit and "hide finished" say, for as
 // long as "When" and "After the last step" keep the plan showing; null when it should not show.
-export function footerSteps(plan: { steps: readonly Step[] | null; finishedAt: number | null }, options: Pick<StepsOptions, "show" | "doneSeconds">, now = Date.now()): Step[] | null {
+// While the chat's turn runs, only a plan with a task in progress shows: the agent is working through it. An older plan,
+// finished or not yet started, waits until the turn ends, so it never sits at the end of a live reply about other work.
+export function footerSteps(plan: { steps: readonly Step[] | null; finishedAt: number | null }, options: Pick<StepsOptions, "show" | "doneSeconds">, now = Date.now(), turnRunning = false): Step[] | null {
+  if (turnRunning && !plan.steps?.some((step) => step.status === "in_progress")) return null;
   const finishedRecently = plan.finishedAt !== null && now - plan.finishedAt < options.doneSeconds * 1000;
   return cardMode(plan.steps, finishedRecently, options.show) === "hidden" ? null : [...(plan.steps ?? [])];
 }
