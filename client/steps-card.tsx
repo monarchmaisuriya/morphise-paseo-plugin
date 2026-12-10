@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Animated, Pressable, ScrollView, Text, View } from "react-native";
 import { z } from "zod";
 import { chatName } from "../shared/chat-status";
-import { FOOTER_INSET, footerTask, turnInProgress } from "../shared/chat-footer";
+import { footerInset, footerTask, turnInProgress } from "../shared/chat-footer";
 import type { Reminder } from "../shared/reminders";
 import { cardMode, footerPlanHeading, footerSteps, isLiveUpdate, latestPlan, listedSteps, planHeadline, readSteps, type Step, stepCounts, type StepsOptions, timeOf } from "../shared/steps";
 import { createValueStore, useValue, type ValueStore } from "./profile-store";
@@ -421,6 +421,7 @@ export function createChatFooter(deps: ChatFooterDeps) {
     const status = useAgent(agentId, (agent) => agent.status);
     const task = turnInProgress(status) ? null : footerTask(taskList, agentId, now);
     const options = deps.options();
+    const rowSpacing = useSpacing();
     // Redrawn when "After the last step" runs out, so a finished plan leaves on time.
     const [planClock, setPlanClock] = useState(Date.now());
     const doneForMs = options.doneSeconds * 1000;
@@ -432,11 +433,9 @@ export function createChatFooter(deps: ChatFooterDeps) {
     const steps = showSteps ? footerSteps(plan, options, planClock) : null;
     const card = steps ? <FooterPlan steps={steps} theme={theme} startFolded={options.startFolded} /> : null;
     if (!task && !card) return null;
-    // Paseo gives chat rows an 8 px side inset and 16 px between a plugin row and the next item; the footer gets
-    // neither, so it adds both itself (Paseo agent-stream: streamItemWrapper, getGapBetweenStreamItems), and the plan
-    // box lines up with the review cards above it.
+    // Lined up with the review cards above it (shared/chat-footer.ts footerInset).
     return (
-      <View style={{ ...FOOTER_INSET, gap: 8 }}>
+      <View style={{ ...footerInset(rowSpacing?.marginBottom), gap: 8 }}>
         {card}
         {task ? (
           <Pressable

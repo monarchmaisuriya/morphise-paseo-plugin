@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FOOTER_INSET, footerTask, turnInProgress } from "./chat-footer";
+import { footerInset, footerTask, turnInProgress } from "./chat-footer";
 import { applyTaskOperation, type TaskOperation } from "./task-ops";
 import { EMPTY_TASKS } from "./tasks";
 
@@ -34,7 +34,10 @@ describe("while a turn runs", () => {
 });
 
 describe("lining up with the chat", () => {
-  it("adds the 8 px side inset and 16 px gap Paseo gives chat rows but not a footer", () => {
-    expect(FOOTER_INSET).toEqual({ marginTop: 16, paddingHorizontal: 8 });
+  it("adds Paseo's 8 px side inset and 16 px gap, plus what the last Morphise row takes back", () => {
+    expect(footerInset(-8)).toEqual({ marginTop: 24, paddingHorizontal: 8 });
+    expect(footerInset(-14)).toEqual({ marginTop: 30, paddingHorizontal: 8 });
+    expect(footerInset(null)).toEqual({ marginTop: 16, paddingHorizontal: 8 });
+    expect(footerInset(4)).toEqual({ marginTop: 16, paddingHorizontal: 8 });
   });
 });
