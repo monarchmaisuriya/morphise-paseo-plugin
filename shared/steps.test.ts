@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardMode, footerSteps, isLiveUpdate, tasksPillCss, latestPlan, latestSteps, listedSteps, stepsPlace, stepsRowsInChat, planHeadline, readSteps, stepCounts, stepsOptions, timeOf } from "./steps";
+import { cardMode, footerPlanHeading, footerSteps, isLiveUpdate, tasksPillCss, latestPlan, latestSteps, listedSteps, stepsPlace, stepsRowsInChat, planHeadline, readSteps, stepCounts, stepsOptions, timeOf } from "./steps";
 
 const todo = (items: unknown[]) => ({ type: "todo", items });
 
@@ -85,6 +85,13 @@ describe("steps card options", () => {
     expect(footerSteps({ steps: done, finishedAt: 1_000 }, options, 10_000)).toBeNull();
     expect(footerSteps({ steps: done, finishedAt: null }, { show: "always", doneSeconds: 8 }, 10_000)).toHaveLength(6);
     expect(footerSteps({ steps: null, finishedAt: null }, options, 0)).toBeNull();
+  });
+
+  it("words the plan box like the chat's review cards: what it is, then muted facts", () => {
+    expect(footerPlanHeading([step("Read", "completed"), step("Fix", "in_progress"), step("Test", "pending"), step("Ship", "pending")])).toEqual({ lead: "4 tasks", rest: " · 1 done · Fix" });
+    expect(footerPlanHeading([step("Read", "completed"), step("Fix", "pending")])).toEqual({ lead: "2 tasks", rest: " · 1 done · Fix" });
+    expect(footerPlanHeading([step("Read", "completed"), step("Fix", "completed")])).toEqual({ lead: "Plan done", rest: " · all 2 tasks" });
+    expect(footerPlanHeading([step("Only", "pending")])).toEqual({ lead: "1 task", rest: " · 0 done · Only" });
   });
 
   it("hides Paseo's tasks pill only while the plan is the card at the end of the chat", () => {
