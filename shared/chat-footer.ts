@@ -18,3 +18,9 @@ export function footerTask(document: TaskDocument, agentId: string, now: Date): 
   const done = task.checklist.filter((item) => item.done).length;
   return { id: task.id, title: task.title, when, checklist: task.checklist.length ? `${done}/${task.checklist.length}` : null };
 }
+
+// Only the plan stays at the end of a chat while its turn runs; the follow-up task waits until the turn has finished,
+// so nothing else sits inside a live reply.
+export function turnInProgress(status: string | null | undefined): boolean {
+  return status === undefined || status === null || status === "running" || status === "initializing";
+}
