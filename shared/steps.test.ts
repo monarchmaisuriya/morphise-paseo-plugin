@@ -76,6 +76,23 @@ describe("steps card options", () => {
     expect(isLiveUpdate("chat", { ...plan, status: "loading" }, steps, 1000)).toBe(false);
   });
 
+  it("shows a finished plan only until the next prompt", () => {
+    const options = { show: "always" as const, doneSeconds: 8 };
+    const done = [step("a", "completed"), step("b", "completed")];
+    expect(footerSteps({ steps: done, finishedAt: null, promptedSince: false }, options, 0, false)).toHaveLength(2);
+    expect(footerSteps({ steps: done, finishedAt: null, promptedSince: true }, options, 0, false)).toBeNull();
+    // An unfinished plan still shows after a prompt: its work is not done.
+    const open = [step("a", "completed"), step("b", "pending")];
+    expect(footerSteps({ steps: open, finishedAt: null, promptedSince: true }, options, 0, false)).toHaveLength(2);
+  });
+
+  it("notes when a prompt came after the latest plan", () => {
+    const todoItem = { type: "todo", items: [{ text: "a", completed: true }] };
+    expect(latestPlan([{ item: todoItem }])?.promptedSince).toBe(false);
+    expect(latestPlan([{ item: todoItem }, { item: { type: "user_message", text: "next" } }])?.promptedSince).toBe(true);
+    expect(latestPlan([{ item: { type: "user_message", text: "go" } }, { item: todoItem }])?.promptedSince).toBe(false);
+  });
+
   it("shows the plan during a turn only while one of its tasks is in progress", () => {
     const options = { show: "always" as const, doneSeconds: 8 };
     const working = [step("a", "completed"), step("b", "in_progress")];

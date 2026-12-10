@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.149.5 - 2026-12-10
+
+- A finished plan shows once, at the end of the turn that finished it. After the next prompt it no longer appears at the end of the chat: new work doesn't carry the old plan card. A plan with tasks still open keeps showing.
+
 ## 0.149.4 - 2026-12-10
 
 - The plan at the end of a chat shows during a live turn only while one of its tasks is in progress. A plan that is already done, or not started, from earlier work no longer sits at the end of a reply about something else; it shows again, by its usual options, once the turn ends.
