@@ -131,6 +131,14 @@ export function isLiveUpdate(position: StepsPosition, plan: { status: string; st
   return plan.latestAt !== null ? plan.latestAt === postedAt : JSON.stringify(plan.steps) === JSON.stringify(own);
 }
 
+// Paseo's own "N/M tasks" pill above the composer (testID agent-task-list-header, packages/app/src/composer/task-list in
+// Paseo) shows the same plan as the card at the end of the chat, so it is hidden while that card is on. Web and desktop
+// only: phones have no style sheet, and an older or newer Paseo that renames the pill leaves it showing, never broken.
+export const PASEO_TASKS_PILL = '[data-testid="agent-task-list-header"]';
+export function tasksPillCss(place: StepsPosition, cardOn: boolean): string {
+  return cardOn && place === "footer" ? `${PASEO_TASKS_PILL} { display: none !important; }` : "";
+}
+
 // The steps the chat's footer lists: every one, whatever the sidebar's step limit and "hide finished" say, for as
 // long as "When" and "After the last step" keep the plan showing; null when it should not show.
 export function footerSteps(plan: { steps: readonly Step[] | null; finishedAt: number | null }, options: Pick<StepsOptions, "show" | "doneSeconds">, now = Date.now()): Step[] | null {

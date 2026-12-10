@@ -30,7 +30,7 @@ import { registerChatRows } from "./polish/rows/register";
 import { createDetailsPanel, DETAILS_PANEL_ID, detailsStore } from "./details-panel";
 import { readImage, revealFile } from "../shared/files";
 import { lastTurnMarkdown } from "../shared/chat-view";
-import { stepsOptions, stepsPlace, stepsRowsInChat } from "../shared/steps";
+import { stepsOptions, stepsPlace, stepsRowsInChat, tasksPillCss } from "../shared/steps";
 import { applyStyleSheet } from "./web";
 import { jumpToPrompt } from "./polish/web/prompts";
 import { copyText } from "@getpaseo/plugin/client/ui";
@@ -226,6 +226,15 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
         const steps = stepsOptions(profile.sidebar.view.steps);
         const stepsInChat = profile.sidebar.view.stepsCard !== false && stepsRowsInChat(stepsPlace(steps.position, !!client.addChatFooterItem));
         track(registerChatRows(client, rowActions, { chat: profile.chat, hidden: profile.timeline.hide, stepsInChat }));
+      },
+    },
+    {
+      // While the plan shows as the card at the end of the chat, Paseo's own tasks pill above the composer repeats it.
+      name: "chat.tasksPill",
+      key: ({ profile }) => json([profile.sidebar.view.stepsCard, profile.sidebar.view.steps]),
+      register({ profile }, track) {
+        const place = stepsPlace(stepsOptions(profile.sidebar.view.steps).position, !!client.addChatFooterItem);
+        track(applyStyleSheet(tasksPillCss(place, profile.sidebar.view.stepsCard !== false)));
       },
     },
     {
