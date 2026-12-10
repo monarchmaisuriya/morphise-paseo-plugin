@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.149.3 - 2026-12-10
+
+- Fixed: 0.149.2's rounded quote corners didn't reach every quote. They now also reach the replies Morphise draws in its own rows (a reply folded into merged steps, a plan row, a tool row's text), which sit outside Paseo's reply element.
+- A quote inside a list item no longer sits flush against the item's text with a wide gap below it: 8 px above and 4 px below (plus the 4 px between items), so the list keeps its rhythm.
+
 ## 0.149.2 - 2026-12-10
 
 - Quoted blocks in replies and prompts (a draft to paste elsewhere, for example) have 8 px rounded corners instead of Paseo's square ones, matching the review cards and code blocks. Desktop and web; the copy button inside a quote stays visible.
