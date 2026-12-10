@@ -57,7 +57,8 @@ export function stepTimes(updates: readonly { item: unknown; at: number | null }
     for (const task of tasks) {
       const time = seen.get(task.key) ?? { startedAt: null, endedAt: null };
       if (task.status === "in_progress" && time.startedAt === null) time.startedAt = update.at;
-      if (task.status === "completed" && time.endedAt === null) time.endedAt = update.at;
+      // A finish counts only after a start was seen: a task first seen already done says nothing about when it ran.
+      if (task.status === "completed" && time.endedAt === null && time.startedAt !== null) time.endedAt = update.at;
       if (task.status !== "completed") time.endedAt = null;
       seen.set(task.key, time);
     }
@@ -65,15 +66,13 @@ export function stepTimes(updates: readonly { item: unknown; at: number | null }
   return latest?.map((task) => seen.get(task.key) ?? { startedAt: null, endedAt: null }) ?? null;
 }
 
-// A task's one muted fact in the plan's list: how long a finished task took, or when it finished if its start was not
-// seen; when the task in progress started; nothing for one not started.
+// A task's one muted fact in the plan's list: how long a finished task took, or when the task in progress started. Only
+// what the chat's updates show: a task whose start was not seen, or one ticked off within a second of starting (agents
+// often tick several at once), shows nothing rather than a time it did not run.
 export function stepTimeText(step: Step, time: StepTime | undefined, clock: (at: number) => string, duration: (ms: number) => string): string | null {
-  if (!time) return null;
-  if (step.status === "completed") {
-    if (time.endedAt === null) return null;
-    return time.startedAt !== null && time.endedAt >= time.startedAt ? duration(time.endedAt - time.startedAt) : `done ${clock(time.endedAt)}`;
-  }
-  if (step.status === "in_progress" && time.startedAt !== null) return `since ${clock(time.startedAt)}`;
+  if (!time || time.startedAt === null) return null;
+  if (step.status === "completed") return time.endedAt !== null && time.endedAt - time.startedAt >= 1000 ? duration(time.endedAt - time.startedAt) : null;
+  if (step.status === "in_progress") return `since ${clock(time.startedAt)}`;
   return null;
 }
 
@@ -86,6 +85,29 @@ export function planSpan(steps: readonly Step[], times: readonly StepTime[] | nu
   if (starts.length === 0 || ends.length === 0) return null;
   const span = Math.max(...ends) - Math.min(...starts);
   return span > 0 ? span : null;
+}
+
+// The plan's own facts, read from its updates rather than from any task: when it was first posted, when it last
+// changed, and how many times the agent updated it. Null when no update had a time.
+export interface PlanFacts {
+  postedAt: number | null;
+  changedAt: number | null;
+  updates: number;
+}
+export function planFacts(updates: readonly { item: unknown; at: number | null }[]): PlanFacts {
+  const plans = updates.filter((update) => taskItems(update.item) !== null);
+  const times = plans.flatMap((update) => (update.at === null ? [] : [update.at]));
+  return { postedAt: times.length ? Math.min(...times) : null, changedAt: times.length ? Math.max(...times) : null, updates: plans.length };
+}
+
+// The plan's muted facts after its counts: when it was posted (a clock time today, else how long ago), and how often the
+// agent revised it when more than once. Nothing for facts the updates do not show.
+export function planFactsText(facts: PlanFacts | null, now: number, clock: (at: number) => string, duration: (ms: number) => string): string[] {
+  if (!facts) return [];
+  const out: string[] = [];
+  if (facts.postedAt !== null) out.push(now - facts.postedAt < 12 * 3_600_000 ? `planned ${clock(facts.postedAt)}` : `planned ${duration(now - facts.postedAt)} ago`);
+  if (facts.updates > 1) out.push(`${facts.updates - 1} ${facts.updates === 2 ? "revision" : "revisions"}`);
+  return out;
 }
 
 // The latest plan in a page of timeline entries, oldest first; null when the page has none.
@@ -203,11 +225,12 @@ export function tasksPillCss(place: StepsPosition, cardOn: boolean): string {
 
 // The plan box's one line, as the chat's review cards word theirs: what it is ("4 tasks", "Plan done"), then muted
 // facts ("2 done", the current step).
-export function footerPlanHeading(steps: readonly Step[], took: string | null = null): { lead: string; rest: string } {
+export function footerPlanHeading(steps: readonly Step[], took: string | null = null, extra: readonly string[] = []): { lead: string; rest: string } {
   const { done, total } = stepCounts(steps);
-  if (total > 0 && done === total) return { lead: "Plan done", rest: ` · all ${total} ${total === 1 ? "task" : "tasks"}${took ? ` · ${took}` : ""}` };
+  const more = extra.map((fact) => ` · ${fact}`).join("");
+  if (total > 0 && done === total) return { lead: "Plan done", rest: ` · all ${total} ${total === 1 ? "task" : "tasks"}${took ? ` · ${took}` : ""}${more}` };
   const current = steps.find((step) => step.status === "in_progress") ?? steps.find((step) => step.status === "pending");
-  return { lead: `${total} ${total === 1 ? "task" : "tasks"}`, rest: ` · ${done} done${current ? ` · ${current.text}` : ""}` };
+  return { lead: `${total} ${total === 1 ? "task" : "tasks"}`, rest: ` · ${done} done${current ? ` · ${current.text}` : ""}${more}` };
 }
 
 // The steps the chat's footer lists: every one, whatever the sidebar's step limit and "hide finished" say, for as

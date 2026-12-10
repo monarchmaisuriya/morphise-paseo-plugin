@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.149.1 - 2026-12-10
+
+- Fixed: plan tasks showed "done 14:13" for every task when the agent ticked several off at once, though none was seen starting. A task now shows a time only from what its updates show: how long it took once its start was seen (not for one ticked off within a second of starting), or "since" for the task in progress. The plan heading adds when it was planned and how often the agent revised it ("Plan done · all 4 tasks · planned 07:15 · 6 revisions").
+
 ## 0.149.0 - 2026-12-10
 
 - The plan at the end of a chat shows when its tasks ran. Each finished task shows how long it took (or when it finished, if its start wasn't seen), the task in progress shows when it started, and a finished plan's heading adds how long the whole plan took ("Plan done · all 4 tasks · 41m 12s"). Agents post no times, so these come from when Paseo stored each plan update in the chat; tasks match by id, else by their text, and a reopened task loses its finish time.

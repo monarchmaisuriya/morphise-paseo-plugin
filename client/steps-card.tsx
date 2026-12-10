@@ -7,7 +7,7 @@ import { chatName } from "../shared/chat-status";
 import { footerInset, footerTask, turnInProgress } from "../shared/chat-footer";
 import { formatDuration } from "../shared/run/view";
 import type { Reminder } from "../shared/reminders";
-import { cardMode, footerPlanHeading, footerSteps, isLiveUpdate, latestPlan, listedSteps, planSpan, type StepTime, stepTimes, stepTimeText, planHeadline, readSteps, type Step, stepCounts, type StepsOptions, timeOf } from "../shared/steps";
+import { cardMode, footerPlanHeading, footerSteps, isLiveUpdate, latestPlan, listedSteps, planFacts, planFactsText, type PlanFacts, planSpan, type StepTime, stepTimes, stepTimeText, planHeadline, readSteps, type Step, stepCounts, type StepsOptions, timeOf } from "../shared/steps";
 import { createValueStore, useValue, type ValueStore } from "./profile-store";
 import { useReminderClock } from "./reminder-clock";
 import { type TaskStore, tasksOf } from "./task-store";
@@ -38,9 +38,11 @@ interface Plan {
   finishedAt: number | null;
   // When each step started and finished, in the order of `steps` (shared/steps.ts stepTimes); null when unknown.
   times: StepTime[] | null;
+  // The plan's own facts across its updates (shared/steps.ts planFacts).
+  facts: PlanFacts | null;
 }
 
-const NO_PLAN: Plan = { status: "loading", steps: null, latestAt: null, finishedAt: null, times: null };
+const NO_PLAN: Plan = { status: "loading", steps: null, latestAt: null, finishedAt: null, times: null, facts: null };
 
 // The chat a feed follows: its host and id. Two hosts can have chats with the same id.
 export interface PlanTarget {
@@ -84,7 +86,7 @@ function startFeed(paseo: Paseo, agentId: string): Feed {
     const current = store.get();
     const wasOpen = current.steps?.some((step) => step.status !== "completed") ?? false;
     const nowDone = !!steps && steps.length > 0 && steps.every((step) => step.status === "completed");
-    store.set({ status: "ready", steps, latestAt, finishedAt: live && wasOpen && nowDone ? Date.now() : current.finishedAt, times: stepTimes(updates) });
+    store.set({ status: "ready", steps, latestAt, finishedAt: live && wasOpen && nowDone ? Date.now() : current.finishedAt, times: stepTimes(updates), facts: planFacts(updates) });
   };
   const load = () => {
     const seenAtStart = liveSeen;
@@ -394,13 +396,13 @@ export interface ChatFooterDeps {
 // a thin border and one line, "4 tasks · 2 done · current step", with a monochrome list icon first and the fold
 // chevron at the right end; pressing it lists every task. No fill and no dismiss: "When" and "After the last step"
 // decide whether it shows at all.
-function FooterPlan({ steps, times, theme, startFolded }: { steps: readonly Step[]; times: readonly StepTime[] | null; theme: PluginTheme; startFolded: boolean }) {
+function FooterPlan({ steps, times, facts, theme, startFolded }: { steps: readonly Step[]; times: readonly StepTime[] | null; facts: PlanFacts | null; theme: PluginTheme; startFolded: boolean }) {
   const [open, setOpen] = useState(!startFolded);
   const c = theme.colors;
   const { done, total } = stepCounts(steps);
   const s = useStyles(theme);
   const span = planSpan(steps, times);
-  const heading = footerPlanHeading(steps, span === null ? null : formatDuration(span));
+  const heading = footerPlanHeading(steps, span === null ? null : formatDuration(span), planFactsText(facts, Date.now(), clockText, formatDuration));
   return (
     <View accessibilityLabel={`Plan, ${done} of ${total} done`} style={{ borderWidth: 1, borderColor: c.border, borderRadius: 10, padding: 12 }}>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={open ? "Fold the plan" : "Show every task in the plan"} onPress={() => setOpen(!open)} hitSlop={6} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -447,7 +449,7 @@ export function createChatFooter(deps: ChatFooterDeps) {
       return () => clearTimeout(timer);
     }, [plan.finishedAt, doneForMs]);
     const steps = showSteps ? footerSteps(plan, options, planClock) : null;
-    const card = steps ? <FooterPlan steps={steps} times={plan.times} theme={theme} startFolded={options.startFolded} /> : null;
+    const card = steps ? <FooterPlan steps={steps} times={plan.times} facts={plan.facts} theme={theme} startFolded={options.startFolded} /> : null;
     if (!task && !card) return null;
     // Lined up with the review cards above it (shared/chat-footer.ts footerInset).
     return (

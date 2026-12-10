@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardMode, footerPlanHeading, footerSteps, isLiveUpdate, planSpan, stepTimes, stepTimeText, tasksPillCss, latestPlan, latestSteps, listedSteps, stepsPlace, stepsRowsInChat, planHeadline, readSteps, stepCounts, stepsOptions, timeOf } from "./steps";
+import { cardMode, footerPlanHeading, footerSteps, isLiveUpdate, planFacts, planFactsText, planSpan, stepTimes, stepTimeText, tasksPillCss, latestPlan, latestSteps, listedSteps, stepsPlace, stepsRowsInChat, planHeadline, readSteps, stepCounts, stepsOptions, timeOf } from "./steps";
 
 const todo = (items: unknown[]) => ({ type: "todo", items });
 
@@ -163,14 +163,31 @@ describe("when each task ran", () => {
     expect(times).toEqual([{ startedAt: 100, endedAt: null }]);
   });
 
+  it("never gives a finish to a task first seen already done, so its row shows no time", () => {
+    // The chat behind the screenshot: four tasks ticked within 12 ms after one long first task, none seen starting but the first.
+    const times = stepTimes([
+      update(Date.parse("2026-12-09T07:15:35.616Z"), { text: "Translator", status: "pending" }, { text: "Backend", status: "pending" }, { text: "Dashboard", status: "pending" }, { text: "Commit", status: "pending" }),
+      update(Date.parse("2026-12-09T07:15:37.551Z"), { text: "Translator", status: "in_progress" }, { text: "Backend", status: "pending" }, { text: "Dashboard", status: "pending" }, { text: "Commit", status: "pending" }),
+      update(Date.parse("2026-12-09T08:43:51.848Z"), { text: "Translator", status: "completed" }, { text: "Backend", status: "pending" }, { text: "Dashboard", status: "pending" }, { text: "Commit", status: "pending" }),
+      update(Date.parse("2026-12-09T08:43:51.850Z"), { text: "Translator", status: "completed" }, { text: "Backend", status: "completed" }, { text: "Dashboard", status: "pending" }, { text: "Commit", status: "pending" }),
+      update(Date.parse("2026-12-09T08:43:52.301Z"), { text: "Translator", status: "completed" }, { text: "Backend", status: "completed" }, { text: "Dashboard", status: "completed" }, { text: "Commit", status: "completed" }),
+    ])!;
+    const done = ["Translator", "Backend", "Dashboard", "Commit"].map((text) => step(text, "completed"));
+    expect(done.map((item, index) => stepTimeText(item, times[index], clock, duration))).toEqual([`${Date.parse("2026-12-09T08:43:51.848Z") - Date.parse("2026-12-09T07:15:37.551Z")}ms`, null, null, null]);
+  });
+
+  it("shows no time for a task ticked off within a second of starting", () => {
+    expect(stepTimeText(step("a", "completed"), { startedAt: 100, endedAt: 400 }, clock, duration)).toBeNull();
+  });
+
   it("skips updates without a time and gives nothing when no update had a plan", () => {
     expect(stepTimes([update(null, { text: "a", status: "completed" })])).toEqual([{ startedAt: null, endedAt: null }]);
     expect(stepTimes([{ item: { type: "assistant_message", text: "hi" }, at: 1 }])).toBeNull();
   });
 
-  it("says how long a finished task took, when one in progress started, or when a task finished unseen", () => {
-    expect(stepTimeText(step("a", "completed"), { startedAt: 100, endedAt: 400 }, clock, duration)).toBe("300ms");
-    expect(stepTimeText(step("a", "completed"), { startedAt: null, endedAt: 400 }, clock, duration)).toBe("done t400");
+  it("says how long a finished task took or when one in progress started, and nothing it did not see", () => {
+    expect(stepTimeText(step("a", "completed"), { startedAt: 1_000, endedAt: 4_000 }, clock, duration)).toBe("3000ms");
+    expect(stepTimeText(step("a", "completed"), { startedAt: null, endedAt: 400 }, clock, duration)).toBeNull();
     expect(stepTimeText(step("a", "in_progress"), { startedAt: 100, endedAt: null }, clock, duration)).toBe("since t100");
     expect(stepTimeText(step("a", "pending"), { startedAt: null, endedAt: null }, clock, duration)).toBeNull();
     expect(stepTimeText(step("a", "completed"), undefined, clock, duration)).toBeNull();
@@ -182,5 +199,16 @@ describe("when each task ran", () => {
     expect(planSpan([step("a", "completed"), step("b", "in_progress")], [{ startedAt: 100, endedAt: 300 }, { startedAt: 300, endedAt: null }])).toBeNull();
     expect(planSpan(done, null)).toBeNull();
     expect(footerPlanHeading(done, "12m 05s")).toEqual({ lead: "Plan done", rest: " · all 2 tasks · 12m 05s" });
+  });
+
+  it("gives the plan's own facts: when it was planned and how often it was revised", () => {
+    const updates = [update(1_000, { text: "a", status: "pending" }), { item: { type: "assistant_message", text: "hi" }, at: 1_500 }, update(2_000, { text: "a", status: "in_progress" }), update(9_000, { text: "a", status: "completed" })];
+    const facts = planFacts(updates);
+    expect(facts).toEqual({ postedAt: 1_000, changedAt: 9_000, updates: 3 });
+    expect(planFactsText(facts, 10_000, clock, duration)).toEqual(["planned t1000", "2 revisions"]);
+    expect(planFactsText({ postedAt: 0, changedAt: 0, updates: 1 }, 13 * 3_600_000, clock, duration)).toEqual([`planned ${13 * 3_600_000}ms ago`]);
+    expect(planFactsText(null, 0, clock, duration)).toEqual([]);
+    expect(footerPlanHeading([step("a", "completed")], null, ["planned 07:15", "6 revisions"])).toEqual({ lead: "Plan done", rest: " · all 1 task · planned 07:15 · 6 revisions" });
+    expect(footerPlanHeading([step("a", "in_progress")], null, ["planned 07:15"])).toEqual({ lead: "1 task", rest: " · 0 done · a · planned 07:15" });
   });
 });
