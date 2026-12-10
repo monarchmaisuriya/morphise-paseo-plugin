@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { footerTask, turnInProgress } from "./chat-footer";
+import { FOOTER_INSET, footerTask, turnInProgress } from "./chat-footer";
 import { applyTaskOperation, type TaskOperation } from "./task-ops";
 import { EMPTY_TASKS } from "./tasks";
 
@@ -30,5 +30,11 @@ describe("while a turn runs", () => {
   it("counts running, starting and unknown as in progress, so only the plan shows then", () => {
     expect([turnInProgress("running"), turnInProgress("initializing"), turnInProgress(null), turnInProgress(undefined)]).toEqual([true, true, true, true]);
     expect([turnInProgress("idle"), turnInProgress("error"), turnInProgress("closed")]).toEqual([false, false, false]);
+  });
+});
+
+describe("lining up with the chat", () => {
+  it("adds the 8 px side inset and 16 px gap Paseo gives chat rows but not a footer", () => {
+    expect(FOOTER_INSET).toEqual({ marginTop: 16, paddingHorizontal: 8 });
   });
 });
