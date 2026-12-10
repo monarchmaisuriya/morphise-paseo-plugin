@@ -105,6 +105,10 @@ function Text(props: ComponentProps<typeof NativeText>) {
   const unread = props.accessibilityLabel === "New unread result" || props.children === "New";
   return <NativeText {...props} style={[props.style, unread ? undefined : mutedStyle(opacity)]}><MutedContent.Provider value={null}>{props.children}</MutedContent.Provider></NativeText>;
 }
+// What still asks for the user's attention on a muted row (a reminder) keeps its full colour.
+function Unmuted({ children }: { children: ReactNode }) {
+  return <MutedContent.Provider value={null}>{children}</MutedContent.Provider>;
+}
 function Icon(props: ComponentProps<typeof KitIcon>) {
   const opacity = useContext(MutedContent);
   return <View style={mutedStyle(opacity)}><KitIcon {...props} /></View>;
@@ -1039,7 +1043,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   if (shows.diff && changes) details.push(<DiffText key="diff" diff={changes} shared={rowShared} />);
   if (shows.services && info?.services.length) details.push(<ServicesMeta key="services" services={info.services} shared={rowShared} />);
   if (shows.labels && workspace.labels.length) details.push(<LabelsMeta key="labels" labels={workspace.labels} shared={rowShared} />);
-   if (reminder && !twoLine) details.push(<Meta key="reminder" icon="AlarmClock" color={isDue(reminder, now) ? c.statusWarning : undefined} text={formatDue(reminder, now)} shared={rowShared} />);
+   if (reminder && !twoLine) details.push(<Unmuted key="reminder"><Meta icon="AlarmClock" color={isDue(reminder, now) ? c.statusWarning : undefined} text={formatDue(reminder, now)} shared={rowShared} /></Unmuted>);
   const fallback = twoLine && !line && details.length === 0 ? (workspace.branch && config.titleSource !== "branch" ? workspace.branch : !underOwnProject(config, workspace.pinned) ? workspace.project : null) : null;
   const lead = line ? (
     <Text key="message" style={styles.meta} numberOfLines={1}>
@@ -1079,7 +1083,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
           {elapsed ? <Text testID={`workspace-age-${reference.key}`} style={[styles.time, { marginLeft: 0, flexShrink: 0 }]}>{elapsed}</Text> : null}
         </View>
         {lead || runtimeTotal ? <View style={[styles.subLine, { gap: 8 }]}><View testID={`workspace-preview-content-${reference.key}`} style={{ flex: 1, minWidth: 0 }}>{lead}</View><View style={{ flexShrink: 0 }}>{runtime}</View></View> : null}
-        {details.length || reminder ? <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8, paddingTop: lead ? 1 : 0 }}><View testID={`workspace-metadata-${reference.key}`} style={{ flex: 1, minWidth: 0, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 4 }}>{details.map((detail, index) => <View key={index} style={{ maxWidth: "100%", minWidth: 0, flexShrink: 1, minHeight: 16, justifyContent: "center" }}>{detail}</View>)}</View>{reminder ? <View testID={`workspace-reminder-${reference.key}`} style={{ minHeight: 16, flexShrink: 0 }}><Meta icon="AlarmClock" color={isDue(reminder, now) ? c.statusWarning : undefined} text={formatDue(reminder, now)} shared={rowShared} /></View> : null}</View> : null}
+        {details.length || reminder ? <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8, paddingTop: lead ? 1 : 0 }}><View testID={`workspace-metadata-${reference.key}`} style={{ flex: 1, minWidth: 0, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 4 }}>{details.map((detail, index) => <View key={index} style={{ maxWidth: "100%", minWidth: 0, flexShrink: 1, minHeight: 16, justifyContent: "center" }}>{detail}</View>)}</View>{reminder ? <View testID={`workspace-reminder-${reference.key}`} style={{ minHeight: 16, flexShrink: 0 }}><Unmuted><Meta icon="AlarmClock" color={isDue(reminder, now) ? c.statusWarning : undefined} text={formatDue(reminder, now)} shared={rowShared} /></Unmuted></View> : null}</View> : null}
       </View>
     </>
   ) : (

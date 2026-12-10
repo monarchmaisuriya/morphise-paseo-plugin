@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.146.1 - 2026-12-10
+
+- Fixed: with Mute inactive rows on, a row's reminder ("due now", "in 25m") faded and turned grey with the rest of the row. The reminder now keeps its full colour, so a due reminder still stands out.
+
 ## 0.146.0 - 2026-12-10
 - The steps card shows at the end of each chat by default (Paseo 0.20.3's chat footer), with the chat's open follow-up task under it; tap the task to open it. Plan updates in the chat stay as folded progress rows. Paseo before 0.20.3 draws the card in the chat as before. Settings, Sidebar, Steps card, Where has the new "At the end of the chat" choice.
 - MCP tool rows, tool summaries and permission requests name the server and tool Paseo reports (0.20.3), so Codex MCP calls read "linear › List issues" instead of a bare elicitation.
