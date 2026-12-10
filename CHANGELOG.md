@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.148.0 - 2026-12-10
+
+- The plan at the end of a chat is now one minimal line ("Plan 2/4" and the current step) that folds and unfolds to list every task, drawn like the chat's own step rows. The filled card, its progress bar and its dismiss button are gone; "When" and "After the last step" still decide when the plan shows. The step limit, "Hide finished steps" and the progress bar apply only to the sidebar and in-chat cards, so Settings hides them for "At the end of the chat".
+
 ## 0.147.0 - 2026-12-10
 
 - New switch under Settings, Messages, Commands: send output to the agent when a run finishes. Off by default. When on, a command from a Run button, `/run` or Rerun that exits (successfully or not) or can't start goes to the chat's agent on its own, exactly as Send would send it: long output as a summary with the full log saved, steered into a turn that is running, and once only. Runs you stop are not sent, and nothing is sent while the agent waits for your approval; the card keeps its Send button then.
