@@ -26,11 +26,14 @@ const MARKDOWN_STYLES: Record<Exclude<Prefs["markdownStyle"], "paseo">, string[]
   terminal: [`${REPLY} .enrm-text { font-size: 0.93em; }`, `${REPLY} .enrm-text :not(${CODE}) { font-family: ui-monospace, SFMono-Regular, Menlo, monospace !important; }`, `${TEXT} { line-height: 1.55 !important; }`],
 };
 
+export const QUOTE_CORNERS = `${CHAT} .enrm-text blockquote { border-radius: 8px !important; overflow: hidden; }`;
+
 // The Chat settings' "Experimental (web)" choices as CSS; empty when none is set. Every value was
 // checked when saved (colours as #rrggbb, fonts as plain names, sizes as numbers in range). `look`
 // adds the system font and a reply reading style from Morphise's chat options.
 export function buildChatWebCss(web: ChatWebSettings | undefined, look?: Pick<Prefs, "uiFont" | "markdownStyle">): string {
-  const rules: string[] = [];
+  // Paseo draws a reply's quote as a filled block with square corners; rounded like the review cards and code blocks.
+  const rules: string[] = [QUOTE_CORNERS];
   if (look && look.markdownStyle !== "paseo") rules.push(...MARKDOWN_STYLES[look.markdownStyle]);
   if (look?.uiFont === "system" && !web?.uiFont) rules.push(`${CHAT} :not(${CODE}) { font-family: system-ui, -apple-system, sans-serif !important; }`);
   if (!web) return rules.join("\n");

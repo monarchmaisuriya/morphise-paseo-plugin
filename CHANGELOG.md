@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.149.2 - 2026-12-10
+
+- Quoted blocks in replies and prompts (a draft to paste elsewhere, for example) have 8 px rounded corners instead of Paseo's square ones, matching the review cards and code blocks. Desktop and web; the copy button inside a quote stays visible.
+
 ## 0.149.1 - 2026-12-10
 
 - Fixed: plan tasks showed "done 14:13" for every task when the agent ticked several off at once, though none was seen starting. A task now shows a time only from what its updates show: how long it took once its start was seen (not for one ticked off within a second of starting), or "since" for the task in progress. The plan heading adds when it was planned and how often the agent revised it ("Plan done · all 4 tasks · planned 07:15 · 6 revisions").
