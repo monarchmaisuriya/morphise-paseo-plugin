@@ -101,7 +101,7 @@ export default function contribute(server: PluginServerContext) {
   // The daemon side of Morphise's chat rows, pages and media (ported code, credits in NOTICE.md).
   const stopPolish = [registerMedia, (polish: PluginServerContext, reader: typeof profile) => registerPages(polish, reader, bookmarks), registerUpdate].map((register) => register(server, profile));
   // Shell commands the user runs from a chat (/run, Run buttons), ported from Shell Yeah (see NOTICE.md).
-  const stopRun = registerRun(server);
+  const stopRun = registerRun(server, profile);
   const keeper = createTaskKeeper(tasks);
   server.handle(remindersKeeper, keeper.watch);
   // "Show in Paseo": agents can bring a chat, terminal, workspace or Morphise screen to the front of

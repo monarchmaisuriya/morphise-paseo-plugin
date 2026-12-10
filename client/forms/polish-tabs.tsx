@@ -173,6 +173,7 @@ export function MessagesTab(form: Form): ReactNode {
               ) : null}
             </>
           ) : null}
+          <SwitchField label="Send output to the agent when a run finishes" hint="Off by default. When a command from a Run button, /run or Rerun exits or can't start, its output goes to the chat's agent as Send would send it: long output as a summary with the full log saved. Runs you stop are not sent, and nothing is sent while the agent is waiting for your approval." value={prefs.runAutoSend} onChange={(value) => set("runAutoSend", value)} />
         </SettingsCard>
       </SettingsSection>
       <SettingsSection title="Diagrams" info="Mermaid diagrams in replies, in your theme's colours while Paseo's items are restyled (Look tab).">
