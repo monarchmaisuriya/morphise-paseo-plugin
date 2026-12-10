@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildChatWebCss, buildStyleSheet } from "./style-sheet";
+import { buildChatWebCss, buildStyleSheet, QUOTE_CORNERS } from "./style-sheet";
 
 describe("buildStyleSheet", () => {
   it("produces nothing while the style layer is off", () => {
@@ -22,13 +22,17 @@ describe("buildStyleSheet", () => {
 });
 
 describe("buildChatWebCss", () => {
-  it("is empty with nothing chosen", () => {
-    expect(buildChatWebCss(undefined)).toBe("");
-    expect(buildChatWebCss({ replySize: 100 })).toBe("");
+  it("only rounds quote corners with nothing chosen", () => {
+    expect(buildChatWebCss(undefined)).toBe(QUOTE_CORNERS);
+    expect(buildChatWebCss({ replySize: 100 })).toBe(QUOTE_CORNERS);
+  });
+
+  it("rounds the corners of a reply's quote block", () => {
+    expect(QUOTE_CORNERS).toBe(':is([data-testid="assistant-message"], [data-testid="user-message"]) .enrm-text blockquote { border-radius: 8px !important; overflow: hidden; }');
   });
 
   it("adds the system font and a reply reading style, and leaves Paseo's look alone by default", () => {
-    expect(buildChatWebCss(undefined, { uiFont: "paseo", markdownStyle: "paseo" })).toBe("");
+    expect(buildChatWebCss(undefined, { uiFont: "paseo", markdownStyle: "paseo" })).toBe(QUOTE_CORNERS);
     expect(buildChatWebCss(undefined, { uiFont: "system", markdownStyle: "paseo" })).toContain("font-family: system-ui");
     // A named chat font wins over the system font.
     expect(buildChatWebCss({ uiFont: "Inter" }, { uiFont: "system", markdownStyle: "paseo" })).not.toContain("system-ui, -apple-system");
