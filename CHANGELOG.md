@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.146.3 - 2026-12-10
+
+- The chat's follow-up task line waits until the chat's turn finishes; only the plan card stays at the end of a chat during a live reply.
+
 ## 0.146.2 - 2026-12-10
 
 - The steps card's footer leaves space above it, and the chat's follow-up task is drawn as a step-style row instead of a filled card.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { footerTask } from "./chat-footer";
+import { footerTask, turnInProgress } from "./chat-footer";
 import { applyTaskOperation, type TaskOperation } from "./task-ops";
 import { EMPTY_TASKS } from "./tasks";
 
@@ -23,5 +23,12 @@ describe("the chat footer's task", () => {
   it("is null for a chat with no open task", () => {
     const document = apply({ kind: "addTask", task: { id: "t1", title: "Other chat", column: "todo", links: { agentId: "a2" } } });
     expect(footerTask(document, "a1", now)).toBeNull();
+  });
+});
+
+describe("while a turn runs", () => {
+  it("counts running, starting and unknown as in progress, so only the plan shows then", () => {
+    expect([turnInProgress("running"), turnInProgress("initializing"), turnInProgress(null), turnInProgress(undefined)]).toEqual([true, true, true, true]);
+    expect([turnInProgress("idle"), turnInProgress("error"), turnInProgress("closed")]).toEqual([false, false, false]);
   });
 });

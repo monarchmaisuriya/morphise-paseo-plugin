@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Animated, Pressable, ScrollView, Text, View } from "react-native";
 import { z } from "zod";
 import { chatName } from "../shared/chat-status";
-import { footerTask } from "../shared/chat-footer";
+import { footerTask, turnInProgress } from "../shared/chat-footer";
 import type { Reminder } from "../shared/reminders";
 import { cardMode, isLiveUpdate, latestPlan, listedSteps, planHeadline, readSteps, type Step, stepCounts, type StepsOptions, timeOf } from "../shared/steps";
 import { createValueStore, useValue, type ValueStore } from "./profile-store";
@@ -387,7 +387,8 @@ export function createChatFooter(deps: ChatFooterDeps) {
     const taskList = tasksOf(useValue(deps.tasks));
     const reminders = taskList.tasks.flatMap((task): Reminder[] => (task.links.agentId === agentId && task.reminder ? [task.reminder] : []));
     const now = useReminderClock(reminders, false);
-    const task = footerTask(taskList, agentId, now);
+    const status = useAgent(agentId, (agent) => agent.status);
+    const task = turnInProgress(status) ? null : footerTask(taskList, agentId, now);
     // The card as the sidebar draws it, so "When", "After the last step", the step limit and × all apply here too.
     const card = showSteps ? <StepsCardView plan={plan} t={t} options={deps.options()} /> : null;
     if (!task && !(showSteps && plan.steps?.length)) return null;
