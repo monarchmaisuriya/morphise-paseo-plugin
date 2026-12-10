@@ -6,7 +6,7 @@ import { z } from "zod";
 import { chatName } from "../shared/chat-status";
 import { footerTask, turnInProgress } from "../shared/chat-footer";
 import type { Reminder } from "../shared/reminders";
-import { cardMode, footerSteps, isLiveUpdate, latestPlan, listedSteps, planHeadline, readSteps, type Step, stepCounts, type StepsOptions, timeOf } from "../shared/steps";
+import { cardMode, footerPlanHeading, footerSteps, isLiveUpdate, latestPlan, listedSteps, planHeadline, readSteps, type Step, stepCounts, type StepsOptions, timeOf } from "../shared/steps";
 import { createValueStore, useValue, type ValueStore } from "./profile-store";
 import { useReminderClock } from "./reminder-clock";
 import { type TaskStore, tasksOf } from "./task-store";
@@ -377,29 +377,26 @@ export interface ChatFooterDeps {
   openTask(taskId: string): void;
 }
 
-// The plan at the end of the chat: one row naming where the plan stands ("Plan 2/4 · current step") that folds and
-// unfolds, then every task in a list, drawn like the chat's own step rows. No card and no dismiss: the plan is the
-// chat's, and "When" and "After the last step" decide whether it shows at all.
+// The plan at the end of the chat, in the same box as the chat's other review cards (Memorise's "memories to review"):
+// a thin border, ▸ / ▾ and one line, "4 tasks · 2 done · current step", that folds and unfolds to list every task. No
+// fill and no dismiss: the plan is the chat's, and "When" and "After the last step" decide whether it shows at all.
 function FooterPlan({ steps, theme, startFolded }: { steps: readonly Step[]; theme: PluginTheme; startFolded: boolean }) {
   const [open, setOpen] = useState(!startFolded);
   const c = theme.colors;
   const { done, total } = stepCounts(steps);
-  const current = steps.find((step) => step.status === "in_progress") ?? steps.find((step) => step.status === "pending") ?? null;
-  const finished = done === total;
   const s = useStyles(theme);
+  const heading = footerPlanHeading(steps);
   return (
-    <View accessibilityLabel={`Plan, ${done} of ${total} done`} style={{ paddingLeft: 12, paddingRight: 4 }}>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={open ? "Fold the plan" : "Show every task in the plan"} onPress={() => setOpen(!open)} hitSlop={6} style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 32 }}>
-        <Icon name={finished ? "CircleCheck" : "ListChecks"} size={16} color={finished ? c.statusSuccess : c.foregroundMuted} />
-        <Text style={{ fontSize: fontSize.base, color: c.foreground }}>{finished ? "Plan done" : "Plan"}</Text>
-        <Text style={{ fontSize: fontSize.base, color: c.foregroundMuted }}>{`${done}/${total}`}</Text>
-        <Text style={{ flex: 1, minWidth: 0, fontSize: fontSize.base, color: c.foregroundMuted }} numberOfLines={1}>
-          {!open && !finished && current ? current.text : ""}
+    <View accessibilityLabel={`Plan, ${done} of ${total} done`} style={{ borderWidth: 1, borderColor: c.border, borderRadius: 10, padding: 12 }}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={open ? "Fold the plan" : "Show every task in the plan"} onPress={() => setOpen(!open)} hitSlop={6} style={{ flexDirection: "row" }}>
+        <Text style={{ width: 16, fontSize: 13, color: c.foregroundMuted }}>{open ? "▾" : "▸"}</Text>
+        <Text style={{ flexShrink: 1, fontSize: 13, color: c.foregroundMuted }} numberOfLines={1}>
+          <Text style={{ color: c.foreground }}>{heading.lead}</Text>
+          {heading.rest}
         </Text>
-        <Icon name={open ? "ChevronDown" : "ChevronRight"} size={14} color={c.foregroundMuted} />
       </Pressable>
       {open ? (
-        <View style={{ marginLeft: 7, paddingLeft: 15, paddingBottom: 4, gap: 2, borderLeftWidth: 1, borderLeftColor: alpha(c.border, 0.6) }}>
+        <View style={{ paddingTop: 8, paddingLeft: 16, gap: 2 }}>
           {steps.map((step, index) => (
             <InlineStep key={`${index}:${step.text}`} step={step} theme={theme} textStyle={s.target} />
           ))}

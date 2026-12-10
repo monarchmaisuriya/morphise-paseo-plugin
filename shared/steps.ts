@@ -139,6 +139,15 @@ export function tasksPillCss(place: StepsPosition, cardOn: boolean): string {
   return cardOn && place === "footer" ? `${PASEO_TASKS_PILL} { display: none !important; }` : "";
 }
 
+// The plan box's one line, as the chat's review cards word theirs: what it is ("4 tasks", "Plan done"), then muted
+// facts ("2 done", the current step).
+export function footerPlanHeading(steps: readonly Step[]): { lead: string; rest: string } {
+  const { done, total } = stepCounts(steps);
+  if (total > 0 && done === total) return { lead: "Plan done", rest: ` · all ${total} ${total === 1 ? "task" : "tasks"}` };
+  const current = steps.find((step) => step.status === "in_progress") ?? steps.find((step) => step.status === "pending");
+  return { lead: `${total} ${total === 1 ? "task" : "tasks"}`, rest: ` · ${done} done${current ? ` · ${current.text}` : ""}` };
+}
+
 // The steps the chat's footer lists: every one, whatever the sidebar's step limit and "hide finished" say, for as
 // long as "When" and "After the last step" keep the plan showing; null when it should not show.
 export function footerSteps(plan: { steps: readonly Step[] | null; finishedAt: number | null }, options: Pick<StepsOptions, "show" | "doneSeconds">, now = Date.now()): Step[] | null {

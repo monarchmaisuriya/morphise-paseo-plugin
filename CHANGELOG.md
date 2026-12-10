@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.148.2 - 2026-12-10
+
+- The plan at the end of a chat uses the same box as Memorise's review card: a thin border, ▸ / ▾ and one line ("4 tasks · 1 done · current step", or "Plan done · all 4 tasks") that folds to list every task.
+
 ## 0.148.1 - 2026-12-10
 
 - Paseo's own "N/M tasks" pill above the composer is hidden while the plan shows as the card at the end of the chat, so the plan appears once. It comes back with any other "Where" choice or with the steps card off. Desktop and web only; phones keep the pill.
