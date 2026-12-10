@@ -391,18 +391,21 @@ export function createChatFooter(deps: ChatFooterDeps) {
     // The card as the sidebar draws it, so "When", "After the last step", the step limit and × all apply here too.
     const card = showSteps ? <StepsCardView plan={plan} t={t} options={deps.options()} /> : null;
     if (!task && !(showSteps && plan.steps?.length)) return null;
+    // Space above, so the footer never runs into Paseo's last step row; the task line is drawn like those rows (icon, the
+    // same left inset, no card).
     return (
-      <View>
+      <View style={{ marginTop: 12 }}>
         {card}
         {task ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Open the follow-up task ${task.title}`}
             onPress={() => deps.openTask(task.id)}
-            style={{ flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: 8, marginVertical: 3, paddingHorizontal: 8, paddingVertical: 8, borderRadius: radius.lg, borderWidth: 1, borderColor: t.c.border, backgroundColor: t.c.surface1 }}
+            hitSlop={6}
+            style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 32, paddingLeft: 12, paddingRight: 4 }}
           >
-            <Icon name="ListTodo" size={13} color={t.c.foregroundMuted} />
-            <Text style={{ flex: 1, fontSize: fontSize.sm, color: t.c.foreground }} numberOfLines={1}>
+            <Icon name="ListTodo" size={16} color={t.c.foregroundMuted} />
+            <Text style={{ flex: 1, fontSize: fontSize.base, color: t.c.foregroundMuted }} numberOfLines={1}>
               {task.title}
             </Text>
             {task.checklist ? <Text style={{ fontSize: fontSize.sm, color: t.c.foregroundMuted }}>{task.checklist}</Text> : null}

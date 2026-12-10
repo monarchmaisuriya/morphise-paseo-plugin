@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.146.2 - 2026-12-10
+
+- The steps card's footer leaves space above it, and the chat's follow-up task is drawn as a step-style row instead of a filled card.
+- Chat footer lines now share one layout with Paseo's own step rows: space above, so they never run into the row before them, the same left inset, an icon, muted text and no card.
+
 ## 0.146.1 - 2026-12-10
 
 - Fixed: with Mute inactive rows on, a row's reminder ("due now", "in 25m") faded and turned grey with the rest of the row. The reminder now keeps its full colour, so a due reminder still stands out.
