@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.148.3 - 2026-12-10
+
+- The plan box at the end of a chat lines up with the chat: 16 px above it and the same 8 px side inset as the review cards and step rows above (Paseo gives chat rows both but not a footer). It now starts with a monochrome list icon, and its fold chevron sits at the right end.
+
 ## 0.148.2 - 2026-12-10
 
 - The plan at the end of a chat uses the same box as Memorise's review card: a thin border, ▸ / ▾ and one line ("4 tasks · 1 done · current step", or "Plan done · all 4 tasks") that folds to list every task.

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Animated, Pressable, ScrollView, Text, View } from "react-native";
 import { z } from "zod";
 import { chatName } from "../shared/chat-status";
-import { footerTask, turnInProgress } from "../shared/chat-footer";
+import { FOOTER_INSET, footerTask, turnInProgress } from "../shared/chat-footer";
 import type { Reminder } from "../shared/reminders";
 import { cardMode, footerPlanHeading, footerSteps, isLiveUpdate, latestPlan, listedSteps, planHeadline, readSteps, type Step, stepCounts, type StepsOptions, timeOf } from "../shared/steps";
 import { createValueStore, useValue, type ValueStore } from "./profile-store";
@@ -378,8 +378,9 @@ export interface ChatFooterDeps {
 }
 
 // The plan at the end of the chat, in the same box as the chat's other review cards (Memorise's "memories to review"):
-// a thin border, ▸ / ▾ and one line, "4 tasks · 2 done · current step", that folds and unfolds to list every task. No
-// fill and no dismiss: the plan is the chat's, and "When" and "After the last step" decide whether it shows at all.
+// a thin border and one line, "4 tasks · 2 done · current step", with a monochrome list icon first and the fold
+// chevron at the right end; pressing it lists every task. No fill and no dismiss: "When" and "After the last step"
+// decide whether it shows at all.
 function FooterPlan({ steps, theme, startFolded }: { steps: readonly Step[]; theme: PluginTheme; startFolded: boolean }) {
   const [open, setOpen] = useState(!startFolded);
   const c = theme.colors;
@@ -388,15 +389,16 @@ function FooterPlan({ steps, theme, startFolded }: { steps: readonly Step[]; the
   const heading = footerPlanHeading(steps);
   return (
     <View accessibilityLabel={`Plan, ${done} of ${total} done`} style={{ borderWidth: 1, borderColor: c.border, borderRadius: 10, padding: 12 }}>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={open ? "Fold the plan" : "Show every task in the plan"} onPress={() => setOpen(!open)} hitSlop={6} style={{ flexDirection: "row" }}>
-        <Text style={{ width: 16, fontSize: 13, color: c.foregroundMuted }}>{open ? "▾" : "▸"}</Text>
-        <Text style={{ flexShrink: 1, fontSize: 13, color: c.foregroundMuted }} numberOfLines={1}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={open ? "Fold the plan" : "Show every task in the plan"} onPress={() => setOpen(!open)} hitSlop={6} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <Icon name={done === total ? "ListChecks" : "ListTodo"} size={15} color={c.foregroundMuted} />
+        <Text style={{ flex: 1, minWidth: 0, fontSize: 13, color: c.foregroundMuted }} numberOfLines={1}>
           <Text style={{ color: c.foreground }}>{heading.lead}</Text>
           {heading.rest}
         </Text>
+        <Icon name={open ? "ChevronDown" : "ChevronRight"} size={15} color={c.foregroundMuted} />
       </Pressable>
       {open ? (
-        <View style={{ paddingTop: 8, paddingLeft: 16, gap: 2 }}>
+        <View style={{ paddingTop: 8, paddingLeft: 23, gap: 2 }}>
           {steps.map((step, index) => (
             <InlineStep key={`${index}:${step.text}`} step={step} theme={theme} textStyle={s.target} />
           ))}
@@ -430,10 +432,11 @@ export function createChatFooter(deps: ChatFooterDeps) {
     const steps = showSteps ? footerSteps(plan, options, planClock) : null;
     const card = steps ? <FooterPlan steps={steps} theme={theme} startFolded={options.startFolded} /> : null;
     if (!task && !card) return null;
-    // Space above, so the footer never runs into Paseo's last step row; the task line is drawn like those rows (icon, the
-    // same left inset, no card).
+    // Paseo gives chat rows an 8 px side inset and 16 px between a plugin row and the next item; the footer gets
+    // neither, so it adds both itself (Paseo agent-stream: streamItemWrapper, getGapBetweenStreamItems), and the plan
+    // box lines up with the review cards above it.
     return (
-      <View style={{ marginTop: 12 }}>
+      <View style={{ ...FOOTER_INSET, gap: 8 }}>
         {card}
         {task ? (
           <Pressable

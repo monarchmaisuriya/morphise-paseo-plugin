@@ -24,3 +24,8 @@ export function footerTask(document: TaskDocument, agentId: string, now: Date): 
 export function turnInProgress(status: string | null | undefined): boolean {
   return status === undefined || status === null || status === "running" || status === "initializing";
 }
+
+// Paseo draws each chat row 8 px in from the chat column and leaves 16 px between a plugin row and the next item
+// (getGapBetweenStreamItems), but gives a chat footer neither: it is a bare canvas at the column's full width. The
+// footer adds them itself so its box lines up with the review cards above it.
+export const FOOTER_INSET = { marginTop: 16, paddingHorizontal: 8 } as const;
