@@ -6,7 +6,7 @@ import { z } from "zod";
 import { chatName } from "../shared/chat-status";
 import { footerTask, turnInProgress } from "../shared/chat-footer";
 import type { Reminder } from "../shared/reminders";
-import { cardMode, isLiveUpdate, latestPlan, listedSteps, planHeadline, readSteps, type Step, stepCounts, type StepsOptions, timeOf } from "../shared/steps";
+import { cardMode, footerSteps, isLiveUpdate, latestPlan, listedSteps, planHeadline, readSteps, type Step, stepCounts, type StepsOptions, timeOf } from "../shared/steps";
 import { createValueStore, useValue, type ValueStore } from "./profile-store";
 import { useReminderClock } from "./reminder-clock";
 import { type TaskStore, tasksOf } from "./task-store";
@@ -377,6 +377,38 @@ export interface ChatFooterDeps {
   openTask(taskId: string): void;
 }
 
+// The plan at the end of the chat: one row naming where the plan stands ("Plan 2/4 · current step") that folds and
+// unfolds, then every task in a list, drawn like the chat's own step rows. No card and no dismiss: the plan is the
+// chat's, and "When" and "After the last step" decide whether it shows at all.
+function FooterPlan({ steps, theme, startFolded }: { steps: readonly Step[]; theme: PluginTheme; startFolded: boolean }) {
+  const [open, setOpen] = useState(!startFolded);
+  const c = theme.colors;
+  const { done, total } = stepCounts(steps);
+  const current = steps.find((step) => step.status === "in_progress") ?? steps.find((step) => step.status === "pending") ?? null;
+  const finished = done === total;
+  const s = useStyles(theme);
+  return (
+    <View accessibilityLabel={`Plan, ${done} of ${total} done`} style={{ paddingLeft: 12, paddingRight: 4 }}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={open ? "Fold the plan" : "Show every task in the plan"} onPress={() => setOpen(!open)} hitSlop={6} style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 32 }}>
+        <Icon name={finished ? "CircleCheck" : "ListChecks"} size={16} color={finished ? c.statusSuccess : c.foregroundMuted} />
+        <Text style={{ fontSize: fontSize.base, color: c.foreground }}>{finished ? "Plan done" : "Plan"}</Text>
+        <Text style={{ fontSize: fontSize.base, color: c.foregroundMuted }}>{`${done}/${total}`}</Text>
+        <Text style={{ flex: 1, minWidth: 0, fontSize: fontSize.base, color: c.foregroundMuted }} numberOfLines={1}>
+          {!open && !finished && current ? current.text : ""}
+        </Text>
+        <Icon name={open ? "ChevronDown" : "ChevronRight"} size={14} color={c.foregroundMuted} />
+      </Pressable>
+      {open ? (
+        <View style={{ marginLeft: 7, paddingLeft: 15, paddingBottom: 4, gap: 2, borderLeftWidth: 1, borderLeftColor: alpha(c.border, 0.6) }}>
+          {steps.map((step, index) => (
+            <InlineStep key={`${index}:${step.text}`} step={step} theme={theme} textStyle={s.target} />
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 // The chat's footer (Paseo 0.20.3 and later): the live plan, then the chat's open follow-up
 // task. Nothing when the chat has neither, so an empty chat keeps Paseo's own prompts.
 export function createChatFooter(deps: ChatFooterDeps) {
@@ -389,9 +421,18 @@ export function createChatFooter(deps: ChatFooterDeps) {
     const now = useReminderClock(reminders, false);
     const status = useAgent(agentId, (agent) => agent.status);
     const task = turnInProgress(status) ? null : footerTask(taskList, agentId, now);
-    // The card as the sidebar draws it, so "When", "After the last step", the step limit and × all apply here too.
-    const card = showSteps ? <StepsCardView plan={plan} t={t} options={deps.options()} /> : null;
-    if (!task && !(showSteps && plan.steps?.length)) return null;
+    const options = deps.options();
+    // Redrawn when "After the last step" runs out, so a finished plan leaves on time.
+    const [planClock, setPlanClock] = useState(Date.now());
+    const doneForMs = options.doneSeconds * 1000;
+    useEffect(() => {
+      if (plan.finishedAt === null) return;
+      const timer = setTimeout(() => setPlanClock(Date.now()), Math.max(0, doneForMs - (Date.now() - plan.finishedAt)) + 50);
+      return () => clearTimeout(timer);
+    }, [plan.finishedAt, doneForMs]);
+    const steps = showSteps ? footerSteps(plan, options, planClock) : null;
+    const card = steps ? <FooterPlan steps={steps} theme={theme} startFolded={options.startFolded} /> : null;
+    if (!task && !card) return null;
     // Space above, so the footer never runs into Paseo's last step row; the task line is drawn like those rows (icon, the
     // same left inset, no card).
     return (

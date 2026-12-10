@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardMode, isLiveUpdate, latestPlan, latestSteps, listedSteps, stepsPlace, stepsRowsInChat, planHeadline, readSteps, stepCounts, stepsOptions, timeOf } from "./steps";
+import { cardMode, footerSteps, isLiveUpdate, latestPlan, latestSteps, listedSteps, stepsPlace, stepsRowsInChat, planHeadline, readSteps, stepCounts, stepsOptions, timeOf } from "./steps";
 
 const todo = (items: unknown[]) => ({ type: "todo", items });
 
@@ -74,6 +74,17 @@ describe("steps card options", () => {
     expect(isLiveUpdate("footer", plan, steps, 1000)).toBe(false);
     expect(isLiveUpdate("chat", { ...plan, latestAt: null }, steps, 5)).toBe(true);
     expect(isLiveUpdate("chat", { ...plan, status: "loading" }, steps, 1000)).toBe(false);
+  });
+
+  it("lists every task at the end of the chat while the plan shows, and nothing once it should not", () => {
+    const plan = ["1", "2", "3", "4", "5", "6"].map((text, index) => step(text, index < 4 ? "completed" : index === 4 ? "in_progress" : "pending"));
+    const options = { show: "unfinished" as const, doneSeconds: 8 };
+    expect(footerSteps({ steps: plan, finishedAt: null }, options, 0)?.map((item) => item.text)).toEqual(["1", "2", "3", "4", "5", "6"]);
+    const done = plan.map((item) => ({ ...item, status: "completed" as const }));
+    expect(footerSteps({ steps: done, finishedAt: 1_000 }, options, 5_000)).toHaveLength(6);
+    expect(footerSteps({ steps: done, finishedAt: 1_000 }, options, 10_000)).toBeNull();
+    expect(footerSteps({ steps: done, finishedAt: null }, { show: "always", doneSeconds: 8 }, 10_000)).toHaveLength(6);
+    expect(footerSteps({ steps: null, finishedAt: null }, options, 0)).toBeNull();
   });
 
   it("hides finished steps and keeps the current step in view past the limit", () => {

@@ -131,6 +131,13 @@ export function isLiveUpdate(position: StepsPosition, plan: { status: string; st
   return plan.latestAt !== null ? plan.latestAt === postedAt : JSON.stringify(plan.steps) === JSON.stringify(own);
 }
 
+// The steps the chat's footer lists: every one, whatever the sidebar's step limit and "hide finished" say, for as
+// long as "When" and "After the last step" keep the plan showing; null when it should not show.
+export function footerSteps(plan: { steps: readonly Step[] | null; finishedAt: number | null }, options: Pick<StepsOptions, "show" | "doneSeconds">, now = Date.now()): Step[] | null {
+  const finishedRecently = plan.finishedAt !== null && now - plan.finishedAt < options.doneSeconds * 1000;
+  return cardMode(plan.steps, finishedRecently, options.show) === "hidden" ? null : [...(plan.steps ?? [])];
+}
+
 // The steps the list draws, and how many it leaves out. Hidden finished steps are not counted as
 // left out; the current step is always drawn, even past the limit.
 export function listedSteps(steps: readonly Step[], options: Pick<StepsOptions, "hideCompleted" | "maxSteps">): { rows: Step[]; more: number } {

@@ -390,7 +390,7 @@ function viewFields(form: Form): { [Key in keyof ViewConfig]-?: ReactNode } {
         onChange={(value) => setOptional("autoArchive", value === "off" ? undefined : { days: Number(value) }, undefined)}
       />
     ),
-    stepsCard: <SwitchField label="Show the steps card" hint={steps.position === "footer" ? "A chat's plan (its to-do list) and its follow-up task as a card at the end of the chat. The sidebar shows none." : steps.position === "chat" ? "A chat's plan (its to-do list) as a card in the chat. The sidebar shows none." : "A chat's plan (its to-do list) as a card in the sidebar."} value={view.stepsCard !== false} onChange={(value) => setOptional("stepsCard", value, true)} />,
+    stepsCard: <SwitchField label="Show the steps card" hint={steps.position === "footer" ? "A chat's plan at the end of the chat: one line that unfolds to every task, then its follow-up task. The sidebar shows none." : steps.position === "chat" ? "A chat's plan (its to-do list) as a card in the chat. The sidebar shows none." : "A chat's plan (its to-do list) as a card in the sidebar."} value={view.stepsCard !== false} onChange={(value) => setOptional("stepsCard", value, true)} />,
     steps:
       view.stepsCard !== false ? (
         <>
@@ -431,15 +431,15 @@ function viewFields(form: Form): { [Key in keyof ViewConfig]-?: ReactNode } {
             ]}
             onChange={(value) => setSteps("position", value, "footer")}
           />
-          <SelectField
+          {steps.position !== "footer" ? <SelectField
             label="Steps listed"
             value={steps.maxSteps === null ? "all" : String(steps.maxSteps)}
             options={[{ value: "all", label: "All" }, ...[3, 5, 8, 12].map((count) => ({ value: String(count), label: `${count}, around the current one` }))]}
             onChange={(value) => setSteps("maxSteps", value === "all" ? undefined : Number(value), undefined)}
-          />
-          <SwitchField label="Hide finished steps" value={steps.hideCompleted} onChange={(value) => setSteps("hideCompleted", value, false)} />
+          /> : null}
+          {steps.position !== "footer" ? <SwitchField label="Hide finished steps" value={steps.hideCompleted} onChange={(value) => setSteps("hideCompleted", value, false)} /> : null}
           <SwitchField label="Start folded" hint="Only the current step shows until the card is opened." value={steps.startFolded} onChange={(value) => setSteps("startFolded", value, false)} />
-          <SwitchField label="Progress bar" value={steps.progress} onChange={(value) => setSteps("progress", value, true)} />
+          {steps.position !== "footer" ? <SwitchField label="Progress bar" value={steps.progress} onChange={(value) => setSteps("progress", value, true)} /> : null}
         </>
       ) : null,
   };
