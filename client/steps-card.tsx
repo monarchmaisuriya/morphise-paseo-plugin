@@ -7,7 +7,7 @@ import { chatName } from "../shared/chat-status";
 import { footerInset, footerTask, turnInProgress } from "../shared/chat-footer";
 import { formatDuration } from "../shared/run/view";
 import type { Reminder } from "../shared/reminders";
-import { cardMode, footerPlanHeading, footerSteps, isLiveUpdate, latestPlan, listedSteps, planFacts, planFactsText, type PlanFacts, planSpan, type StepTime, stepTimes, stepTimeText, planHeadline, readSteps, type Step, stepCounts, type StepsOptions, timeOf } from "../shared/steps";
+import { cardMode, footerPlanHeading, footerSteps, isLiveUpdate, isPrompt, latestPlan, listedSteps, planFacts, planFactsText, type PlanFacts, planSpan, type StepTime, stepTimes, stepTimeText, planHeadline, readSteps, type Step, stepCounts, type StepsOptions, timeOf } from "../shared/steps";
 import { createValueStore, useValue, type ValueStore } from "./profile-store";
 import { useReminderClock } from "./reminder-clock";
 import { type TaskStore, tasksOf } from "./task-store";
@@ -40,9 +40,11 @@ interface Plan {
   times: StepTime[] | null;
   // The plan's own facts across its updates (shared/steps.ts planFacts).
   facts: PlanFacts | null;
+  // A prompt came after the plan's last update: a new turn about other work (shared/steps.ts footerSteps).
+  promptedSince: boolean;
 }
 
-const NO_PLAN: Plan = { status: "loading", steps: null, latestAt: null, finishedAt: null, times: null, facts: null };
+const NO_PLAN: Plan = { status: "loading", steps: null, latestAt: null, finishedAt: null, times: null, facts: null, promptedSince: false };
 
 // The chat a feed follows: its host and id. Two hosts can have chats with the same id.
 export interface PlanTarget {
@@ -81,12 +83,12 @@ function startFeed(paseo: Paseo, agentId: string): Feed {
   let liveSeen = 0;
   // Every plan update seen, oldest first, so each step's start and finish can be read back (stepTimes).
   let updates: { item: unknown; at: number | null }[] = [];
-  const apply = (steps: Step[] | null, latestAt: number | null, live: boolean) => {
+  const apply = (steps: Step[] | null, latestAt: number | null, live: boolean, promptedSince = false) => {
     if (!alive) return;
     const current = store.get();
     const wasOpen = current.steps?.some((step) => step.status !== "completed") ?? false;
     const nowDone = !!steps && steps.length > 0 && steps.every((step) => step.status === "completed");
-    store.set({ status: "ready", steps, latestAt, finishedAt: live && wasOpen && nowDone ? Date.now() : current.finishedAt, times: stepTimes(updates), facts: planFacts(updates) });
+    store.set({ status: "ready", steps, latestAt, finishedAt: live && wasOpen && nowDone ? Date.now() : current.finishedAt, times: stepTimes(updates), facts: planFacts(updates), promptedSince });
   };
   const load = () => {
     const seenAtStart = liveSeen;
@@ -98,7 +100,7 @@ function startFeed(paseo: Paseo, agentId: string): Feed {
           return readSteps(row?.item) ? [{ item: row?.item, at: timeOf(row?.timestamp) }] : [];
         });
         const plan = latestPlan(page.entries);
-        apply(plan?.steps ?? null, plan?.at ?? null, false);
+        apply(plan?.steps ?? null, plan?.at ?? null, false, plan?.promptedSince ?? false);
       },
       (error: unknown) => {
         console.error("[morphise] Could not read the chat's steps", error);
@@ -112,6 +114,10 @@ function startFeed(paseo: Paseo, agentId: string): Feed {
     // After a replacement or a reconnect, live events may have been missed: read history again.
     if (event?.type === "replacement" || event?.type === "subscription_restored") return void load();
     if (event?.type !== "timeline") return;
+    if (isPrompt(event.item)) {
+      if (!store.get().promptedSince) store.set({ ...store.get(), promptedSince: true });
+      return;
+    }
     const steps = readSteps(event.item);
     if (!steps) return;
     liveSeen++;

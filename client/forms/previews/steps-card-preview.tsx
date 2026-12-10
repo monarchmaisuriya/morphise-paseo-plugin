@@ -10,7 +10,7 @@ import { PREVIEW_FRAME, PreviewNote } from "./parts";
 import { SAMPLE_STEPS } from "./samples";
 import { fontSize, radius } from "../../../shared/design/tokens";
 
-const SAMPLE_PLAN = { status: "ready" as const, steps: SAMPLE_STEPS, latestAt: null, finishedAt: null, times: null, facts: null };
+const SAMPLE_PLAN = { status: "ready" as const, steps: SAMPLE_STEPS, latestAt: null, finishedAt: null, times: null, facts: null, promptedSince: false };
 
 export function StepsCardPreview({ theme, steps, compact = false }: { theme: PluginTheme; steps: StepsSettings | undefined; compact?: boolean }) {
   const t = useTokens(theme, compact);

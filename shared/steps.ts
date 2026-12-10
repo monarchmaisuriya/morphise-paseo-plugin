@@ -121,13 +121,20 @@ export function latestSteps(entries: readonly unknown[]): Step[] | null {
 
 // The latest plan in a page of timeline entries, with when it was posted (the entry's timestamp in
 // milliseconds, or null when it has none); null when the page has no plan.
-export function latestPlan(entries: readonly unknown[]): { steps: Step[]; at: number | null } | null {
+export function latestPlan(entries: readonly unknown[]): { steps: Step[]; at: number | null; promptedSince: boolean } | null {
+  let promptedSince = false;
   for (let index = entries.length - 1; index >= 0; index--) {
     const entry = record(entries[index]);
     const steps = readSteps(entry?.item);
-    if (steps) return { steps, at: timeOf(entry?.timestamp) };
+    if (steps) return { steps, at: timeOf(entry?.timestamp), promptedSince };
+    if (isPrompt(entry?.item)) promptedSince = true;
   }
   return null;
+}
+
+// A prompt sent to the chat: it starts a new turn.
+export function isPrompt(item: unknown): boolean {
+  return record(item)?.type === "user_message";
 }
 
 // Milliseconds from an ISO timestamp; null when it is missing or not a time.
@@ -237,8 +244,10 @@ export function footerPlanHeading(steps: readonly Step[], took: string | null = 
 // long as "When" and "After the last step" keep the plan showing; null when it should not show.
 // While the chat's turn runs, only a plan with a task in progress shows: the agent is working through it. An older plan,
 // finished or not yet started, waits until the turn ends, so it never sits at the end of a live reply about other work.
-export function footerSteps(plan: { steps: readonly Step[] | null; finishedAt: number | null }, options: Pick<StepsOptions, "show" | "doneSeconds">, now = Date.now(), turnRunning = false): Step[] | null {
+// A finished plan shows once, at the end of the turn that finished it: after the next prompt it is old work.
+export function footerSteps(plan: { steps: readonly Step[] | null; finishedAt: number | null; promptedSince?: boolean }, options: Pick<StepsOptions, "show" | "doneSeconds">, now = Date.now(), turnRunning = false): Step[] | null {
   if (turnRunning && !plan.steps?.some((step) => step.status === "in_progress")) return null;
+  if (plan.promptedSince && plan.steps?.length && plan.steps.every((step) => step.status === "completed")) return null;
   const finishedRecently = plan.finishedAt !== null && now - plan.finishedAt < options.doneSeconds * 1000;
   return cardMode(plan.steps, finishedRecently, options.show) === "hidden" ? null : [...(plan.steps ?? [])];
 }
