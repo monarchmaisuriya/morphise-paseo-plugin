@@ -448,7 +448,7 @@ export function createChatFooter(deps: ChatFooterDeps) {
       const timer = setTimeout(() => setPlanClock(Date.now()), Math.max(0, doneForMs - (Date.now() - plan.finishedAt)) + 50);
       return () => clearTimeout(timer);
     }, [plan.finishedAt, doneForMs]);
-    const steps = showSteps ? footerSteps(plan, options, planClock) : null;
+    const steps = showSteps ? footerSteps(plan, options, planClock, turnInProgress(status)) : null;
     const card = steps ? <FooterPlan steps={steps} times={plan.times} facts={plan.facts} theme={theme} startFolded={options.startFolded} /> : null;
     if (!task && !card) return null;
     // Lined up with the review cards above it (shared/chat-footer.ts footerInset).

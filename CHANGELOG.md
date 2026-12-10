@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.149.4 - 2026-12-10
+
+- The plan at the end of a chat shows during a live turn only while one of its tasks is in progress. A plan that is already done, or not started, from earlier work no longer sits at the end of a reply about something else; it shows again, by its usual options, once the turn ends.
+
 ## 0.149.3 - 2026-12-10
 
 - Fixed: 0.149.2's rounded quote corners didn't reach every quote. They now also reach the replies Morphise draws in its own rows (a reply folded into merged steps, a plan row, a tool row's text), which sit outside Paseo's reply element.

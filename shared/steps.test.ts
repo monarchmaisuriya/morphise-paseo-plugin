@@ -76,6 +76,18 @@ describe("steps card options", () => {
     expect(isLiveUpdate("chat", { ...plan, status: "loading" }, steps, 1000)).toBe(false);
   });
 
+  it("shows the plan during a turn only while one of its tasks is in progress", () => {
+    const options = { show: "always" as const, doneSeconds: 8 };
+    const working = [step("a", "completed"), step("b", "in_progress")];
+    const done = [step("a", "completed"), step("b", "completed")];
+    const planned = [step("a", "pending"), step("b", "pending")];
+    expect(footerSteps({ steps: working, finishedAt: null }, options, 0, true)).toHaveLength(2);
+    expect(footerSteps({ steps: done, finishedAt: null }, options, 0, true)).toBeNull();
+    expect(footerSteps({ steps: planned, finishedAt: null }, options, 0, true)).toBeNull();
+    // Once the turn ends the plan shows by its own options again.
+    expect(footerSteps({ steps: done, finishedAt: null }, options, 0, false)).toHaveLength(2);
+  });
+
   it("lists every task at the end of the chat while the plan shows, and nothing once it should not", () => {
     const plan = ["1", "2", "3", "4", "5", "6"].map((text, index) => step(text, index < 4 ? "completed" : index === 4 ? "in_progress" : "pending"));
     const options = { show: "unfinished" as const, doneSeconds: 8 };
