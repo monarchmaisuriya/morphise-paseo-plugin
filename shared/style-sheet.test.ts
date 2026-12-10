@@ -27,8 +27,9 @@ describe("buildChatWebCss", () => {
     expect(buildChatWebCss({ replySize: 100 })).toBe(QUOTE_CORNERS);
   });
 
-  it("rounds the corners of a reply's quote block", () => {
-    expect(QUOTE_CORNERS).toBe(':is([data-testid="assistant-message"], [data-testid="user-message"]) .enrm-text blockquote { border-radius: 8px !important; overflow: hidden; }');
+  it("rounds the corners of a quote block and evens out the space around one inside a list item", () => {
+    const scope = ':is([data-testid="assistant-message"], [data-testid="user-message"], [data-morphise-prose]) .enrm-text';
+    expect(QUOTE_CORNERS.split("\n")).toEqual([`${scope} blockquote { border-radius: 8px !important; overflow: hidden; }`, `${scope} li blockquote { margin-top: 8px !important; margin-bottom: 4px !important; }`]);
   });
 
   it("adds the system font and a reply reading style, and leaves Paseo's look alone by default", () => {
