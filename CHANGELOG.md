@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.148.4 - 2026-12-10
+
+- Fixed: the plan box at the end of a chat sat almost against the step row above it. Morphise's step rows pull the next item up 8 px, and a chat footer gets no gap from Paseo, so the box now adds the row's pull-back to Paseo's 16 px: it sits as far below the last row as a review card does.
+
 ## 0.148.3 - 2026-12-10
 
 - The plan box at the end of a chat lines up with the chat: 16 px above it and the same 8 px side inset as the review cards and step rows above (Paseo gives chat rows both but not a footer). It now starts with a monochrome list icon, and its fold chevron sits at the right end.
