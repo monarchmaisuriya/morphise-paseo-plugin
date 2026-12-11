@@ -1116,7 +1116,9 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   const runtimeTotal = shared.runtime.status === "ready" && shared.runtime.hostId === reference.hostId ? shared.runtime.workspaces.get(reference.id)?.total : 0;
   const runtime = <RuntimeStrip value={shared.runtime} hostId={reference.hostId} workspaceId={reference.id} t={workspaceText ? { ...t, text: { ...t.text, meta: { ...t.text.meta, color: workspaceText } } } : t} />;
   const mark0 = <View style={{ alignItems: "center", width: 16, gap: 2 }}>{stateMark}{twoLine && latestProvider && !selecting ? <View accessibilityLabel={`Latest agent provider: ${latestProvider}`} testID={`workspace-provider-${reference.key}`} style={{ height: 16, justifyContent: "center" }}><ProviderIcon provider={latestProvider} hostId={reference.hostId} size={12} color={providerIconColor(latestProvider, c.foregroundMuted)} /></View> : null}</View>;
-  const draftMark = <WorkspaceDraftMark agents={agents} workspaceKey={reference.key} color={c.foregroundMuted} />;
+  // The open workspace lists its chats, and each chat row carries its own mark; the workspace row marks drafts only while it is
+  // not the open one, so a draft is never marked twice.
+  const draftMark = isOpen ? null : <WorkspaceDraftMark agents={agents} workspaceKey={reference.key} color={c.foregroundMuted} />;
   const main = twoLine ? (
     <>
       {mark0}
