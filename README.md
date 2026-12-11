@@ -24,7 +24,7 @@ New HTML tool publications and previews use a versioned **Self-contained** resou
 
 ### Customizable sidebar design
 
-Open **Settings > Plugins > Morphise > Sidebar > Sidebar design** and choose **Status**. The sidebar then always shows three section cards: **Awaiting** (permission requests and failures), **Ongoing** (running) and **Completed** (finished and unread). There is no summary bar. Each card has the same shape as the Bots and Quick Chats headers: a chevron on the left, the title, and the count in a small pill. The cards have no state icons or state colours; each row keeps its existing state indicator unchanged. The first card lines up with the first app rail icon.
+Open **Settings > Plugins > Morphise > Sidebar > Sidebar design** and choose **Status**. The sidebar then always shows three section cards: **Awaiting** (permission requests, failures, and finished results you have not read yet), **Ongoing** (running) and **Completed** (finished and read). There is no summary bar. Each card has the same shape as the Bots and Quick Chats headers: a chevron on the left, the title, and the count in a small pill. The cards have no state icons or state colours; each row keeps its existing state indicator unchanged. The first card lines up with the first app rail icon.
 
 A section with items opens by itself and an empty section folds by itself. Clicking a card's chevron overrides that until the section next empties or fills. Drag a card up or down to reorder the three sections (long-press first on a touch screen); the order is saved on this device, like **Status group order** in settings.
 
@@ -200,13 +200,13 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 Requires Paseo 0.20.2 or later.
 
 ```bash
-paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.151.0
+paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.151.1
 ```
 
 To update from an earlier version, keeping your settings:
 
 ```bash
-paseo plugin update morphise --ref v0.151.0
+paseo plugin update morphise --ref v0.151.1
 ```
 
 ## Credits and licences
@@ -483,7 +483,7 @@ With Morphise's sidebar view selected on the desktop app, the sidebar's top row 
 
 ## Link icons
 
-On desktop and web, links in replies and Markdown previews get a small mark before them: the **website's own icon** (its favicon) for web links, and for paths a folder or a mark for the file's type (code, text, image, video, audio, archive, spreadsheet, script, secret, config, data or font). Every mark is drawn in the same text-sized box, aligned to the words; for a link shown as inline code it sits inside the code chip. The daemon fetches a site's icon once (the icon its home page names, else `/favicon.ico`), only from public hosts, at most 256 KiB, real images only, and keeps it for a week in Morphise's cache; a site with no icon keeps a globe. Until an icon arrives, or when a site has none, about 140 well-known sites (GitHub, Anthropic, Google, Python, Shopify, Stripe, Brevo, Docker and more) show a bundled logo and others a globe. **Icon style › Matching text** draws every mark in the link's colour and fetches no site icons. The link text, address and clicks are unchanged. Turn it off in Settings › Chat › Messages › **Link icons**. Phones draw Paseo's links natively and get no marks.
+On desktop and web, links in replies and Markdown previews get a small mark before them: the **website's own icon** (its favicon) for web links, and for paths a folder or a mark for the file's type (code, text, image, video, audio, archive, spreadsheet, script, secret, config, data or font). Every mark is drawn in the same text-sized box, aligned to the words; for a link shown as inline code it sits inside the code chip. The daemon fetches a site's icon once (the icon its home page names, else `/favicon.ico`), only from public hosts (every redirect is checked before it is followed, at most 5), at most 256 KiB, real images only, and keeps it for a week in Morphise's cache; a site with no icon keeps a globe. Until an icon arrives, or when a site has none, about 140 well-known sites (GitHub, Anthropic, Google, Python, Shopify, Stripe, Brevo, Docker and more) show a bundled logo and others a globe. **Icon style › Matching text** draws every mark in the link's colour and fetches no site icons. The link text, address and clicks are unchanged. Turn it off in Settings › Chat › Messages › **Link icons**. Phones draw Paseo's links natively and get no marks.
 
 ## Workspace browser
 
