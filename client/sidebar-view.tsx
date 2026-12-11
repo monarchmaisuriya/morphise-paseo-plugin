@@ -15,6 +15,7 @@ import {
   useRpc,
   useSettings,
   useTerminals,
+  useComposers,
   useWorkspace,
   useWorkspaces,
 } from "@getpaseo/plugin/client";
@@ -117,6 +118,13 @@ function Icon(props: ComponentProps<typeof KitIcon>) {
   return <View style={mutedStyle(opacity)}><KitIcon {...props} /></View>;
 }
 // Paseo's provider artwork, muted with the row like every other icon: a muted row's provider mark is grey and faded too.
+// A small pencil after a chat's name while its message box holds text not sent yet. Muted, and never faded with a muted row: an
+// unsent message is something to come back to. Paseo keeps each chat's composer whether or not its tab is open.
+function DraftMark({ agent, color }: { agent: AgentRef; color: string }) {
+  const composers = useComposers({ agentId: agent.id });
+  if (!composers.some((composer) => composer.prompt.trim().length > 0)) return null;
+  return <Unmuted><View accessibilityRole="image" accessibilityLabel="Unsent draft" testID={`draft-mark-${agent.key}`} style={{ flexShrink: 0 }}><KitIcon name="PencilLine" size={11} color={color} /></View></Unmuted>;
+}
 function ProviderIcon(props: ComponentProps<typeof KitProviderIcon>) {
   const opacity = useContext(MutedContent);
   return <View style={mutedStyle(opacity)}><KitProviderIcon {...props} /></View>;
@@ -469,6 +477,7 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
             <Text style={[styles.childLabel, onActivePath ? { color: props.theme.colors.foreground } : null, indicator === "attention" ? { fontWeight: "600", color: props.theme.colors.foreground } : null]} numberOfLines={1}>
               {chat.name}
             </Text>
+            <DraftMark agent={reference} color={props.theme.colors.foregroundMuted} />
             {indicator === "attention" ? <Text style={{ color: props.theme.colors.accent, fontSize: 11, flexShrink: 0 }}>New</Text> : null}
             {waiting && !sub ? (
               <Text accessibilityLabel={`${waiting} sub-agents waiting on you`} style={[styles.meta, { color: props.theme.colors.statusWarning }]}>
@@ -1295,7 +1304,7 @@ function QuickChatRow({ reference, shared, previewVisible }: { reference: AgentR
   const actionsShown = hovered || focused || menu || TOUCH;
   return <View testID={`quick-chat-row-${reference.key}`}>
     <RowShell rowRef={row} selected={props.active.agent?.key === reference.key} dim={styles.muteInactive && props.active.agent?.key !== reference.key} label={label} onPress={() => props.navigation.openAgent(reference)} onLongPress={() => setMenu(true)} twoLine onHover={setHovered} showActions={menu} shared={rowShared}
-      main={<><View style={{ width: 16, alignItems: "center", gap: 3 }}><StatusMark indicator={indicator} shared={shared} reason={attention?.error || attention?.permission?.title} /><View accessibilityLabel={`Provider: ${chat.provider}${chat.model ? `, ${chat.model}` : ""}`}><ProviderIcon provider={chat.provider} hostId={reference.hostId} size={12} color={providerIconColor(chat.provider, t.c.foregroundMuted)} /></View></View><View style={rowShared.styles.lines}><View style={[styles.line, { gap: 8 }]}><Text testID={`quick-chat-title-${reference.key}`} style={[styles.label, { flex: 1, minWidth: 0 }]} numberOfLines={1}>{chat.title}</Text>{elapsed && !actionsShown ? <Text style={styles.time}>{elapsed}</Text> : null}</View><View style={[styles.subLine, { gap: 8 }]}><View style={{ flex: 1, minWidth: 0 }}><Text testID={`quick-chat-preview-${reference.key}`} numberOfLines={1} style={styles.secondary}>{preview?.text || (preview?.status === "failed" ? "Preview unavailable" : preview?.status === "loading" ? "Loading preview…" : "No reply yet")}</Text></View><RuntimeStrip value={shared.runtime} hostId={reference.hostId} workspaceId={chat.workspace.id} t={t} /></View></View></>}
+      main={<><View style={{ width: 16, alignItems: "center", gap: 3 }}><StatusMark indicator={indicator} shared={shared} reason={attention?.error || attention?.permission?.title} /><View accessibilityLabel={`Provider: ${chat.provider}${chat.model ? `, ${chat.model}` : ""}`}><ProviderIcon provider={chat.provider} hostId={reference.hostId} size={12} color={providerIconColor(chat.provider, t.c.foregroundMuted)} /></View></View><View style={rowShared.styles.lines}><View style={[styles.line, { gap: 8 }]}><View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 6 }}><Text testID={`quick-chat-title-${reference.key}`} style={[styles.label, { flexShrink: 1, minWidth: 0 }]} numberOfLines={1}>{chat.title}</Text><DraftMark agent={reference} color={t.c.foregroundMuted} /></View>{elapsed && !actionsShown ? <Text style={styles.time}>{elapsed}</Text> : null}</View><View style={[styles.subLine, { gap: 8 }]}><View style={{ flex: 1, minWidth: 0 }}><Text testID={`quick-chat-preview-${reference.key}`} numberOfLines={1} style={styles.secondary}>{preview?.text || (preview?.status === "failed" ? "Preview unavailable" : preview?.status === "loading" ? "Loading preview…" : "No reply yet")}</Text></View><RuntimeStrip value={shared.runtime} hostId={reference.hostId} workspaceId={chat.workspace.id} t={t} /></View></View></>}
       actions={<IconButton t={t} size="sm" icon="Ellipsis" label={`Actions for Quick Chat ${chat.title}`} onPress={() => setMenu(!menu)} />} />
     <Dropdown t={t} open={menu} onClose={() => setMenu(false)} anchor={row} width={260}>
       <MenuItem t={t} icon="ArrowUpRight" label="Open chat" onPress={() => { setMenu(false); props.navigation.openAgent(reference); }} />
@@ -1338,6 +1347,7 @@ function ChatRow({ reference, shared }: { reference: AgentRef; shared: Shared })
             <Text style={[styles.label, indicator === "attention" ? { fontWeight: "600" } : null]} numberOfLines={1}>
               {chat.name}
             </Text>
+            <DraftMark agent={reference} color={props.theme.colors.foregroundMuted} />
             {indicator === "attention" ? <Text style={{ color: props.theme.colors.accent, fontSize: 11, flexShrink: 0 }}>New</Text> : null}
             {!groupedByWorkspace && workspace ? <Text style={styles.secondary} numberOfLines={1}>{workspace}</Text> : null}
           </>

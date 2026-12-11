@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.155.2 - 2026-12-11
+
+- Draft mark: a small muted pencil after a chat's name in the sidebar (chats under workspaces, sub-agents and Quick Chats) while its message box holds text not sent yet. It is not faded on muted rows, and it goes away once the message is sent or the box is cleared.
+
 ## 0.155.1 - 2026-12-11
 
 - Independent is now the first tab and the default (Cmd+1). Its new Add from your projects list shows your Paseo projects and nearby repositories with checkboxes and a filter: tick one to add it as a repository, untick to take it out. Existing, Clone and New folder move to Cmd+2 to Cmd+4. Paths may be written with ~.
