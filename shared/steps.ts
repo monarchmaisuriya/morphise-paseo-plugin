@@ -33,6 +33,8 @@ export function readSteps(item: unknown): Step[] | null {
 export interface StepTime {
   startedAt: number | null;
   endedAt: number | null;
+  // When an update first showed the task done, whether or not its start was seen; null while it is not done.
+  doneAt: number | null;
 }
 
 function taskItems(item: unknown): { key: string; status: StepStatus }[] | null {
@@ -55,24 +57,30 @@ export function stepTimes(updates: readonly { item: unknown; at: number | null }
     latest = tasks;
     if (update.at === null) continue;
     for (const task of tasks) {
-      const time = seen.get(task.key) ?? { startedAt: null, endedAt: null };
+      const time = seen.get(task.key) ?? { startedAt: null, endedAt: null, doneAt: null };
       if (task.status === "in_progress" && time.startedAt === null) time.startedAt = update.at;
       // A finish counts only after a start was seen: a task first seen already done says nothing about when it ran.
       if (task.status === "completed" && time.endedAt === null && time.startedAt !== null) time.endedAt = update.at;
-      if (task.status !== "completed") time.endedAt = null;
+      // When it was ticked off is known even when its start was not: the first update that showed it done.
+      if (task.status === "completed" && time.doneAt === null) time.doneAt = update.at;
+      if (task.status !== "completed") { time.endedAt = null; time.doneAt = null; }
       seen.set(task.key, time);
     }
   }
-  return latest?.map((task) => seen.get(task.key) ?? { startedAt: null, endedAt: null }) ?? null;
+  return latest?.map((task) => seen.get(task.key) ?? { startedAt: null, endedAt: null, doneAt: null }) ?? null;
 }
 
-// A task's one muted fact in the plan's list: how long a finished task took, or when the task in progress started. Only
-// what the chat's updates show: a task whose start was not seen, or one ticked off within a second of starting (agents
-// often tick several at once), shows nothing rather than a time it did not run.
-export function stepTimeText(step: Step, time: StepTime | undefined, clock: (at: number) => string, duration: (ms: number) => string): string | null {
-  if (!time || time.startedAt === null) return null;
-  if (step.status === "completed") return time.endedAt !== null && time.endedAt - time.startedAt >= 1000 ? duration(time.endedAt - time.startedAt) : null;
-  if (step.status === "in_progress") return `since ${clock(time.startedAt)}`;
+// A task's muted facts in the plan's list. A finished task: how long it took, when its start was seen and it ran at least a
+// second (agents often tick several at once), then the time it was ticked off ("9m 58s · 22:31", or "22:31" alone). The task in
+// progress: when it started. Only what the chat's updates show; nothing for a time they do not.
+export function stepTimeText(step: Step, time: StepTime | undefined, clock: (at: number) => string, duration: (ms: number) => string, finished: (at: number) => string = clock): string | null {
+  if (!time) return null;
+  if (step.status === "completed") {
+    const took = time.startedAt !== null && time.endedAt !== null && time.endedAt - time.startedAt >= 1000 ? duration(time.endedAt - time.startedAt) : null;
+    const at = time.doneAt !== null ? finished(time.doneAt) : null;
+    return [took, at].filter((part): part is string => part !== null).join(" \u00b7 ") || null;
+  }
+  if (step.status === "in_progress" && time.startedAt !== null) return `since ${clock(time.startedAt)}`;
   return null;
 }
 
