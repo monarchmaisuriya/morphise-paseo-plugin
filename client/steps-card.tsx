@@ -13,6 +13,7 @@ import { useReminderClock } from "./reminder-clock";
 import { type TaskStore, tasksOf } from "./task-store";
 import { Icon, IconButton, type Tokens, useTokens } from "./ui/kit";
 import { usePulse } from "./ui/pulse";
+import { statusColor } from "./ui/hues";
 import { alpha, Expand, Row, useIndent, useSpacing, useStyles } from "./polish/rows/row";
 import { fontSize, radius } from "../shared/design/tokens";
 
@@ -167,9 +168,9 @@ function StepRow({ step, t }: { step: Step; t: Tokens }) {
     <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8, paddingVertical: 3 }}>
       <View style={{ width: 14, height: 18, alignItems: "center", justifyContent: "center" }}>
         {step.status === "completed" ? (
-          <Icon name="CircleCheck" size={13} color={c.statusSuccess} />
+          <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: c.statusSuccess }} />
         ) : step.status === "in_progress" ? (
-          <Animated.View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.foreground, opacity: pulse }} />
+          <Animated.View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: statusColor(c, "running"), opacity: pulse }} />
         ) : (
           <Icon name="Circle" size={13} color={c.foregroundMuted} />
         )}
@@ -228,9 +229,9 @@ function InlineStep({ step, theme, textStyle, meta = null }: { step: Step; theme
     <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8, paddingVertical: 2 }}>
       <View style={{ width: 14, height: 18, alignItems: "center", justifyContent: "center" }}>
         {step.status === "completed" ? (
-          <Icon name="Check" size={12} color={c.statusSuccess} />
+          <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: c.statusSuccess }} />
         ) : now ? (
-          <Animated.View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: c.accent, opacity: pulse }} />
+          <Animated.View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: statusColor(c, "running"), opacity: pulse }} />
         ) : (
           <View style={{ width: 7, height: 7, borderRadius: 4, borderWidth: 1, borderColor: c.foregroundMuted }} />
         )}
@@ -402,7 +403,7 @@ export interface ChatFooterDeps {
 // a thin border and one line, "4 tasks · 2 done · current step", with a monochrome list icon first and the fold
 // chevron at the right end; pressing it lists every task. No fill and no dismiss: "When" and "After the last step"
 // decide whether it shows at all.
-function FooterPlan({ steps, times, facts, theme, startFolded }: { steps: readonly Step[]; times: readonly StepTime[] | null; facts: PlanFacts | null; theme: PluginTheme; startFolded: boolean }) {
+export function FooterPlan({ steps, times, facts, theme, startFolded }: { steps: readonly Step[]; times: readonly StepTime[] | null; facts: PlanFacts | null; theme: PluginTheme; startFolded: boolean }) {
   const [open, setOpen] = useState(!startFolded);
   const c = theme.colors;
   const { done, total } = stepCounts(steps);
@@ -422,7 +423,7 @@ function FooterPlan({ steps, times, facts, theme, startFolded }: { steps: readon
       {open ? (
         <View style={{ paddingTop: 8, paddingLeft: 23, gap: 2 }}>
           {steps.map((step, index) => (
-            <InlineStep key={`${index}:${step.text}`} step={step} theme={theme} textStyle={s.target} meta={stepTimeText(step, times?.[index], clockText, formatDuration)} />
+            <InlineStep key={`${index}:${step.text}`} step={step} theme={theme} textStyle={s.target} meta={stepTimeText(step, times?.[index], clockText, formatDuration, finishedText)} />
           ))}
         </View>
       ) : null}
@@ -431,6 +432,11 @@ function FooterPlan({ steps, times, facts, theme, startFolded }: { steps: readon
 }
 
 const clockText = (at: number) => new Date(at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+// When a task was ticked off: the clock time today, and the day too on another day, so an old plan's times never read as today's.
+const finishedText = (at: number) => {
+  const time = clockText(at);
+  return new Date(at).toDateString() === new Date().toDateString() ? time : `${new Date(at).toLocaleDateString(undefined, { day: "numeric", month: "short" })} ${time}`;
+};
 
 // The chat's footer (Paseo 0.20.3 and later): the live plan, then the chat's open follow-up
 // task. Nothing when the chat has neither, so an empty chat keeps Paseo's own prompts.

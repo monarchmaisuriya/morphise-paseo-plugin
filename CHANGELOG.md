@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.155.5 - 2026-12-11
+
+- Plan card: each finished task shows when it was ticked off on its right ("22:31", with the date when it was another day), after how long it took when that is known ("9m 58s · 22:31"). Tasks ticked off without a seen start, which showed nothing before, now show their finish time. The task in progress still shows when it started.
+- Plan card task marks (the plan card in the chat, not the sidebar): a finished task has a green dot instead of a tick, and the task in progress a pulsing blue dot. Pending tasks keep their hollow ring.
+
 ## 0.155.4 - 2026-12-11
 
 - The draft mark shows once: on the chat row while its workspace is open, and on the workspace row only while that workspace is not open.
