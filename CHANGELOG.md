@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.155.4 - 2026-12-11
+
+- The draft mark shows once: on the chat row while its workspace is open, and on the workspace row only while that workspace is not open.
+
 ## 0.155.3 - 2026-12-11
 
 - The draft mark also shows on a workspace row when any of its chats has text not sent yet, so a draft is visible even with the workspace's chats hidden or the row muted.
