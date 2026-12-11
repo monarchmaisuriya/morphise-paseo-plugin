@@ -22,6 +22,16 @@ New HTML tool publications and previews use a versioned **Self-contained** resou
 
 ## Settings previews and discovery
 
+### Customizable sidebar design
+
+Open **Settings > Plugins > Morphise > Sidebar > Sidebar design** and choose **Status** for a compact summary and **Awaiting**, **Ongoing**, and **Completed** groups. Awaiting includes permission requests and failures; Completed includes finished and unread results, with unread marks retained. Completed starts folded. Summary counts describe the scoped list, not task progress. Tap a count to filter its group and tap again to show all. The next-attention control opens an existing waiting item; the ellipsis opens sidebar settings.
+
+**Classic** remains the default and keeps your profile's grouping. Status changes presentation only, using existing sorting, filters, row actions and host-qualified navigation; switching back restores the saved grouping. In Status, pinned workspaces join their status group and normal row limits apply.
+
+Existing indicator icons, style preferences and status colors are unchanged. Summary marks reuse the same indicator component and color mapping as sidebar rows.
+
+**Sidebar sections** lets you move Reminders, Quick Chats, Steps and declared external sections above or below **Main list** with Move up/down. **Status group order** reorders the three groups. Choices stay on this device. Reset section order restores legacy placement, including Reminders first below the main list; resetting group order is separate. Empty panels take no space. Auxiliary sections share a bounded height budget so the main list remains usable. Quick Chats and Bots remain omitted on compact layouts. Botwise owns its own placement and follows its existing slot integration; Morphise cannot move Paseo's own header/footer or arbitrary workspace tabs. No dependency, server permission or network access is added. Physical native-device behavior remains unverified.
+
 Conversation detail in Chat settings offers Simple, Standard, Detailed and Custom. Presets apply at render time and preserve granular choices; Custom restores them. The Command Center and each agent's Detail composer menu expose the same active-layout modes. Existing hidden-row and phone/native settings still apply. Published HTML and output-image thumbnails accompany the completed final answer when page presentation is enabled; preview screenshots remain in activity. Completed standalone replies use the host Markdown component while streaming stays native. Paseo retains the original assistant source for its Copy/Fork footer. A later prompt does not remove media from earlier completed answers: visibility belongs to each source turn, not the whole agent's current running state. Historical association uses the actual chat's source turn; missing or ambiguous history keeps original media available rather than guessing ownership. Original source media also remains available when the answer is outside the rendered window. No transcript records are rewritten.
 
 Published HTML source is retained without automatic age-based expiry. This includes direct publications and pages published from previews. Surviving legacy HTML cache files are conservatively preserved before cleanup because older publications and browser-only copies shared a directory; future browser-only copies still expire after 30 days, and unpublished previews after 24 hours. Already removed files cannot be restored. Images retain their original file/URL references: sending another message does not remove their presentation, but deleting a source file or losing access to a remote URL can still make its bytes unavailable. No general image archive is created.
@@ -186,13 +196,13 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 Requires Paseo 0.20.2 or later.
 
 ```bash
-paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.138.0
+paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.150.0
 ```
 
 To update from an earlier version, keeping your settings:
 
 ```bash
-paseo plugin update morphise --ref v0.138.0
+paseo plugin update morphise --ref v0.150.0
 ```
 
 ## Credits and licences
@@ -500,8 +510,8 @@ Detail header registration includes workspace IDs supplied by live agents, inclu
 
 Cursor Dark maps the requested [cedricverlinden.cursor-dark2.2.0](https://vscodethemes.com/e/cedricverlinden.cursor-dark/cursor-dark) theme to neutral black/gray UI surfaces with its blue accent, not the earlier jade interpretation. Reapply the Cursor Dark preset to update already-saved colors; custom palettes are not silently overwritten. Provider/status colors remain independent.
 
-With Morphise’s sidebar selected, workspaces remain the main stretching area. Quick Chats, Reminders and sidebar Steps use inset, rounded, borderless bottom headers; empty Reminders/Steps headings stay hidden. Folded Steps keeps its existing plan observation alive. **Settings > Plugins > Morphise > Sidebar > Bottom sections** provides Move up/down controls for Quick Chats, Bots, Reminders, Steps and discovered external sections. Order stays on this device, survives reload and retains missing sections’ positions. New registered sections append. Header titles have no hover tooltip; +, open and other shortcut tooltips remain.
+With Morphise’s sidebar selected, workspaces remain the main stretching area. Quick Chats, Reminders and sidebar Steps use inset, rounded, borderless headers; empty Reminders/Steps headings stay hidden. Folded Steps keeps its existing plan observation alive. **Settings > Plugins > Morphise > Sidebar > Sidebar sections** provides Move up/down controls around the Main list. Order stays on this device, survives reload and retains missing sections' positions. New registered sections append. Header titles have no hover tooltip; +, open and other shortcut tooltips remain.
 
-Reminders is always the first bottom section; the others can be reordered below it in Settings › Sidebar › Bottom sections. Every bottom section header uses the same small bold title with its count in a pill beside it. To keep due reminders in view, set Settings › Sidebar › Reminders › Reminders section to Always open: the section then has no fold control.
+Reminders is first below the main list in the legacy/default placement; an explicit Sidebar sections order can move it elsewhere. Every auxiliary section header uses the same small bold title with its count in a pill beside it. To keep due reminders in view, set Settings > Sidebar > Reminders > Reminders section to Always open: the section then has no fold control.
 
 Botwise 2.10.6 or later places its existing live body into Morphise’s ordered Bots slot on desktop/web. Without that slot it retains its normal placement; older Botwise remains below Morphise but cannot follow arbitrary saved order. Native external Botwise placement is unchanged. External sections opt in with a unique lowercase hyphenated ID in `data-morphise-sidebar-section` (at most 100 characters; built-in IDs reserved). The adapter discovers these sections, places their existing bodies into matching ordered slots and restores their original parent on cleanup. Providers must support this optional movement and retain their own lifecycle cleanup. Future Morphise secondary sections use the shared accordion shell. Ordinary app-rail shortcuts/footer controls are not converted into sections.

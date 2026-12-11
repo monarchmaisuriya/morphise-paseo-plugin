@@ -57,6 +57,7 @@ export function useDeviceValue<Schema extends ZodType, Key extends keyof z.outpu
     chosen ? chosen.value : stored.status === "ready" ? stored.values[key] : fallback,
     (value) => {
       setFailed(null);
+      tried.current = undefined;
       choose({ value });
     },
     stored.status === "loading",

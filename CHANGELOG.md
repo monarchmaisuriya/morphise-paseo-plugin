@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.150.0 - 2026-12-11
+
+- Add an optional Status sidebar design with scoped counts, Awaiting/Ongoing/Completed groups, next-attention navigation and existing row actions. Classic remains the default; its saved grouping is unchanged.
+- Customize device-local section placement above or below the main list, including Reminders, and reorder the three status groups. Stable keyed panel ownership preserves expansion while moving; reset restores legacy order. Auxiliary panels share a bounded height budget and compact exclusions remain.
+- An explicit device-setting edit can save again after a refused write at the same revision, without automatic retry loops.
+
 ## 0.149.5 - 2026-12-10
 
 - A finished plan shows once, at the end of the turn that finished it. After the next prompt it no longer appears at the end of the chat: new work doesn't carry the old plan card. A plan with tasks still open keeps showing.

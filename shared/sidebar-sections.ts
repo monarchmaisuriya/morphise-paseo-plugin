@@ -3,8 +3,15 @@ import { z } from "zod";
 
 export const DEFAULT_BOTTOM_SECTIONS = ["reminders", "quick-chats", "bots", "steps"];
 export const BOTTOM_SECTION_TITLES: Readonly<Record<string, string>> = { "quick-chats": "Quick Chats", bots: "Bots", reminders: "Reminders", steps: "Steps" };
+const sectionIds = z.array(z.string().min(1).max(100).regex(/^[a-z0-9][a-z0-9-]*$/)).max(100).refine((items) => new Set(items).size === items.length, "Choose each section once");
+export const STATUS_SECTIONS = ["awaiting", "ongoing", "completed"] as const;
+export type StatusSection = typeof STATUS_SECTIONS[number];
+export const STATUS_SECTION_TITLES: Record<StatusSection, string> = { awaiting: "Awaiting", ongoing: "Ongoing", completed: "Completed" };
 export const bottomSectionSettings = defineSettings({ id: "sidebar-bottom-sections", scope: "device", version: 1, schema: z.object({
   order: z.array(z.string().min(1).max(100).regex(/^[a-z0-9][a-z0-9-]*$/)).max(100).refine((items) => new Set(items).size === items.length, "Choose each section once").default(DEFAULT_BOTTOM_SECTIONS),
+  design: z.enum(["classic", "status"]).default("classic"),
+  panelOrder: sectionIds.nullable().default(null),
+  statusOrder: z.array(z.enum(STATUS_SECTIONS)).length(3).refine((items) => new Set(items).size === 3, "Choose each status group once").default([...STATUS_SECTIONS]),
 }) });
 
 /** Sections a compact (phone-sized) sidebar leaves out: the chat list already fills a small screen, and both have their own pages. */
@@ -23,6 +30,18 @@ export function moveBottomSection(order: readonly string[], id: string, by: -1 |
   const index = order.indexOf(id), target = index + by;
   if (index < 0 || target < 0 || target >= order.length || id === PINNED_BOTTOM_SECTION || order[target] === PINNED_BOTTOM_SECTION) return [...order];
   const next = [...order];
+  [next[index], next[target]] = [next[target]!, next[index]!];
+  return next;
+}
+
+export function sidebarPanelOrder(saved: readonly string[] | null, legacy: readonly string[], external: readonly string[] = []) {
+  return [...new Set([...(saved ?? ["main", ...bottomSectionOrder(legacy, [...DEFAULT_BOTTOM_SECTIONS, ...legacy])]), "main", ...DEFAULT_BOTTOM_SECTIONS, ...external])];
+}
+
+export function moveSidebarPanel(order: readonly string[], id: string, by: -1 | 1) {
+  const index = order.indexOf(id), target = index + by;
+  const next = [...order];
+  if (index < 0 || target < 0 || target >= order.length) return next;
   [next[index], next[target]] = [next[target]!, next[index]!];
   return next;
 }

@@ -17,7 +17,7 @@ it.skipIf(!process.env.MORPHISE_UI_RUNTIME || !process.env.PLAYWRIGHT_MODULE)("k
       b.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({ contents: `import React from'react';export{TextInput}from'react-native';export const Icon=({name,icon,size,color})=>{const id=name??icon;return <svg data-icon={id} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">{id==='ChevronDown'?<path d="m6 9 6 6 6-6"/>:id.startsWith('Circle')?<circle cx="12" cy="12" r="9"/>:<rect x="3" y="3" width="18" height="18" rx="3"/>}{id.endsWith('Check')?<path d="m8 12 3 3 5-6"/>:null}</svg>};`, loader: "tsx", resolveDir: root }));
     } }] });
     await writeFile(join(folder, "app.js"), bundle.outputFiles[0]!.text);
-    await writeFile(join(folder, "run.cjs"), runner);
+    await writeFile(join(folder, "run.cjs"), runner.replace("await active().waitFor();assert.ok((await active().boundingBox()).height", "await active().waitFor();await p.waitForFunction(minimum=>[...document.querySelectorAll('[role=checkbox]')].every(e=>e.getBoundingClientRect().height>=minimum),width<400?44:36);assert.ok((await active().boundingBox()).height"));
     const result = await promisify(execFile)(process.execPath, [join(folder, "run.cjs"), join(folder, "app.js")], { timeout: 45000 });
     expect(result.stdout).toContain("PASS status menu");
   } finally { await rm(folder, { recursive: true, force: true }); }
