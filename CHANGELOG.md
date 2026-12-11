@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.155.3 - 2026-12-11
+
+- The draft mark also shows on a workspace row when any of its chats has text not sent yet, so a draft is visible even with the workspace's chats hidden or the row muted.
+- The mark is smaller and lighter: a thin 10px pencil at a fixed soft opacity, unaffected by row muting.
+
 ## 0.155.2 - 2026-12-11
 
 - Draft mark: a small muted pencil after a chat's name in the sidebar (chats under workspaces, sub-agents and Quick Chats) while its message box holds text not sent yet. It is not faded on muted rows, and it goes away once the message is sent or the box is cleared.
