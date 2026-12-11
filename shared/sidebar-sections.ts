@@ -20,6 +20,8 @@ export const bottomSectionSettings = defineSettings({ id: "sidebar-bottom-sectio
   statusOrder: z.array(z.enum(STATUS_SECTIONS)).length(3).refine((items) => new Set(items).size === 3, "Choose each status group once").default([...STATUS_SECTIONS]),
   // The main list's scrollbar. Unset follows the design: hidden in Status, shown in Classic.
   scrollbar: z.boolean().nullable().default(null),
+  // Status section headers stay at the top of the list while their rows scroll under them.
+  stickyHeaders: z.boolean().default(true),
 }) });
 const sectionSettings = (id: StatusSection) => defineSettings({ id: `sidebar-section-${id}`, scope: "device", version: 1, schema: z.object({ options: sectionOptions }) });
 export const statusSectionSettings = { awaiting: sectionSettings("awaiting"), ongoing: sectionSettings("ongoing"), completed: sectionSettings("completed") };

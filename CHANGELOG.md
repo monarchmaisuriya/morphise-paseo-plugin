@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.152.0 - 2026-12-11
+
+- Sticky section headers: in the Status design the Awaiting, Ongoing and Completed cards stay stacked at the top of the list while you scroll, open or folded. Rows scroll under them, and the first card still lines up with the first app rail icon. A new Sticky section headers switch under Sidebar design (on by default) turns this off. Desktop and web only; on phones the cards scroll with the list.
+
 ## 0.151.1 - 2026-12-11
 
 - Finished, unread results now sit under Awaiting with permission requests and failures, so Awaiting holds everything that needs you. Completed keeps only results you have read. The row's New tag and state indicator are unchanged.

@@ -30,6 +30,8 @@ A section with items opens by itself and an empty section folds by itself. Click
 
 Inside each section, your normal grouping, sorting and filters still apply: grouping by project shows project headings inside each section, with the same project actions. Each card's **...** button opens that section's own options: Group by, Sort by, changed-line, pinned and project filters, Clear filters, Reset section options and All sidebar settings. Status filters are not offered there, because each section is already one status. A change affects only that section and is saved on this device; Reset returns it to your normal choices. Awaiting's card also has the next-attention button.
 
+**Sticky section headers** under Sidebar design (on by default) keeps the Awaiting, Ongoing and Completed cards stacked at the top of the list while you scroll, whether a section is open or folded, so you can always fold, open or reach a section's menu. Turn it off to let the cards scroll away with their rows. Sticky headers work in the desktop and web app; on phones the cards scroll with the list.
+
 **Show scrollbar** under Sidebar design controls the workspace list's scrollbar. It is off by default in Status and on in Classic; the list still scrolls either way.
 
 **Classic** remains the default and keeps its normal toolbar. If the layout's Filter bar setting is off, changed-line, pinned and project filters stay inactive in both designs.
@@ -200,13 +202,13 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 Requires Paseo 0.20.2 or later.
 
 ```bash
-paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.151.1
+paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.152.0
 ```
 
 To update from an earlier version, keeping your settings:
 
 ```bash
-paseo plugin update morphise --ref v0.151.1
+paseo plugin update morphise --ref v0.152.0
 ```
 
 ## Credits and licences
