@@ -10,6 +10,7 @@ import { setLinkOpener } from "./client/open-link";
 import { registerAutoFixClient } from "./client/auto-fix.register";
 import { registerQuickChatClient } from "./client/quick-chat";
 import { registerStatusBar } from "./client/status-bar";
+import { registerAddProject } from "./client/add-project.register";
 import { quickChatAgentChange, visibleQuickChatAgent } from "./shared/quick-chat";
 import type { z } from "zod";
 import { type PluginClientContext, openExternalUrl } from "@getpaseo/plugin/client";
@@ -82,6 +83,7 @@ export default function contribute(client: PluginClientContext) {
   const stopAutoFix = registerAutoFixClient(client);
   const stopQuickChat = registerQuickChatClient(client);
   const stopStatusBar = registerStatusBar(client);
+  const stopAddProject = registerAddProject(client);
   const store = createProfileStore();
   const problems = createValueStore<Problem[]>([]);
   // The session stats settings; on (and the strip off) until the daemon says otherwise.
@@ -502,6 +504,7 @@ export default function contribute(client: PluginClientContext) {
     stopWorkspaceBrowser();
     stopQuickChat();
     stopStatusBar();
+    stopAddProject();
     stopped = true;
     releases.forEach((release) => release());
     profile.stop();

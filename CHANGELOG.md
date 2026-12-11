@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.155.0 - 2026-12-11
+
+- Add project from the sidebar: the Add project button opens Morphise's Add project dialog. It has Paseo's Existing, Clone and New folder tabs with the same layout and keys, plus Independent, which creates an independent project with its repositories in one step and opens it.
+- Paseo's own dialog, opened any other way (for example Cmd+O, Ctrl+O elsewhere), is closed as it appears and Morphise's opens instead.
+- Settings, General, Add project (replaces the Independent projects page): switch the dialog off to use Paseo's own, pick the tab it opens on and the default location, and manage independent projects' repositories.
+
 ## 0.154.0 - 2026-12-11
 
 - Independent projects: create a project made of several Git repositories (by URL or local path) under Settings, General, Independent projects. Each new workspace is a folder with one worktree per repository on the workspace's branch, so your checkouts are never edited. Local is refused for these projects. Archive removes the worktrees and keeps the task when any repository has uncommitted changes; restore brings them back.
