@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { statusLayoutGroups, statusLayoutKey, statusLayoutSummary } from "./sidebar-status-layout";
+import { statusLayoutGroups, statusLayoutKey, statusLayoutSummary, statusSectionDetail } from "./sidebar-status-layout";
 
 it("combines status groups without duplicating references and follows the selected group order", () => {
   expect(statusLayoutGroups([
@@ -26,4 +26,15 @@ it("counts awaiting, running and settled states honestly including empty input",
   expect(statusLayoutSummary(["needs_input", "failed", "running", "attention", "done"])).toEqual({ awaiting: 3, ongoing: 1, completed: 1, total: 5 });
   expect(statusLayoutSummary([])).toEqual({ awaiting: 0, ongoing: 0, completed: 0, total: 0 });
   expect(statusLayoutGroups([], ["awaiting", "ongoing", "completed"])).toEqual([]);
+});
+
+it("summarises each section for its header: why items wait, the longest run, the latest finish", () => {
+  const now = new Date("2026-12-11T12:00:00Z");
+  expect(statusSectionDetail("awaiting", [{ indicator: "needs_input", since: null }, { indicator: "needs_input", since: null }, { indicator: "failed", since: null }, { indicator: "attention", since: null }], now)).toBe("2 permission \u00b7 1 failed \u00b7 1 unread");
+  expect(statusSectionDetail("awaiting", [{ indicator: "attention", since: null }], now)).toBe("1 unread");
+  expect(statusSectionDetail("ongoing", [{ indicator: "running", since: "2026-12-11T11:50:00Z" }, { indicator: "running", since: "2026-12-11T10:05:00Z" }, { indicator: "running", since: null }], now)).toBe("longest 1h 55m");
+  expect(statusSectionDetail("completed", [{ indicator: "done", since: "2026-12-10T12:00:00Z" }, { indicator: "done", since: "2026-12-11T11:57:00Z" }], now)).toBe("latest 3m");
+  expect(statusSectionDetail("ongoing", [{ indicator: "running", since: null }], now)).toBeNull();
+  expect(statusSectionDetail("awaiting", [], now)).toBeNull();
+  expect(statusSectionDetail("completed", [], now)).toBeNull();
 });

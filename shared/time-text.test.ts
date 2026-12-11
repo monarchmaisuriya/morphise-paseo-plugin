@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { formatDue, formatElapsed } from "./time-text";
+import { formatDue, formatDuration, formatElapsed } from "./time-text";
 
 const zone = process.env.TZ;
 beforeAll(() => void (process.env.TZ = "Europe/London"));
@@ -34,5 +34,19 @@ describe("formatDue", () => {
     expect(formatDue(due("2026-11-11T14:30:00Z"), now)).toBe("due now");
     expect(formatDue(due("2026-11-11T14:20:00Z"), now)).toBe("due 10m ago");
     expect(formatDue(due("2026-11-11T11:30:00Z"), now)).toBe("due 3h ago");
+  });
+});
+
+describe("formatDuration", () => {
+  const now = new Date("2026-12-11T12:00:00Z");
+  it("keeps the second unit and never goes negative", () => {
+    expect(formatDuration("2026-12-11T12:00:30Z", now)).toBe("now");
+    expect(formatDuration("2026-12-11T11:48:00Z", now)).toBe("12m");
+    expect(formatDuration("2026-12-11T10:05:00Z", now)).toBe("1h 55m");
+    expect(formatDuration("2026-12-11T10:00:00Z", now)).toBe("2h");
+    expect(formatDuration("2026-12-08T08:00:00Z", now)).toBe("3d 4h");
+    expect(formatDuration("2026-12-09T12:00:00Z", now)).toBe("2d");
+    expect(formatDuration(null, now)).toBeNull();
+    expect(formatDuration("not a date", now)).toBeNull();
   });
 });
