@@ -1,0 +1,209 @@
+import { existsSync, lstatSync, readlinkSync } from "node:fs";
+import { mkdtemp, readFile, realpath, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { checkMemberName, isCloneUrl, memberNameFrom } from "../shared/independent-projects";
+import { cliProjectRegistrar, createIndependentProjects, runGit } from "./independent-projects";
+
+const COMMIT = ["-c", "user.name=Synthetic Test", "-c", "user.email=test@example.invalid"];
+
+async function upstream(name: string) {
+  const dir = await realpath(await mkdtemp(join(tmpdir(), `morphise-ip-${name}-`)));
+  await runGit(dir, ["init", "-q", "-b", "main"]);
+  await writeFile(join(dir, "README.md"), `${name}\n`);
+  await runGit(dir, ["add", "README.md"]);
+  await runGit(dir, [...COMMIT, "commit", "-q", "-m", "Synthetic initial commit"]);
+  return dir;
+}
+
+async function setup() {
+  const root = await realpath(await mkdtemp(join(tmpdir(), "morphise-ip-root-")));
+  const registered: string[] = [];
+  const projects = createIndependentProjects({ root: () => root, registerProject: async (anchor) => { registered.push(anchor); return null; } });
+  return { root, projects, registered };
+}
+
+async function project(members: number) {
+  const env = await setup();
+  const created = await env.projects.create("Checkout");
+  if (!created.ok) throw new Error(created.error);
+  const sources: string[] = [];
+  for (let index = 0; index < members; index++) {
+    const source = await upstream(`repo${index}`);
+    sources.push(source);
+    // One member by file URL (cloned), the rest by path (the user's own checkout).
+    const added = await env.projects.addMember(created.id, index === 0 ? `file://${source}` : source, `repo${index}`);
+    if (!added.ok) throw new Error(added.error);
+  }
+  const anchor = join(env.root, created.id, "anchor");
+  return { ...env, id: created.id, anchor, sources };
+}
+
+const branchOff = (anchor: string, path: string, slug: string, branch = slug) => ({ repoRoot: anchor, sourceCheckout: anchor, branch, slug, path, kind: "branch-off" as const, baseRef: "main", untrusted: false });
+
+describe("independent project checks", () => {
+  it("accepts clone URLs and safe member names only", () => {
+    expect(["https://github.com/a/b.git", "ssh://git@host/a/b", "git@github.com:a/b.git", "file:///tmp/x"].every(isCloneUrl)).toBe(true);
+    expect(["/tmp/x", "-u", "ext::sh -c x", "https://a b", ""].some(isCloneUrl)).toBe(false);
+    expect(checkMemberName("api")).toBeNull();
+    for (const bad of ["..", ".", "A", "a/b", "", "-x", "x".repeat(41)]) expect(checkMemberName(bad)).not.toBeNull();
+    expect(memberNameFrom("git@github.com:acme/Web-App.git")).toBe("web-app");
+    expect(memberNameFrom("/Users/me/code/infra/")).toBe("infra");
+  });
+});
+
+describe("independent projects", () => {
+  it("creates an anchor repository Paseo registers, and lists members from its manifest", async () => {
+    const { projects, registered, anchor, id } = await project(2);
+    expect(registered).toEqual([anchor]);
+    const [listed] = await projects.list([{ projectId: "prj_1", projectRootPath: anchor }]);
+    expect(listed).toMatchObject({ id, name: "Checkout", projectId: "prj_1", members: [{ name: "repo0", kind: "url" }, { name: "repo1", kind: "path" }] });
+    expect(await projects.addMember(id, "/nowhere/at/all")).toMatchObject({ ok: false });
+    expect(await projects.addMember(id, listed!.members[1]!.source, "repo1")).toEqual({ ok: false, error: "repo1 is already in this project" });
+    expect(await projects.addMember(id, `file://${listed!.members[1]!.source}`)).toMatchObject({ ok: true });
+    expect((await projects.list([]))[0]!.members.map((member) => member.name)).toEqual(["repo0", "repo1", listed!.members[1]!.source.split("/").pop()!.toLowerCase()]);
+  });
+
+  it("removes the project folder when Paseo refuses to register it", async () => {
+    const root = await realpath(await mkdtemp(join(tmpdir(), "morphise-ip-root-")));
+    const projects = createIndependentProjects({ root: () => root, registerProject: async () => "daemon unavailable" });
+    expect(await projects.create("Checkout")).toEqual({ ok: false, error: "daemon unavailable" });
+    expect(await projects.list([])).toEqual([]);
+  });
+
+  it("declines every repository that is not an anchor, without touching it", async () => {
+    const { projects } = await setup();
+    const other = await upstream("other");
+    expect(await projects.createWorktree(branchOff(other, join(other, "..", "wt"), "wt"))).toBeUndefined();
+    expect(await projects.removeWorktree({ repoRoot: other, path: join(other, "x"), branch: null, reason: "archive", force: false, untrusted: false })).toBeUndefined();
+    expect(await projects.restoreWorktree({ repoRoot: other, path: join(other, "x"), target: { type: "branch", branch: "b" }, baseRef: null, untrusted: false })).toBeUndefined();
+    expect(await projects.createWorktree(branchOff("/does/not/exist", "/tmp/nope", "nope"))).toBeUndefined();
+  });
+
+  it("creates one worktree per member on the task branch, linked inside the anchor worktree, and never edits the user's checkout", async () => {
+    const { projects, anchor, root, id, sources } = await project(2);
+    const path = join(root, "wt-fix");
+    expect(await projects.createWorktree(branchOff(anchor, path, "fix-promo"))).toEqual({ type: "created", path });
+    expect((await runGit(path, ["rev-parse", "--abbrev-ref", "HEAD"])).trim()).toBe("fix-promo");
+    for (const name of ["repo0", "repo1"]) {
+      const link = join(path, name);
+      expect(lstatSync(link).isSymbolicLink()).toBe(true);
+      expect(readlinkSync(link)).toBe(join(root, id, "tasks", "fix-promo", name));
+      expect((await runGit(link, ["rev-parse", "--abbrev-ref", "HEAD"])).trim()).toBe("fix-promo");
+      expect(await readFile(join(link, "README.md"), "utf8")).toBe(`${name}\n`);
+    }
+    expect((await runGit(path, ["status", "--porcelain", "--untracked-files=all"])).trim()).toBe("");
+    expect((await runGit(sources[1]!, ["rev-parse", "--abbrev-ref", "HEAD"])).trim()).toBe("main");
+    expect((await runGit(sources[1]!, ["status", "--porcelain"])).trim()).toBe("");
+    expect(JSON.parse(await readFile(join(root, id, "tasks", "fix-promo", "task.json"), "utf8")).members.map((member: { name: string }) => member.name)).toEqual(["repo0", "repo1"]);
+  });
+
+  it("stops before making anything when a member already has the branch, and undoes a partial task", async () => {
+    const { projects, anchor, root, id, sources } = await project(2);
+    await runGit(sources[1]!, ["branch", "taken"]);
+    await expect(projects.createWorktree(branchOff(anchor, join(root, "wt-taken"), "taken"))).rejects.toThrow("repo1 already has a branch named taken");
+    expect(existsSync(join(root, "wt-taken"))).toBe(false);
+    // A member that fails during creation (its source vanished) leaves nothing behind.
+    await runGit(sources[1]!, ["branch", "-D", "taken"]);
+    const broken = join(sources[1]!, ".git");
+    await runGit(sources[1]!, ["config", "core.bare", "false"]);
+    const { rename } = await import("node:fs/promises");
+    await rename(broken, `${broken}-moved`);
+    await expect(projects.createWorktree(branchOff(anchor, join(root, "wt-broken"), "broken"))).rejects.toThrow();
+    await rename(`${broken}-moved`, broken);
+    expect(existsSync(join(root, "wt-broken"))).toBe(false);
+    expect(existsSync(join(root, id, "tasks", "broken"))).toBe(false);
+    expect((await runGit(anchor, ["branch", "--list", "broken"])).trim()).toBe("");
+    expect((await runGit(join(root, id, "repos", "repo0"), ["branch", "--list", "broken"])).trim()).toBe("");
+  });
+
+  it("refuses checkouts of existing branches and pull requests", async () => {
+    const { projects, anchor, root } = await project(1);
+    await expect(projects.createWorktree({ repoRoot: anchor, sourceCheckout: anchor, branch: "x", slug: "x", path: join(root, "x"), kind: "checkout-branch", untrusted: false })).rejects.toThrow("Independent projects create new branches only");
+  });
+
+  it("keeps a task whose member has uncommitted changes, removes a clean one, keeps branches, and restores it", async () => {
+    const { projects, anchor, root, id } = await project(2);
+    const path = join(root, "wt-task");
+    await projects.createWorktree(branchOff(anchor, path, "task"));
+    await writeFile(join(path, "repo1", "draft.txt"), "unsaved\n");
+    const remove = (force: boolean) => projects.removeWorktree({ repoRoot: anchor, path, branch: "task", reason: "archive", force, untrusted: false });
+    await expect(remove(false)).rejects.toThrow("repo1 has uncommitted changes, so the task was kept");
+    expect(existsSync(join(path, "repo1", "draft.txt"))).toBe(true);
+    await runGit(join(path, "repo1"), ["add", "draft.txt"]);
+    await runGit(join(path, "repo1"), [...COMMIT, "commit", "-q", "-m", "Draft"]);
+    expect(await remove(false)).toEqual({ type: "removed" });
+    expect(existsSync(path)).toBe(false);
+    expect(existsSync(join(root, id, "tasks", "task", "repo1"))).toBe(false);
+    expect((await runGit(anchor, ["branch", "--list", "task"])).trim()).toContain("task");
+    expect(await projects.restoreWorktree({ repoRoot: anchor, path, target: { type: "branch", branch: "task" }, baseRef: null, untrusted: false })).toEqual({ type: "restored", path });
+    expect(await readFile(join(path, "repo1", "draft.txt"), "utf8")).toBe("unsaved\n");
+    expect((await runGit(join(path, "repo0"), ["rev-parse", "--abbrev-ref", "HEAD"])).trim()).toBe("task");
+  });
+
+  it("reports a missing task record instead of removing anything", async () => {
+    const { projects, anchor, root } = await project(1);
+    await expect(projects.removeWorktree({ repoRoot: anchor, path: join(root, "unknown"), branch: null, reason: "archive", force: false, untrusted: false })).rejects.toThrow("Morphise has no record of the task");
+  });
+
+  it("removes a member from new tasks while open tasks keep it", async () => {
+    const { projects, anchor, root, id } = await project(1);
+    await projects.createWorktree(branchOff(anchor, join(root, "wt-open"), "open"));
+    expect(await projects.removeMember(id, "repo0")).toEqual({ ok: true });
+    expect(existsSync(join(root, id, "repos", "repo0"))).toBe(true);
+    const path = join(root, "wt-new");
+    await projects.createWorktree(branchOff(anchor, path, "new"));
+    expect(existsSync(join(path, "repo0"))).toBe(false);
+  });
+});
+
+it("registers the anchor with paseo project create and names it, never through a shell", async () => {
+  const calls: (readonly string[])[] = [];
+  const ok = (stdout: string) => ({ code: 0, stdout, stderr: "", timedOut: false });
+  const register = cliProjectRegistrar({ run: async (_cli, args) => { calls.push(args); return ok(args[1] === "create" ? '{"projectId":"prj_abc"}' : "{}"); }, cli: () => "/bin/paseo", home: "/h" });
+  expect(await register("/a/anchor", "Checkout; rm -rf x")).toBeNull();
+  expect(calls).toEqual([["project", "create", "/a/anchor", "--json", "--home", "/h"], ["project", "rename", "prj_abc", "Checkout; rm -rf x", "--json", "--home", "/h"]]);
+  const failing = cliProjectRegistrar({ run: async () => ({ code: 1, stdout: "", stderr: "no daemon", timedOut: false }), cli: () => "/bin/paseo", home: undefined });
+  expect(await failing("/a", "X")).toBe("no daemon");
+  expect(await cliProjectRegistrar({ run: async () => ok("{}"), cli: () => "/bin/paseo", home: undefined })("/a", "X")).toBe("Paseo did not return the new project's id");
+  expect(await cliProjectRegistrar({ run: async () => ok(""), cli: () => null, home: undefined })("/a", "X")).toBe("The paseo command was not found on the daemon's machine");
+});
+
+describe("independent project safety", () => {
+  it("a forced archive removes members with uncommitted changes, as Paseo does for its own worktrees", async () => {
+    const { projects, anchor, root } = await project(1);
+    const path = join(root, "wt-forced");
+    await projects.createWorktree(branchOff(anchor, path, "forced"));
+    await writeFile(join(path, "repo0", "draft.txt"), "unsaved\n");
+    expect(await projects.removeWorktree({ repoRoot: anchor, path, branch: "forced", reason: "archive", force: true, untrusted: false })).toEqual({ type: "removed" });
+    expect(existsSync(path)).toBe(false);
+  });
+
+  it("undoes a task, branches included, when Paseo stops waiting, so a retry with the same name works", async () => {
+    const { projects, anchor, root, id } = await project(2);
+    const controller = new AbortController();
+    controller.abort();
+    await expect(projects.createWorktree(branchOff(anchor, join(root, "wt-cancel"), "cancel"), controller.signal)).rejects.toThrow();
+    expect(existsSync(join(root, "wt-cancel"))).toBe(false);
+    expect(existsSync(join(root, id, "tasks", "cancel"))).toBe(false);
+    expect((await runGit(anchor, ["branch", "--list", "cancel"])).trim()).toBe("");
+    expect(await projects.createWorktree(branchOff(anchor, join(root, "wt-cancel"), "cancel"))).toEqual({ type: "created", path: join(root, "wt-cancel") });
+  });
+
+  it("refuses restore targets it cannot rebuild members for, instead of letting Paseo restore the folder alone", async () => {
+    const { projects, anchor, root } = await project(1);
+    for (const target of [{ type: "commit" as const, commit: "abc" }, { type: "from-base" as const, branch: "restored/x", baseRef: "main" }]) {
+      await expect(projects.restoreWorktree({ repoRoot: anchor, path: join(root, "wt"), target, baseRef: null, untrusted: false })).rejects.toThrow("Independent projects restore a task from its branch only");
+    }
+  });
+
+  it("treats the anchor and folders inside it as the project itself, and nothing else", async () => {
+    const { projects, anchor, root, sources } = await project(1);
+    expect(await projects.insideAnchor(anchor)).toBe(true);
+    expect(await projects.insideAnchor(join(anchor, ".git"))).toBe(true);
+    expect(await projects.insideAnchor(sources[0]!)).toBe(false);
+    expect(await projects.insideAnchor(root)).toBe(false);
+    expect(await projects.insideAnchor("/does/not/exist")).toBe(false);
+  });
+});

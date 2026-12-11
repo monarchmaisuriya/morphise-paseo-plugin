@@ -72,6 +72,16 @@ Search Morphise settings by feature, including `loader`, `spinner`, and `autofix
 
 Visual settings use local samples where available. **Show summary** lists current switch/select choices without hiding controls or validation. Sidebar, custom controls, commands, prompts, Quick Chat and the status bar have additional local examples. Nonvisual features use labelled behavior explanations rather than running an operation. Profile samples follow the shared draft; immediate-save screens show confirmed settings. Previews do not execute commands or CSS, connect accounts, create chats, enable Auto-fix, send prompts, or search saved values and secrets. Illustrations are labelled where they are not exact replicas of the live layout.
 
+## Independent projects
+
+Open **Settings > Plugins > Morphise > General > Independent projects**, enter a name and press **Create**. The project then appears in Paseo's project list. Add each repository with **Add a repository**: a Git URL (Morphise keeps its own copy, so you need no checkout of your own) or the full path of a repository on this host.
+
+Start a workspace in the project as usual. Its folder holds one link per repository, each a fresh worktree on the workspace's branch, started from that repository's default branch. One agent can work across all of them. Your own checkouts' files and branch are never changed; a repository added by path only gains the task branches. Local is refused for these projects in New workspace.
+
+Archiving the workspace removes the repository worktrees and keeps their branches. If any repository has uncommitted changes, nothing is removed and Paseo shows which repository. Restore brings the worktrees back. Removing a repository from the project affects new workspaces only.
+
+Limits: Paseo's Changes panel shows the project folder, not each repository; only new branches are supported (no pull request or existing-branch checkout); every repository starts from its default branch; a URL clone must finish within 25 seconds (clone a large repository on the host and add it by path instead).
+
 ## MCP servers
 
 Open **MCP servers** from the sidebar's plug icon or Command Center. Providers on the selected host are listed on the left with their server counts; pick one to see and manage the MCP servers in its global (user-level) configuration file. On a phone, the provider list opens each provider's page. Project files (`.mcp.json`, `.codex/config.toml`, a repository's `opencode.json`) and Claude's private per-project servers are neither listed nor edited.
@@ -204,13 +214,13 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 Requires Paseo 0.20.2 or later.
 
 ```bash
-paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.153.0
+paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.154.0
 ```
 
 To update from an earlier version, keeping your settings:
 
 ```bash
-paseo plugin update morphise --ref v0.153.0
+paseo plugin update morphise --ref v0.154.0
 ```
 
 ## Credits and licences

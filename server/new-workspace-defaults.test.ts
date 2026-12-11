@@ -20,7 +20,7 @@ function repository(primary: string) {
   git("init", "-b", primary);
   git("-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-m", "Initial");
   git("switch", "-c", "feature");
-  return { git, resolve: (saved: Parameters<typeof resolveDefaults>[1] = null) => resolveDefaults({ projectKind: "git", projectRootPath: path }, saved) };
+  return { git, resolve: (saved: Parameters<typeof resolveDefaults>[1] = null, worktreeOnly = false) => resolveDefaults({ projectKind: "git", projectRootPath: path }, saved, worktreeOnly) };
 }
 
 describe("new workspace defaults", () => {
@@ -67,6 +67,10 @@ describe("new workspace defaults", () => {
   it("reopens the project directory when that was the saved choice, and for a plain folder", async () => {
     expect(await repository("main").resolve({ isolation: "local", baseRef: null })).toEqual({ isolation: "local", baseRef: null, primaryRef: "refs/heads/main" });
     expect(await resolveDefaults({ projectKind: "directory", projectRootPath: temporary() }, null)).toEqual({ isolation: "local", baseRef: null, primaryRef: null });
+    // An independent project ignores a saved Local choice: its workspaces are always worktrees.
+    const { resolve } = repository("main");
+    expect((await resolve({ isolation: "local", baseRef: null })).isolation).toBe("local");
+    expect(await resolve({ isolation: "local", baseRef: null }, true)).toEqual({ isolation: "worktree", baseRef: "refs/heads/main", primaryRef: "refs/heads/main" });
   });
 
   it("stores one file per project and reads back what was written", () => {
