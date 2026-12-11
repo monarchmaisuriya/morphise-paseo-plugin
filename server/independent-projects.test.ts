@@ -63,6 +63,17 @@ describe("independent projects", () => {
     expect(await projects.addMember(id, listed!.members[1]!.source, "repo1")).toEqual({ ok: false, error: "repo1 is already in this project" });
     expect(await projects.addMember(id, `file://${listed!.members[1]!.source}`)).toMatchObject({ ok: true });
     expect((await projects.list([]))[0]!.members.map((member) => member.name)).toEqual(["repo0", "repo1", listed!.members[1]!.source.split("/").pop()!.toLowerCase()]);
+    // A path under the home folder may be written with "~", as the Add project dialog shows it.
+    const { homedir } = await import("node:os");
+    const underHome = await realpath(await mkdtemp(join(homedir(), "morphise-ip-home-")));
+    try {
+      await runGit(underHome, ["init", "-q", "-b", "main"]);
+      expect(await projects.addMember(id, `~/${underHome.slice(homedir().length + 1)}`, "home-repo")).toEqual({ ok: true });
+      expect((await projects.list([]))[0]!.members.find((member) => member.name === "home-repo")!.source).toBe(underHome);
+    } finally {
+      const { rm } = await import("node:fs/promises");
+      await rm(underHome, { recursive: true, force: true });
+    }
   });
 
   it("removes the project folder when Paseo refuses to register it", async () => {

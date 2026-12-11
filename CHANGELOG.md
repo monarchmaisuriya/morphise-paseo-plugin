@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.155.1 - 2026-12-11
+
+- Independent is now the first tab and the default (Cmd+1). Its new Add from your projects list shows your Paseo projects and nearby repositories with checkboxes and a filter: tick one to add it as a repository, untick to take it out. Existing, Clone and New folder move to Cmd+2 to Cmd+4. Paths may be written with ~.
+- Add project dialog, clearer without losing anything:
+  - Existing: folders already added are grouped under Projects with an Added tag, and the button reads Go to project. Others are grouped under Not added yet. Rows are compact, with Git repositories marked by their own icon, and the matched part of a search is highlighted. Paseo's data folder is no longer offered. The empty and loading states explain what to type.
+  - Clone and New folder: the field says what is wrong as you type, and a line shows exactly where the project will be created.
+  - Independent: each repository shows whether it is a URL or a path, and has its own folder-name field (defaulted from the source, editable). Duplicate names are caught before anything is created, and the button says how many repositories it will add.
+  - The footer shows progress ("Cloning web...", "Adding api (1 of 2)...") and errors with an icon. Enter is listed with the other keys.
+
 ## 0.155.0 - 2026-12-11
 
 - Add project from the sidebar: the Add project button opens Morphise's Add project dialog. It has Paseo's Existing, Clone and New folder tabs with the same layout and keys, plus Independent, which creates an independent project with its repositories in one step and opens it.

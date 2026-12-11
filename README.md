@@ -74,7 +74,7 @@ Visual settings use local samples where available. **Show summary** lists curren
 
 ## Independent projects
 
-Press the sidebar's **Add project** button (or Cmd+O, Ctrl+O elsewhere). Morphise's Add project dialog has Paseo's **Existing**, **Clone** and **New folder** tabs, with the same layout and keys (Cmd+1 to Cmd+4 switch tabs, the arrows move through folders), plus **Independent**. In Independent, enter a project name and its repositories: a Git URL (Morphise keeps its own copy, so you need no checkout of your own) or the path of a repository on this host (**Browse** picks one on desktop). **Create project** adds it to Paseo's project list and opens it.
+Press the sidebar's **Add project** button (or Cmd+O, Ctrl+O elsewhere). Morphise's Add project dialog opens on **Independent**, followed by Paseo's **Existing**, **Clone** and **New folder** tabs with the same layout and keys (Cmd+1 to Cmd+4 switch tabs, the arrows move through folders). In Existing, projects you already added are listed first (opening one just selects it). Clone and New folder show where the project will be created before you press the button. In Independent, enter a project name and its repositories (tick them in **Add from your projects**, or type a Git URL or path), each with the folder name it gets in every workspace (taken from the source unless you change it): a Git URL (Morphise keeps its own copy, so you need no checkout of your own) or the path of a repository on this host (**Browse** picks one on desktop). **Create project** adds it to Paseo's project list and opens it.
 
 **Settings > Plugins > Morphise > General > Add project** turns Morphise's dialog off (Paseo's own opens instead), chooses the tab it opens on and the default location for Clone and New folder, and lists independent projects to add or remove repositories later.
 
@@ -216,13 +216,13 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 Requires Paseo 0.20.2 or later.
 
 ```bash
-paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.155.0
+paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.155.1
 ```
 
 To update from an earlier version, keeping your settings:
 
 ```bash
-paseo plugin update morphise --ref v0.155.0
+paseo plugin update morphise --ref v0.155.1
 ```
 
 ## Credits and licences
