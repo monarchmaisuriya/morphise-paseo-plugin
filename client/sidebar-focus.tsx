@@ -27,7 +27,7 @@ export function SidebarFocusDropdown({ state, counts, selectedCount, select, t }
   </View>;
 }
 
-function FocusOption({ t, tab, label, accessibilityLabel, count, checked, onPress }: { t: Tokens; tab: FocusTab; label: string; accessibilityLabel: string; count: number | null; checked: boolean; onPress(): void }) {
+export function FocusOption({ t, tab, label, accessibilityLabel, count, checked, onPress }: { t: Tokens; tab: FocusTab; label: string; accessibilityLabel: string; count: number | null; checked: boolean; onPress(): void }) {
   const [hovered, setHovered] = useState(false);
   return <Pressable accessibilityRole={tab === "all" ? "menuitem" : "checkbox"} accessibilityLabel={accessibilityLabel} aria-checked={tab === "all" ? undefined : checked} accessibilityState={tab === "all" ? undefined : { checked }} onPress={onPress} onHoverIn={() => setHovered(true)} onHoverOut={() => setHovered(false)} style={({ pressed }) => ({ minHeight: t.compact ? 44 : 36, paddingHorizontal: 10, gap: 10, flexDirection: "row", alignItems: "center", borderRadius: t.radius.control, backgroundColor: hovered || pressed || checked ? t.c.surface2 : "transparent" })}>
     <Icon name={tab === "all" ? checked ? "CircleCheck" : "Circle" : checked ? "SquareCheck" : "Square"} size={16} color={checked ? t.c.accent : t.c.foregroundMuted} />

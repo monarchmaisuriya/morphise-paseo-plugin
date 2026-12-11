@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.150.1 - 2026-12-11
+
+- Redesign status-group headers as neutral rounded bars without state icons or state-colored text/counts/backgrounds. Each section has its own complete grouping/sorting/filter popover and independent device preferences, Clear and Reset. Existing row state indicators and animations are unchanged. Empty sections retain recovery controls; shared row rendering preserves project actions, row-limit exceptions and recent-activity protection.
+
+- Restore Classic's grouping, sorting and filtering in the Status design. Appearance no longer forces status grouping or replaces the saved status filter. Project/custom/activity/label/none groupings retain their hierarchy and actions.
+- The Status ellipsis opens the shared options popover with inline status selections, Group by, Sort by, project/changed/pinned filters, Clear filters, Dispatch and All sidebar settings. Clear filters also resets status selections.
+- Summary counts are informational, avoiding a mismatch with customized status filters. Existing indicator icons and colors remain unchanged.
+
 ## 0.150.0 - 2026-12-11
 
 - Add an optional Status sidebar design with scoped counts, Awaiting/Ongoing/Completed groups, next-attention navigation and existing row actions. Classic remains the default; its saved grouping is unchanged.

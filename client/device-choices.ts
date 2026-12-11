@@ -42,6 +42,7 @@ export function useDeviceValue<Schema extends ZodType, Key extends keyof z.outpu
   const [chosen, choose] = useState<{ value: z.output<Schema>[Key] } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const tried = useRef<unknown>(undefined);
+  const choiceRevision = useRef(0);
   useEffect(() => {
     if (chosen === null || stored.status !== "ready" || stored.saving) return;
     if (JSON.stringify(stored.values[key]) === JSON.stringify(chosen.value)) {
@@ -50,13 +51,15 @@ export function useDeviceValue<Schema extends ZodType, Key extends keyof z.outpu
     }
     if (tried.current === stored.revision) return;
     tried.current = stored.revision;
-    void stored.save({ ...(stored.values as Record<string, unknown>), [key]: chosen.value } as z.output<Schema>, stored.revision).then((ok) => setFailed(ok ? null : (stored.saveError ?? "Not saved: another app saved these settings at the same moment.")));
+    const attempt = choiceRevision.current;
+    void stored.save({ ...(stored.values as Record<string, unknown>), [key]: chosen.value } as z.output<Schema>, stored.revision).then((ok) => { if (attempt === choiceRevision.current) setFailed(ok ? null : (stored.saveError ?? "Not saved: another app saved these settings at the same moment.")); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chosen, stored.status, stored.saving, stored.status === "ready" ? stored.revision : null]);
   return [
     chosen ? chosen.value : stored.status === "ready" ? stored.values[key] : fallback,
     (value) => {
       setFailed(null);
+      choiceRevision.current += 1;
       tried.current = undefined;
       choose({ value });
     },
