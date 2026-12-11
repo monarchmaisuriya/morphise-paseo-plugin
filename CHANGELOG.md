@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.154.0 - 2026-12-11
+
+- Independent projects: create a project made of several Git repositories (by URL or local path) under Settings, General, Independent projects. Each new workspace is a folder with one worktree per repository on the workspace's branch, so your checkouts are never edited. Local is refused for these projects. Archive removes the worktrees and keeps the task when any repository has uncommitted changes; restore brings them back.
+- A project saved as Local in New workspace defaults opens as a worktree if it is an independent project.
+
 ## 0.153.0 - 2026-12-11
 
 - Section header details: each Status card shows a short muted summary after its count. Awaiting says why items wait ("2 permission · 1 failed · 1 unread"), Ongoing the longest run ("longest 1h 55m"), Completed the latest finish ("latest 3m"). A new Section header details switch under Sidebar design (on by default) hides them. The card stays 36px, and the summary shortens first on a narrow sidebar.

@@ -24,6 +24,7 @@ import { registerRun } from "./server/run/register";
 import { profileSettings } from "./shared/document";
 import { groupOrderSettings, projectGroupsSettings } from "./shared/project-groups";
 import { registerProjectActions } from "./server/project-actions";
+import { registerIndependentProjects } from "./server/independent-projects";
 import { registerProjectIcons } from "./server/project-icons";
 import { registerStats } from "./server/stats/register";
 import { registerActivity } from "./server/activity/register";
@@ -62,6 +63,7 @@ export default function contribute(server: PluginServerContext) {
   server.registerSettings(groupOrderSettings);
   // Remove project in "Your groups", through Paseo's CLI (the SDK has no call for it).
   registerProjectActions(server);
+  const stopIndependentProjects = registerIndependentProjects(server);
   registerProjectIcons(server);
   // Session stats and conversation search, read from the Claude Code and Codex log files (never from Paseo's
   // timeline, which would resume a finished agent). Registers its own "stats" settings.
@@ -117,6 +119,7 @@ export default function contribute(server: PluginServerContext) {
     stopMcpManager();
     stopProviderChecks(); stopAgentTreeNotifications(); stopBrowserCheck();
     stopQuickChat();
+    stopIndependentProjects();
     stopWork();
     stopStats();
     stopShowTool();

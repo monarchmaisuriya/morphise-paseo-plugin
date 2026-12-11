@@ -6,6 +6,7 @@ import { join } from "node:path";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { getNewWorkspaceDefaults, listNewWorkspaceDefaults, resetNewWorkspaceDefaults, saveNewWorkspaceDefaults, workspacePreference, type WorkspacePreference } from "../shared/new-workspace-defaults";
 import { git } from "./branches";
+import { independentAnchorId, independentProjectsRoot } from "./independent-projects";
 
 /** Where each project's choice is kept on this daemon: one file per project, named by the hash of its id. */
 const pluginData = () => join(process.env.PASEO_HOME || join(homedir(), ".paseo"), "plugin-data", "morphise");
@@ -54,8 +55,10 @@ export function writePreference(directory: string, projectId: string, value: Wor
  * master (remote-tracking first, local otherwise), the remote's declared default when it is one of them, or the declared default
  * under another name. A saved base wins while it still exists. A plain folder opens in the project directory.
  */
-export async function resolveDefaults(project: { projectKind: string; projectRootPath: string }, saved: WorkspacePreference | null) {
+export async function resolveDefaults(project: { projectKind: string; projectRootPath: string }, saved: WorkspacePreference | null, worktreeOnly = false) {
   if (project.projectKind !== "git") return { isolation: "local" as const, baseRef: null, primaryRef: null };
+  // An independent project's workspaces are always worktrees, whatever was saved for it.
+  if (worktreeOnly && saved?.isolation === "local") saved = { ...saved, isolation: "worktree" };
   const cwd = project.projectRootPath;
   const remoteNames = (await git(cwd, ["remote"])).split("\n").map((name) => name.trim()).filter(Boolean);
   const remotes = remoteNames.includes("origin") ? ["origin", ...remoteNames.filter((name) => name !== "origin")] : remoteNames;
@@ -88,7 +91,7 @@ export function registerNewWorkspaceDefaults(server: PluginServerContext) {
     const { projects } = await paseo.projects.list();
     const project = projects.find((item) => item.projectId === projectId);
     if (!project) throw new Error("This project is unavailable on this host.");
-    return resolveDefaults(project, readPreference(newWorkspaceDefaultsDir(), projectId));
+    return resolveDefaults(project, readPreference(newWorkspaceDefaultsDir(), projectId), (await independentAnchorId(independentProjectsRoot(), project.projectRootPath)) !== null);
   });
   server.handle(saveNewWorkspaceDefaults, ({ projectId, isolation, baseRef }) => {
     writePreference(newWorkspaceDefaultsDir(), projectId, { isolation, baseRef: isolation === "local" ? null : baseRef });
