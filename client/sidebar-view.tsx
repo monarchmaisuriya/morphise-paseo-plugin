@@ -92,7 +92,9 @@ import { DetailFact } from "./detail-fact";
 import { QuickChatSidebarSection } from "./quick-chat-sidebar";
 import { installSidebarAccordionLayout, SidebarAccordion } from "./sidebar-accordion";
 import { useNavigationHistory } from "./nav-buttons";
-import { bottomSectionOrder, bottomSectionSettings, DEFAULT_BOTTOM_SECTIONS, WIDE_ONLY_BOTTOM_SECTIONS } from "../shared/sidebar-sections";
+import { bottomSectionSettings, DEFAULT_BOTTOM_SECTIONS, sidebarPanelOrder, WIDE_ONLY_BOTTOM_SECTIONS, STATUS_SECTIONS } from "../shared/sidebar-sections";
+import { statusLayoutGroups, statusLayoutKey, statusLayoutSummary } from "../shared/sidebar-status-layout";
+import { SidebarStatusSummary } from "./sidebar-status-summary";
 import { externalSidebarSections } from "./sidebar-section-registry";
 import { noteShownWorkspace, openLink } from "./open-link";
 
@@ -1820,20 +1822,21 @@ function orderUserGroups<Ref>(nested: NestedGroup<Ref>[], recent: { keys: readon
 }
 
 function workspaceRows(config: ViewConfig) {
+  return function useWorkspaceRows(filter: Filter, props: PluginSidebarViewProps, showBackground: boolean, infoOf: Shared["infoOf"], groups: ProjectGroups, attentionOf: Shared["attentionOf"], presentation = config, statusDesign = false): RowSource {
+  const config = presentation;
   const compareBase = compareWorkspaces(config);
   // Like Paseo's own sidebar, pinned workspaces get their own section above the groups.
-  const pinnedApart = config.pinnedFirst && config.groupBy !== "none";
+  const pinnedApart = config.pinnedFirst && config.groupBy !== "none" && !statusDesign;
   // "Your groups" groups workspaces by project first, then places the projects under the user's groups.
   const custom = config.groupBy === "custom";
   const keyConfig: ViewConfig = custom ? { ...config, groupBy: "project" } : config;
-  return function useWorkspaceRows(filter: Filter, props: PluginSidebarViewProps, showBackground: boolean, infoOf: Shared["infoOf"], groups: ProjectGroups, attentionOf: Shared["attentionOf"]): RowSource {
     const marked = (workspace: PluginWorkspaceSnapshot) => withMark(workspace, infoOf);
     const compare = (left: PluginWorkspaceSnapshot, right: PluginWorkspaceSnapshot) => compareBase(marked(left), marked(right));
     const shown = (workspace: PluginWorkspaceSnapshot) => isVisible(workspace, showBackground) && matchesFilter(marked(workspace), filter);
     const pinned = useWorkspaces({ where: (workspace) => shown(workspace) && workspace.pinnedAt !== null, orderBy: compare });
     const inGroups = (workspace: PluginWorkspaceSnapshot) => shown(workspace) && !(pinnedApart && workspace.pinnedAt !== null);
     // The same hook in both branches, so the hook order never depends on the grouping.
-    const groupedRefs = useWorkspaces(config.groupBy === "none" ? { where: inGroups, orderBy: compare } : { where: inGroups, orderBy: compare, groupBy: (workspace) => groupKeys(keyConfig, marked(workspace)) });
+    const groupedRefs = useWorkspaces(config.groupBy === "none" ? { where: inGroups, orderBy: compare } : { where: inGroups, orderBy: compare, groupBy: (workspace) => statusDesign ? statusLayoutKey(marked(workspace).indicator) : groupKeys(keyConfig, marked(workspace)) });
     const grouped = config.groupBy === "none" ? [{ key: "all", title: null, items: groupedRefs as readonly WorkspaceRef[] }] : orderGroups<Group<WorkspaceRef>>(groupedRefs as readonly Group<WorkspaceRef>[], keyConfig);
     // Every project, one group each, for their names and refs; called always, so the hook order never changes.
     const allProjects = useProjects({ groupBy: (project) => ({ key: project.ref.key, title: project.displayName }) });
@@ -1863,6 +1866,8 @@ function workspaceRows(config: ViewConfig) {
 }
 
 function chatRows(config: ViewConfig) {
+  return function useChatRows(filter: Filter, props: PluginSidebarViewProps, showBackground: boolean, infoOf: Shared["infoOf"], groups: ProjectGroups, attentionOf: Shared["attentionOf"], presentation = config, statusDesign = false): RowSource {
+  const config = presentation;
   const compare = compareChats(config);
   const useSections =
     config.groupBy === "none"
@@ -1870,7 +1875,6 @@ function chatRows(config: ViewConfig) {
       : (where: Where<PluginAgentSnapshot>) =>
           orderGroups<Group<AgentRef>>(useAgents({ where, orderBy: compare, groupBy: (chat) => chatGroupKey(config, chat) }), config);
   const custom = config.groupBy === "custom";
-  return function useChatRows(filter: Filter, props: PluginSidebarViewProps, showBackground: boolean, infoOf: Shared["infoOf"], groups: ProjectGroups, attentionOf: Shared["attentionOf"]): RowSource {
     // Chats in archived, internal or (unless shown) background workspaces stay out, as their
     // workspaces do. A workspace the list has not loaded yet does not hide its chats.
     const inShownWorkspace = (chat: PluginAgentSnapshot) => {
@@ -1881,7 +1885,7 @@ function chatRows(config: ViewConfig) {
     const normalized = (chat: PluginAgentSnapshot) => permissionSnapshot(chat, attentionOf);
     const shown = (chat: PluginAgentSnapshot) => listed(chat) && chatMatches(normalized(chat), filter);
     const groupedBase = useSections(shown);
-    const normalizedStatuses = useAgents({ where: shown, groupBy: (chat) => ({ key: `status:${chatIndicator(normalized(chat))}`, title: STATUS_TITLES[chatIndicator(normalized(chat))] }) });
+    const normalizedStatuses = useAgents({ where: shown, orderBy: compare, groupBy: (chat) => ({ key: statusDesign ? statusLayoutKey(chatIndicator(normalized(chat))) : `status:${chatIndicator(normalized(chat))}`, title: STATUS_TITLES[chatIndicator(normalized(chat))] }) });
     const grouped = config.groupBy === "status" ? orderGroups<Group<AgentRef>>(normalizedStatuses, config) : groupedBase;
     // "Your groups": chats are grouped by workspace, and each workspace goes under its project's group.
     const byProject = useWorkspaces({ groupBy: (workspace) => ({ key: workspace.project.key, title: workspace.projectDisplayName }) });
@@ -1945,7 +1949,10 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     const bottomSettings = useSettings(bottomSectionSettings);
     const extraSections = useValue(externalSidebarSections);
     const savedBottomOrder = bottomSettings.status === "ready" ? bottomSettings.values.order : DEFAULT_BOTTOM_SECTIONS;
-    const bottomOrder = bottomSectionOrder(savedBottomOrder, [...DEFAULT_BOTTOM_SECTIONS, ...savedBottomOrder, ...extraSections]).filter((id) => !props.layout.compact || !WIDE_ONLY_BOTTOM_SECTIONS.includes(id));
+    const panelOrder = sidebarPanelOrder(bottomSettings.status === "ready" ? bottomSettings.values.panelOrder ?? null : null, savedBottomOrder, extraSections).filter((id) => !props.layout.compact || !WIDE_ONLY_BOTTOM_SECTIONS.includes(id));
+    const statusDesign = bottomSettings.status === "ready" && bottomSettings.values.design === "status";
+    const statusOrder = bottomSettings.status === "ready" ? bottomSettings.values.statusOrder ?? [...STATUS_SECTIONS] : [...STATUS_SECTIONS];
+    const [statusFilter, setStatusFilter] = useState<"awaiting" | "ongoing" | "completed" | null>(null);
     const [hasSteps, setHasSteps] = useState(false);
     const [sidebarHeight, setSidebarHeight] = useState(0);
     const t = useTokens(props.theme, TOUCH);
@@ -2034,7 +2041,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
 
     const on = config.filterBar;
     const filter: Filter = {
-      statuses: focusStatuses(state),
+      statuses: statusDesign ? statusFilter === "awaiting" ? ["needs_input", "failed"] : statusFilter === "ongoing" ? ["running"] : statusFilter === "completed" ? ["attention", "done"] : [] : focusStatuses(state),
       search: "",
       // Projects, changed lines and pins exist on workspaces only; the chat list ignores them.
       projects: on && config.list === "workspaces" ? state.projectFilter : [],
@@ -2053,7 +2060,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     const groupOrder = useSettings(groupOrderSettings);
     const groupsByLastUsed = groupOrder.status !== "ready" || groupOrder.values.lastUsedFirst;
     const projectsByLastUsed = groupOrder.status === "ready" && groupOrder.values.projectsLastUsedFirst;
-    const source = useRows(filter, props, state.showBackground, infoOf, groupsDoc, attentionOf);
+    const source = useRows(filter, props, state.showBackground, infoOf, groupsDoc, attentionOf, statusDesign ? { ...config, groupBy: "status" } : config, statusDesign);
     // Evaluate recency before the group's existing Show more boundary; never remove records from source/filter counts.
     const recentAgentRefs = useAgents({ where: (agent) => recentActivity([agent.lastActivityAt, agent.updatedAt], +now, state.recentActivityHours) });
     const recentWorkspacesFromAgents = useAgents({ where: (agent) => recentActivity([agent.lastActivityAt, agent.updatedAt], +now, state.recentActivityHours), groupBy: (agent) => ({ key: agent.workspace.key }) });
@@ -2131,7 +2138,8 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     const shownOnOwnHost = props.active.workspace && props.active.workspace.hostId === taskHost ? props.active.workspace.id : null;
     useEffect(() => noteShownWorkspace(shownOnOwnHost), [shownOnOwnHost]);
     const runtime = useSidebarRuntime(taskHost, now);
-    const { sections, protectedKeys } = source;
+    const sections = statusDesign ? statusLayoutGroups(source.sections, statusOrder) : source.sections;
+    const { protectedKeys } = source;
 
     const dueEntries = reminders.filter((entry) => isDue(entry.reminder, now));
     const dueChatIds = new Set(dueEntries.flatMap((entry) => (entry.agentId ? [entry.agentId] : [])));
@@ -2211,7 +2219,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
 
     // One group of rows with its heading, Show more and Show less. The heading follows the group's key.
     const renderSection = (section: RowSource["sections"][number] & { project?: string }, dropColumn?: string) => {
-      const folded = section.title !== null && collapsed.has(section.key);
+      const folded = section.title !== null && (section.key === "status-layout:completed" ? !collapsed.has("status-layout:completed-open") : collapsed.has(section.key));
       // The Pinned section is never shortened: pins are few by choice.
       const limit = section.key === "pinned" ? { ...config.rowLimit, enabled: false } : config.rowLimit;
        const recent = state.recentActivityOnly ? recentRows(section.items, recentKeys, recentProtectedKeys, expanded.has(section.key)) : { rows: [...section.items], hidden: 0 };
@@ -2221,9 +2229,11 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
        const collapsedRecent = state.recentActivityOnly ? recentRows(section.items, recentKeys, recentProtectedKeys, false) : { rows: [...section.items], hidden: 0 };
        const collapsible = expanded.has(section.key) && (collapsedRecent.hidden > 0 || capRows(collapsedRecent.rows, state.recentActivityOnly ? recentProtectedKeys : protectedKeys, limit, false).hidden > 0);
       const kind = headingKind(section.key);
-      const toggle = () => toggleCollapsed(section.key);
+      const toggle = () => toggleCollapsed(section.key === "status-layout:completed" ? "status-layout:completed-open" : section.key);
       const heading =
-        section.title === null ? null : kind === "workspace" ? (
+        section.title === null ? null : statusDesign ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={`${folded ? "Expand" : "Collapse"} ${section.title}, ${section.items.length} items`} accessibilityState={{ expanded: !folded }} onPress={toggle} style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: TOUCH ? 44 : 36, paddingHorizontal: 16, marginTop: 12 }}><Icon name={folded ? "ChevronRight" : "ChevronDown"} size={12} color={t.c.foregroundMuted} /><Text style={{ color: t.c.foreground, fontSize: 13, fontWeight: "600" }}>{section.title}</Text><View style={{ backgroundColor: t.c.surface2, paddingHorizontal: 7, borderRadius: 10 }}><Text style={{ color: section.key === "status-layout:awaiting" ? t.c.statusWarning : t.c.foregroundMuted, fontSize: 12, fontVariant: ["tabular-nums"] }}>{section.items.length}</Text></View></Pressable>
+        ) : kind === "workspace" ? (
           <WorkspaceGroupHeading chat={section.items[0] as AgentRef} count={section.items.length} collapsed={folded} onToggle={toggle} shared={shared} />
         ) : kind === "project" ? (
           <ProjectHeading title={section.title} first={(section.items[0] as WorkspaceRef | undefined) ?? null} projectRef={source.projectRefs.get(section.key.slice("project:".length)) ?? null} count={section.items.length} collapsed={folded} onToggle={toggle} shared={shared} />
@@ -2245,14 +2255,23 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     const steps = stepsOptions(config.steps);
     // At the end of the chat or in the chat, the cards are drawn there instead (see the chat.timeline section).
     const stepsCards = config.stepsCard !== false && (steps.position === "top" || steps.position === "bottom") ? <StepsCards open={props.active.agent ?? null} chats={workspaceChats} paseo={paseo} t={t} options={steps} onShown={setHasSteps} /> : null;
+    const visibleAuxiliary = panelOrder.filter((id) => id !== "main" && (id === "reminders" ? dueEntries.length > 0 : id === "steps" ? !!stepsCards && hasSteps : id === "quick-chats" || id === "bots" || extraSections.includes(id)));
+    const auxiliaryMaxHeight = sidebarHeight > 0 ? sidebarHeight * 0.6 / Math.max(1, visibleAuxiliary.length) : 160;
+    const renderPanel = (id: string) => <ScrollView key={id} testID={`morphise-bottom-section-${id}`} nestedScrollEnabled style={{ flexGrow: 0, flexShrink: 1, minHeight: 0, maxHeight: auxiliaryMaxHeight }}>
+      {id === "quick-chats" ? <QuickChatSidebarSection props={props} height={sidebarHeight} now={now} initiallyCollapsed waitingForPermission={(hostId, agentId) => shared.attentionOf(hostId).get(agentId)?.reason === "permission"} renderRow={(reference, previewVisible) => <QuickChatRow reference={reference} shared={shared} previewVisible={previewVisible} />} /> : null}
+      {id === "bots" ? <View testID="morphise-bots-slot" style={{ minHeight: 0 }} /> : null}
+      {!DEFAULT_BOTTOM_SECTIONS.includes(id) ? <View testID={`morphise-section-slot-${id}`} style={{ minHeight: 0 }} /> : null}
+      {id === "reminders" && dueEntries.length ? <SidebarAccordion title="Reminders" count={dueEntries.length} t={t} collapsible={config.reminderCollapse !== "open"}>{shownReminders.map((entry) => <ReminderRow key={`${entry.taskId}:${entry.reminder.setAt}`} entry={entry} chat={entry.agentId ? dueChats.get(entry.agentId) ?? null : null} shared={shared} />)}{shownReminders.length < dueEntries.length ? <MoreRow icon="ChevronDown" label="Show more" spoken={`Show ${dueEntries.length - shownReminders.length} more reminders`} count={dueEntries.length - shownReminders.length} onPress={() => setExpandedKey(REMINDERS_GROUP, true)} shared={shared} /> : null}{expanded.has(REMINDERS_GROUP) && dueEntries.length > reminderLimit ? <MoreRow icon="ChevronUp" label="Show less" spoken="Show fewer reminders" onPress={() => setExpandedKey(REMINDERS_GROUP, false)} shared={shared} /> : null}</SidebarAccordion> : null}
+      {id === "steps" && stepsCards ? <SidebarAccordion title="Steps" t={t} visible={hasSteps} keepMounted>{stepsCards}</SidebarAccordion> : null}
+    </ScrollView>;
     return (
       <View ref={viewRef} testID="morphise-sidebar-root" style={[styles.scroll, { minHeight: 0 }]} onLayout={(event) => setSidebarHeight(event.nativeEvent.layout.height)}>
         <ShowTargets navigation={props.navigation} />
         <PopoverHost bounds={viewRef}>
-        {on ? (
+        {statusDesign ? <SidebarStatusSummary counts={statusLayoutSummary(scopedStates)} selected={statusFilter} select={(id) => setStatusFilter(statusFilter === id ? null : id)} next={source.onNext} settings={deps.openSidebarSettings} t={t} /> : on ? (
           <Header menu={menu} setMenu={setMenu} focus={<SidebarFocusDropdown state={state} counts={tabCounts} selectedCount={selectedCount} select={(tab) => saveState(toggleFocus(state, tab))} t={t} />} filters={filters} onNext={source.onNext} headerRef={headerRef} shared={shared} />
         ) : null}
-        {!on ? <View style={{ marginHorizontal: 8 }}><SidebarFocusDropdown state={state} counts={tabCounts} selectedCount={selectedCount} select={(tab) => saveState(toggleFocus(state, tab))} t={t} /></View> : null}
+        {!statusDesign && !on ? <View style={{ marginHorizontal: 8 }}><SidebarFocusDropdown state={state} counts={tabCounts} selectedCount={selectedCount} select={(tab) => saveState(toggleFocus(state, tab))} t={t} /></View> : null}
         {on && activeTags.length ? (
           <View style={styles.tools}>
             {activeTags.length ? (
@@ -2264,7 +2283,8 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
             ) : null}
           </View>
         ) : null}
-        <View ref={dragRoot} style={{ flex: 1, minHeight: 0 }}>
+        <View testID="morphise-sidebar-bottom" style={{ flex: 1, minHeight: 0, marginBottom: 8 }}>
+        {panelOrder.map((id) => id !== "main" ? renderPanel(id) : <View key="main" ref={dragRoot} testID="morphise-main-panel" style={{ flex: 1, minHeight: 0 }}>
       <ScrollView
         testID="morphise-workspace-scroll"
         ref={scrollRef}
@@ -2287,7 +2307,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
       >
         {nothing && !ready ? <LoadingRows shared={shared} /> : null}
         {nothing && ready ? <Text style={styles.empty}>{filter.search || filters || filter.statuses.length ? `No ${source.noun} match` : `No ${source.noun} yet`}</Text> : null}
-        {source.nested ? (
+        {!statusDesign && source.nested ? (
           <>
             {sections.filter((section) => section.key === "pinned").map((section) => renderSection(section))}
             <View ref={groupDrag.value.column("groups")}>
@@ -2325,16 +2345,8 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
             <ViewMenu update={updateView} shared={shared} />
             <FilterMenu state={state} save={saveState} projects={projects} shared={shared} />
           </Dropdown>
+        </View>)}
         </View>
-        <ScrollView testID="morphise-sidebar-bottom" nestedScrollEnabled style={{ flexGrow: 0, flexShrink: 1, minHeight: 0, maxHeight: "60%", marginBottom: 8 }}>
-          {bottomOrder.map((id) => <View key={id} testID={`morphise-bottom-section-${id}`} style={{ minHeight: 0 }}>
-            {id === "quick-chats" ? <QuickChatSidebarSection props={props} height={sidebarHeight} now={now} initiallyCollapsed waitingForPermission={(hostId, agentId) => shared.attentionOf(hostId).get(agentId)?.reason === "permission"} renderRow={(reference, previewVisible) => <QuickChatRow reference={reference} shared={shared} previewVisible={previewVisible} />} /> : null}
-            {id === "bots" ? <View testID="morphise-bots-slot" style={{ minHeight: 0 }} /> : null}
-            {!DEFAULT_BOTTOM_SECTIONS.includes(id) ? <View testID={`morphise-section-slot-${id}`} style={{ minHeight: 0 }} /> : null}
-            {id === "reminders" && dueEntries.length ? <SidebarAccordion title="Reminders" count={dueEntries.length} t={t} collapsible={config.reminderCollapse !== "open"}>{shownReminders.map((entry) => <ReminderRow key={`${entry.taskId}:${entry.reminder.setAt}`} entry={entry} chat={entry.agentId ? dueChats.get(entry.agentId) ?? null : null} shared={shared} />)}{shownReminders.length < dueEntries.length ? <MoreRow icon="ChevronDown" label="Show more" spoken={`Show ${dueEntries.length - shownReminders.length} more reminders`} count={dueEntries.length - shownReminders.length} onPress={() => setExpandedKey(REMINDERS_GROUP, true)} shared={shared} /> : null}{expanded.has(REMINDERS_GROUP) && dueEntries.length > reminderLimit ? <MoreRow icon="ChevronUp" label="Show less" spoken="Show fewer reminders" onPress={() => setExpandedKey(REMINDERS_GROUP, false)} shared={shared} /> : null}</SidebarAccordion> : null}
-            {id === "steps" && stepsCards ? <SidebarAccordion title="Steps" t={t} visible={hasSteps} keepMounted>{stepsCards}</SidebarAccordion> : null}
-          </View>)}
-        </ScrollView>
         </PopoverHost>
       </View>
     );

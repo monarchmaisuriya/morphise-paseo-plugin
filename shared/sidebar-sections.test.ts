@@ -1,5 +1,22 @@
 import { expect, it } from "vitest";
-import { bottomSectionOrder, bottomSectionSettings, moveBottomSection } from "./sidebar-sections";
+import { bottomSectionOrder, bottomSectionSettings, moveBottomSection, moveSidebarPanel, sidebarPanelOrder } from "./sidebar-sections";
+
+it("defaults to Classic and retains an explicit panel layout independently of legacy order", () => {
+  const defaults = bottomSectionSettings.schema.parse({});
+  expect(defaults).toMatchObject({ design: "classic", panelOrder: null, statusOrder: ["awaiting", "ongoing", "completed"] });
+  expect(bottomSectionSettings.schema.parse({ panelOrder: ["steps", "main", "reminders"] })).toMatchObject({ panelOrder: ["steps", "main", "reminders"] });
+  expect(bottomSectionSettings.schema.safeParse({ panelOrder: ["main", "main"] }).success).toBe(false);
+  expect(bottomSectionSettings.schema.safeParse({ panelOrder: ["bad/id"] }).success).toBe(false);
+  expect(bottomSectionSettings.schema.safeParse({ statusOrder: ["ongoing", "ongoing", "completed"] }).success).toBe(false);
+});
+
+it("moves panels across the main list and keeps unavailable and newly registered sections", () => {
+  expect(sidebarPanelOrder(null, ["bots", "steps"])).toEqual(["main", "reminders", "bots", "steps", "quick-chats"]);
+  expect(sidebarPanelOrder(["steps", "main", "missing"], [], ["future"])).toEqual(["steps", "main", "missing", "reminders", "quick-chats", "bots", "future"]);
+  expect(moveSidebarPanel(["main", "reminders", "steps"], "reminders", -1)).toEqual(["reminders", "main", "steps"]);
+  expect(moveSidebarPanel(["main", "reminders"], "main", -1)).toEqual(["main", "reminders"]);
+  expect(moveSidebarPanel(["main", "reminders"], "unknown", 1)).toEqual(["main", "reminders"]);
+});
 
 it("keeps saved device order and appends newly available sections", () => {
   expect(bottomSectionSettings.scope).toBe("device");
