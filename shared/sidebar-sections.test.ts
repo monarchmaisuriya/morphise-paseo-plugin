@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { bottomSectionOrder, bottomSectionSettings, moveBottomSection, moveSidebarPanel, sidebarPanelOrder } from "./sidebar-sections";
+import { bottomSectionOrder, bottomSectionSettings, moveBottomSection, moveSidebarPanel, sidebarPanelOrder, statusSectionSettings } from "./sidebar-sections";
 
 it("defaults to Classic and retains an explicit panel layout independently of legacy order", () => {
   const defaults = bottomSectionSettings.schema.parse({});
@@ -8,6 +8,14 @@ it("defaults to Classic and retains an explicit panel layout independently of le
   expect(bottomSectionSettings.schema.safeParse({ panelOrder: ["main", "main"] }).success).toBe(false);
   expect(bottomSectionSettings.schema.safeParse({ panelOrder: ["bad/id"] }).success).toBe(false);
   expect(bottomSectionSettings.schema.safeParse({ statusOrder: ["ongoing", "ongoing", "completed"] }).success).toBe(false);
+});
+
+it("keeps independent validated section options and inherits unchanged preferences", () => {
+  expect(statusSectionSettings.awaiting.schema.parse({}).options).toEqual({ groupBy: null, orderBy: null, filters: null });
+  expect(statusSectionSettings.awaiting.schema.parse({ options: { groupBy: "project", orderBy: "name" } }).options).toEqual({ groupBy: "project", orderBy: "name", filters: null });
+  expect(statusSectionSettings.ongoing.schema.parse({}).options).toEqual({ groupBy: null, orderBy: null, filters: null });
+  expect(statusSectionSettings.completed.schema.safeParse({ options: { groupBy: "unknown" } }).success).toBe(false);
+  expect(statusSectionSettings.awaiting.id).not.toBe(statusSectionSettings.ongoing.id);
 });
 
 it("moves panels across the main list and keeps unavailable and newly registered sections", () => {

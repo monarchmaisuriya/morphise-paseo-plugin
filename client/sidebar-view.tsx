@@ -80,9 +80,9 @@ import { viewPresence } from "./view-presence";
 import { createHoverTracker, type HoverTracker, useHovered } from "./hover-tracker";
 import { afterPointerMoves, cannotHover, useFocusWithin, useTooltip } from "./web";
 import { fontSize, radius } from "../shared/design/tokens";
-import { focusStatuses, toggleFocus, sidebarSummary, semanticLine, sidebarTime, sidebarTimestamp, type FocusTab } from "../shared/sidebar-focus";
+import { FOCUS_TABS, focusSelections, focusStatuses, toggleFocus, sidebarSummary, semanticLine, sidebarTime, sidebarTimestamp, type FocusTab } from "../shared/sidebar-focus";
 import { checkpointRead, type Checkpoint } from "../shared/work-checkpoints";
-import { SidebarFocusDropdown } from "./sidebar-focus";
+import { FocusOption, SidebarFocusDropdown } from "./sidebar-focus";
 import { usePrefs } from "./polish/prefs";
 import { useSidebarMessage } from "./use-sidebar-message";
 import { RuntimeDetails, RuntimeStrip, useSidebarRuntime, type SidebarRuntime } from "./sidebar-runtime";
@@ -92,9 +92,11 @@ import { DetailFact } from "./detail-fact";
 import { QuickChatSidebarSection } from "./quick-chat-sidebar";
 import { installSidebarAccordionLayout, SidebarAccordion } from "./sidebar-accordion";
 import { useNavigationHistory } from "./nav-buttons";
-import { bottomSectionSettings, DEFAULT_BOTTOM_SECTIONS, sidebarPanelOrder, WIDE_ONLY_BOTTOM_SECTIONS, STATUS_SECTIONS } from "../shared/sidebar-sections";
+import { bottomSectionSettings, DEFAULT_BOTTOM_SECTIONS, sidebarPanelOrder, WIDE_ONLY_BOTTOM_SECTIONS, STATUS_SECTIONS, STATUS_SECTION_TITLES, statusSectionSettings, type StatusSection } from "../shared/sidebar-sections";
+import { useDeviceValue } from "./device-choices";
 import { statusLayoutGroups, statusLayoutKey, statusLayoutSummary } from "../shared/sidebar-status-layout";
 import { SidebarStatusSummary } from "./sidebar-status-summary";
+import { SidebarSectionHeader } from "./sidebar-section-header";
 import { externalSidebarSections } from "./sidebar-section-registry";
 import { noteShownWorkspace, openLink } from "./open-link";
 
@@ -1682,20 +1684,20 @@ function FilterMenu({ state, save, projects, shared }: FilterMenuProps) {
       <MenuSection title="Filter" shared={shared}>
         {config.list === "workspaces" ? (
           <>
-            <MenuItem t={t} role="checkbox" icon="FileDiff" label={TOGGLE_LABELS.changedOnly} checked={state.changedOnly} onPress={() => save({ changedOnly: !state.changedOnly })} />
-            <MenuItem t={t} role="checkbox" icon="Pin" label={TOGGLE_LABELS.pinnedOnly} checked={state.pinnedOnly} onPress={() => save({ pinnedOnly: !state.pinnedOnly })} />
+            <MenuItem t={t} role="checkbox" icon="FileDiff" label={TOGGLE_LABELS.changedOnly} disabled={!config.filterBar} checked={state.changedOnly} onPress={() => save({ changedOnly: !state.changedOnly })} />
+            <MenuItem t={t} role="checkbox" icon="Pin" label={TOGGLE_LABELS.pinnedOnly} disabled={!config.filterBar} checked={state.pinnedOnly} onPress={() => save({ pinnedOnly: !state.pinnedOnly })} />
           </>
         ) : null}
       </MenuSection>
       {config.list === "workspaces" && projects.length > 1 ? (
         <MenuSection title="Projects" shared={shared}>
           {projects.map((project) => (
-            <MenuItem key={project.key} t={t} role="checkbox" dot={tileColor(project.title)} label={project.title} checked={state.projectFilter.includes(project.key)} onPress={() => toggleProject(project.key)} />
+            <MenuItem key={project.key} t={t} role="checkbox" disabled={!config.filterBar} dot={tileColor(project.title)} label={project.title} checked={state.projectFilter.includes(project.key)} onPress={() => toggleProject(project.key)} />
           ))}
         </MenuSection>
       ) : null}
       <View style={{ borderTopWidth: 1, borderTopColor: t.c.border, paddingTop: 4 }}>
-        <MenuItem t={t} icon="X" label="Clear filters" disabled={!(state.projectFilter.length || state.changedOnly || state.pinnedOnly)} onPress={() => save({ statusFilter: [], projectFilter: [], hideDone: false, changedOnly: false, pinnedOnly: false })} />
+        <MenuItem t={t} icon="X" label="Clear filters" disabled={!(focusStatuses(state).length || state.projectFilter.length || state.changedOnly || state.pinnedOnly)} onPress={() => save({ ...toggleFocus(state, "all"), statusFilter: [], projectFilter: [], hideDone: false, changedOnly: false, pinnedOnly: false })} />
       </View>
     </>
   );
@@ -1822,7 +1824,7 @@ function orderUserGroups<Ref>(nested: NestedGroup<Ref>[], recent: { keys: readon
 }
 
 function workspaceRows(config: ViewConfig) {
-  return function useWorkspaceRows(filter: Filter, props: PluginSidebarViewProps, showBackground: boolean, infoOf: Shared["infoOf"], groups: ProjectGroups, attentionOf: Shared["attentionOf"], presentation = config, statusDesign = false): RowSource {
+  return function useWorkspaceRows(filter: Filter, props: PluginSidebarViewProps, showBackground: boolean, infoOf: Shared["infoOf"], groups: ProjectGroups, attentionOf: Shared["attentionOf"], presentation = config, statusDesign = false, scope?: StatusSection): RowSource {
   const config = presentation;
   const compareBase = compareWorkspaces(config);
   // Like Paseo's own sidebar, pinned workspaces get their own section above the groups.
@@ -1832,7 +1834,7 @@ function workspaceRows(config: ViewConfig) {
   const keyConfig: ViewConfig = custom ? { ...config, groupBy: "project" } : config;
     const marked = (workspace: PluginWorkspaceSnapshot) => withMark(workspace, infoOf);
     const compare = (left: PluginWorkspaceSnapshot, right: PluginWorkspaceSnapshot) => compareBase(marked(left), marked(right));
-    const shown = (workspace: PluginWorkspaceSnapshot) => isVisible(workspace, showBackground) && matchesFilter(marked(workspace), filter);
+    const shown = (workspace: PluginWorkspaceSnapshot) => isVisible(workspace, showBackground) && (!scope || statusLayoutKey(marked(workspace).indicator) === `status-layout:${scope}`) && matchesFilter(marked(workspace), filter);
     const pinned = useWorkspaces({ where: (workspace) => shown(workspace) && workspace.pinnedAt !== null, orderBy: compare });
     const inGroups = (workspace: PluginWorkspaceSnapshot) => shown(workspace) && !(pinnedApart && workspace.pinnedAt !== null);
     // The same hook in both branches, so the hook order never depends on the grouping.
@@ -1851,7 +1853,7 @@ function workspaceRows(config: ViewConfig) {
     const flat = nested ? nested.flatMap((group) => group.sections) : grouped;
     const sections = pinnedApart && pinned.length ? [{ key: "pinned", title: "Pinned", items: pinned }, ...flat] : flat;
     const protectedKeys = new Set(useWorkspaces({ where: (workspace) => shown(workspace) && isProtected(marked(workspace)) }).map((ref) => ref.key));
-    const waitingRefs = useWorkspaces({ where: (workspace) => isVisible(workspace, showBackground) && needsAttention(marked(workspace).indicator), orderBy: compare });
+    const waitingRefs = useWorkspaces({ where: (workspace) => isVisible(workspace, showBackground) && (!scope || statusLayoutKey(marked(workspace).indicator) === `status-layout:${scope}`) && needsAttention(marked(workspace).indicator), orderBy: compare });
     const next = nextAttention(withHidden(attentionOrder(sections, new Set(waitingRefs.map((ref) => ref.key))), waitingRefs), props.active.workspace?.key ?? null);
     return {
       sections,
@@ -1866,7 +1868,7 @@ function workspaceRows(config: ViewConfig) {
 }
 
 function chatRows(config: ViewConfig) {
-  return function useChatRows(filter: Filter, props: PluginSidebarViewProps, showBackground: boolean, infoOf: Shared["infoOf"], groups: ProjectGroups, attentionOf: Shared["attentionOf"], presentation = config, statusDesign = false): RowSource {
+  return function useChatRows(filter: Filter, props: PluginSidebarViewProps, showBackground: boolean, infoOf: Shared["infoOf"], groups: ProjectGroups, attentionOf: Shared["attentionOf"], presentation = config, statusDesign = false, scope?: StatusSection): RowSource {
   const config = presentation;
   const compare = compareChats(config);
   const useSections =
@@ -1883,7 +1885,7 @@ function chatRows(config: ViewConfig) {
     };
     const listed = (chat: PluginAgentSnapshot) => isSidebarChat(chat) && inShownWorkspace(chat);
     const normalized = (chat: PluginAgentSnapshot) => permissionSnapshot(chat, attentionOf);
-    const shown = (chat: PluginAgentSnapshot) => listed(chat) && chatMatches(normalized(chat), filter);
+    const shown = (chat: PluginAgentSnapshot) => listed(chat) && (!scope || statusLayoutKey(chatIndicator(normalized(chat))) === `status-layout:${scope}`) && chatMatches(normalized(chat), filter);
     const groupedBase = useSections(shown);
     const normalizedStatuses = useAgents({ where: shown, orderBy: compare, groupBy: (chat) => ({ key: statusDesign ? statusLayoutKey(chatIndicator(normalized(chat))) : `status:${chatIndicator(normalized(chat))}`, title: STATUS_TITLES[chatIndicator(normalized(chat))] }) });
     const grouped = config.groupBy === "status" ? orderGroups<Group<AgentRef>>(normalizedStatuses, config) : groupedBase;
@@ -1895,7 +1897,7 @@ function chatRows(config: ViewConfig) {
     const sections = nested ? nested.flatMap((group) => group.sections) : grouped;
     const isProtectedChat = (chat: PluginAgentSnapshot) => ["needs_input", "failed"].includes(chatIndicator(normalized(chat)));
     const protectedKeys = new Set(useAgents({ where: (chat) => shown(chat) && isProtectedChat(chat) }).map((ref) => ref.key));
-    const waitingRefs = useAgents({ where: (chat) => listed(chat) && needsAttention(chatIndicator(normalized(chat))), orderBy: compare });
+    const waitingRefs = useAgents({ where: (chat) => listed(chat) && (!scope || statusLayoutKey(chatIndicator(normalized(chat))) === `status-layout:${scope}`) && needsAttention(chatIndicator(normalized(chat))), orderBy: compare });
     const next = nextAttention(withHidden(attentionOrder(sections, new Set(waitingRefs.map((ref) => ref.key))), waitingRefs), props.active.agent?.key ?? null);
     return {
       sections,
@@ -1941,6 +1943,42 @@ function ShowTargets({ navigation }: { navigation: PluginSidebarViewProps["navig
   return null;
 }
 
+function StatusSectionView({ id, useRows, shared, state, projects, openSettings, renderRows }: { id: StatusSection; useRows: ReturnType<typeof workspaceRows>; shared: Shared; state: ViewState; projects: readonly { key: string; title: string }[]; openSettings(): void; renderRows(section: RowSource["sections"][number], context: { source: RowSource; shared: Shared; config: ViewConfig; prefix: string }): ReactNode }) {
+  const definition = statusSectionSettings[id];
+  const stored = useSettings(definition);
+  const defaults = definition.schema.parse({}).options;
+  const [value, saveOptions, , error] = useDeviceValue(stored, "options", defaults);
+  const config = { ...shared.config, groupBy: value.groupBy ?? "none", orderBy: value.orderBy ?? shared.config.orderBy };
+  const localState = { ...state, ...value.filters };
+  const filter: Filter = { statuses: focusStatuses(localState), search: "", projects: config.filterBar && config.list === "workspaces" ? localState.projectFilter : [], changedOnly: config.filterBar && config.list === "workspaces" && localState.changedOnly, pinnedOnly: config.filterBar && config.list === "workspaces" && localState.pinnedOnly };
+  const source = useRows(filter, shared.props, state.showBackground, shared.infoOf, shared.groups.doc, shared.attentionOf, config, false, id);
+  const [menu, setMenu] = useState(false);
+  const foldKey = `status-section-open:${id}`;
+  const folded = id === "completed" ? !shared.isExpanded(foldKey) : shared.isExpanded(`folded:${foldKey}`);
+  const setFolded = (value: boolean) => shared.setExpanded(id === "completed" ? foldKey : `folded:${foldKey}`, id === "completed" ? !value : value);
+  const anchor = useRef<View>(null);
+  const t = shared.t;
+  const sectionShared = { ...shared, config, statuses: filter.statuses, drag: null, groups: { ...shared.groups, projectRefs: source.projectRefs } };
+  const update = (patch: Partial<typeof value>) => saveOptions({ ...value, ...patch });
+  const saveFilters = (patch: Partial<ViewState>) => update({ filters: { focusTabsEnabled: localState.focusTabsEnabled, focusTab: localState.focusTab, focusSelected: localState.focusSelected, statusFilter: localState.statusFilter, hideDone: localState.hideDone, projectFilter: localState.projectFilter, changedOnly: localState.changedOnly, pinnedOnly: localState.pinnedOnly, ...patch } });
+  const count = new Set(source.sections.flatMap((section) => section.items.map((ref) => ref.key))).size;
+  const rows = (section: RowSource["sections"][number]) => renderRows(section, { source, shared: sectionShared, config, prefix: `status-section:${id}:` });
+  return <View testID={`morphise-status-section-${id}`}>
+    <SidebarSectionHeader title={STATUS_SECTION_TITLES[id]} count={count} collapsed={folded} toggle={() => setFolded(!folded)} anchor={anchor} next={id === "awaiting" ? source.onNext : undefined} menu={() => setMenu(!menu)} menuOpen={menu} t={t} />
+    {!folded ? source.nested ? <>{source.sections.filter((section) => section.key === "pinned").map(rows)}{source.nested.map((group, index) => <View key={group.key}><UserGroupHeading group={group} index={index} count={group.sections.reduce((sum, section) => sum + section.items.length, 0)} collapsed={shared.isExpanded(`folded:${id}:${group.key}`)} onToggle={() => shared.setExpanded(`folded:${id}:${group.key}`, !shared.isExpanded(`folded:${id}:${group.key}`))} shared={sectionShared} />{!shared.isExpanded(`folded:${id}:${group.key}`) ? group.sections.map(rows) : null}</View>)}</> : source.sections.map(rows) : null}
+    {!folded && count === 0 ? <Text style={shared.styles.empty}>No {source.noun} match this section's filters</Text> : null}
+    {viewUi.get().selecting && config.list === "workspaces" ? <BulkBar shown={new Map(source.sections.flatMap((section) => section.items.map((ref) => [ref.key, ref as WorkspaceRef] as const)))} shared={sectionShared} /> : null}
+    {error ? <Text accessibilityRole="alert" style={[t.text.danger, { padding: 8 }]}>{error}</Text> : null}
+    <Dropdown t={t} open={menu} onClose={() => setMenu(false)} anchor={anchor} width={420} maxHeight={560} header={<View style={{ padding: 8 }}><Text style={t.text.heading}>{STATUS_SECTION_TITLES[id]} options</Text><Text style={t.text.meta}>Applies only to this section</Text></View>}>
+      {state.focusTabsEnabled ? <MenuSection title="Status filter" shared={sectionShared}>{FOCUS_TABS.filter((tab) => state.focusTabs[tab].enabled).map((tab) => <FocusOption key={tab} t={t} tab={tab} label={state.focusTabs[tab].label} accessibilityLabel={state.focusTabs[tab].label} count={null} checked={focusSelections(localState).includes(tab)} onPress={() => saveFilters(toggleFocus(localState, tab))} />)}</MenuSection> : null}
+      <ViewMenu update={(patch) => update(patch)} shared={sectionShared} />
+      <FilterMenu state={localState} save={saveFilters} projects={projects} shared={sectionShared} />
+      <MenuItem t={t} label="Reset section options" icon="RotateCcw" onPress={() => saveOptions(defaults)} />
+      <MenuItem t={t} label="All sidebar settings" icon="Settings2" onPress={() => { setMenu(false); openSettings(); }} />
+    </Dropdown>
+  </View>;
+}
+
 export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
   // Chosen once per profile, so each view instance always calls the same hooks.
   const useRows = config.list === "chats" ? chatRows(config) : workspaceRows(config);
@@ -1951,8 +1989,8 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     const savedBottomOrder = bottomSettings.status === "ready" ? bottomSettings.values.order : DEFAULT_BOTTOM_SECTIONS;
     const panelOrder = sidebarPanelOrder(bottomSettings.status === "ready" ? bottomSettings.values.panelOrder ?? null : null, savedBottomOrder, extraSections).filter((id) => !props.layout.compact || !WIDE_ONLY_BOTTOM_SECTIONS.includes(id));
     const statusDesign = bottomSettings.status === "ready" && bottomSettings.values.design === "status";
+    const statusGrouping = statusDesign && config.groupBy === "status";
     const statusOrder = bottomSettings.status === "ready" ? bottomSettings.values.statusOrder ?? [...STATUS_SECTIONS] : [...STATUS_SECTIONS];
-    const [statusFilter, setStatusFilter] = useState<"awaiting" | "ongoing" | "completed" | null>(null);
     const [hasSteps, setHasSteps] = useState(false);
     const [sidebarHeight, setSidebarHeight] = useState(0);
     const t = useTokens(props.theme, TOUCH);
@@ -1984,6 +2022,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     const projects = useWorkspaces({ where: (workspace) => isVisible(workspace, state.showBackground), groupBy: (workspace) => ({ key: workspace.project.key, title: workspace.projectDisplayName }) }).map((group) => ({ key: group.key, title: group.title ?? "Project" }));
     const toast = useToast();
     const headerRef = useRef<View>(null);
+    const openScreen = useValue(screenOpener);
     const [hover] = useState(createHoverTracker);
     useEffect(() => afterPointerMoves(hover.settle, hover.clear), [hover]);
     // The open workspace's chats, latest first, for steps cards shown for every chat.
@@ -2041,7 +2080,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
 
     const on = config.filterBar;
     const filter: Filter = {
-      statuses: statusDesign ? statusFilter === "awaiting" ? ["needs_input", "failed"] : statusFilter === "ongoing" ? ["running"] : statusFilter === "completed" ? ["attention", "done"] : [] : focusStatuses(state),
+      statuses: focusStatuses(state),
       search: "",
       // Projects, changed lines and pins exist on workspaces only; the chat list ignores them.
       projects: on && config.list === "workspaces" ? state.projectFilter : [],
@@ -2060,7 +2099,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     const groupOrder = useSettings(groupOrderSettings);
     const groupsByLastUsed = groupOrder.status !== "ready" || groupOrder.values.lastUsedFirst;
     const projectsByLastUsed = groupOrder.status === "ready" && groupOrder.values.projectsLastUsedFirst;
-    const source = useRows(filter, props, state.showBackground, infoOf, groupsDoc, attentionOf, statusDesign ? { ...config, groupBy: "status" } : config, statusDesign);
+    const source = useRows(filter, props, state.showBackground, infoOf, groupsDoc, attentionOf, config, statusGrouping);
     // Evaluate recency before the group's existing Show more boundary; never remove records from source/filter counts.
     const recentAgentRefs = useAgents({ where: (agent) => recentActivity([agent.lastActivityAt, agent.updatedAt], +now, state.recentActivityHours) });
     const recentWorkspacesFromAgents = useAgents({ where: (agent) => recentActivity([agent.lastActivityAt, agent.updatedAt], +now, state.recentActivityHours), groupBy: (agent) => ({ key: agent.workspace.key }) });
@@ -2138,7 +2177,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     const shownOnOwnHost = props.active.workspace && props.active.workspace.hostId === taskHost ? props.active.workspace.id : null;
     useEffect(() => noteShownWorkspace(shownOnOwnHost), [shownOnOwnHost]);
     const runtime = useSidebarRuntime(taskHost, now);
-    const sections = statusDesign ? statusLayoutGroups(source.sections, statusOrder) : source.sections;
+    const sections = statusGrouping ? statusLayoutGroups(source.sections, statusOrder) : source.sections;
     const { protectedKeys } = source;
 
     const dueEntries = reminders.filter((entry) => isDue(entry.reminder, now));
@@ -2218,25 +2257,34 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     ];
 
     // One group of rows with its heading, Show more and Show less. The heading follows the group's key.
-    const renderSection = (section: RowSource["sections"][number] & { project?: string }, dropColumn?: string) => {
-      const folded = section.title !== null && (section.key === "status-layout:completed" ? !collapsed.has("status-layout:completed-open") : collapsed.has(section.key));
+    const baseShared = shared;
+    const baseSource = source;
+    const renderSection = (input: RowSource["sections"][number] & { project?: string }, dropColumn?: string, context?: { source: RowSource; shared: Shared; config: ViewConfig; prefix: string }) => {
+      const sourceRows = context?.source ?? baseSource;
+      const shared = context?.shared ?? baseShared;
+      const config = context?.config ?? shared.config;
+      const section = context ? { ...input, key: `${context.prefix}${input.key}` } : input;
+      const source = sourceRows;
+      const protectedKeys = source.protectedKeys;
+      const folded = section.title !== null && collapsed.has(section.key);
       // The Pinned section is never shortened: pins are few by choice.
-      const limit = section.key === "pinned" ? { ...config.rowLimit, enabled: false } : config.rowLimit;
-       const recent = state.recentActivityOnly ? recentRows(section.items, recentKeys, recentProtectedKeys, expanded.has(section.key)) : { rows: [...section.items], hidden: 0 };
-       const capped = capRows(recent.rows, state.recentActivityOnly ? recentProtectedKeys : protectedKeys, limit, expanded.has(section.key));
+      const limit = input.key === "pinned" ? { ...config.rowLimit, enabled: false } : config.rowLimit;
+      const currentRecentProtected = context ? new Set([...recentProtectedKeys, ...source.protectedKeys]) : recentProtectedKeys;
+       const recent = state.recentActivityOnly ? recentRows(section.items, recentKeys, currentRecentProtected, expanded.has(section.key)) : { rows: [...section.items], hidden: 0 };
+       const capped = capRows(recent.rows, state.recentActivityOnly ? currentRecentProtected : protectedKeys, limit, expanded.has(section.key));
        const rows = capped.rows;
        const hidden = recent.hidden + capped.hidden;
-       const collapsedRecent = state.recentActivityOnly ? recentRows(section.items, recentKeys, recentProtectedKeys, false) : { rows: [...section.items], hidden: 0 };
-       const collapsible = expanded.has(section.key) && (collapsedRecent.hidden > 0 || capRows(collapsedRecent.rows, state.recentActivityOnly ? recentProtectedKeys : protectedKeys, limit, false).hidden > 0);
-      const kind = headingKind(section.key);
+       const collapsedRecent = state.recentActivityOnly ? recentRows(section.items, recentKeys, currentRecentProtected, false) : { rows: [...section.items], hidden: 0 };
+       const collapsible = expanded.has(section.key) && (collapsedRecent.hidden > 0 || capRows(collapsedRecent.rows, state.recentActivityOnly ? currentRecentProtected : protectedKeys, limit, false).hidden > 0);
+      const kind = headingKind(input.key);
       const toggle = () => toggleCollapsed(section.key === "status-layout:completed" ? "status-layout:completed-open" : section.key);
       const heading =
-        section.title === null ? null : statusDesign ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={`${folded ? "Expand" : "Collapse"} ${section.title}, ${section.items.length} items`} accessibilityState={{ expanded: !folded }} onPress={toggle} style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: TOUCH ? 44 : 36, paddingHorizontal: 16, marginTop: 12 }}><Icon name={folded ? "ChevronRight" : "ChevronDown"} size={12} color={t.c.foregroundMuted} /><Text style={{ color: t.c.foreground, fontSize: 13, fontWeight: "600" }}>{section.title}</Text><View style={{ backgroundColor: t.c.surface2, paddingHorizontal: 7, borderRadius: 10 }}><Text style={{ color: section.key === "status-layout:awaiting" ? t.c.statusWarning : t.c.foregroundMuted, fontSize: 12, fontVariant: ["tabular-nums"] }}>{section.items.length}</Text></View></Pressable>
+        section.title === null ? null : !context && statusGrouping ? (
+          <SidebarSectionHeader title={section.title} count={section.items.length} collapsed={folded} toggle={toggle} anchor={section.key === sections[0]?.key ? headerRef : undefined} next={section.key === sections[0]?.key ? source.onNext : undefined} menu={section.key === sections[0]?.key ? () => setMenu(menu === null ? "view" : null) : undefined} menuOpen={menu !== null} t={t} />
         ) : kind === "workspace" ? (
           <WorkspaceGroupHeading chat={section.items[0] as AgentRef} count={section.items.length} collapsed={folded} onToggle={toggle} shared={shared} />
         ) : kind === "project" ? (
-          <ProjectHeading title={section.title} first={(section.items[0] as WorkspaceRef | undefined) ?? null} projectRef={source.projectRefs.get(section.key.slice("project:".length)) ?? null} count={section.items.length} collapsed={folded} onToggle={toggle} shared={shared} />
+          <ProjectHeading title={section.title} first={(section.items[0] as WorkspaceRef | undefined) ?? null} projectRef={source.projectRefs.get(input.key.slice("project:".length)) ?? null} count={section.items.length} collapsed={folded} onToggle={toggle} shared={shared} />
         ) : (
           <GroupHeading title={section.title} count={section.items.length} collapsed={folded} onToggle={toggle} shared={shared} />
         );
@@ -2268,7 +2316,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
       <View ref={viewRef} testID="morphise-sidebar-root" style={[styles.scroll, { minHeight: 0 }]} onLayout={(event) => setSidebarHeight(event.nativeEvent.layout.height)}>
         <ShowTargets navigation={props.navigation} />
         <PopoverHost bounds={viewRef}>
-        {statusDesign ? <SidebarStatusSummary counts={statusLayoutSummary(scopedStates)} selected={statusFilter} select={(id) => setStatusFilter(statusFilter === id ? null : id)} next={source.onNext} settings={deps.openSidebarSettings} t={t} /> : on ? (
+        {statusDesign ? !statusGrouping || sections.length === 0 ? <SidebarStatusSummary counts={statusLayoutSummary(scopedStates)} next={source.onNext} settings={() => setMenu(menu === null ? "view" : null)} menuOpen={menu !== null} anchor={headerRef} t={t} /> : null : on ? (
           <Header menu={menu} setMenu={setMenu} focus={<SidebarFocusDropdown state={state} counts={tabCounts} selectedCount={selectedCount} select={(tab) => saveState(toggleFocus(state, tab))} t={t} />} filters={filters} onNext={source.onNext} headerRef={headerRef} shared={shared} />
         ) : null}
         {!statusDesign && !on ? <View style={{ marginHorizontal: 8 }}><SidebarFocusDropdown state={state} counts={tabCounts} selectedCount={selectedCount} select={(tab) => saveState(toggleFocus(state, tab))} t={t} /></View> : null}
@@ -2305,9 +2353,9 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
         scrollEventThrottle={16}
         scrollEnabled={projectScroll.scrollEnabled && groupScroll.scrollEnabled}
       >
-        {nothing && !ready ? <LoadingRows shared={shared} /> : null}
-        {nothing && ready ? <Text style={styles.empty}>{filter.search || filters || filter.statuses.length ? `No ${source.noun} match` : `No ${source.noun} yet`}</Text> : null}
-        {!statusDesign && source.nested ? (
+        {!statusGrouping && nothing && !ready ? <LoadingRows shared={shared} /> : null}
+        {!statusGrouping && nothing && ready ? <Text style={styles.empty}>{filter.search || filters || filter.statuses.length ? `No ${source.noun} match` : `No ${source.noun} yet`}</Text> : null}
+        {statusGrouping ? statusOrder.map((id) => <StatusSectionView key={id} id={id} useRows={useRows} shared={shared} state={state} projects={projects} openSettings={deps.openSidebarSettings} renderRows={(section, context) => renderSection(section, undefined, context)} />) : source.nested ? (
           <>
             {sections.filter((section) => section.key === "pinned").map((section) => renderSection(section))}
             <View ref={groupDrag.value.column("groups")}>
@@ -2340,8 +2388,11 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
       </ScrollView>
           <DragGhost drag={projectDrag.value}>{(projectKey) => <DragPill title={draggable.flatMap((group) => group.sections).find((section) => section.project === projectKey)?.title ?? "Project"} shared={shared} />}</DragGhost>
           <DragGhost drag={groupDrag.value}>{(groupId) => <DragPill title={draggable.find((group) => group.groupId === groupId)?.title ?? "Group"} shared={shared} />}</DragGhost>
-          {ui.selecting && config.list === "workspaces" ? <BulkBar shown={new Map(sections.flatMap((section) => section.items.map((item) => [item.key, item as WorkspaceRef] as const)))} shared={shared} /> : null}
+          {!statusGrouping && ui.selecting && config.list === "workspaces" ? <BulkBar shown={new Map(sections.flatMap((section) => section.items.map((item) => [item.key, item as WorkspaceRef] as const)))} shared={shared} /> : null}
           <Dropdown t={t} open={menu !== null} onClose={() => setMenu(null)} anchor={headerRef} width={420} maxHeight={560} header={menu === "view" ? <ViewMenuHeader t={t} openSettings={() => (setMenu(null), deps.openSidebarSettings())} /> : undefined}>
+            {statusDesign && openScreen ? <MenuItem t={t} icon={DISPATCH_ICON} label="Dispatch: start several agents in new workspaces" onPress={() => { setMenu(null); openScreen({ screenId: DISPATCH_SCREEN_ID }); }} /> : null}
+            {statusDesign && !config.filterBar ? <Text style={[t.text.meta, { padding: 8 }]}>Project, changed-line and pinned filters are disabled by this layout's Filter bar setting.</Text> : null}
+            {statusDesign && state.focusTabsEnabled ? <MenuSection title="Status filter" shared={shared}>{FOCUS_TABS.filter((tab) => state.focusTabs[tab].enabled).map((tab) => <FocusOption key={tab} t={t} tab={tab} label={state.focusTabs[tab].label} accessibilityLabel={`${state.focusTabs[tab].label}${state.focusTabCounts && tabCounts[tab] > 0 ? ` · ${tabCounts[tab]}` : ""}`} count={state.focusTabCounts ? tabCounts[tab] : null} checked={focusSelections(state).includes(tab)} onPress={() => saveState(toggleFocus(state, tab))} />)}</MenuSection> : null}
             <ViewMenu update={updateView} shared={shared} />
             <FilterMenu state={state} save={saveState} projects={projects} shared={shared} />
           </Dropdown>
