@@ -78,10 +78,21 @@ describe("add project actions", () => {
     await mkdir(join(parent, "web", ".git"), { recursive: true });
     await mkdir(join(parent, "notes"));
     const { actions } = fake(() => ok({}));
-    const known = await actions.suggest({ query: "" }, [{ projectRootPath: join(parent, "api"), projectDisplayName: "API" }]);
-    expect(known.folders[0]).toEqual({ path: join(parent, "api"), name: "API" });
+    const known = await actions.suggest({ query: "" }, [{ projectRootPath: join(parent, "api"), projectDisplayName: "API", projectCustomName: "Backend" }]);
+    expect(known.folders[0]).toEqual({ path: join(parent, "api"), name: "Backend", added: true, repo: true });
+    expect(known.folders.find((folder) => folder.path === join(parent, "web"))).toEqual({ path: join(parent, "web"), name: "web", added: false, repo: true });
+    // Paseo's own data folder is never offered, even when a project lives in it.
+    const previous = process.env.PASEO_HOME;
+    process.env.PASEO_HOME = parent;
+    try {
+      expect((await actions.suggest({ query: "" }, [{ projectRootPath: join(parent, "api"), projectDisplayName: "API" }])).folders.some((folder) => folder.path.startsWith(parent))).toBe(false);
+      expect((await actions.suggest({ query: `${parent}/` }, [])).folders).toEqual([]);
+    } finally {
+      if (previous === undefined) delete process.env.PASEO_HOME; else process.env.PASEO_HOME = previous;
+    }
     const typed = await actions.suggest({ query: `${parent}/` }, []);
     expect(typed.folders.map((folder) => folder.name)).toEqual(expect.arrayContaining(["api", "web", "notes"]));
+    expect(typed.folders.find((folder) => folder.name === "notes")).toMatchObject({ added: false, repo: false });
     const filtered = await actions.suggest({ query: `${parent}/w` }, []);
     expect(filtered.folders.map((folder) => folder.name)).toEqual(["web"]);
     const { rm } = await import("node:fs/promises");

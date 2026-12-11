@@ -73,25 +73,32 @@ export function createAddProject({ run, cli, home }: { run: CliRunner; cli: () =
     return register(folder);
   }
 
-  /** Paseo's projects, then Git repositories beside them and in the home folder, filtered by the text typed. */
-  async function suggest({ query }: { query: string }, projects: readonly { projectRootPath: string; projectDisplayName?: string }[]) {
+  /** Paseo's projects, then Git repositories beside them and in the home folder, filtered by the text typed. Paseo's own data
+   * folder (~/.paseo, where Morphise keeps clones and worktrees) is never offered: adding a folder from it as a project would
+   * confuse Paseo's own bookkeeping. A typed path lists that folder's subfolders, hidden ones only once a dot is typed. */
+  async function suggest({ query }: { query: string }, projects: readonly { projectRootPath: string; projectDisplayName?: string; projectCustomName?: string | null }[]) {
     const homeDir = homedir();
+    const paseoData = process.env.PASEO_HOME || join(homeDir, ".paseo");
+    const internal = (path: string) => path === paseoData || path.startsWith(`${paseoData}/`);
+    const addedPaths = new Set(projects.map((project) => project.projectRootPath));
+    const describe = (path: string, name: string) => ({ path, name, added: addedPaths.has(path), repo: existsSync(join(path, ".git")) });
     const text = query.trim();
-    // A typed path lists that folder's subfolders.
     if (text.startsWith("/") || text.startsWith("~")) {
       const typed = expandPath(text, homeDir);
       const [folder, prefix] = isDirectory(typed) && /[/]$/.test(text) ? [typed, ""] : [dirname(typed), basename(typed).toLowerCase()];
       const entries = await readdir(folder, { withFileTypes: true }).catch(() => []);
-      const folders = [...(isDirectory(typed) ? [{ path: typed, name: basename(typed) || typed }] : []), ...entries.filter((entry) => entry.isDirectory() && !entry.name.startsWith(".") && entry.name.toLowerCase().startsWith(prefix)).map((entry) => ({ path: join(folder, entry.name), name: entry.name }))];
+      const children = entries.filter((entry) => entry.isDirectory() && (prefix.startsWith(".") || !entry.name.startsWith(".")) && entry.name.toLowerCase().startsWith(prefix)).map((entry) => join(folder, entry.name));
+      const folders = [...(isDirectory(typed) ? [typed] : []), ...children].filter((path) => !internal(path)).map((path) => describe(path, basename(path) || path));
       return { home: homeDir, folders: dedupe(folders).slice(0, SUGGESTIONS) };
     }
-    const known = projects.map((project) => ({ path: project.projectRootPath, name: project.projectDisplayName || basename(project.projectRootPath) }));
-    const parents = [...new Set([homeDir, ...known.map((item) => dirname(item.path))])].filter((path) => path.startsWith(homeDir));
+    const known = projects.filter((project) => !internal(project.projectRootPath)).map((project) => describe(project.projectRootPath, project.projectCustomName || project.projectDisplayName || basename(project.projectRootPath)));
+    const parents = [...new Set([homeDir, ...known.map((item) => dirname(item.path))])].filter((path) => path.startsWith(homeDir) && !internal(path));
     const nearby = (await Promise.all(parents.slice(0, 12).map(async (parent) => {
       const entries = await readdir(parent, { withFileTypes: true }).catch(() => []);
-      return entries.filter((entry) => entry.isDirectory() && !entry.name.startsWith(".") && existsSync(join(parent, entry.name, ".git"))).map((entry) => ({ path: join(parent, entry.name), name: entry.name }));
+      return entries.filter((entry) => entry.isDirectory() && !entry.name.startsWith(".") && existsSync(join(parent, entry.name, ".git"))).map((entry) => describe(join(parent, entry.name), entry.name));
     }))).flat();
     const needle = text.toLowerCase();
+    // Repositories not yet added come first after the projects: they are what someone opening this dialog usually wants.
     const folders = dedupe([...known, ...nearby]).filter((item) => !needle || item.name.toLowerCase().includes(needle) || item.path.toLowerCase().includes(needle));
     return { home: homeDir, folders: folders.slice(0, SUGGESTIONS) };
   }

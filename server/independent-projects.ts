@@ -128,6 +128,8 @@ export function createIndependentProjects({ root, registerProject }: { root: () 
       const manifest = await readManifest(id);
       const trimmed = source.trim();
       const kind: IndependentMember["kind"] = isCloneUrl(trimmed) ? "url" : "path";
+      // "~" and "~/x" mean the home folder, as the Add project dialog shows paths.
+      const local = trimmed === "~" ? homedir() : trimmed.startsWith("~/") ? join(homedir(), trimmed.slice(2)) : trimmed;
       const name = requestedName?.trim() || memberNameFrom(trimmed);
       const problem = checkMemberName(name) ?? (name === MANIFEST ? "That name is used by the project file" : null) ?? (manifest.members.some((item) => item.name === name) ? `${name} is already in this project` : null);
       if (problem) return { ok: false as const, error: problem };
@@ -152,11 +154,11 @@ export function createIndependentProjects({ root, registerProject }: { root: () 
             await rm(partial, { recursive: true, force: true });
           }
         } else {
-          if (!isAbsolute(trimmed)) return { ok: false as const, error: "Enter a Git URL, or the full path of a repository on this machine" };
-          const top = (await runGit(trimmed, ["rev-parse", "--show-toplevel"]).catch(() => "")).trim();
+          if (!isAbsolute(local)) return { ok: false as const, error: "Enter a Git URL, or the full path of a repository on this machine" };
+          const top = (await runGit(local, ["rev-parse", "--show-toplevel"]).catch(() => "")).trim();
           if (!top) return { ok: false as const, error: `${trimmed} is not a Git repository` };
         }
-        const members = [...manifest.members, { name, kind, source: kind === "url" ? trimmed : (await realpath(trimmed)) }];
+        const members = [...manifest.members, { name, kind, source: kind === "url" ? trimmed : (await realpath(local)) }];
         await saveManifest(id, { ...manifest, members }, `Add ${name}`);
         // The member links inside each task's anchor worktree are never anchor changes.
         await appendFile(join(anchorOf(id), ".git", "info", "exclude"), `/${name}\n`);

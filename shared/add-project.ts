@@ -9,7 +9,7 @@ export const addProjectSettings = defineSettings({ id: "add-project", scope: "de
   // Morphise's dialog opens from Add project (button and shortcut) instead of Paseo's.
   replaceDialog: z.boolean().default(true),
   // The tab the dialog opens on.
-  defaultTab: z.enum(["existing", "clone", "new-folder", "independent"]).default("existing"),
+  defaultTab: z.enum(["independent", "existing", "clone", "new-folder"]).default("independent"),
   // Where Clone and New folder put a new folder; empty means the folder last used, else the home folder.
   location: z.string().max(1000).default(""),
 }) });
@@ -17,7 +17,8 @@ export const addProjectSettings = defineSettings({ id: "add-project", scope: "de
 const opened = z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), projectId: z.string(), path: z.string() }), z.object({ ok: z.literal(false), error: z.string() })]);
 export type OpenedProject = z.output<typeof opened>;
 
-const folder = z.object({ path: z.string(), name: z.string() });
+// `added`: already a Paseo project (opening it again just selects it); `repo`: a Git repository.
+const folder = z.object({ path: z.string(), name: z.string(), added: z.boolean().default(false), repo: z.boolean().default(false) });
 export type FolderSuggestion = z.output<typeof folder>;
 
 /** Folders to offer in Existing: Paseo's projects first, then Git repositories near the folders they live in, filtered by `query`. */
@@ -39,4 +40,17 @@ export function isRepoReference(value: string): boolean {
   const text = value.trim();
   if (!text || text.startsWith("-") || /\s/.test(text)) return false;
   return /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(text) || /^(https|ssh|file):\/\/\S+$/i.test(text) || /^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+:\S+$/.test(text);
+}
+
+/** The folder a clone lands in: the repository's last part without ".git", as Paseo's clone names it. */
+export function cloneFolderName(repo: string): string | null {
+  const text = repo.trim().replace(/\/+$/, "");
+  if (!isRepoReference(text)) return null;
+  return text.split(/[/:]/).pop()!.replace(/\.git$/i, "") || null;
+}
+
+/** "~/a/b" style: the location as typed, or the home folder when empty, joined with a child name. */
+export function joinLocation(location: string, name: string): string {
+  const base = location.trim() || "~";
+  return `${base.replace(/\/+$/, "")}/${name}`;
 }
