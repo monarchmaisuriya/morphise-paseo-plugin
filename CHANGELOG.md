@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.150.2 - 2026-12-11
+
+- Fixed: the Status design showed the old summary bar and project groups unless Group by was set to Status. It now always shows the Awaiting, Ongoing and Completed sections, with no summary bar, and applies your normal grouping (for example projects), sorting and filters inside each section. Each section's menu still overrides those choices for that section only. Row state indicators are unchanged.
+
 ## 0.150.1 - 2026-12-11
 
 - Redesign status-group headers as neutral rounded bars without state icons or state-colored text/counts/backgrounds. Each section has its own complete grouping/sorting/filter popover and independent device preferences, Clear and Reset. Existing row state indicators and animations are unchanged. Empty sections retain recovery controls; shared row rendering preserves project actions, row-limit exceptions and recent-activity protection.

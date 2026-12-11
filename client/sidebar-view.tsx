@@ -94,8 +94,7 @@ import { installSidebarAccordionLayout, SidebarAccordion } from "./sidebar-accor
 import { useNavigationHistory } from "./nav-buttons";
 import { bottomSectionSettings, DEFAULT_BOTTOM_SECTIONS, sidebarPanelOrder, WIDE_ONLY_BOTTOM_SECTIONS, STATUS_SECTIONS, STATUS_SECTION_TITLES, statusSectionSettings, type StatusSection } from "../shared/sidebar-sections";
 import { useDeviceValue } from "./device-choices";
-import { statusLayoutGroups, statusLayoutKey, statusLayoutSummary } from "../shared/sidebar-status-layout";
-import { SidebarStatusSummary } from "./sidebar-status-summary";
+import { statusLayoutGroups, statusLayoutKey } from "../shared/sidebar-status-layout";
 import { SidebarSectionHeader } from "./sidebar-section-header";
 import { externalSidebarSections } from "./sidebar-section-registry";
 import { noteShownWorkspace, openLink } from "./open-link";
@@ -1948,7 +1947,8 @@ function StatusSectionView({ id, useRows, shared, state, projects, openSettings,
   const stored = useSettings(definition);
   const defaults = definition.schema.parse({}).options;
   const [value, saveOptions, , error] = useDeviceValue(stored, "options", defaults);
-  const config = { ...shared.config, groupBy: value.groupBy ?? "none", orderBy: value.orderBy ?? shared.config.orderBy };
+  const inheritedGroup = shared.config.groupBy === "status" ? "none" : shared.config.groupBy;
+  const config = { ...shared.config, groupBy: value.groupBy ?? inheritedGroup, orderBy: value.orderBy ?? shared.config.orderBy };
   const localState = { ...state, ...value.filters };
   const filter: Filter = { statuses: focusStatuses(localState), search: "", projects: config.filterBar && config.list === "workspaces" ? localState.projectFilter : [], changedOnly: config.filterBar && config.list === "workspaces" && localState.changedOnly, pinnedOnly: config.filterBar && config.list === "workspaces" && localState.pinnedOnly };
   const source = useRows(filter, shared.props, state.showBackground, shared.infoOf, shared.groups.doc, shared.attentionOf, config, false, id);
@@ -1958,7 +1958,8 @@ function StatusSectionView({ id, useRows, shared, state, projects, openSettings,
   const setFolded = (value: boolean) => shared.setExpanded(id === "completed" ? foldKey : `folded:${foldKey}`, id === "completed" ? !value : value);
   const anchor = useRef<View>(null);
   const t = shared.t;
-  const sectionShared = { ...shared, config, statuses: filter.statuses, drag: null, groups: { ...shared.groups, projectRefs: source.projectRefs } };
+  // The section already says the status, so project headings inside it drop their whole-project status tally.
+  const sectionShared = { ...shared, config, statuses: filter.statuses, drag: null, projectSummaries: undefined, groups: { ...shared.groups, projectRefs: source.projectRefs } };
   const update = (patch: Partial<typeof value>) => saveOptions({ ...value, ...patch });
   const saveFilters = (patch: Partial<ViewState>) => update({ filters: { focusTabsEnabled: localState.focusTabsEnabled, focusTab: localState.focusTab, focusSelected: localState.focusSelected, statusFilter: localState.statusFilter, hideDone: localState.hideDone, projectFilter: localState.projectFilter, changedOnly: localState.changedOnly, pinnedOnly: localState.pinnedOnly, ...patch } });
   const count = new Set(source.sections.flatMap((section) => section.items.map((ref) => ref.key))).size;
@@ -1989,7 +1990,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     const savedBottomOrder = bottomSettings.status === "ready" ? bottomSettings.values.order : DEFAULT_BOTTOM_SECTIONS;
     const panelOrder = sidebarPanelOrder(bottomSettings.status === "ready" ? bottomSettings.values.panelOrder ?? null : null, savedBottomOrder, extraSections).filter((id) => !props.layout.compact || !WIDE_ONLY_BOTTOM_SECTIONS.includes(id));
     const statusDesign = bottomSettings.status === "ready" && bottomSettings.values.design === "status";
-    const statusGrouping = statusDesign && config.groupBy === "status";
+    const statusGrouping = statusDesign;
     const statusOrder = bottomSettings.status === "ready" ? bottomSettings.values.statusOrder ?? [...STATUS_SECTIONS] : [...STATUS_SECTIONS];
     const [hasSteps, setHasSteps] = useState(false);
     const [sidebarHeight, setSidebarHeight] = useState(0);
@@ -2099,7 +2100,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     const groupOrder = useSettings(groupOrderSettings);
     const groupsByLastUsed = groupOrder.status !== "ready" || groupOrder.values.lastUsedFirst;
     const projectsByLastUsed = groupOrder.status === "ready" && groupOrder.values.projectsLastUsedFirst;
-    const source = useRows(filter, props, state.showBackground, infoOf, groupsDoc, attentionOf, config, statusGrouping);
+    const source = useRows(filter, props, state.showBackground, infoOf, groupsDoc, attentionOf, statusGrouping ? { ...config, groupBy: "status" } : config, statusGrouping);
     // Evaluate recency before the group's existing Show more boundary; never remove records from source/filter counts.
     const recentAgentRefs = useAgents({ where: (agent) => recentActivity([agent.lastActivityAt, agent.updatedAt], +now, state.recentActivityHours) });
     const recentWorkspacesFromAgents = useAgents({ where: (agent) => recentActivity([agent.lastActivityAt, agent.updatedAt], +now, state.recentActivityHours), groupBy: (agent) => ({ key: agent.workspace.key }) });
@@ -2316,7 +2317,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
       <View ref={viewRef} testID="morphise-sidebar-root" style={[styles.scroll, { minHeight: 0 }]} onLayout={(event) => setSidebarHeight(event.nativeEvent.layout.height)}>
         <ShowTargets navigation={props.navigation} />
         <PopoverHost bounds={viewRef}>
-        {statusDesign ? !statusGrouping || sections.length === 0 ? <SidebarStatusSummary counts={statusLayoutSummary(scopedStates)} next={source.onNext} settings={() => setMenu(menu === null ? "view" : null)} menuOpen={menu !== null} anchor={headerRef} t={t} /> : null : on ? (
+        {statusDesign ? null : on ? (
           <Header menu={menu} setMenu={setMenu} focus={<SidebarFocusDropdown state={state} counts={tabCounts} selectedCount={selectedCount} select={(tab) => saveState(toggleFocus(state, tab))} t={t} />} filters={filters} onNext={source.onNext} headerRef={headerRef} shared={shared} />
         ) : null}
         {!statusDesign && !on ? <View style={{ marginHorizontal: 8 }}><SidebarFocusDropdown state={state} counts={tabCounts} selectedCount={selectedCount} select={(tab) => saveState(toggleFocus(state, tab))} t={t} /></View> : null}
