@@ -24,13 +24,11 @@ New HTML tool publications and previews use a versioned **Self-contained** resou
 
 ### Customizable sidebar design
 
-Open **Settings > Plugins > Morphise > Sidebar > Sidebar design** and choose **Status** for a compact summary. The ellipsis opens a popover with the same grouping, sorting and filtering options as Classic: status selections, Group by, Sort by, changed-line and pinned filters, projects, Clear filters and All sidebar settings. Dispatch is also available there. Summary counts are informational and describe the scoped list, not task progress. The next-attention control opens an existing waiting item.
+Open **Settings > Plugins > Morphise > Sidebar > Sidebar design** and choose **Status**. The sidebar then always shows three neutral rounded sections: **Awaiting** (permission requests and failures), **Ongoing** (running) and **Completed** (finished and unread; folded at first). There is no summary bar above them. Section headers have no state icons or state colours; each row keeps its existing state indicator unchanged.
 
-**Classic** remains the default. Both designs honor the same profile grouping/sorting and device filters, including customized status-filter labels and membership. Status does not force grouping: Project, Your groups, Status, Last used, Label and None remain available. With **Group by > Status**, the Status design combines states into **Awaiting**, **Ongoing**, and **Completed**. Awaiting includes permission requests and failures; Completed includes finished and unread results, retains unread marks and starts folded. Other grouping modes keep their existing hierarchy and actions. In combined status groups, pinned workspaces join their group and normal row limits apply. Clear filters resets status selections as well as project/changed/pinned filters. If the layout's Filter bar setting is off, non-status filters remain inactive in both designs; Status shows those menu controls disabled with an explanation.
+Inside each section, your normal grouping, sorting and filters still apply: grouping by project shows project headings inside Awaiting, Ongoing and Completed, with the same project actions. Each section header's **...** button opens that section's own popover with every Classic option: status filter, Group by, Sort by, changed-line, pinned and project filters, Clear filters, Reset section options and All sidebar settings. A change there affects only that section and is saved on this device; Reset returns it to your normal choices. An empty section keeps its header and menu so you can undo its filters. Awaiting's header also has the next-attention button.
 
-With Group by Status, each neutral rounded section header has its own options popover. Its Group by, Sort by and filters affect only that section's status-scoped rows, with all the existing choices retained. Project and custom grouping use the existing project/group actions inside the section. Choices are saved independently on this device; unedited choices inherit global sorting and filters. Clear filters clears only that section's filters; Reset section options returns it to inheritance. Empty sections keep their header and menu for recovery. Header titles/counts/backgrounds have no state tint or state icon; existing row indicators, colors and animation settings are unchanged. Collapse state survives live section movement and view rebuilds in this client session.
-
-Existing indicator icons, style preferences and status colors are unchanged. Summary marks reuse the same indicator component and color mapping as sidebar rows.
+**Classic** remains the default and keeps its normal toolbar. If the layout's Filter bar setting is off, changed-line, pinned and project filters stay inactive in both designs.
 
 **Sidebar sections** lets you move Reminders, Quick Chats, Steps and declared external sections above or below **Main list** with Move up/down. **Status group order** reorders the three groups. Choices stay on this device. Reset section order restores legacy placement, including Reminders first below the main list; resetting group order is separate. Empty panels take no space. Auxiliary sections share a bounded height budget so the main list remains usable. Quick Chats and Bots remain omitted on compact layouts. Botwise owns its own placement and follows its existing slot integration; Morphise cannot move Paseo's own header/footer or arbitrary workspace tabs. No dependency, server permission or network access is added. Physical native-device behavior remains unverified.
 
@@ -198,13 +196,13 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 Requires Paseo 0.20.2 or later.
 
 ```bash
-paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.150.1
+paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.150.2
 ```
 
 To update from an earlier version, keeping your settings:
 
 ```bash
-paseo plugin update morphise --ref v0.150.1
+paseo plugin update morphise --ref v0.150.2
 ```
 
 ## Credits and licences
