@@ -24,9 +24,13 @@ New HTML tool publications and previews use a versioned **Self-contained** resou
 
 ### Customizable sidebar design
 
-Open **Settings > Plugins > Morphise > Sidebar > Sidebar design** and choose **Status**. The sidebar then always shows three neutral rounded sections: **Awaiting** (permission requests and failures), **Ongoing** (running) and **Completed** (finished and unread; folded at first). There is no summary bar above them. Section headers have no state icons or state colours; each row keeps its existing state indicator unchanged.
+Open **Settings > Plugins > Morphise > Sidebar > Sidebar design** and choose **Status**. The sidebar then always shows three section cards: **Awaiting** (permission requests and failures), **Ongoing** (running) and **Completed** (finished and unread). There is no summary bar. Each card has the same shape as the Bots and Quick Chats headers: a chevron on the left, the title, and the count in a small pill. The cards have no state icons or state colours; each row keeps its existing state indicator unchanged. The first card lines up with the first app rail icon.
 
-Inside each section, your normal grouping, sorting and filters still apply: grouping by project shows project headings inside Awaiting, Ongoing and Completed, with the same project actions. Each section header's **...** button opens that section's own popover with every Classic option: status filter, Group by, Sort by, changed-line, pinned and project filters, Clear filters, Reset section options and All sidebar settings. A change there affects only that section and is saved on this device; Reset returns it to your normal choices. An empty section keeps its header and menu so you can undo its filters. Awaiting's header also has the next-attention button.
+A section with items opens by itself and an empty section folds by itself. Clicking a card's chevron overrides that until the section next empties or fills. Drag a card up or down to reorder the three sections (long-press first on a touch screen); the order is saved on this device, like **Status group order** in settings.
+
+Inside each section, your normal grouping, sorting and filters still apply: grouping by project shows project headings inside each section, with the same project actions. Each card's **...** button opens that section's own options: Group by, Sort by, changed-line, pinned and project filters, Clear filters, Reset section options and All sidebar settings. Status filters are not offered there, because each section is already one status. A change affects only that section and is saved on this device; Reset returns it to your normal choices. Awaiting's card also has the next-attention button.
+
+**Show scrollbar** under Sidebar design controls the workspace list's scrollbar. It is off by default in Status and on in Classic; the list still scrolls either way.
 
 **Classic** remains the default and keeps its normal toolbar. If the layout's Filter bar setting is off, changed-line, pinned and project filters stay inactive in both designs.
 
@@ -196,13 +200,13 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 Requires Paseo 0.20.2 or later.
 
 ```bash
-paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.150.2
+paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.151.0
 ```
 
 To update from an earlier version, keeping your settings:
 
 ```bash
-paseo plugin update morphise --ref v0.150.2
+paseo plugin update morphise --ref v0.151.0
 ```
 
 ## Credits and licences
