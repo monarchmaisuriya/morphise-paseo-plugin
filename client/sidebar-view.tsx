@@ -130,6 +130,15 @@ type Theme = PluginSidebarViewProps["theme"];
 const DEFAULT_VIEW_STATE: ViewState = viewStateSettings.schema.parse({});
 // Hides the list's scrollbar in browsers (react-native-web passes these through); native uses showsVerticalScrollIndicator.
 const HIDDEN_SCROLLBAR = (Platform.OS === "web" ? { scrollbarWidth: "none" } : {}) as object;
+// Sticky Status headers stack at the top of the list (Awaiting, then Ongoing, then Completed, in the chosen order) and stay
+// there while the rows scroll under them, folded or not. Sticky positioning is web-only (React Native has none for nested
+// views). The section's wrappers become layout-transparent so every header sticks against the whole column of sections, not
+// only its own section. The strip behind each card is the sidebar colour, so rows passing under its gap and corners stay hidden.
+const STICKY = Platform.OS === "web";
+const LAYOUT_TRANSPARENT = { display: "contents" } as object;
+// The first header carries the 8px top gap itself, so it still lines up with the first app rail icon while pinned.
+const STICKY_TOP_GAP = 8;
+const stickyHeader = (index: number, height: number, page: string) => ({ position: "sticky", top: index === 0 ? 0 : STICKY_TOP_GAP + index * (height + 4), paddingTop: index === 0 ? STICKY_TOP_GAP : 0, zIndex: 2, backgroundColor: `var(--colors-surface-sidebar, ${page})` }) as object;
 // Touch screens get finger-sized rows and always-visible row buttons. Paseo reports its sidebar as
 // "compact" on desktop too, so the input decides this (no hover), not the layout.
 const TOUCH = cannotHover();
@@ -1944,7 +1953,7 @@ function ShowTargets({ navigation }: { navigation: PluginSidebarViewProps["navig
   return null;
 }
 
-function StatusSectionView({ id, useRows, shared, state, projects, openSettings, drag, renderRows }: { id: StatusSection; useRows: ReturnType<typeof workspaceRows>; shared: Shared; state: ViewState; projects: readonly { key: string; title: string }[]; openSettings(): void; drag: DragApi; renderRows(section: RowSource["sections"][number], context: { source: RowSource; shared: Shared; config: ViewConfig; prefix: string }): ReactNode }) {
+function StatusSectionView({ id, useRows, shared, state, projects, openSettings, drag, renderRows, sticky, cardRef }: { id: StatusSection; sticky: number | null; cardRef?: (view: View | null) => void; useRows: ReturnType<typeof workspaceRows>; shared: Shared; state: ViewState; projects: readonly { key: string; title: string }[]; openSettings(): void; drag: DragApi; renderRows(section: RowSource["sections"][number], context: { source: RowSource; shared: Shared; config: ViewConfig; prefix: string }): ReactNode }) {
   const definition = statusSectionSettings[id];
   const stored = useSettings(definition);
   const defaults = definition.schema.parse({}).options;
@@ -1978,8 +1987,8 @@ function StatusSectionView({ id, useRows, shared, state, projects, openSettings,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fill, staleFlip]);
   const rows = (section: RowSource["sections"][number]) => renderRows(section, { source, shared: sectionShared, config, prefix: `status-section:${id}:` });
-  return <View testID={`morphise-status-section-${id}`}>
-    <SidebarSectionHeader title={STATUS_SECTION_TITLES[id]} count={count} collapsed={folded} toggle={() => setFolded(!folded)} anchor={anchor} next={id === "awaiting" ? source.onNext : undefined} menu={() => setMenu(!menu)} menuOpen={menu} drag={dragHandlers} onLongPress={TOUCH ? () => drag.arm(id) : undefined} t={t} />
+  return <View testID={`morphise-status-section-${id}`} style={sticky !== null ? LAYOUT_TRANSPARENT : null}>
+    <View ref={cardRef} testID={`morphise-status-sticky-${id}`} style={sticky !== null ? stickyHeader(sticky, t.compact ? 44 : 36, t.c.surface0) : null}><SidebarSectionHeader title={STATUS_SECTION_TITLES[id]} count={count} collapsed={folded} toggle={() => setFolded(!folded)} anchor={anchor} next={id === "awaiting" ? source.onNext : undefined} menu={() => setMenu(!menu)} menuOpen={menu} drag={dragHandlers} onLongPress={TOUCH ? () => drag.arm(id) : undefined} t={t} /></View>
     {!folded ? source.nested ? <>{source.sections.filter((section) => section.key === "pinned").map(rows)}{source.nested.map((group, index) => <View key={group.key}><UserGroupHeading group={group} index={index} count={group.sections.reduce((sum, section) => sum + section.items.length, 0)} collapsed={shared.isExpanded(`folded:${id}:${group.key}`)} onToggle={() => shared.setExpanded(`folded:${id}:${group.key}`, !shared.isExpanded(`folded:${id}:${group.key}`))} shared={sectionShared} />{!shared.isExpanded(`folded:${id}:${group.key}`) ? group.sections.map(rows) : null}</View>)}</> : source.sections.map(rows) : null}
     {!folded && count === 0 ? <Text style={shared.styles.empty}>No {source.noun} match this section's filters</Text> : null}
     {viewUi.get().selecting && config.list === "workspaces" ? <BulkBar shown={new Map(source.sections.flatMap((section) => section.items.map((ref) => [ref.key, ref as WorkspaceRef] as const)))} shared={sectionShared} /> : null}
@@ -2006,6 +2015,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     const statusGrouping = statusDesign;
     const savedScrollbar = bottomSettings.status === "ready" ? bottomSettings.values.scrollbar ?? null : null;
     const showScrollbar = savedScrollbar ?? !statusDesign;
+    const stickyHeaders = STICKY && (bottomSettings.status === "ready" ? bottomSettings.values.stickyHeaders !== false : true);
     const statusOrder = bottomSettings.status === "ready" ? bottomSettings.values.statusOrder ?? [...STATUS_SECTIONS] : [...STATUS_SECTIONS];
     const [hasSteps, setHasSteps] = useState(false);
     const [sidebarHeight, setSidebarHeight] = useState(0);
@@ -2397,7 +2407,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
       >
         {!statusGrouping && nothing && !ready ? <LoadingRows shared={shared} /> : null}
         {!statusGrouping && nothing && ready ? <Text style={styles.empty}>{filter.search || filters || filter.statuses.length ? `No ${source.noun} match` : `No ${source.noun} yet`}</Text> : null}
-        {statusGrouping ? <View testID="morphise-status-sections" ref={sectionDrag.value.column("status-sections")} style={{ paddingTop: 8 }}>{statusOrder.map((id) => <View key={id} ref={sectionDrag.value.card("", id)}>{sectionTarget?.before === id ? <DropLine shared={shared} /> : null}<StatusSectionView id={id} useRows={useRows} shared={shared} state={state} projects={projects} openSettings={deps.openSidebarSettings} drag={sectionDrag.value} renderRows={(section, context) => renderSection(section, undefined, context)} /></View>)}{sectionTarget !== null && sectionTarget.before === null ? <DropLine shared={shared} /> : null}</View> : source.nested ? (
+        {statusGrouping ? <View testID="morphise-status-sections" ref={sectionDrag.value.column("status-sections")} style={{ paddingTop: stickyHeaders ? 0 : STICKY_TOP_GAP }}>{statusOrder.map((id, index) => <View key={id} ref={stickyHeaders ? undefined : sectionDrag.value.card("", id)} style={stickyHeaders ? LAYOUT_TRANSPARENT : null}>{sectionTarget?.before === id ? <DropLine shared={shared} /> : null}<StatusSectionView id={id} useRows={useRows} shared={shared} state={state} projects={projects} openSettings={deps.openSidebarSettings} drag={sectionDrag.value} sticky={stickyHeaders ? index : null} cardRef={stickyHeaders ? sectionDrag.value.card("", id) : undefined} renderRows={(section, context) => renderSection(section, undefined, context)} /></View>)}{sectionTarget !== null && sectionTarget.before === null ? <DropLine shared={shared} /> : null}</View> : source.nested ? (
           <>
             {sections.filter((section) => section.key === "pinned").map((section) => renderSection(section))}
             <View ref={groupDrag.value.column("groups")}>
