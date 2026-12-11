@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.151.0 - 2026-12-11
+
+- Status sections open by themselves when they have items and fold when empty. A manual fold or unfold lasts until the section next empties or fills.
+- The section cards now match the Bots header: 36px tall, chevron on the left, count in a pill. The first card lines up with the first app rail icon.
+- Drag a section card up or down to reorder Awaiting, Ongoing and Completed (long-press first on touch). The order saves to the same device setting as Status group order.
+- Section menus no longer offer status filters; each section is already one status. A status filter saved by 0.150.x inside a section is ignored.
+- New Show scrollbar switch under Sidebar design: off by default in Status, on in Classic.
+
+## 0.151.0 - 2026-12-11
+
+- Status sections open by themselves when they have items and fold when empty. A manual fold or unfold lasts until the section next empties or fills.
+- The section cards now match the Bots header: 36px tall, chevron on the left, count in a pill. The first card lines up with the first app rail icon.
+- Drag a section card up or down to reorder Awaiting, Ongoing and Completed (long-press first on touch). The order saves to the same device setting as Status group order.
+- Section menus no longer offer status filters; each section is already one status. A status filter saved by 0.150.x inside a section is ignored.
+- New Show scrollbar switch under Sidebar design: off by default in Status, on in Classic.
+
 ## 0.150.2 - 2026-12-11
 
 - Fixed: the Status design showed the old summary bar and project groups unless Group by was set to Status. It now always shows the Awaiting, Ongoing and Completed sections, with no summary bar, and applies your normal grouping (for example projects), sorting and filters inside each section. Each section's menu still overrides those choices for that section only. Row state indicators are unchanged.

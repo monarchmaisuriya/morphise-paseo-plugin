@@ -1,5 +1,5 @@
 import { useSettings } from "@getpaseo/plugin/client";
-import { SettingsCard } from "@getpaseo/plugin/client/ui";
+import { SettingsCard, SettingsSwitch } from "@getpaseo/plugin/client/ui";
 import { Pressable, Text, View } from "react-native";
 import { BOTTOM_SECTION_TITLES, bottomSectionSettings, DEFAULT_BOTTOM_SECTIONS, moveSidebarPanel, sidebarPanelOrder, STATUS_SECTIONS, STATUS_SECTION_TITLES, type StatusSection } from "../shared/sidebar-sections";
 import { useDeviceValue } from "./device-choices";
@@ -14,6 +14,7 @@ export function BottomSectionSettings({ t }: { t: Tokens }) {
   const [saved, save, , error] = useDeviceValue(stored, "panelOrder", null);
   const [design, saveDesign, , designError] = useDeviceValue(stored, "design", "classic");
   const [statusOrder, saveStatusOrder, , statusError] = useDeviceValue(stored, "statusOrder", [...STATUS_SECTIONS]);
+  const [scrollbar, saveScrollbar, , scrollbarError] = useDeviceValue(stored, "scrollbar", null);
   const external = useValue(externalSidebarSections);
   const order = sidebarPanelOrder(saved, stored.status === "ready" ? stored.values.order : DEFAULT_BOTTOM_SECTIONS, external);
   if (stored.status !== "ready") return <StoredSettingStatus title="Sidebar design and sections" label="Sidebar layout" stored={stored} />;
@@ -22,6 +23,7 @@ export function BottomSectionSettings({ t }: { t: Tokens }) {
     <SettingsSection title="Sidebar design" info="Saved on this device. Status groups work by attention, activity and completion; Classic keeps your existing grouping."><SettingsCard>
       <View style={{ padding: 12, flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{(["classic", "status"] as const).map((value) => <Pressable key={value} accessibilityRole="radio" accessibilityLabel={value === "classic" ? "Classic" : "Status"} aria-checked={design === value} accessibilityState={{ checked: design === value, disabled: stored.saving }} disabled={stored.saving} onPress={() => saveDesign(value)} style={({ pressed }) => ({ minHeight: t.compact ? 44 : 36, paddingHorizontal: 16, justifyContent: "center", borderRadius: 8, borderWidth: 1, borderColor: design === value ? t.c.accent : t.c.border, backgroundColor: pressed || design === value ? t.c.surface2 : t.c.surface1 })}><Text style={t.text.body}>{value === "classic" ? "Classic" : "Status"}</Text></Pressable>)}</View>
       {designError ? <Text accessibilityRole="alert" style={t.text.danger}>{designError}</Text> : null}
+      <SettingsSwitch label="Show scrollbar" hint="The workspace list's scrollbar. Off by default in Status, on in Classic; the list still scrolls either way." value={scrollbar ?? design !== "status"} disabled={stored.saving} onValueChange={(value) => saveScrollbar(value)} error={scrollbarError} />
     </SettingsCard></SettingsSection>
     <SettingsSection title="Sidebar sections" info="Move sections above or below Main list. Empty sections take no space. Quick Chats and Bots stay hidden on compact layouts; Botwise controls its own placement."><SettingsCard>
       {order.map((id, index) => { const title = id === "main" ? "Main list" : BOTTOM_SECTION_TITLES[id] ?? id; return <View key={id} style={{ padding: 12, gap: 8 }}><Text style={t.text.body}>{title}</Text>{controls(order, id, index, title, save)}</View>; })}

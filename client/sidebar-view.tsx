@@ -128,6 +128,8 @@ type Theme = PluginSidebarViewProps["theme"];
 
 
 const DEFAULT_VIEW_STATE: ViewState = viewStateSettings.schema.parse({});
+// Hides the list's scrollbar in browsers (react-native-web passes these through); native uses showsVerticalScrollIndicator.
+const HIDDEN_SCROLLBAR = (Platform.OS === "web" ? { scrollbarWidth: "none" } : {}) as object;
 // Touch screens get finger-sized rows and always-visible row buttons. Paseo reports its sidebar as
 // "compact" on desktop too, so the input decides this (no hover), not the layout.
 const TOUCH = cannotHover();
@@ -1942,7 +1944,7 @@ function ShowTargets({ navigation }: { navigation: PluginSidebarViewProps["navig
   return null;
 }
 
-function StatusSectionView({ id, useRows, shared, state, projects, openSettings, renderRows }: { id: StatusSection; useRows: ReturnType<typeof workspaceRows>; shared: Shared; state: ViewState; projects: readonly { key: string; title: string }[]; openSettings(): void; renderRows(section: RowSource["sections"][number], context: { source: RowSource; shared: Shared; config: ViewConfig; prefix: string }): ReactNode }) {
+function StatusSectionView({ id, useRows, shared, state, projects, openSettings, drag, renderRows }: { id: StatusSection; useRows: ReturnType<typeof workspaceRows>; shared: Shared; state: ViewState; projects: readonly { key: string; title: string }[]; openSettings(): void; drag: DragApi; renderRows(section: RowSource["sections"][number], context: { source: RowSource; shared: Shared; config: ViewConfig; prefix: string }): ReactNode }) {
   const definition = statusSectionSettings[id];
   const stored = useSettings(definition);
   const defaults = definition.schema.parse({}).options;
@@ -1950,12 +1952,12 @@ function StatusSectionView({ id, useRows, shared, state, projects, openSettings,
   const inheritedGroup = shared.config.groupBy === "status" ? "none" : shared.config.groupBy;
   const config = { ...shared.config, groupBy: value.groupBy ?? inheritedGroup, orderBy: value.orderBy ?? shared.config.orderBy };
   const localState = { ...state, ...value.filters };
-  const filter: Filter = { statuses: focusStatuses(localState), search: "", projects: config.filterBar && config.list === "workspaces" ? localState.projectFilter : [], changedOnly: config.filterBar && config.list === "workspaces" && localState.changedOnly, pinnedOnly: config.filterBar && config.list === "workspaces" && localState.pinnedOnly };
+  // A section is already one status, so status filters never apply inside it (an earlier saved choice is ignored too).
+  const filter: Filter = { statuses: [], search: "", projects: config.filterBar && config.list === "workspaces" ? localState.projectFilter : [], changedOnly: config.filterBar && config.list === "workspaces" && localState.changedOnly, pinnedOnly: config.filterBar && config.list === "workspaces" && localState.pinnedOnly };
   const source = useRows(filter, shared.props, state.showBackground, shared.infoOf, shared.groups.doc, shared.attentionOf, config, false, id);
   const [menu, setMenu] = useState(false);
-  const foldKey = `status-section-open:${id}`;
-  const folded = id === "completed" ? !shared.isExpanded(foldKey) : shared.isExpanded(`folded:${foldKey}`);
-  const setFolded = (value: boolean) => shared.setExpanded(id === "completed" ? foldKey : `folded:${foldKey}`, id === "completed" ? !value : value);
+  // The header is the drag handle: the web lifts it after the mouse moves a few pixels, a phone after a long press.
+  const dragHandlers = useCardDragHandlers("", id, drag);
   const anchor = useRef<View>(null);
   const t = shared.t;
   // The section already says the status, so project headings inside it drop their whole-project status tally.
@@ -1963,15 +1965,26 @@ function StatusSectionView({ id, useRows, shared, state, projects, openSettings,
   const update = (patch: Partial<typeof value>) => saveOptions({ ...value, ...patch });
   const saveFilters = (patch: Partial<ViewState>) => update({ filters: { focusTabsEnabled: localState.focusTabsEnabled, focusTab: localState.focusTab, focusSelected: localState.focusSelected, statusFilter: localState.statusFilter, hideDone: localState.hideDone, projectFilter: localState.projectFilter, changedOnly: localState.changedOnly, pinnedOnly: localState.pinnedOnly, ...patch } });
   const count = new Set(source.sections.flatMap((section) => section.items.map((ref) => ref.key))).size;
+  // Empty sections fold and sections with items open on their own. A click flips that for the current state only: once
+  // the section empties or fills, the flip is dropped and it folds or opens again by itself.
+  const fill = count > 0 ? "items" : "empty";
+  const flipKey = (state: string) => `status-section-flip:${id}:${state}`;
+  const flipped = shared.isExpanded(flipKey(fill));
+  const folded = (count === 0) !== flipped;
+  const setFolded = (value: boolean) => shared.setExpanded(flipKey(fill), value !== (count === 0));
+  const staleFlip = shared.isExpanded(flipKey(fill === "items" ? "empty" : "items"));
+  useEffect(() => {
+    if (staleFlip) shared.setExpanded(flipKey(fill === "items" ? "empty" : "items"), false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fill, staleFlip]);
   const rows = (section: RowSource["sections"][number]) => renderRows(section, { source, shared: sectionShared, config, prefix: `status-section:${id}:` });
   return <View testID={`morphise-status-section-${id}`}>
-    <SidebarSectionHeader title={STATUS_SECTION_TITLES[id]} count={count} collapsed={folded} toggle={() => setFolded(!folded)} anchor={anchor} next={id === "awaiting" ? source.onNext : undefined} menu={() => setMenu(!menu)} menuOpen={menu} t={t} />
+    <SidebarSectionHeader title={STATUS_SECTION_TITLES[id]} count={count} collapsed={folded} toggle={() => setFolded(!folded)} anchor={anchor} next={id === "awaiting" ? source.onNext : undefined} menu={() => setMenu(!menu)} menuOpen={menu} drag={dragHandlers} onLongPress={TOUCH ? () => drag.arm(id) : undefined} t={t} />
     {!folded ? source.nested ? <>{source.sections.filter((section) => section.key === "pinned").map(rows)}{source.nested.map((group, index) => <View key={group.key}><UserGroupHeading group={group} index={index} count={group.sections.reduce((sum, section) => sum + section.items.length, 0)} collapsed={shared.isExpanded(`folded:${id}:${group.key}`)} onToggle={() => shared.setExpanded(`folded:${id}:${group.key}`, !shared.isExpanded(`folded:${id}:${group.key}`))} shared={sectionShared} />{!shared.isExpanded(`folded:${id}:${group.key}`) ? group.sections.map(rows) : null}</View>)}</> : source.sections.map(rows) : null}
     {!folded && count === 0 ? <Text style={shared.styles.empty}>No {source.noun} match this section's filters</Text> : null}
     {viewUi.get().selecting && config.list === "workspaces" ? <BulkBar shown={new Map(source.sections.flatMap((section) => section.items.map((ref) => [ref.key, ref as WorkspaceRef] as const)))} shared={sectionShared} /> : null}
     {error ? <Text accessibilityRole="alert" style={[t.text.danger, { padding: 8 }]}>{error}</Text> : null}
     <Dropdown t={t} open={menu} onClose={() => setMenu(false)} anchor={anchor} width={420} maxHeight={560} header={<View style={{ padding: 8 }}><Text style={t.text.heading}>{STATUS_SECTION_TITLES[id]} options</Text><Text style={t.text.meta}>Applies only to this section</Text></View>}>
-      {state.focusTabsEnabled ? <MenuSection title="Status filter" shared={sectionShared}>{FOCUS_TABS.filter((tab) => state.focusTabs[tab].enabled).map((tab) => <FocusOption key={tab} t={t} tab={tab} label={state.focusTabs[tab].label} accessibilityLabel={state.focusTabs[tab].label} count={null} checked={focusSelections(localState).includes(tab)} onPress={() => saveFilters(toggleFocus(localState, tab))} />)}</MenuSection> : null}
       <ViewMenu update={(patch) => update(patch)} shared={sectionShared} />
       <FilterMenu state={localState} save={saveFilters} projects={projects} shared={sectionShared} />
       <MenuItem t={t} label="Reset section options" icon="RotateCcw" onPress={() => saveOptions(defaults)} />
@@ -1991,6 +2004,8 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     const panelOrder = sidebarPanelOrder(bottomSettings.status === "ready" ? bottomSettings.values.panelOrder ?? null : null, savedBottomOrder, extraSections).filter((id) => !props.layout.compact || !WIDE_ONLY_BOTTOM_SECTIONS.includes(id));
     const statusDesign = bottomSettings.status === "ready" && bottomSettings.values.design === "status";
     const statusGrouping = statusDesign;
+    const savedScrollbar = bottomSettings.status === "ready" ? bottomSettings.values.scrollbar ?? null : null;
+    const showScrollbar = savedScrollbar ?? !statusDesign;
     const statusOrder = bottomSettings.status === "ready" ? bottomSettings.values.statusOrder ?? [...STATUS_SECTIONS] : [...STATUS_SECTIONS];
     const [hasSteps, setHasSteps] = useState(false);
     const [sidebarHeight, setSidebarHeight] = useState(0);
@@ -2153,19 +2168,41 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
       "vertical",
       0,
     );
+    // The Status design's Awaiting, Ongoing and Completed sections drag up and down (one column of three cards); a drop
+    // saves the order to the same device setting as Settings, Sidebar, Status group order.
+    const saveStatusOrder = (order: StatusSection[]) => {
+      if (bottomSettings.status !== "ready") return;
+      void bottomSettings.save({ ...bottomSettings.values, statusOrder: order }, bottomSettings.revision).then((ok) => { if (!ok) toast.error("Could not save the section order on this device"); });
+    };
+    const sectionDrag = useBoardDrag(
+      [{ column: { id: "status-sections" }, lanes: [{ key: "", tasks: (statusGrouping ? statusOrder : []).map((id) => ({ id })) }] }],
+      (sectionId, target) => {
+        const moved = statusOrder.filter((id) => id !== sectionId);
+        const at = target.before === null ? moved.length : moved.indexOf(target.before as StatusSection);
+        moved.splice(at < 0 ? moved.length : at, 0, sectionId as StatusSection);
+        if (moved.join() !== statusOrder.join()) saveStatusOrder(moved);
+      },
+      false,
+      "vertical",
+      0,
+    );
     const projectScroll = projectDrag.value.scroller("board", false);
     const groupScroll = groupDrag.value.scroller("board", false);
-    // One scroller serves both drags.
+    const sectionScroll = sectionDrag.value.scroller("board", false);
+    // One scroller serves every drag.
     const scrollRef = useCallback((view: ScrollView | null) => {
       projectScroll.ref(view);
       groupScroll.ref(view);
+      sectionScroll.ref(view);
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
     const dragRoot = useCallback((view: View | null) => {
       projectDrag.root.current = view;
       groupDrag.root.current = view;
+      sectionDrag.root.current = view;
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+    const sectionTarget = sectionDrag.value.state?.target ?? null;
     // While projects are ordered by last use, a drop in the project's own group does nothing, so no drop line shows
     // there; in another group the project goes to the end, so the line shows at the end.
     const liftedProject = projectDrag.value.state?.taskId ?? null;
@@ -2336,27 +2373,31 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
         {panelOrder.map((id) => id !== "main" ? renderPanel(id) : <View key="main" ref={dragRoot} testID="morphise-main-panel" style={{ flex: 1, minHeight: 0 }}>
       <ScrollView
         testID="morphise-workspace-scroll"
+        showsVerticalScrollIndicator={showScrollbar}
+        style={[styles.scroll, showScrollbar ? null : HIDDEN_SCROLLBAR]}
         ref={scrollRef}
-        style={styles.scroll}
         contentContainerStyle={{ paddingBottom: 12 }}
         onScroll={(event) => {
           projectScroll.onScroll(event);
+          sectionScroll.onScroll(event);
           groupScroll.onScroll(event);
         }}
         onContentSizeChange={(width, height) => {
           projectScroll.onContentSizeChange(width, height);
+          sectionScroll.onContentSizeChange(width, height);
           groupScroll.onContentSizeChange(width, height);
         }}
         onLayout={(event) => {
           projectScroll.onLayout(event);
+          sectionScroll.onLayout(event);
           groupScroll.onLayout(event);
         }}
         scrollEventThrottle={16}
-        scrollEnabled={projectScroll.scrollEnabled && groupScroll.scrollEnabled}
+        scrollEnabled={projectScroll.scrollEnabled && groupScroll.scrollEnabled && sectionScroll.scrollEnabled}
       >
         {!statusGrouping && nothing && !ready ? <LoadingRows shared={shared} /> : null}
         {!statusGrouping && nothing && ready ? <Text style={styles.empty}>{filter.search || filters || filter.statuses.length ? `No ${source.noun} match` : `No ${source.noun} yet`}</Text> : null}
-        {statusGrouping ? statusOrder.map((id) => <StatusSectionView key={id} id={id} useRows={useRows} shared={shared} state={state} projects={projects} openSettings={deps.openSidebarSettings} renderRows={(section, context) => renderSection(section, undefined, context)} />) : source.nested ? (
+        {statusGrouping ? <View testID="morphise-status-sections" ref={sectionDrag.value.column("status-sections")} style={{ paddingTop: 8 }}>{statusOrder.map((id) => <View key={id} ref={sectionDrag.value.card("", id)}>{sectionTarget?.before === id ? <DropLine shared={shared} /> : null}<StatusSectionView id={id} useRows={useRows} shared={shared} state={state} projects={projects} openSettings={deps.openSidebarSettings} drag={sectionDrag.value} renderRows={(section, context) => renderSection(section, undefined, context)} /></View>)}{sectionTarget !== null && sectionTarget.before === null ? <DropLine shared={shared} /> : null}</View> : source.nested ? (
           <>
             {sections.filter((section) => section.key === "pinned").map((section) => renderSection(section))}
             <View ref={groupDrag.value.column("groups")}>
@@ -2388,6 +2429,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
         )}
       </ScrollView>
           <DragGhost drag={projectDrag.value}>{(projectKey) => <DragPill title={draggable.flatMap((group) => group.sections).find((section) => section.project === projectKey)?.title ?? "Project"} shared={shared} />}</DragGhost>
+          <DragGhost drag={sectionDrag.value}>{(sectionId) => <DragPill title={STATUS_SECTION_TITLES[sectionId as StatusSection] ?? "Section"} shared={shared} />}</DragGhost>
           <DragGhost drag={groupDrag.value}>{(groupId) => <DragPill title={draggable.find((group) => group.groupId === groupId)?.title ?? "Group"} shared={shared} />}</DragGhost>
           {!statusGrouping && ui.selecting && config.list === "workspaces" ? <BulkBar shown={new Map(sections.flatMap((section) => section.items.map((item) => [item.key, item as WorkspaceRef] as const)))} shared={shared} /> : null}
           <Dropdown t={t} open={menu !== null} onClose={() => setMenu(null)} anchor={headerRef} width={420} maxHeight={560} header={menu === "view" ? <ViewMenuHeader t={t} openSettings={() => (setMenu(null), deps.openSidebarSettings())} /> : undefined}>
