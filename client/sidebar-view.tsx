@@ -118,12 +118,34 @@ function Icon(props: ComponentProps<typeof KitIcon>) {
   return <View style={mutedStyle(opacity)}><KitIcon {...props} /></View>;
 }
 // Paseo's provider artwork, muted with the row like every other icon: a muted row's provider mark is grey and faded too.
-// A small pencil after a chat's name while its message box holds text not sent yet. Muted, and never faded with a muted row: an
-// unsent message is something to come back to. Paseo keeps each chat's composer whether or not its tab is open.
+// A small, thin pencil after a row's name while a message box holds text not sent yet: the chat's own, or for a workspace row any
+// of its chats'. Muted, and never faded with a muted row: an unsent message is something to come back to. Paseo keeps each chat's
+// composer whether or not its tab is open.
+const DRAFT_ICON = { svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1 1-4Z"/></svg>' };
+function hasDraft(composers: readonly { prompt: string }[]) {
+  return composers.some((composer) => composer.prompt.trim().length > 0);
+}
+function DraftIcon({ testID, color }: { testID: string; color: string }) {
+  return <Unmuted><View accessibilityRole="image" accessibilityLabel="Unsent draft" testID={testID} style={{ flexShrink: 0, opacity: 0.8 }}><KitIcon icon={DRAFT_ICON} size={10} color={color} /></View></Unmuted>;
+}
 function DraftMark({ agent, color }: { agent: AgentRef; color: string }) {
-  const composers = useComposers({ agentId: agent.id });
-  if (!composers.some((composer) => composer.prompt.trim().length > 0)) return null;
-  return <Unmuted><View accessibilityRole="image" accessibilityLabel="Unsent draft" testID={`draft-mark-${agent.key}`} style={{ flexShrink: 0 }}><KitIcon name="PencilLine" size={11} color={color} /></View></Unmuted>;
+  return hasDraft(useComposers({ agentId: agent.id })) ? <DraftIcon testID={`draft-mark-${agent.key}`} color={color} /> : null;
+}
+// One hook per chat, so a workspace row learns of a draft in any of its chats; each probe reports up and draws nothing.
+function DraftProbe({ agent, report }: { agent: AgentRef; report(key: string, draft: boolean): void }) {
+  const draft = hasDraft(useComposers({ agentId: agent.id }));
+  useEffect(() => { report(agent.key, draft); return () => report(agent.key, false); }, [agent.key, draft]);
+  return null;
+}
+function WorkspaceDraftMark({ agents, workspaceKey, color }: { agents: readonly AgentRef[]; workspaceKey: string; color: string }) {
+  const [drafts, setDrafts] = useState<ReadonlySet<string>>(new Set());
+  const report = useCallback((key: string, draft: boolean) => setDrafts((current) => {
+    if (current.has(key) === draft) return current;
+    const next = new Set(current);
+    if (draft) next.add(key); else next.delete(key);
+    return next;
+  }), []);
+  return <>{agents.map((agent) => <DraftProbe key={agent.key} agent={agent} report={report} />)}{drafts.size ? <DraftIcon testID={`draft-mark-${workspaceKey}`} color={color} /> : null}</>;
 }
 function ProviderIcon(props: ComponentProps<typeof KitProviderIcon>) {
   const opacity = useContext(MutedContent);
@@ -1094,6 +1116,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   const runtimeTotal = shared.runtime.status === "ready" && shared.runtime.hostId === reference.hostId ? shared.runtime.workspaces.get(reference.id)?.total : 0;
   const runtime = <RuntimeStrip value={shared.runtime} hostId={reference.hostId} workspaceId={reference.id} t={workspaceText ? { ...t, text: { ...t.text, meta: { ...t.text.meta, color: workspaceText } } } : t} />;
   const mark0 = <View style={{ alignItems: "center", width: 16, gap: 2 }}>{stateMark}{twoLine && latestProvider && !selecting ? <View accessibilityLabel={`Latest agent provider: ${latestProvider}`} testID={`workspace-provider-${reference.key}`} style={{ height: 16, justifyContent: "center" }}><ProviderIcon provider={latestProvider} hostId={reference.hostId} size={12} color={providerIconColor(latestProvider, c.foregroundMuted)} /></View> : null}</View>;
+  const draftMark = <WorkspaceDraftMark agents={agents} workspaceKey={reference.key} color={c.foregroundMuted} />;
   const main = twoLine ? (
     <>
       {mark0}
@@ -1103,6 +1126,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
           {titleText}
           {pr ? <PullRequestBadge pr={pr} checks={shows.checks} shared={rowShared} /> : null}
            {indicator === "attention" ? <Text accessibilityLabel="New unread result" style={{ color: c.accent, fontSize: 11, fontWeight: "600", flexShrink: 0 }}>New</Text> : null}
+          {draftMark}
           {pinIcon}
           </View>
           {elapsed ? <Text testID={`workspace-age-${reference.key}`} style={[styles.time, { marginLeft: 0, flexShrink: 0 }]}>{elapsed}</Text> : null}
@@ -1118,6 +1142,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
        {indicator === "attention" ? <Text accessibilityLabel="New unread result" style={{ color: c.accent, fontSize: 11, fontWeight: "600", flexShrink: 0 }}>New</Text> : null}
       {pr ? <PullRequestBadge pr={pr} checks={shows.checks} shared={rowShared} /> : null}
       {details}
+      {draftMark}
       {pinIcon}
     </>
   );
