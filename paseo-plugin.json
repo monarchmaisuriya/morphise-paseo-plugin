@@ -3,7 +3,7 @@
   "name": "Morphise",
   "description": "Kanban task board with reminders, status-sorted sidebar, chat notes, prompts, layouts, and settings forms for Paseo's sidebar, headers, composer, timeline and theme",
   "icon": "morphise.png",
-  "media": ["assets/sidebar-status.png", "assets/workspace.jpg", "assets/board.jpg", "assets/editor.jpg", "assets/settings.jpg", "assets/remote-details.png"],
+  "media": ["assets/sidebar-status.png", "assets/add-project.png", "assets/workspace.jpg", "assets/board.jpg", "assets/editor.jpg", "assets/settings.jpg", "assets/remote-details.png"],
   "requirements": {
     "paseo": ">=0.20.2"
   },
