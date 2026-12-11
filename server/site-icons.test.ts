@@ -82,4 +82,23 @@ describe("site icons", () => {
     expect(fresh).toHaveBeenCalled();
     expect(existsSync(join(dir, "old.com.png"))).toBe(true);
   });
+
+  it("checks every redirect hop before following it, so a public page can never send the daemon to a private address", async () => {
+    const hops: string[] = [];
+    const redirect = (to: string) => new Response(null, { status: 302, headers: { location: to } });
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      hops.push(url);
+      expect(init?.redirect).toBe("manual");
+      if (url === "https://bounce.example/") return redirect("http://192.168.1.10/");
+      if (url === "https://bounce.example/favicon.ico") return redirect("https://cdn.bounce.example/icon.png");
+      if (url === "https://cdn.bounce.example/icon.png") return response(PNG);
+      return response("", { status: 404 });
+    });
+    expect(await createSiteIcons({ cacheDir: temp(), fetch: fetch as never, now: () => 0 }).read("bounce.example")).toEqual({ bytes: PNG, type: "image/png" });
+    expect(hops).not.toContain("http://192.168.1.10/");
+    expect(hops).toContain("https://cdn.bounce.example/icon.png");
+    const loop = vi.fn(async (url: string) => redirect(url.endsWith("/") ? url + "a" : url + "/"));
+    expect(await createSiteIcons({ cacheDir: temp(), fetch: loop as never, now: () => 0 }).read("loop.example")).toBeNull();
+    expect(loop.mock.calls.length).toBeLessThanOrEqual(12);
+  });
 });

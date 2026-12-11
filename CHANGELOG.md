@@ -1,12 +1,9 @@
 # Changelog
 
-## 0.151.0 - 2026-12-11
+## 0.151.1 - 2026-12-11
 
-- Status sections open by themselves when they have items and fold when empty. A manual fold or unfold lasts until the section next empties or fills.
-- The section cards now match the Bots header: 36px tall, chevron on the left, count in a pill. The first card lines up with the first app rail icon.
-- Drag a section card up or down to reorder Awaiting, Ongoing and Completed (long-press first on touch). The order saves to the same device setting as Status group order.
-- Section menus no longer offer status filters; each section is already one status. A status filter saved by 0.150.x inside a section is ignored.
-- New Show scrollbar switch under Sidebar design: off by default in Status, on in Classic.
+- Finished, unread results now sit under Awaiting with permission requests and failures, so Awaiting holds everything that needs you. Completed keeps only results you have read. The row's New tag and state indicator are unchanged.
+- Link icons check every redirect before following it (at most 5 hops), so a public site that redirects to a private or local address can no longer make the daemon contact that address. Before, the landing host was checked only after the request.
 
 ## 0.151.0 - 2026-12-11
 

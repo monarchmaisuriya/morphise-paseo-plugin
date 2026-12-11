@@ -11,6 +11,7 @@ const MAX_ICON_BYTES = 256 * 1024;
 const FRESH_MS = 7 * 86_400_000;
 const FAILURE_MS = 3_600_000;
 const TIMEOUT_MS = 5000;
+const MAX_REDIRECTS = 5;
 
 export type SiteIcon = { bytes: Buffer; type: "image/png" | "image/x-icon" | "image/jpeg" | "image/gif" | "image/webp" | "image/svg+xml" };
 const EXTENSION: Record<SiteIcon["type"], string> = { "image/png": "png", "image/x-icon": "ico", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp", "image/svg+xml": "svg" };
@@ -75,14 +76,26 @@ export function createSiteIcons({ cacheDir: dir, fetch, now }: { cacheDir: strin
   const cacheDirOf = typeof dir === "string" ? () => dir : dir;
   const failures = createFailureMemory(now, FAILURE_MS);
   const pending = new Map<string, Promise<SiteIcon | null>>();
-  const get = (url: string) => fetch(url, { redirect: "follow", signal: AbortSignal.timeout(TIMEOUT_MS) as RequestInit["signal"], headers: { Accept: "text/html,image/*;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (Morphise link icons)" } });
-  // A redirect may only land on another public host.
-  const landedPublic = (response: Response) => { try { return !response.url || siteHost(new URL(response.url).hostname) !== null; } catch { return false; } };
+  // Redirects are followed by hand: each hop's host is checked before it is requested, so a public page that redirects to a
+  // private or local address never makes the daemon contact it. A chain longer than MAX_REDIRECTS is refused.
+  const isPublic = (url: string) => { try { const parsed = new URL(url); return (parsed.protocol === "https:" || parsed.protocol === "http:") && siteHost(parsed.hostname) !== null; } catch { return false; } };
+  async function get(start: string): Promise<{ response: Response; url: string }> {
+    const signal = AbortSignal.timeout(TIMEOUT_MS) as RequestInit["signal"];
+    let url = start;
+    for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+      if (!isPublic(url)) throw new Error("Refused a non-public host");
+      const response = await fetch(url, { redirect: "manual", signal, headers: { Accept: "text/html,image/*;q=0.9,*/*;q=0.5", "User-Agent": "Mozilla/5.0 (Morphise link icons)" } });
+      const location = response.status >= 300 && response.status < 400 ? response.headers.get("location") : null;
+      if (!location) return { response, url };
+      url = new URL(location, url).href;
+    }
+    throw new Error("Too many redirects");
+  }
 
   async function iconAt(url: string): Promise<SiteIcon | null> {
     try {
-      const response = await get(url);
-      if (!response.ok || !landedPublic(response)) return null;
+      const { response } = await get(url);
+      if (!response.ok) return null;
       const bytes = await limitedBody(response, MAX_ICON_BYTES);
       const type = bytes && bytes.length > 0 ? imageType(bytes) : null;
       return bytes && type ? { bytes, type } : null;
@@ -93,10 +106,10 @@ export function createSiteIcons({ cacheDir: dir, fetch, now }: { cacheDir: strin
     const home = `https://${host}/`;
     let candidates: string[] = [];
     try {
-      const page = await get(home);
-      if (page.ok && landedPublic(page) && /html/i.test(page.headers.get("content-type") ?? "")) {
+      const { response: page, url: landed } = await get(home);
+      if (page.ok && /html/i.test(page.headers.get("content-type") ?? "")) {
         const body = await limitedBody(page, MAX_PAGE_BYTES);
-        if (body) candidates = iconLinksIn(body.toString("utf8"), page.url || home);
+        if (body) candidates = iconLinksIn(body.toString("utf8"), landed);
       }
     } catch {
       // No page: the default location may still answer.
