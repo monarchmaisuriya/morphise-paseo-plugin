@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.153.0 - 2026-12-11
+
+- Section header details: each Status card shows a short muted summary after its count. Awaiting says why items wait ("2 permission · 1 failed · 1 unread"), Ongoing the longest run ("longest 1h 55m"), Completed the latest finish ("latest 3m"). A new Section header details switch under Sidebar design (on by default) hides them. The card stays 36px, and the summary shortens first on a narrow sidebar.
+- Even spacing in Status sections: the first heading under a card no longer adds extra space, and the last row gets the same space before the next card, whether the section is grouped (by project, for example) or a flat list. Later project headings in a section keep their usual gap.
+
 ## 0.152.0 - 2026-12-11
 
 - Sticky section headers: in the Status design the Awaiting, Ongoing and Completed cards stay stacked at the top of the list while you scroll, open or folded. Rows scroll under them, and the first card still lines up with the first app rail icon. A new Sticky section headers switch under Sidebar design (on by default) turns this off. Desktop and web only; on phones the cards scroll with the list.

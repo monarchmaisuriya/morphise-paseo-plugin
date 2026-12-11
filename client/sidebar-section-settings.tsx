@@ -16,6 +16,7 @@ export function BottomSectionSettings({ t }: { t: Tokens }) {
   const [statusOrder, saveStatusOrder, , statusError] = useDeviceValue(stored, "statusOrder", [...STATUS_SECTIONS]);
   const [scrollbar, saveScrollbar, , scrollbarError] = useDeviceValue(stored, "scrollbar", null);
   const [sticky, saveSticky, , stickyError] = useDeviceValue(stored, "stickyHeaders", true);
+  const [details, saveDetails, , detailsError] = useDeviceValue(stored, "headerDetails", true);
   const external = useValue(externalSidebarSections);
   const order = sidebarPanelOrder(saved, stored.status === "ready" ? stored.values.order : DEFAULT_BOTTOM_SECTIONS, external);
   if (stored.status !== "ready") return <StoredSettingStatus title="Sidebar design and sections" label="Sidebar layout" stored={stored} />;
@@ -26,6 +27,7 @@ export function BottomSectionSettings({ t }: { t: Tokens }) {
       {designError ? <Text accessibilityRole="alert" style={t.text.danger}>{designError}</Text> : null}
       <SettingsSwitch label="Show scrollbar" hint="The workspace list's scrollbar. Off by default in Status, on in Classic; the list still scrolls either way." value={scrollbar ?? design !== "status"} disabled={stored.saving} onValueChange={(value) => saveScrollbar(value)} error={scrollbarError} />
       <SettingsSwitch label="Sticky section headers" hint="Status design: a section's header stays at the top of the list while you scroll through its rows, until the next section's header takes its place." value={sticky} disabled={stored.saving} onValueChange={(value) => saveSticky(value)} error={stickyError} />
+      <SettingsSwitch label="Section header details" hint="Status design: a short summary beside each section's count. Awaiting says why items wait (permission, failed, unread), Ongoing the longest run, Completed the latest finish." value={details} disabled={stored.saving} onValueChange={(value) => saveDetails(value)} error={detailsError} />
     </SettingsCard></SettingsSection>
     <SettingsSection title="Sidebar sections" info="Move sections above or below Main list. Empty sections take no space. Quick Chats and Bots stay hidden on compact layouts; Botwise controls its own placement."><SettingsCard>
       {order.map((id, index) => { const title = id === "main" ? "Main list" : BOTTOM_SECTION_TITLES[id] ?? id; return <View key={id} style={{ padding: 12, gap: 8 }}><Text style={t.text.body}>{title}</Text>{controls(order, id, index, title, save)}</View>; })}

@@ -19,6 +19,17 @@ export function formatElapsed(since: string | null, now: Date): string | null {
   return `${Math.floor(minutes / (24 * 60))}d`;
 }
 
+// A duration with its second unit: "now", "12m", "1h 55m", "3d 4h". A time in the future reads as "now".
+export function formatDuration(since: string | null, now: Date): string | null {
+  if (since === null || !Number.isFinite(Date.parse(since))) return null;
+  const minutes = Math.max(0, Math.floor((now.getTime() - Date.parse(since)) / MINUTE));
+  if (minutes < 1) return "now";
+  if (minutes < 60) return `${minutes}m`;
+  if (minutes < 24 * 60) return minutes % 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${minutes / 60}h`;
+  const hours = Math.floor(minutes / 60);
+  return hours % 24 ? `${Math.floor(hours / 24)}d ${hours % 24}h` : `${hours / 24}d`;
+}
+
 // "in 25m" today, "Thu 09:00" this week, "30 Nov 09:00" later; "due 10m ago" once due.
 export function formatDue(reminder: Reminder, now: Date): string {
   const at = new Date(reminder.at);

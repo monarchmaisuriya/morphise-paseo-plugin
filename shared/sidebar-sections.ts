@@ -22,6 +22,8 @@ export const bottomSectionSettings = defineSettings({ id: "sidebar-bottom-sectio
   scrollbar: z.boolean().nullable().default(null),
   // Status section headers stay at the top of the list while their rows scroll under them.
   stickyHeaders: z.boolean().default(true),
+  // A short summary beside each Status section's count: why items wait, the longest run, the latest finish.
+  headerDetails: z.boolean().default(true),
 }) });
 const sectionSettings = (id: StatusSection) => defineSettings({ id: `sidebar-section-${id}`, scope: "device", version: 1, schema: z.object({ options: sectionOptions }) });
 export const statusSectionSettings = { awaiting: sectionSettings("awaiting"), ongoing: sectionSettings("ongoing"), completed: sectionSettings("completed") };

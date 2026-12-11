@@ -94,7 +94,7 @@ import { installSidebarAccordionLayout, SidebarAccordion } from "./sidebar-accor
 import { useNavigationHistory } from "./nav-buttons";
 import { bottomSectionSettings, DEFAULT_BOTTOM_SECTIONS, sidebarPanelOrder, WIDE_ONLY_BOTTOM_SECTIONS, STATUS_SECTIONS, STATUS_SECTION_TITLES, statusSectionSettings, type StatusSection } from "../shared/sidebar-sections";
 import { useDeviceValue } from "./device-choices";
-import { statusLayoutGroups, statusLayoutKey } from "../shared/sidebar-status-layout";
+import { statusLayoutGroups, statusLayoutKey, statusSectionDetail } from "../shared/sidebar-status-layout";
 import { SidebarSectionHeader } from "./sidebar-section-header";
 import { externalSidebarSections } from "./sidebar-section-registry";
 import { noteShownWorkspace, openLink } from "./open-link";
@@ -135,6 +135,8 @@ const HIDDEN_SCROLLBAR = (Platform.OS === "web" ? { scrollbarWidth: "none" } : {
 // views). The section's wrappers become layout-transparent so every header sticks against the whole column of sections, not
 // only its own section. The strip behind each card is the sidebar colour, so rows passing under its gap and corners stay hidden.
 const STICKY = Platform.OS === "web";
+const SECTION_END_GAP = 16;
+const FLAT_GAP = 8;
 const LAYOUT_TRANSPARENT = { display: "contents" } as object;
 // The first header carries the 8px top gap itself, so it still lines up with the first app rail icon while pinned.
 const STICKY_TOP_GAP = 8;
@@ -1775,6 +1777,8 @@ interface RowSource {
   nested: NestedGroup<{ key: string }>[] | null;
   // Every project by key, so a project with no workspace still has a heading under "Your groups".
   projectRefs: ReadonlyMap<string, ProjectRef>;
+  // The Status section header's summary (statusSectionDetail); null outside a Status section or when there is nothing to say.
+  detail(now: Date): string | null;
 }
 
 // True when anything narrows the list; projects with no workspace then stay out of "Your groups".
@@ -1833,6 +1837,19 @@ function orderUserGroups<Ref>(nested: NestedGroup<Ref>[], recent: { keys: readon
   return recent.on ? orderGroupsByLastUsed(inner, recent.keys) : inner;
 }
 
+// The query hooks return refs, not snapshots, so a section's summary groups its rows by state and state time and reads them
+// back from the group keys. One group per distinct pair, counted by its size.
+const DETAIL_SEPARATOR = "\u0000";
+const detailKey = (indicator: Indicator, since: string | null) => `${indicator}${DETAIL_SEPARATOR}${since ?? ""}`;
+function detailFrom(scope: StatusSection | undefined, groups: readonly { key: string; items: readonly unknown[] }[], now: Date) {
+  if (!scope) return null;
+  const items = groups.flatMap((group) => {
+    const [indicator, since] = group.key.split(DETAIL_SEPARATOR) as [Indicator, string];
+    return group.items.map(() => ({ indicator, since: since || null }));
+  });
+  return statusSectionDetail(scope, items, now);
+}
+
 function workspaceRows(config: ViewConfig) {
   return function useWorkspaceRows(filter: Filter, props: PluginSidebarViewProps, showBackground: boolean, infoOf: Shared["infoOf"], groups: ProjectGroups, attentionOf: Shared["attentionOf"], presentation = config, statusDesign = false, scope?: StatusSection): RowSource {
   const config = presentation;
@@ -1865,6 +1882,7 @@ function workspaceRows(config: ViewConfig) {
     const protectedKeys = new Set(useWorkspaces({ where: (workspace) => shown(workspace) && isProtected(marked(workspace)) }).map((ref) => ref.key));
     const waitingRefs = useWorkspaces({ where: (workspace) => isVisible(workspace, showBackground) && (!scope || statusLayoutKey(marked(workspace).indicator) === `status-layout:${scope}`) && needsAttention(marked(workspace).indicator), orderBy: compare });
     const next = nextAttention(withHidden(attentionOrder(sections, new Set(waitingRefs.map((ref) => ref.key))), waitingRefs), props.active.workspace?.key ?? null);
+    const detailGroups = useWorkspaces({ where: (workspace) => !!scope && shown(workspace), groupBy: (workspace) => detailKey(marked(workspace).indicator, workspace.statusEnteredAt) });
     return {
       sections,
       protectedKeys,
@@ -1873,6 +1891,7 @@ function workspaceRows(config: ViewConfig) {
       renderRow: (reference, shared) => <WorkspaceRow key={reference.key} reference={reference as WorkspaceRef} shared={shared} />,
       nested,
       projectRefs,
+      detail: (now) => detailFrom(scope, detailGroups, now),
     };
   };
 }
@@ -1909,6 +1928,8 @@ function chatRows(config: ViewConfig) {
     const protectedKeys = new Set(useAgents({ where: (chat) => shown(chat) && isProtectedChat(chat) }).map((ref) => ref.key));
     const waitingRefs = useAgents({ where: (chat) => listed(chat) && (!scope || statusLayoutKey(chatIndicator(normalized(chat))) === `status-layout:${scope}`) && needsAttention(chatIndicator(normalized(chat))), orderBy: compare });
     const next = nextAttention(withHidden(attentionOrder(sections, new Set(waitingRefs.map((ref) => ref.key))), waitingRefs), props.active.agent?.key ?? null);
+    // Chats have no state-entry time; the last activity stands in for a finish, and a running chat's start is unknown.
+    const detailGroups = useAgents({ where: (chat) => !!scope && shown(chat), groupBy: (chat) => detailKey(chatIndicator(normalized(chat)), chatIndicator(normalized(chat)) === "done" ? chat.lastActivityAt : null) });
     return {
       sections,
       protectedKeys,
@@ -1917,6 +1938,7 @@ function chatRows(config: ViewConfig) {
       renderRow: (reference, shared) => <ChatRow key={reference.key} reference={reference as AgentRef} shared={shared} />,
       nested,
       projectRefs: new Map(),
+      detail: (now) => detailFrom(scope, detailGroups, now),
     };
   };
 }
@@ -1953,7 +1975,7 @@ function ShowTargets({ navigation }: { navigation: PluginSidebarViewProps["navig
   return null;
 }
 
-function StatusSectionView({ id, useRows, shared, state, projects, openSettings, drag, renderRows, sticky, cardRef }: { id: StatusSection; sticky: number | null; cardRef?: (view: View | null) => void; useRows: ReturnType<typeof workspaceRows>; shared: Shared; state: ViewState; projects: readonly { key: string; title: string }[]; openSettings(): void; drag: DragApi; renderRows(section: RowSource["sections"][number], context: { source: RowSource; shared: Shared; config: ViewConfig; prefix: string }): ReactNode }) {
+function StatusSectionView({ id, useRows, shared, state, projects, openSettings, drag, renderRows, sticky, cardRef, details }: { id: StatusSection; sticky: number | null; details: boolean; cardRef?: (view: View | null) => void; useRows: ReturnType<typeof workspaceRows>; shared: Shared; state: ViewState; projects: readonly { key: string; title: string }[]; openSettings(): void; drag: DragApi; renderRows(section: RowSource["sections"][number], context: { source: RowSource; shared: Shared; config: ViewConfig; prefix: string }): ReactNode }) {
   const definition = statusSectionSettings[id];
   const stored = useSettings(definition);
   const defaults = definition.schema.parse({}).options;
@@ -1970,6 +1992,9 @@ function StatusSectionView({ id, useRows, shared, state, projects, openSettings,
   const anchor = useRef<View>(null);
   const t = shared.t;
   // The section already says the status, so project headings inside it drop their whole-project status tally.
+  // Under a card, the first project heading's 10px top margin is taken back (the card already separates it; later projects
+  // keep theirs, as in Classic). Its own 40px height leaves about 12px of air above its tile, 16px with the card's 4px
+  // margin. SECTION_END_GAP gives the same air below the last row, so a section card has equal space above and below it.
   const sectionShared = { ...shared, config, statuses: filter.statuses, drag: null, projectSummaries: undefined, groups: { ...shared.groups, projectRefs: source.projectRefs } };
   const update = (patch: Partial<typeof value>) => saveOptions({ ...value, ...patch });
   const saveFilters = (patch: Partial<ViewState>) => update({ filters: { focusTabsEnabled: localState.focusTabsEnabled, focusTab: localState.focusTab, focusSelected: localState.focusSelected, statusFilter: localState.statusFilter, hideDone: localState.hideDone, projectFilter: localState.projectFilter, changedOnly: localState.changedOnly, pinnedOnly: localState.pinnedOnly, ...patch } });
@@ -1986,10 +2011,14 @@ function StatusSectionView({ id, useRows, shared, state, projects, openSettings,
     if (staleFlip) shared.setExpanded(flipKey(fill === "items" ? "empty" : "items"), false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fill, staleFlip]);
+  // A section that opens with a heading (a project, label or pinned group) gets heading-sized air below its last row; a flat
+  // list gets a smaller even gap on both sides (the card's own 4px margin counts toward the top).
+  const headed = !!source.nested || source.sections[0]?.title != null;
+  const firstIsProject = !source.nested && !!source.sections[0]?.key.startsWith("project:");
   const rows = (section: RowSource["sections"][number]) => renderRows(section, { source, shared: sectionShared, config, prefix: `status-section:${id}:` });
   return <View testID={`morphise-status-section-${id}`} style={sticky !== null ? LAYOUT_TRANSPARENT : null}>
-    <View ref={cardRef} testID={`morphise-status-sticky-${id}`} style={sticky !== null ? stickyHeader(sticky, t.compact ? 44 : 36, t.c.surface0) : null}><SidebarSectionHeader title={STATUS_SECTION_TITLES[id]} count={count} collapsed={folded} toggle={() => setFolded(!folded)} anchor={anchor} next={id === "awaiting" ? source.onNext : undefined} menu={() => setMenu(!menu)} menuOpen={menu} drag={dragHandlers} onLongPress={TOUCH ? () => drag.arm(id) : undefined} t={t} /></View>
-    {!folded ? source.nested ? <>{source.sections.filter((section) => section.key === "pinned").map(rows)}{source.nested.map((group, index) => <View key={group.key}><UserGroupHeading group={group} index={index} count={group.sections.reduce((sum, section) => sum + section.items.length, 0)} collapsed={shared.isExpanded(`folded:${id}:${group.key}`)} onToggle={() => shared.setExpanded(`folded:${id}:${group.key}`, !shared.isExpanded(`folded:${id}:${group.key}`))} shared={sectionShared} />{!shared.isExpanded(`folded:${id}:${group.key}`) ? group.sections.map(rows) : null}</View>)}</> : source.sections.map(rows) : null}
+    <View ref={cardRef} testID={`morphise-status-sticky-${id}`} style={sticky !== null ? stickyHeader(sticky, t.compact ? 44 : 36, t.c.surface0) : null}><SidebarSectionHeader title={STATUS_SECTION_TITLES[id]} count={count} detail={details ? source.detail(shared.now) : null} collapsed={folded} toggle={() => setFolded(!folded)} anchor={anchor} next={id === "awaiting" ? source.onNext : undefined} menu={() => setMenu(!menu)} menuOpen={menu} drag={dragHandlers} onLongPress={TOUCH ? () => drag.arm(id) : undefined} t={t} /></View>
+    {!folded && count > 0 ? <View testID={`morphise-status-body-${id}`} style={headed ? { paddingBottom: SECTION_END_GAP, marginTop: firstIsProject ? -(shared.styles.project.marginTop as number) : 0 } : { paddingTop: FLAT_GAP - 4, paddingBottom: FLAT_GAP }}>{source.nested ? <>{source.sections.filter((section) => section.key === "pinned").map(rows)}{source.nested.map((group, index) => <View key={group.key}><UserGroupHeading group={group} index={index} count={group.sections.reduce((sum, section) => sum + section.items.length, 0)} collapsed={shared.isExpanded(`folded:${id}:${group.key}`)} onToggle={() => shared.setExpanded(`folded:${id}:${group.key}`, !shared.isExpanded(`folded:${id}:${group.key}`))} shared={sectionShared} />{!shared.isExpanded(`folded:${id}:${group.key}`) ? group.sections.map(rows) : null}</View>)}</> : source.sections.map(rows)}</View> : null}
     {!folded && count === 0 ? <Text style={shared.styles.empty}>No {source.noun} match this section's filters</Text> : null}
     {viewUi.get().selecting && config.list === "workspaces" ? <BulkBar shown={new Map(source.sections.flatMap((section) => section.items.map((ref) => [ref.key, ref as WorkspaceRef] as const)))} shared={sectionShared} /> : null}
     {error ? <Text accessibilityRole="alert" style={[t.text.danger, { padding: 8 }]}>{error}</Text> : null}
@@ -2015,6 +2044,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     const statusGrouping = statusDesign;
     const savedScrollbar = bottomSettings.status === "ready" ? bottomSettings.values.scrollbar ?? null : null;
     const showScrollbar = savedScrollbar ?? !statusDesign;
+    const headerDetails = bottomSettings.status === "ready" ? bottomSettings.values.headerDetails !== false : true;
     const stickyHeaders = STICKY && (bottomSettings.status === "ready" ? bottomSettings.values.stickyHeaders !== false : true);
     const statusOrder = bottomSettings.status === "ready" ? bottomSettings.values.statusOrder ?? [...STATUS_SECTIONS] : [...STATUS_SECTIONS];
     const [hasSteps, setHasSteps] = useState(false);
@@ -2407,7 +2437,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
       >
         {!statusGrouping && nothing && !ready ? <LoadingRows shared={shared} /> : null}
         {!statusGrouping && nothing && ready ? <Text style={styles.empty}>{filter.search || filters || filter.statuses.length ? `No ${source.noun} match` : `No ${source.noun} yet`}</Text> : null}
-        {statusGrouping ? <View testID="morphise-status-sections" ref={sectionDrag.value.column("status-sections")} style={{ paddingTop: stickyHeaders ? 0 : STICKY_TOP_GAP }}>{statusOrder.map((id, index) => <View key={id} ref={stickyHeaders ? undefined : sectionDrag.value.card("", id)} style={stickyHeaders ? LAYOUT_TRANSPARENT : null}>{sectionTarget?.before === id ? <DropLine shared={shared} /> : null}<StatusSectionView id={id} useRows={useRows} shared={shared} state={state} projects={projects} openSettings={deps.openSidebarSettings} drag={sectionDrag.value} sticky={stickyHeaders ? index : null} cardRef={stickyHeaders ? sectionDrag.value.card("", id) : undefined} renderRows={(section, context) => renderSection(section, undefined, context)} /></View>)}{sectionTarget !== null && sectionTarget.before === null ? <DropLine shared={shared} /> : null}</View> : source.nested ? (
+        {statusGrouping ? <View testID="morphise-status-sections" ref={sectionDrag.value.column("status-sections")} style={{ paddingTop: stickyHeaders ? 0 : STICKY_TOP_GAP }}>{statusOrder.map((id, index) => <View key={id} ref={stickyHeaders ? undefined : sectionDrag.value.card("", id)} style={stickyHeaders ? LAYOUT_TRANSPARENT : null}>{sectionTarget?.before === id ? <DropLine shared={shared} /> : null}<StatusSectionView id={id} useRows={useRows} shared={shared} state={state} projects={projects} openSettings={deps.openSidebarSettings} drag={sectionDrag.value} sticky={stickyHeaders ? index : null} details={headerDetails} cardRef={stickyHeaders ? sectionDrag.value.card("", id) : undefined} renderRows={(section, context) => renderSection(section, undefined, context)} /></View>)}{sectionTarget !== null && sectionTarget.before === null ? <DropLine shared={shared} /> : null}</View> : source.nested ? (
           <>
             {sections.filter((section) => section.key === "pinned").map((section) => renderSection(section))}
             <View ref={groupDrag.value.column("groups")}>
