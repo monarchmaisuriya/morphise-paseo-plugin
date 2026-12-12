@@ -103,7 +103,7 @@ import { useDeviceValue } from "./device-choices";
 import { statusLayoutGroups, statusLayoutKey, statusSectionDetail } from "../shared/sidebar-status-layout";
 import { SidebarSectionHeader } from "./sidebar-section-header";
 import { externalSidebarSections } from "./sidebar-section-registry";
-import { noteShownWorkspace, openLink } from "./open-link";
+import { noteShownWorkspace, openLink, setOwnLinkHost } from "./open-link";
 
 const MutedContent = createContext<number | null>(null);
 function mutedStyle(opacity: number | null) {
@@ -2319,8 +2319,8 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     const groupTarget = groupDrag.value.state?.target ?? null;
     const ready = useValue(deps.workspacesReady);
     const taskHost = useValue(deps.taskHost);
-    const shownOnOwnHost = props.active.workspace && props.active.workspace.hostId === taskHost ? props.active.workspace.id : null;
-    useEffect(() => noteShownWorkspace(shownOnOwnHost), [shownOnOwnHost]);
+    useEffect(() => noteShownWorkspace(props.active.workspace), [props.active.workspace?.key]);
+    useEffect(() => setOwnLinkHost(() => taskHost), [taskHost]);
     const runtime = useSidebarRuntime(taskHost, now);
     const sections = statusGrouping ? statusLayoutGroups(source.sections, statusOrder) : source.sections;
     const { protectedKeys } = source;

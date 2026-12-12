@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.169.2 - 2026-12-12
+
+- Branch and Uncommitted changes now really show for the chat on screen. The sidebar view hands the status bar Paseo's own reference to the shown workspace; 0.169.1 built one from the task host, which reported nothing when the workspace was not on that host.
+
 ## 0.169.1 - 2026-12-12
 
 - Branch and Uncommitted changes show for the chat on screen. 0.169.0 asked Paseo for the workspace by its bare id, which only resolves on surfaces Paseo gives a host; the status bar now passes a full workspace reference.
