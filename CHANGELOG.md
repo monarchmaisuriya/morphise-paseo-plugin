@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.162.3 - 2026-12-12
+
+- The status bar no longer shows a settings button at its right end. Its settings stay in Morphise's settings page; the button at the right end now appears only when items overflow, to show the hidden ones.
+
 ## 0.162.2 - 2026-12-12
 
 - Stacked sticky status headers (Awaiting, Ongoing, Completed) now stick 4px apart below the first card's top line. Since 0.162.1 the first card starts at the tab tops, but the headers under it still stuck at the old 8px offset, so they overlapped the card above.
