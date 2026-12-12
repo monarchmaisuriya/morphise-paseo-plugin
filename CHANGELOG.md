@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.161.7 - 2026-12-12
+
+- The sidebar's bottom section cards (Bots, Quick Chats) line up with the app rail's footer buttons: each folded card is 36px tall with 8px below it, the rail's own button pitch, so card and button tops and bottoms meet the same lines.
+
 ## 0.161.6 - 2026-12-12
 
 - The status bar's edge now continues the sidebar's edge: the sidebar's vertical line comes down to the bar and turns right through a rounded corner (the chat pane's bottom-left corner), then runs along the top of the bar to the window's right edge. Nothing is drawn under the sidebar. Before, the corner sat inside the bar, curving down instead of joining the sidebar's line.

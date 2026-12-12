@@ -36,7 +36,7 @@ export function installSidebarAccordionLayout(surface = "var(--colors-surface1)"
 [data-testid="plugin-sidebar-view"] > [data-testid="morphise-sidebar-root"] { order:0; flex:1 1 0%; min-height:120px; }
 [data-testid="plugin-sidebar-view"]:has([data-testid="morphise-sidebar-root"]) > :is([data-testid="botwise-bot-chats"], [data-morphise-sidebar-section]) { order:10; flex:0 1 auto; min-height:0; max-height:60%; overflow:auto; border:0; }
 [data-testid^="morphise-section-slot-"] > [data-morphise-sidebar-section] { max-height:300px; overflow:auto; }
-${compact ? '[data-testid="plugin-sidebar-view"]:has([data-testid="morphise-sidebar-root"]) [data-testid="botwise-bot-chats"] { display:none !important; }\n' : ""}[data-testid="plugin-sidebar-view"]:has([data-testid="morphise-sidebar-root"]) [data-testid="botwise-bot-chats"] > div { padding-bottom:4px !important; }
+${compact ? '[data-testid="plugin-sidebar-view"]:has([data-testid="morphise-sidebar-root"]) [data-testid="botwise-bot-chats"] { display:none !important; }\n' : ""}[data-testid="plugin-sidebar-view"]:has([data-testid="morphise-sidebar-root"]) [data-testid="botwise-bot-chats"] > div { padding-bottom:8px !important; }
 [data-testid="plugin-sidebar-view"]:has([data-testid="morphise-sidebar-root"]) [data-testid="botwise-bot-chats"] > div > div:first-child { height:${compact ? 44 : 36}px !important; min-height:${compact ? 44 : 36}px !important; margin:0 8px !important; padding:0 4px !important; border:0 !important; border-radius:8px; background:${surface}; }
 [data-testid="plugin-sidebar-view"]:has([data-testid="morphise-sidebar-root"]) [data-testid="botwise-bot-chats"] > div > div:first-child > [aria-expanded] { height:${compact ? 44 : 36}px !important; padding-left:4px !important; }
 `);
