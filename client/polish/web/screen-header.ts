@@ -26,11 +26,18 @@ export const HEADER_BUILTINS = [
 ] as const;
 export const PLUGIN_BUTTON = "plugin:";
 
+// The Explorer panel's tab row (Paseo 0.21.1 workspace-desktop-tabs-row.tsx with host "explorer").
+const EXPLORER_TABS = '[data-testid="workspace-explorer-sidebar"] [data-testid="workspace-tabs-row"]';
+export const EXPLORER_TABS_DROP = 4;
 export const SCREEN_HEADER_CSS = `
 [data-morphise-tabs-balanced] > * { translate: 0 var(--morphise-tabs-offset, 0px); }
 [${ROW}][${DIVIDER}="off"] { border-bottom-color: transparent !important; }
 [${RIGHT}="hidden"], [${HIDDEN}] { display: none !important; }
 [${RIGHT}] { padding-top: var(--morphise-header-top, 0px); }
+/* The Explorer panel on the right (workspace-explorer-sidebar) holds its own tab row (Files, Changes) under the window's top
+   edge: no rule under it, the tree below follows straight on; and its tabs sit 4px lower, clear of that edge. The row keeps
+   its height and centres its tabs, so twice the drop goes on top. */
+${EXPLORER_TABS} { border-bottom-color: transparent !important; padding-top: ${EXPLORER_TABS_DROP * 2}px; box-sizing: border-box; }
 `;
 
 // The button's own slot in the right group: the child of the group (or of the plugin toolbar inside it) that holds it.
