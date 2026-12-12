@@ -6,7 +6,14 @@ export type StatusItem = typeof STATUS_ITEMS[number];
 export const STATUS_LABELS: Record<StatusItem, string> = { usage: "Provider usage", running: "Running agents", waiting: "Waiting agents", workspaces: "Workspaces", connection: "Connection", memory: "Application memory", cliUpdates: "CLI updates", doneToday: "Done today", tokensToday: "Tokens today" };
 const item = z.object({ id: z.enum(STATUS_ITEMS), visible: z.boolean(), group: z.enum(["left", "centre", "right"]), action: z.enum(["details", "settings", "none"]).default("details") });
 type ItemValue = z.output<typeof item>;
-const defaultItem = (id: StatusItem): ItemValue => ({ id, visible: id !== "memory" && id !== "cliUpdates", group: id === "usage" ? "left" : "right", action: "details" });
+// Activity and today's counts sit at the left end, where-you-are facts (host, workspaces) at the right, so the bar spans the
+// window like a status bar instead of stacking at one end.
+const LEFT_ITEMS: readonly StatusItem[] = ["usage", "running", "waiting", "doneToday", "tokensToday"];
+export const defaultGroup = (id: StatusItem): "left" | "right" => (LEFT_ITEMS.includes(id) ? "left" : "right");
+const defaultItem = (id: StatusItem): ItemValue => ({ id, visible: id !== "memory" && id !== "cliUpdates", group: defaultGroup(id), action: "details" });
+// Before both ends were used, every item but Usage sat at the right end. A list still in that shape was never arranged by
+// hand, so it takes the two-ended layout; any other arrangement is the user's and stays.
+const spreadUnarranged = (items: ItemValue[]) => (items.every((value) => value.group === (value.id === "usage" ? "left" : "right")) ? items.map((value) => ({ ...value, group: defaultGroup(value.id) })) : items);
 // A list saved before an item existed gets that item at its end, so older saved settings keep working.
 const withEveryItem = (items: ItemValue[]) => [...items, ...STATUS_ITEMS.filter((id) => !items.some((value) => value.id === id)).map(defaultItem)];
 export const statusBarSchema = z.object({
@@ -14,18 +21,18 @@ export const statusBarSchema = z.object({
   enabled: z.boolean().default(true),
   height: z.union([z.literal(24), z.literal(28), z.literal(32)]).default(28),
   textSize: z.union([z.literal(11), z.literal(12), z.literal(13)]).default(12),
-  iconSize: z.union([z.literal(12), z.literal(14), z.literal(16)]).default(14),
+  iconSize: z.union([z.literal(12), z.literal(14), z.literal(16)]).default(12),
   gap: z.union([z.literal(4), z.literal(8), z.literal(12), z.literal(16)]).default(8),
   padding: z.union([z.literal(4), z.literal(8), z.literal(12), z.literal(16)]).default(8),
   display: z.enum(["both", "icons", "labels"]).default("both"),
-  separator: z.enum(["none", "line", "dot"]).default("line"),
+  separator: z.enum(["none", "line", "dot"]).default("none"),
   border: z.boolean().default(true),
-  background: z.enum(["surface0", "surface1", "surface2"]).default("surface1"),
+  background: z.enum(["surface0", "surface1", "surface2"]).default("surface0"),
   muted: z.boolean().default(false),
   precision: z.union([z.literal(0), z.literal(1)]).default(0),
   refreshSeconds: z.union([z.literal(30), z.literal(60), z.literal(300)]).default(60),
   unavailable: z.enum(["show", "hide"]).default("show"),
-  items: z.array(item).min(1).refine((items) => new Set(items.map((value) => value.id)).size === items.length, "Each status item must appear exactly once").transform(withEveryItem).default(STATUS_ITEMS.map(defaultItem)),
+  items: z.array(item).min(1).refine((items) => new Set(items.map((value) => value.id)).size === items.length, "Each status item must appear exactly once").transform((items) => spreadUnarranged(withEveryItem(items))).default(STATUS_ITEMS.map(defaultItem)),
 });
 export const statusBarSettings = defineSettings({ id: "status-bar", scope: "device", version: 1, schema: statusBarSchema });
 export type StatusBarSettings = z.output<typeof statusBarSchema>;

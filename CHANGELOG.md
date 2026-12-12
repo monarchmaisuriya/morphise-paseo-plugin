@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.161.0 - 2026-12-12
+
+- The status bar uses both ends of the window: provider usage, running, waiting, done today and tokens today sit at the left; workspaces and the host at the right. A bar you never rearranged takes this layout; one you arranged keeps yours.
+- The status bar matches Paseo's chrome: the page background, no separator lines, Paseo's small text size (following your text size setting), medium-weight figures instead of bold, and smaller icons that brighten on hover.
+- The status bar now gets the full width when Morphise's sidebar view draws it; before, it could fall back to the narrow three-item layout.
+
 ## 0.160.1 - 2026-12-12
 
 - The status bar shows when it is on. Morphise's sidebar view now draws it itself, so it no longer depends on the Status bar row in Settings > Sidebar > Footer, which Paseo adds switched off. Without Morphise's sidebar view, that footer row still places it.

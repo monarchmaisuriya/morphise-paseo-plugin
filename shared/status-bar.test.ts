@@ -7,7 +7,7 @@ it("defaults on with a complete ordered item inventory and honest unsupported re
   expect(STATUS_DEFAULTS.items.filter((item) => item.visible).map((item) => item.id)).toEqual(["usage", "running", "waiting", "workspaces", "connection", "doneToday", "tokensToday"]);
 });
 it("keeps a saved off, and gives a list saved before today's counts existed those items at its end", () => {
-  const saved = { enabled: false, items: STATUS_ITEMS.slice(0, 7).map((id) => ({ id, visible: id === "running", group: "right", action: "details" })) };
+  const saved = { enabled: false, items: STATUS_ITEMS.slice(0, 7).map((id) => ({ id, visible: id === "running", group: id === "running" ? "centre" : "right", action: "details" })) };
   const parsed = statusBarSchema.parse(saved);
   expect(parsed.enabled).toBe(false);
   expect(parsed.items.map((item) => item.id)).toEqual([...STATUS_ITEMS]);
@@ -34,4 +34,19 @@ it("rejects duplicate items, missing items and out-of-bounds appearance or refre
 it("reorders without losing items or wrapping at the edges", () => {
   expect(moveStatusItem(STATUS_DEFAULTS.items, "usage", -1)).toEqual(STATUS_DEFAULTS.items);
   expect(moveStatusItem(STATUS_DEFAULTS.items, "usage", 1).slice(0, 2).map((item) => item.id)).toEqual(["running", "usage"]);
+});
+it("spreads the items across both ends, and gives an unarranged saved list that layout", () => {
+  const left = STATUS_DEFAULTS.items.filter((item) => item.visible && item.group === "left").map((item) => item.id);
+  const right = STATUS_DEFAULTS.items.filter((item) => item.visible && item.group === "right").map((item) => item.id);
+  expect(left).toEqual(["usage", "running", "waiting", "doneToday", "tokensToday"]);
+  expect(right).toEqual(["workspaces", "connection"]);
+  const oldDefault = { items: STATUS_ITEMS.map((id) => ({ id, visible: true, group: id === "usage" ? "left" : "right", action: "details" })) };
+  expect(statusBarSchema.parse(oldDefault).items.find((item) => item.id === "running")?.group).toBe("left");
+  const arranged = { items: STATUS_ITEMS.map((id) => ({ id, visible: true, group: id === "running" ? "centre" : "right", action: "details" })) };
+  expect(statusBarSchema.parse(arranged).items.find((item) => item.id === "running")?.group).toBe("centre");
+  expect(statusBarSchema.parse(arranged).items.find((item) => item.id === "doneToday")?.group).toBe("right");
+});
+it("matches Paseo's chrome by default: page background, no separators", () => {
+  expect(STATUS_DEFAULTS.background).toBe("surface0");
+  expect(STATUS_DEFAULTS.separator).toBe("none");
 });

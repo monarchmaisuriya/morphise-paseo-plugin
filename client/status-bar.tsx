@@ -8,6 +8,7 @@ import { statusBarUsage } from "../shared/status-bar-usage";
 import { Button, Icon, PopoverHost, Select, useTokens } from "./ui/kit";
 import { applyStyleSheet, isWindowVisible, mountStatusBar, useTooltip, watchPageVisibility } from "./web";
 import { openSettingsPage, provideSettingsPage } from "./settings-navigation";
+import { scaledFont } from "../shared/design/tokens";
 
 type Reading = { id: StatusItem; text: string; detail: string; unavailable?: boolean };
 const icons: Record<StatusItem, string> = { usage: "ChartNoAxesCombined", running: "Activity", waiting: "CircleHelp", workspaces: "PanelsTopLeft", connection: "Radio", memory: "MemoryStick", cliUpdates: "Download", doneToday: "CircleCheck", tokensToday: "Coins" };
@@ -19,10 +20,12 @@ function StatusButton({ reading, values, theme, onPress }: { reading: Reading; v
   const quiet = reading.unavailable || count?.[1] === "0";
   const labelColor = theme.colors.foregroundMuted;
   const valueColor = values.muted || quiet ? labelColor : theme.colors.foreground;
+  // Paseo's own chrome text: its small size, following the Appearance text size, and a medium-weight figure.
+  const textSize = scaledFont(theme, "sm", values.textSize);
   const tip = useTooltip(`${STATUS_LABELS[reading.id]}: ${reading.text}. ${reading.detail}`, theme.colors, true);
-  return <Pressable ref={tip} accessibilityRole="button" accessibilityLabel={`${STATUS_LABELS[reading.id]}: ${reading.text}. ${reading.detail}`} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onHoverIn={() => setHovered(true)} onHoverOut={() => setHovered(false)} onPress={onPress} style={{ minWidth: 24, maxWidth: 440, flexShrink: 1, height: values.height, paddingHorizontal: 7, borderRadius: 4, flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: hovered || focused ? theme.colors.surface2 : "transparent" }}>
-    {values.display !== "labels" ? reading.id === "connection" ? <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: reading.text.endsWith(": online") ? theme.colors.statusSuccess : reading.text.endsWith(": connecting") ? theme.colors.statusWarning : theme.colors.statusDanger }} /> : <Icon name={icons[reading.id]} size={values.iconSize} color={labelColor} /> : null}
-    {values.display !== "icons" ? <Text numberOfLines={1} style={{ flexShrink: 1, minWidth: 0, fontSize: values.textSize, color: labelColor }}>{count ? <><Text style={{ color: valueColor, fontWeight: "600", fontVariant: ["tabular-nums"] }}>{count[1]}</Text>{` ${count[2]}`}</> : reading.id === "connection" && reading.text.endsWith(": online") ? reading.text.slice(0, -8) : reading.text}</Text> : null}
+  return <Pressable ref={tip} accessibilityRole="button" accessibilityLabel={`${STATUS_LABELS[reading.id]}: ${reading.text}. ${reading.detail}`} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onHoverIn={() => setHovered(true)} onHoverOut={() => setHovered(false)} onPress={onPress} style={{ minWidth: 24, maxWidth: 440, flexShrink: 1, height: values.height, paddingHorizontal: 6, borderRadius: 6, flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: hovered || focused ? theme.colors.surface1 : "transparent" }}>
+    {values.display !== "labels" ? reading.id === "connection" ? <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: reading.text.endsWith(": online") ? theme.colors.statusSuccess : reading.text.endsWith(": connecting") ? theme.colors.statusWarning : theme.colors.statusDanger }} /> : <Icon name={icons[reading.id]} size={values.iconSize} color={hovered || focused ? theme.colors.foreground : labelColor} /> : null}
+    {values.display !== "icons" ? <Text numberOfLines={1} style={{ flexShrink: 1, minWidth: 0, fontSize: textSize, color: hovered || focused ? theme.colors.foreground : labelColor }}>{count ? <><Text style={{ color: valueColor, fontWeight: "500", fontVariant: ["tabular-nums"] }}>{count[1]}</Text>{` ${count[2]}`}</> : reading.id === "connection" && reading.text.endsWith(": online") ? reading.text.slice(0, -8) : reading.text}</Text> : null}
   </Pressable>;
 }
 
@@ -118,7 +121,7 @@ function ActiveStatusBar({ client, values, theme, host, layout }: PluginSidebarI
     <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: values.gap }}>
       {(["left", "centre", "right"] as const).map((group) => <View key={group} testID={`status-region-${group}`} style={{ flexDirection: "row", alignItems: "center", justifyContent: group === "right" ? "flex-end" : group === "centre" ? "center" : "flex-start", gap: values.gap, minWidth: 0, flexShrink: 1, ...(group === "left" ? { marginRight: "auto" as const } : {}), ...(group === "centre" ? { flex: 1 } : {}) }}>{shown.filter(({ item }) => item.group === group).map((entry, index) => <View key={entry.item.id} style={{ flexDirection: "row", alignItems: "center", gap: values.gap, minWidth: 0, flexShrink: 1 }}>{index && values.separator !== "none" ? <View style={{ width: values.separator === "dot" ? 2 : 1, height: values.separator === "dot" ? 2 : 10, borderRadius: values.separator === "dot" ? 1 : 0, opacity: 0.6, backgroundColor: theme.colors.border }} /> : null}<StatusButton reading={entry.reading} values={values} theme={theme} onPress={() => press(entry)} /></View>)}</View>)}
     </View>
-    <Pressable accessibilityRole="button" accessibilityLabel={hidden.length ? `Show ${hidden.length} more status items` : "Status bar settings"} onPress={() => hidden.length ? (setMore(!more), setDetail(null)) : openSettingsPage(client, "status-bar")} style={{ minWidth: 24, height: values.height, alignItems: "center", justifyContent: "center" }}><Icon name={hidden.length ? "Ellipsis" : "Settings2"} size={values.iconSize} color={theme.colors.foreground} /></Pressable>
+    <Pressable accessibilityRole="button" accessibilityLabel={hidden.length ? `Show ${hidden.length} more status items` : "Status bar settings"} onPress={() => hidden.length ? (setMore(!more), setDetail(null)) : openSettingsPage(client, "status-bar")} style={{ minWidth: 24, height: values.height, alignItems: "center", justifyContent: "center" }}><Icon name={hidden.length ? "Ellipsis" : "Settings2"} size={values.iconSize} color={theme.colors.foregroundMuted} /></Pressable>
     {detail || more ? <Modal transparent animationType="none" onRequestClose={() => { setDetail(null); setMore(false); }}><Pressable accessibilityRole="button" accessibilityLabel="Dismiss status details" onPress={() => { setDetail(null); setMore(false); }} style={{ flex: 1 }} /><View accessibilityRole="summary" style={{ position: "absolute", bottom: values.height + 4, right: 4, width: Math.min(width - 16, 420), maxHeight: 320, padding: 12, gap: 8, backgroundColor: theme.colors.surface0, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 8 }}><ScrollView>{detail ? <><Text style={{ color: theme.colors.foreground, fontWeight: "600" }}>{STATUS_LABELS[detail.id]}: {detail.text}</Text><Text selectable style={{ color: theme.colors.foreground, fontSize: 12 }}>{detail.detail}</Text></> : hidden.map((entry) => <StatusButton key={entry.item.id} reading={entry.reading} values={{ ...values, display: "both" }} theme={theme} onPress={() => press(entry)} />)}</ScrollView><Button t={t} label="Close status details" size="sm" onPress={() => { setDetail(null); setMore(false); }} /><Button t={t} label="Customise status bar" size="sm" variant="ghost" onPress={() => openSettingsPage(client, "status-bar")} /></View></Modal> : null}
   </View>;
 }
@@ -143,9 +146,11 @@ export function StatusBarItem(props: PluginSidebarItemProps & { client: PluginCl
 export function StatusBarHost({ theme, layout }: Pick<PluginSidebarItemProps, "theme" | "layout">) {
   const stored = useSettings(statusBarSettings);
   const hosts = useHosts();
-  useEffect(() => { changeViewHosts(1); return () => changeViewHosts(-1); }, []);
+  // Draws only after the footer copy has stood down, so this copy, not that one, takes the window-wide place.
+  const [claimed, setClaimed] = useState(false);
+  useEffect(() => { changeViewHosts(1); setClaimed(true); return () => changeViewHosts(-1); }, []);
   const host = hosts.find((value) => value.status === "online") ?? hosts[0];
-  if (!statusClient || !host || stored.status !== "ready" || !stored.values.enabled) return null;
+  if (!claimed || !statusClient || !host || stored.status !== "ready" || !stored.values.enabled) return null;
   return <ActiveStatusBar client={statusClient} values={stored.values} theme={theme} layout={layout} host={{ id: host.serverId, label: host.label }} currentScreen={null} openScreen={() => {}} openPopover={() => {}} />;
 }
 
