@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.161.6 - 2026-12-12
+
+- The status bar's edge now continues the sidebar's edge: the sidebar's vertical line comes down to the bar and turns right through a rounded corner (the chat pane's bottom-left corner), then runs along the top of the bar to the window's right edge. Nothing is drawn under the sidebar. Before, the corner sat inside the bar, curving down instead of joining the sidebar's line.
+
 ## 0.161.5 - 2026-12-12
 
 - The status bar's line no longer runs under the sidebar. The window-wide bar is drawn as a browser popover, which brings its own default border; 0.161.3 dropped the rule that removed it, so a full-width line showed above the bar. That rule is back, so only the edge along the chat and composer side, with its rounded corner, shows.
