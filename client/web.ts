@@ -431,11 +431,14 @@ export function mountStatusBar(node: unknown, height: number): (() => void) | nu
  * docked sidebar (phones, folded). Paseo marks only the docked sidebar with its resize handle (left-sidebar.tsx). Returns cleanup.
  */
 const SIDEBAR_MIN_WIDTH = 120;
-export function watchSidebarEdge(changed: (left: number) => void): () => void {
+/** Where the chat pane meets the side panels: the docked left sidebar's right edge, and the Explorer panel's left edge (0 when
+ * that side has no panel). */
+export type PaneEdges = { left: number; right: number };
+export function watchSidebarEdge(changed: (edges: PaneEdges) => void): () => void {
   if (Platform.OS !== "web" || typeof document === "undefined") return () => {};
-  interface Box { getBoundingClientRect(): { right: number; width: number } ; parentElement: Box | null }
+  interface Box { getBoundingClientRect(): { left: number; right: number; width: number } ; parentElement: Box | null }
   const page = document as unknown as { querySelector(selector: string): Box | null };
-  let last = -1, frame = 0;
+  let last = "", frame = 0;
   const measure = () => {
     frame = 0;
     // Paseo lays the handle over the sidebar's right edge (sidebar-resize-handle.tsx), so the sidebar ends at the handle's
@@ -446,7 +449,11 @@ export function watchSidebarEdge(changed: (left: number) => void): () => void {
     while (element && element.getBoundingClientRect().width < SIDEBAR_MIN_WIDTH) element = element.parentElement;
     const box = element?.getBoundingClientRect();
     const left = box && box.width > 0 && box.width < window.innerWidth ? Math.round(box.right) : 0;
-    if (left !== last) { last = left; changed(left); }
+    // The Explorer panel on the right (explorer-sidebar.tsx) starts at its own box's left edge.
+    const explorer = page.querySelector('[data-testid="workspace-explorer-sidebar"]')?.getBoundingClientRect();
+    const right = explorer && explorer.width > 0 && explorer.left > left ? Math.round(explorer.left) : 0;
+    const key = `${left}:${right}`;
+    if (key !== last) { last = key; changed({ left, right }); }
   };
   const schedule = () => { if (!frame) frame = requestAnimationFrame(measure); };
   const observer = new MutationObserver(schedule);

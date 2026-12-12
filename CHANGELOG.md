@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.165.0 - 2026-12-12
+
+- The status bar's edge now rounds into the Explorer panel on the right as it does into the sidebar on the left: the chat pane gets a matching bottom-right corner, and the edge line stops there instead of running under the Explorer.
+- No rule under the Explorer's Name / file-actions toolbar (and the Changes tab's toolbar) again, so its header area runs straight into the search box and the tree.
+
 ## 0.164.8 - 2026-12-12
 
 - The rule under the Explorer's Files and Changes toolbars (the Name row and the diff options) is back, as 0.164.5 drew it. Only the line under the Files / Changes tabs stays removed.

@@ -7,7 +7,7 @@ import { activityTokens } from "../shared/activity";
 import { type ListeningPort, portAddress, portsList, portsStop } from "../shared/listening-ports";
 import { statusBarUsage } from "../shared/status-bar-usage";
 import { Button, Icon, PopoverHost, Select, useTokens } from "./ui/kit";
-import { applyStyleSheet, isWindowVisible, mountStatusBar, useTooltip, watchPageVisibility, watchSidebarEdge } from "./web";
+import { applyStyleSheet, isWindowVisible, mountStatusBar, type PaneEdges, useTooltip, watchPageVisibility, watchSidebarEdge } from "./web";
 import { openSettingsPage, provideSettingsPage } from "./settings-navigation";
 import { scaledFont } from "../shared/design/tokens";
 
@@ -113,8 +113,8 @@ function ActiveStatusBar({ client, values, theme, host, layout }: PluginSidebarI
   const [adapter, setAdapter] = useState<"pending" | "global" | "footer">("pending");
   const root = useRef<View>(null);
   // The edge runs along the chat and composer side only: it starts where the docked sidebar ends, and its corner rounds there.
-  const [edgeLeft, setEdgeLeft] = useState(0);
-  useEffect(() => watchSidebarEdge(setEdgeLeft), []);
+  const [edges, setEdges] = useState<PaneEdges>({ left: 0, right: 0 });
+  useEffect(() => watchSidebarEdge(setEdges), []);
   const { width, height: windowHeight } = useWindowDimensions();
   useEffect(() => { setDetail(null); setMore(false); }, [host.id]);
   const wantsUsage = values.items.some((item) => item.id === "usage" && item.visible);
@@ -214,7 +214,7 @@ function ActiveStatusBar({ client, values, theme, host, layout }: PluginSidebarI
   const close = () => { setDetail(null); setMore(false); };
   const press = (entry: typeof visible[number], from: Anchor | null) => { if (entry.item.action === "settings") openSettingsPage(client, "status-bar"); else if (entry.item.action === "details") { setDetail(entry.reading); setMore(false); if (from) setAnchor(from); if (entry.item.id === "ports") { setStopping(null); void refreshPorts(); } } };
   return <View ref={root} testID="morphise-status-bar" style={{ minHeight: values.height + STATUS_BAR_PAD * 2, paddingVertical: STATUS_BAR_PAD, backgroundColor: barBackground(theme.colors), position: "relative", paddingHorizontal: values.padding, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: values.gap }}>
-    {values.border && adapter === "global" ? <PaneEdge left={edgeLeft} colors={theme.colors} /> : null}
+    {values.border && adapter === "global" ? <PaneEdge left={edges.left} right={edges.right} colors={theme.colors} /> : null}
     <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: values.gap }}>
       {(["left", "centre", "right"] as const).map((group) => <View key={group} testID={`status-region-${group}`} style={{ flexDirection: "row", alignItems: "center", justifyContent: group === "right" ? "flex-end" : group === "centre" ? "center" : "flex-start", gap: values.gap, minWidth: 0, flexShrink: 1, ...(group === "left" ? { marginRight: "auto" as const } : {}), ...(group === "centre" ? { flex: 1 } : {}) }}>{shown.filter(({ item }) => item.group === group).map((entry, index) => <View key={entry.item.id} style={{ flexDirection: "row", alignItems: "center", gap: values.gap, minWidth: 0, flexShrink: 1 }}>{index && values.separator !== "none" ? <View style={{ width: values.separator === "dot" ? 2 : 1, height: values.separator === "dot" ? 2 : 10, borderRadius: values.separator === "dot" ? 1 : 0, opacity: 0.6, backgroundColor: theme.colors.border }} /> : null}<StatusButton reading={entry.reading} values={values} theme={theme} onPress={(from) => press(entry, from)} /></View>)}</View>)}
     </View>
@@ -236,19 +236,26 @@ const subscribeViewHosts = (listener: () => void) => { viewListeners.add(listene
 const changeViewHosts = (by: 1 | -1) => { viewHosts += by; for (const listener of viewListeners) listener(); };
 let statusClient: PluginClientContext | null = null;
 
-// The chat and composer pane's bottom edge, drawn along the bar's top: the sidebar's own edge line comes down to the bar and
-// turns right into it through a rounded corner, as the pane's bottom-left corner, and the line runs on to the window's right
-// edge. Nothing is drawn under the sidebar. The corner sits just above the bar: a square in the bar's colour hides the last
-// stretch of the sidebar's straight line, and a pane-coloured quarter with the two edges and the radius draws the curve.
-// With no docked sidebar (left 0) the line runs the full width with no corner.
-function PaneEdge({ left, colors }: { left: number; colors: PluginSurfaceProps["theme"]["colors"] }) {
+// The chat and composer pane's bottom edge, drawn along the bar's top, between the side panels: each docked panel's edge line
+// (the left sidebar's right edge, the Explorer panel's left edge) comes down to the bar and turns into it through a rounded
+// corner, as the pane's bottom corners, and the line runs between them. Nothing is drawn under a panel. A corner sits just
+// above the bar: a square in the bar's colour hides the last stretch of the panel's straight line, and a pane-coloured quarter
+// with the two edges and the radius draws the curve. A side with no panel (0) runs the line to the window's edge, no corner.
+function PaneEdge({ left, right, colors }: { left: number; right: number; colors: PluginSurfaceProps["theme"]["colors"] }) {
   const line = barBorder(colors);
-  if (left <= 0) return <View testID="morphise-status-bar-edge" pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, height: 1, backgroundColor: line }} />;
-  const x = left - 1, size = BAR_RADIUS + 1;
+  const size = BAR_RADIUS + 1;
+  const corner = (side: "left" | "right", at: number) => {
+    const place = side === "left" ? { left: at - 1 } : { left: at - BAR_RADIUS };
+    return <>
+      <View pointerEvents="none" style={{ position: "absolute", ...place, top: -BAR_RADIUS, width: size, height: size, backgroundColor: barBackground(colors) }} />
+      <View testID={`morphise-status-bar-corner${side === "right" ? "-right" : ""}`} pointerEvents="none" style={{ position: "absolute", ...place, top: -BAR_RADIUS, width: size, height: size, backgroundColor: paneBackground(colors), borderBottomWidth: 1, borderColor: line, ...(side === "left" ? { borderLeftWidth: 1, borderBottomLeftRadius: BAR_RADIUS } : { borderRightWidth: 1, borderBottomRightRadius: BAR_RADIUS }) }} />
+    </>;
+  };
+  const from = left > 0 ? left - 1 + BAR_RADIUS : 0;
   return <>
-    <View pointerEvents="none" style={{ position: "absolute", left: x, top: -BAR_RADIUS, width: size, height: size, backgroundColor: barBackground(colors) }} />
-    <View testID="morphise-status-bar-corner" pointerEvents="none" style={{ position: "absolute", left: x, top: -BAR_RADIUS, width: size, height: size, backgroundColor: paneBackground(colors), borderLeftWidth: 1, borderBottomWidth: 1, borderColor: line, borderBottomLeftRadius: BAR_RADIUS }} />
-    <View testID="morphise-status-bar-edge" pointerEvents="none" style={{ position: "absolute", top: 0, left: x + BAR_RADIUS, right: 0, height: 1, backgroundColor: line }} />
+    {left > 0 ? corner("left", left) : null}
+    {right > 0 ? corner("right", right) : null}
+    <View testID="morphise-status-bar-edge" pointerEvents="none" style={{ position: "absolute", top: 0, left: from, ...(right > 0 ? { width: Math.max(0, right - BAR_RADIUS - from) } : { right: 0 }), height: 1, backgroundColor: line }} />
   </>;
 }
 
