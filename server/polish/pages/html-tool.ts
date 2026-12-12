@@ -325,7 +325,7 @@ export function baseProvider(provider: string, providers: unknown = {}): string 
 export function withHtmlTool(config: AgentConfig, { url, token }: { url: string; token: string }, base = config.provider): AgentConfig {
   const server = htmlServerName(config.mcpServers);
   const added = Boolean(config.mcpServers?.[server]);
-  const others = (config.toolPolicy?.preapproved ?? []).filter((entry) => entry.server !== LEGACY_HTML_SERVER && entry.server !== MORPHISE_HTML_SERVER);
+  const others = (config.toolPolicy?.preapproved ?? []).filter((entry) => entry.kind !== "mcp" || (entry.server !== LEGACY_HTML_SERVER && entry.server !== MORPHISE_HTML_SERVER));
   const servers = { ...config.mcpServers };
   delete servers[server === LEGACY_HTML_SERVER ? MORPHISE_HTML_SERVER : LEGACY_HTML_SERVER];
   return {

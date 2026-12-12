@@ -43,6 +43,7 @@ export const STATUS_TITLES: Record<Indicator, string> = {
   needs_input: "Needs permission",
   failed: "Failed",
   running: "Running",
+  waiting: "Waiting on tasks",
   attention: "Finished, unread",
   done: "Done",
 };

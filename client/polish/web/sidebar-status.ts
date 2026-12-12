@@ -14,7 +14,7 @@ export function sidebarStatusCss(settings?: SidebarStatusSettings, target: "side
     const host = `${native}, [data-testid="morphise-sidebar-status-${state}"]`;
     const selector = target === "preview" ? preview : host;
     const choice = options.states[state];
-    const color = state === "loading" || state === "running" ? settings?.workingColor === "white" ? "#ffffff" : "var(--colors-status-dot-running, var(--morphise-running-color, #5caaf6))" : state === "done" ? "var(--colors-foreground-muted)" : `var(--colors-status-dot-${state === "needs_input" ? "warning" : state === "failed" ? "danger" : "success"}, var(--colors-status-${state === "needs_input" ? "warning" : state === "failed" ? "danger" : "success"}))`;
+    const color = state === "loading" || state === "running" || state === "waiting" ? settings?.workingColor === "white" ? "#ffffff" : "var(--colors-status-dot-running, var(--morphise-running-color, #5caaf6))" : state === "done" ? "var(--colors-foreground-muted)" : `var(--colors-status-dot-${state === "needs_input" ? "warning" : state === "failed" ? "danger" : "success"}, var(--colors-status-${state === "needs_input" ? "warning" : state === "failed" ? "danger" : "success"}))`;
     return `${selector} { position: relative !important; color: ${color} !important; --morphise-status-size: ${layout.size}px; }
 ${target === "preview" ? `[data-testid="morphise-status-nested-preview-${state}"] { --morphise-status-size: ${layout.size}px; }` : ""}
 ${target === "sidebar" ? `${native} { min-width: ${layout.size}px; }

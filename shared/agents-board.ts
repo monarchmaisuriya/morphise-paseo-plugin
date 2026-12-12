@@ -365,7 +365,7 @@ export function updatedWithinMs(window: UpdatedWithin): number | null {
 export const NO_FILTER: BoardFilter = { providers: [], labels: [], projects: [], workspaces: [], search: "", updatedWithin: "any", statuses: [] };
 
 const STATUS_ORDER: readonly Indicator[] = ["needs_input", "running", "failed", "attention", "done"];
-const STATUS_LABELS: Record<Indicator, string> = { needs_input: "Waiting", running: "Running", failed: "Failed", attention: "To review", done: "Done" };
+const STATUS_LABELS: Record<Indicator, string> = { needs_input: "Waiting", running: "Running", waiting: "Waiting on tasks", failed: "Failed", attention: "To review", done: "Done" };
 
 /**
  * The status an agent counts as where it sits: its lane decides (a parent in Running because a sub-agent works is

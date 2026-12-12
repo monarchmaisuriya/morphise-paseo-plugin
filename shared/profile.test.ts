@@ -20,7 +20,7 @@ describe("profileSchema", () => {
           groupBy: "project",
           orderBy: "activity",
           thenBy: "activity",
-          statusOrder: ["needs_input", "failed", "running", "attention", "done"],
+          statusOrder: ["needs_input", "failed", "running", "waiting", "attention", "done"],
           pinnedFirst: true,
           counts: true,
           rowLimit: { enabled: true, rows: 5 },
@@ -43,10 +43,15 @@ describe("profileSchema", () => {
   });
 
   it("refuses a status order that leaves out or repeats a status", () => {
-    const message = "sidebar.view.statusOrder: Expected each of the five statuses exactly once";
+    const message = "sidebar.view.statusOrder: Expected each status exactly once";
     expect(issues({ sidebar: { view: { statusOrder: ["running", "done"] } } })).toEqual([message]);
-    expect(issues({ sidebar: { view: { statusOrder: ["running", "running", "failed", "attention", "done"] } } })).toEqual([message]);
-    expect(issues({ sidebar: { view: { statusOrder: ["running", "needs_input", "failed", "attention", "done"] } } })).toEqual([]);
+    expect(issues({ sidebar: { view: { statusOrder: ["running", "running", "failed", "attention", "done", "waiting"] } } })).toEqual([message]);
+    expect(issues({ sidebar: { view: { statusOrder: ["running", "needs_input", "failed", "waiting", "attention", "done"] } } })).toEqual([]);
+  });
+
+  it("places Waiting after Running in a status order saved before Waiting existed", () => {
+    const view = profileSchema.parse({ sidebar: { view: { statusOrder: ["done", "running", "needs_input", "failed", "attention"] } } }).sidebar.view;
+    expect(view.statusOrder).toEqual(["done", "running", "waiting", "needs_input", "failed", "attention"]);
   });
 
   it("keeps the row limit between 3 and 100 rows, so a zero cannot mean off", () => {

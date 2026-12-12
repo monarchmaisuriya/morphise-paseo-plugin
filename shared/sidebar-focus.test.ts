@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { viewStateSettings } from "./view-state";
-import { focusSelection, focusSelections, focusStatuses, toggleFocus, sidebarTime, sidebarTimestamp, sidebarSummary, semanticLine } from "./sidebar-focus";
+import { focusSelection, focusSelections, focusStatuses, focusTabsSchema, toggleFocus, sidebarTime, sidebarTimestamp, sidebarSummary, semanticLine } from "./sidebar-focus";
 
 it("retains the actual timestamp source for details when state time is invalid", () => {
   const now = new Date("2026-11-25T12:00:00Z");
@@ -14,7 +14,7 @@ import { performance } from "node:perf_hooks";
 it("replaces legacy status filters with default and configurable focus tabs", () => {
   const state = viewStateSettings.schema.parse({ statusFilter: ["done"], hideDone: true });
   expect(focusStatuses(state)).toEqual([]);
-  expect(focusStatuses({ ...state, focusTab: "active" })).toEqual(["running"]);
+  expect(focusStatuses({ ...state, focusTab: "active" })).toEqual(["running", "waiting"]);
   expect(focusStatuses({ ...state, focusTab: "asking" })).toEqual(["needs_input", "failed"]);
 });
 
@@ -46,7 +46,7 @@ it("restores multi-selection after a settings round trip with customized labels"
   const state = viewStateSettings.schema.parse({ focusSelected: ["asking", "active"], focusTabs: { active: { label: "Working" } } });
   const restored = viewStateSettings.schema.parse(JSON.parse(JSON.stringify(state)));
   expect(focusSelections(restored)).toEqual(["active", "asking"]);
-  expect(focusStatuses(restored)).toEqual(["running", "needs_input", "failed"]);
+  expect(focusStatuses(restored)).toEqual(["running", "waiting", "needs_input", "failed"]);
   expect(restored.focusTabs.active.label).toBe("Working");
 });
 
@@ -112,4 +112,10 @@ it("labels genuine status time separately from activity and refuses invalid or f
   expect(sidebarTime("done", null, "invalid", now, false)).toBeNull();
   expect(sidebarTime("done", null, "2026-11-25T10:00:00Z", now, false)).toBeNull();
   expect(sidebarTime("running", "invalid", "2026-11-24T10:00:00Z", now, true)).toBe("2h");
+});
+
+it("accepts a tab holding all six states and counts Waiting as active by default", () => {
+  const tabs = focusTabsSchema.parse({ all: { states: ["needs_input", "failed", "running", "waiting", "attention", "done"] } });
+  expect(tabs.all.states).toHaveLength(6);
+  expect(focusTabsSchema.parse({}).active.states).toEqual(["running", "waiting"]);
 });

@@ -30,7 +30,7 @@ export const PRIORITY_YELLOWS = { dark: { high: "#d9a62a", medium: "#f0d77a" }, 
 export const DONE_OPACITY = 0.6;
 
 type StatusColors = { statusWarning: string; statusDanger: string; statusSuccess: string; foregroundMuted: string; foreground: string; surface0: string };
-type Status = "needs_input" | "failed" | "running" | "attention" | "done";
+type Status = "needs_input" | "failed" | "running" | "waiting" | "attention" | "done";
 
 // Paseo's own running dot (its statusDotRunning, Paseo 0.16), which plugin themes do not carry:
 // a lighter blue on dark backgrounds, a deeper one on light.
@@ -48,7 +48,8 @@ export function isDarkSurface(color: string): boolean {
 export function statusColor(colors: StatusColors, status: Status): string {
   if (status === "needs_input") return colors.statusWarning;
   if (status === "failed") return colors.statusDanger;
-  if (status === "running") return isDarkSurface(colors.surface0) ? RUNNING_ON_DARK : RUNNING_ON_LIGHT;
+  // Waiting on background work or other agents: Paseo 0.21 draws it with the running blue.
+  if (status === "running" || status === "waiting") return isDarkSurface(colors.surface0) ? RUNNING_ON_DARK : RUNNING_ON_LIGHT;
   if (status === "attention") return colors.statusSuccess;
   return colors.foregroundMuted;
 }

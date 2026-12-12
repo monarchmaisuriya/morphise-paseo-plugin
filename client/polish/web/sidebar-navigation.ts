@@ -7,7 +7,10 @@ import { sidebarRailApplied, subscribeSidebarRail } from "./sidebar-rail";
 declare const document: WebDocument;
 declare function getComputedStyle(element: DomElement): { visibility: string; display: string };
 
-const BUILTIN = '[data-testid="sidebar-search"], [data-testid="sidebar-global-new-workspace"], [data-testid="sidebar-schedules"], [data-testid="sidebar-sessions"]';
+const BUILTIN = '[data-testid="sidebar-search"], [data-testid="sidebar-global-new-workspace"], [data-testid="sidebar-schedules"]';
+// The parts of a row that hold its icon and label: the button itself, or (Paseo 0.21, components/ui/press-row.tsx) the sibling
+// laid out after an empty press target.
+const FACE = ":is([data-testid], [data-testid][role=\"button\"] + *)";
 const PLUGIN = '[data-testid^="plugin-sidebar-"]:not([data-testid^="plugin-sidebar-footer-"]):not([data-testid$="-popover"])';
 const NAV = `${BUILTIN}, ${PLUGIN}`;
 // A plugin block marked with this attribute (several rows, a heading, a list) sits in the navigation group as one
@@ -20,14 +23,13 @@ export const SIDEBAR_NAVIGATION_CSS = `
 [data-morphise-nav-group] { border-bottom-width: 0 !important; padding-bottom: 0 !important; gap: 8px !important; }
 [data-morphise-nav-row] { border: 1px solid var(--colors-border) !important; border-radius: 8px !important; background-color: transparent !important; }
 [data-morphise-nav-row]:hover, [data-morphise-nav-row]:focus-within, [data-morphise-nav-row]:has(> [aria-selected="true"]) { background-color: var(--colors-surface-sidebar-hover, var(--colors-surface2)) !important; }
-[data-morphise-nav-group="center"] [data-morphise-nav-row] > [data-testid] { justify-content: center !important; }
-[data-morphise-nav-group="right"] [data-morphise-nav-row] > [data-testid] { justify-content: flex-end !important; }
-[data-morphise-nav-group="left"] [data-morphise-nav-row] > [data-testid] { justify-content: flex-start !important; }
+[data-morphise-nav-group="center"] [data-morphise-nav-row] > ${FACE} { justify-content: center !important; }
+[data-morphise-nav-group="right"] [data-morphise-nav-row] > ${FACE} { justify-content: flex-end !important; }
+[data-morphise-nav-group="left"] [data-morphise-nav-row] > ${FACE} { justify-content: flex-start !important; }
 [data-morphise-nav-row="filled"] { background-color: var(--colors-surface-sidebar-hover, var(--colors-surface2)) !important; }
 [data-morphise-nav-row="filled"]:hover, [data-morphise-nav-row="filled"]:focus-within, [data-morphise-nav-row="filled"]:has(> [aria-selected="true"]) { background-color: color-mix(in srgb, var(--colors-foreground) 12%, var(--colors-surface-sidebar-hover, var(--colors-surface2))) !important; }
 [data-morphise-nav-row]:has(> [aria-selected="true"]) { box-shadow: inset 0 0 0 1px var(--colors-foreground-muted, var(--colors-border)); }
 [data-morphise-nav-row]:has(> :focus-visible) { outline: 2px solid var(--colors-foreground); outline-offset: -2px; }
-[data-morphise-nav-row]:has(> :is([data-testid="sidebar-search"], [data-testid="sidebar-global-new-workspace"])) > :not([data-testid]) { display: none !important; }
 [data-morphise-nav-separator] { display: none !important; }
 [data-morphise-nav-layout="split"], [data-morphise-nav-layout="tiles"] { display: grid !important; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px !important; padding-inline: 8px; }
 [data-morphise-nav-slot]:not([hidden]):not([aria-hidden="true"]) { display: flex !important; }
@@ -37,7 +39,7 @@ export const SIDEBAR_NAVIGATION_CSS = `
 [data-morphise-nav-tile-columns="2"] { grid-column: span 3; }
 [data-morphise-nav-tile-columns="1"] { grid-column: span 6; }
 [data-morphise-nav-layout="tiles"] [data-morphise-nav-slot="full"] [data-morphise-nav-row] { min-height: 36px !important; }
-[data-morphise-nav-layout="tiles"] [data-morphise-nav-slot="full"] [data-morphise-nav-row] > [data-testid] { min-height: 34px !important; }
+[data-morphise-nav-layout="tiles"] [data-morphise-nav-slot="full"] [data-morphise-nav-row] > ${FACE} { min-height: 34px !important; }
 [data-morphise-nav-slot] [data-morphise-nav-row] { min-width: 0; }
 [data-morphise-nav-stretch] { width: 100% !important; min-width: 0 !important; max-width: 100% !important; align-self: stretch !important; box-sizing: border-box !important; padding-inline: 0 !important; }
 [data-morphise-nav-tile-height="56"] { --morphise-nav-tile-height: 56px; }
@@ -46,14 +48,19 @@ export const SIDEBAR_NAVIGATION_CSS = `
 [data-morphise-nav-tile-height="64"] { --morphise-nav-tile-height: 64px; }
 [data-morphise-nav-tile-height="72"] { --morphise-nav-tile-height: 72px; }
 [data-morphise-nav-slot="tile"] [data-morphise-nav-row] { position: relative; min-height: var(--morphise-nav-tile-height, 48px); height: 100%; align-items: stretch !important; }
-[data-morphise-nav-slot="tile"] [data-morphise-nav-row] > [data-testid] { flex-direction: column !important; justify-content: center !important; gap: 2px !important; padding: 5px 4px !important; min-width: 0; }
-[data-morphise-nav-slot="tile"] [data-morphise-nav-row] > [data-testid] > :last-child { text-align: center; font-size: 11px !important; line-height: 14px !important; white-space: normal !important; overflow-wrap: anywhere; }
+[data-morphise-nav-slot="tile"] [data-morphise-nav-row] > ${FACE} { flex-direction: column !important; justify-content: center !important; gap: 2px !important; padding: 5px 4px !important; min-width: 0; }
+[data-morphise-nav-slot="tile"] [data-morphise-nav-row] > ${FACE} > :last-child { text-align: center; font-size: 11px !important; line-height: 14px !important; white-space: normal !important; overflow-wrap: anywhere; }
 [data-morphise-nav-slot="tile"] [data-morphise-nav-row] > :has(> :is([data-testid="quick-chat-state-count"], [data-testid="tasks-state-count"], [data-testid="workbench-state-count"])) { position: absolute !important; display: flex !important; flex-direction: row !important; left: calc(50% + 12px); top: 0; bottom: 0; padding: 0 !important; align-items: center !important; justify-content: center; pointer-events: auto; }
 [data-morphise-nav-slot="tile"] :is([data-testid="quick-chat-state-count"], [data-testid="tasks-state-count"], [data-testid="workbench-state-count"]) { font-size: 10px !important; line-height: 14px !important; padding: 0 !important; transform: translateY(-8px); font-variant-numeric: tabular-nums; }
-[data-morphise-nav-tile-height="38"] [data-morphise-nav-slot="tile"] [data-morphise-nav-row] > [data-testid] { padding-block: 2px !important; }
-[data-morphise-nav-tile-height="38"] [data-morphise-nav-slot="tile"] [data-morphise-nav-row] > [data-testid] svg { width: 14px !important; height: 14px !important; }
-[data-morphise-nav-tile-height="38"] [data-morphise-nav-slot="tile"] [data-morphise-nav-row] > [data-testid] > :last-child { line-height: 12px !important; }
+[data-morphise-nav-tile-height="38"] [data-morphise-nav-slot="tile"] [data-morphise-nav-row] > ${FACE} { padding-block: 2px !important; }
+[data-morphise-nav-tile-height="38"] [data-morphise-nav-slot="tile"] [data-morphise-nav-row] > ${FACE} svg { width: 14px !important; height: 14px !important; }
+[data-morphise-nav-tile-height="38"] [data-morphise-nav-slot="tile"] [data-morphise-nav-row] > ${FACE} > :last-child { line-height: 12px !important; }
 `;
+
+const isInside = (ancestor: DomElement, element: DomElement) => {
+  for (let step: DomElement | null = element; step; step = step.parentElement) if (step === ancestor) return true;
+  return false;
+};
 
 export function installSidebarNavigation() {
   if (Platform.OS !== "web" || typeof document === "undefined") return () => {};
@@ -86,6 +93,9 @@ export function installSidebarNavigation() {
         const namedBoundary = scroll?.nextElementSibling?.matches('[data-testid="sidebar-nav-separator"]');
         const knownGroup = group.matches('[data-cp-win="nav"]') || (namedBoundary && group === scroll?.firstElementChild);
         if (group.querySelectorAll(BUILTIN).length >= 2 || knownGroup) {
+          // Paseo 0.21 keeps only plugin rows here: the scroll view's content container holds their group as its only child, so
+          // lay out that group (with one row there is nothing to tell the group from the row's own slot).
+          if (namedBoundary && group === scroll?.firstElementChild && !group.matches('[data-cp-win="nav"]') && rows.length > 1 && group.children.length === 1 && rows.every((row) => isInside(group!.firstElementChild!, row))) group = group.firstElementChild!;
           if (handled.has(group)) break;
           handled.add(group);
           const visibleRows = rows.filter((row) => !row.closest('[hidden], [aria-hidden="true"]') && getComputedStyle(row).visibility === "visible" && row.getClientRects().length > 0 && row.getBoundingClientRect().height > 0);

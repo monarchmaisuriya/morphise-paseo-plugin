@@ -1062,7 +1062,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
       </View>
     );
   // Running/asking states show genuine duration; settled rows label observed activity age.
-  const timestamp = sidebarTimestamp(applies ? null : workspace.since, [{ at: info?.lastActive ?? null, label: "Last activity" }, { at: workspace.lastPrompt, label: "Last prompt" }, { at: workspace.lastPrompt === null ? workspace.createdAt : null, label: "Workspace created" }], now, config.details.timeInStatus || indicator === "needs_input" || indicator === "running" || indicator === "failed");
+  const timestamp = sidebarTimestamp(applies ? null : workspace.since, [{ at: info?.lastActive ?? null, label: "Last activity" }, { at: workspace.lastPrompt, label: "Last prompt" }, { at: workspace.lastPrompt === null ? workspace.createdAt : null, label: "Workspace created" }], now, config.details.timeInStatus || indicator === "needs_input" || indicator === "running" || indicator === "waiting" || indicator === "failed");
   const elapsed = shows.lastActivity ? timestamp?.elapsed ?? null : null;
   const linked = linksTasks(shared, reference.hostId);
   const reminder = linked ? shared.workspaceReminders.get(reference.id) ?? null : null;
@@ -2200,7 +2200,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
       const info = infoOf(workspace.ref);
       return recentActivity([workspace.lastPromptAt, workspace.createdAt, workspace.statusEnteredAt, info && info !== "loading" ? info.lastActive : null, info && info !== "loading" ? info.lastUsed : null], +now, state.recentActivityHours);
     } });
-    const runningWorkspaceRefs = useWorkspaces({ where: (workspace) => workspace.indicator === "running" || workspace.pinnedAt !== null });
+    const runningWorkspaceRefs = useWorkspaces({ where: (workspace) => workspace.indicator === "running" || workspace.indicator === "waiting" || workspace.pinnedAt !== null });
     const runningAgentRefs = useAgents({ where: (agent) => agent.status === "running" || agent.status === "initializing" });
     const recentKeys = new Set(config.list === "chats" ? recentAgentRefs.map((ref) => ref.key) : [...recentWorkspaceRefs.map((ref) => ref.key), ...recentWorkspacesFromAgents.map((group) => group.key)]);
     const recentProtectedKeys = new Set([...source.protectedKeys, ...(config.list === "chats" ? runningAgentRefs : runningWorkspaceRefs).map((ref) => ref.key), ...(props.active.workspace ? [props.active.workspace.key] : []), ...(props.active.agent ? [props.active.agent.key] : [])]);

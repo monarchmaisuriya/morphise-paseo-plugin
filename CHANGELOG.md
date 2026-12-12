@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.156.0 - 2026-12-12
+
+- The sidebar icon rail shows its icons again on Paseo 0.21.1. Paseo 0.21 draws each sidebar row as an empty press target with the icon and label beside it; the rail now shrinks the whole row, keeps the icon, hides the label (still read by screen readers) and keeps count badges, selection and keyboard focus.
+- Upper navigation layouts (split, tiles, alignment) lay out the row's icon and label on Paseo 0.21.1 rows, and drop the Sessions row Paseo 0.21 removed.
+- Back and Forward sit just left of Paseo 0.21's Search and New workspace in the sidebar's top row instead of covering them.
+- Paseo 0.21's Waiting status (an agent waiting on its background work or other agents) is a status of its own: it lists under Ongoing in the Status design, counts in Ongoing's summary, joins the Active focus tab, draws in the working blue with a slow turn, and reads "Waiting on tasks". A saved status order gains Waiting right after Running.
+- A test checks every Paseo test ID the web restyles query against a Paseo source checkout (`PASEO_SOURCE`), and the rail, navigation and Back/Forward browser fixtures copy Paseo 0.21.1's row markup.
+- The HTML-page tool keeps preapproved provider tools that have no MCP server when it updates an agent's tool policy.
+- Requires Paseo 0.21.1 or later on the daemon and app, and builds against `@getpaseo/plugin` 0.21.1. Paseo 0.20 daemons and apps no longer load this version; update Paseo first.
+
 ## 0.155.5 - 2026-12-11
 
 - Plan card: each finished task shows when it was ticked off on its right ("22:31", with the date when it was another day), after how long it took when that is known ("9m 58s · 22:31"). Tasks ticked off without a seen start, which showed nothing before, now show their finish time. The task in progress still shows when it started.

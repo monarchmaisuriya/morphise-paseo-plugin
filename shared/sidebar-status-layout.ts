@@ -2,11 +2,11 @@ import type { Indicator } from "./profile";
 import { formatDuration } from "./time-text";
 import { type StatusSection, STATUS_SECTION_TITLES } from "./sidebar-sections";
 
-const members: Record<StatusSection, readonly string[]> = { awaiting: ["status:needs_input", "status:failed", "status:attention"], ongoing: ["status:running"], completed: ["status:done"] };
+const members: Record<StatusSection, readonly string[]> = { awaiting: ["status:needs_input", "status:failed", "status:attention"], ongoing: ["status:running", "status:waiting"], completed: ["status:done"] };
 
 export function statusLayoutKey(indicator: Indicator) {
   // Awaiting holds everything that needs you: a permission request, a failure, or a finished result you have not read.
-  return `status-layout:${indicator === "needs_input" || indicator === "failed" || indicator === "attention" ? "awaiting" : indicator === "running" ? "ongoing" : "completed"}`;
+  return `status-layout:${indicator === "needs_input" || indicator === "failed" || indicator === "attention" ? "awaiting" : indicator === "running" || indicator === "waiting" ? "ongoing" : "completed"}`;
 }
 
 export function statusLayoutGroups<Ref extends { key: string }>(sections: readonly { key: string; items: readonly Ref[] }[], order: readonly StatusSection[]) {
@@ -22,7 +22,7 @@ export function statusLayoutGroups<Ref extends { key: string }>(sections: readon
 }
 
 export function statusLayoutSummary(states: readonly Indicator[]) {
-  return { awaiting: states.filter((state) => state === "needs_input" || state === "failed" || state === "attention").length, ongoing: states.filter((state) => state === "running").length, completed: states.filter((state) => state === "done").length, total: states.length };
+  return { awaiting: states.filter((state) => state === "needs_input" || state === "failed" || state === "attention").length, ongoing: states.filter((state) => state === "running" || state === "waiting").length, completed: states.filter((state) => state === "done").length, total: states.length };
 }
 
 // The summary beside a Status section's count. Awaiting says why its items wait ("2 permission · 1 failed · 1 unread"),

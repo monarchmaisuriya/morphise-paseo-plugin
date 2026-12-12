@@ -28,7 +28,7 @@ it("loads saved sidebar choices through the real profile preference boundary", (
 
 it("uses ring style and a separate recommended speed for every state", () => {
   expect(sidebarStatusOptions()).toEqual({ style: "ring", states: {
-    loading: { color: undefined, speed: "fast" }, running: { color: undefined, speed: "fast" }, needs_input: { color: undefined, speed: "slow" },
+    loading: { color: undefined, speed: "fast" }, running: { color: undefined, speed: "fast" }, waiting: { color: undefined, speed: "slow" }, needs_input: { color: undefined, speed: "slow" },
     failed: { color: undefined, speed: "stopped" }, attention: { color: undefined, speed: "slow" }, done: { color: undefined, speed: "stopped" },
   } });
 });
