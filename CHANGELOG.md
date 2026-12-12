@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.166.0 - 2026-12-12
+
+- The status bar's edge meets the side panels at square corners again, on both sides: no rounded corner into the sidebar or the Explorer panel. The line still runs only between them, nothing under a panel.
+- Even spacing in the workspace header: the space above the title-row buttons, between them and the tab row, and below the tabs is now the same. Before, the buttons sat close to the window's top while the tabs had a wide gap above them.
+
 ## 0.165.2 - 2026-12-12
 
 - The status bar's edge actually rounds into the Explorer panel now, and stops under it, as on the sidebar side. 0.165.0 measured the first Explorer panel in the page, which is often a hidden one Paseo keeps mounted for another open workspace (zero width), so it never drew the right corner and ran the line under the panel.
