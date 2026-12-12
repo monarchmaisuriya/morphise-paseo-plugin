@@ -437,7 +437,7 @@ export type PaneEdges = { left: number; right: number };
 export function watchSidebarEdge(changed: (edges: PaneEdges) => void): () => void {
   if (Platform.OS !== "web" || typeof document === "undefined") return () => {};
   interface Box { getBoundingClientRect(): { left: number; right: number; width: number } ; parentElement: Box | null }
-  const page = document as unknown as { querySelector(selector: string): Box | null };
+  const page = document as unknown as { querySelector(selector: string): Box | null; querySelectorAll(selector: string): ArrayLike<Box> };
   let last = "", frame = 0;
   const measure = () => {
     frame = 0;
@@ -449,9 +449,11 @@ export function watchSidebarEdge(changed: (edges: PaneEdges) => void): () => voi
     while (element && element.getBoundingClientRect().width < SIDEBAR_MIN_WIDTH) element = element.parentElement;
     const box = element?.getBoundingClientRect();
     const left = box && box.width > 0 && box.width < window.innerWidth ? Math.round(box.right) : 0;
-    // The Explorer panel on the right (explorer-sidebar.tsx) starts at its own box's left edge.
-    const explorer = page.querySelector('[data-testid="workspace-explorer-sidebar"]')?.getBoundingClientRect();
-    const right = explorer && explorer.width > 0 && explorer.left > left ? Math.round(explorer.left) : 0;
+    // The Explorer panel on the right (explorer-sidebar.tsx) starts at its own box's left edge. Paseo keeps the panels of
+    // other open workspaces mounted but hidden (retained-panel.tsx, display none, so zero width), so the shown one is the
+    // panel that has a width.
+    const explorer = Array.from(page.querySelectorAll('[data-testid="workspace-explorer-sidebar"]')).map((panel) => panel.getBoundingClientRect()).find((box) => box.width > 0 && box.left > left);
+    const right = explorer ? Math.round(explorer.left) : 0;
     const key = `${left}:${right}`;
     if (key !== last) { last = key; changed({ left, right }); }
   };
