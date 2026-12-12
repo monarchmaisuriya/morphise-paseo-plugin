@@ -412,7 +412,7 @@ export function mountStatusBar(node: unknown, height: number): (() => void) | nu
   if (!root || !root.contains(element) || !element.showPopover || !element.hidePopover || window.innerWidth < 900 || page.querySelector("#morphise-status-inset")) return null;
   const style = page.createElement("style");
   style.id = "morphise-status-inset";
-  style.textContent = `#root{height:calc(100% - ${height}px)!important;min-height:0!important;max-height:calc(100% - ${height}px)!important} [data-testid="morphise-status-bar"]:popover-open{display:flex!important;position:fixed!important;inset:auto 0 0!important;width:auto!important;margin:0!important;border:0;border-radius:0;box-sizing:border-box;height:${height}px!important;overflow:visible!important} [data-testid="morphise-status-bar"]::backdrop{pointer-events:none} [data-testid="morphise-status-bar"] [role="button"]:focus-visible{outline:2px solid var(--colors-accent,#888);outline-offset:-2px}`;
+  style.textContent = `#root{height:calc(100% - ${height}px)!important;min-height:0!important;max-height:calc(100% - ${height}px)!important} [data-testid="morphise-status-bar"]:popover-open{display:flex!important;position:fixed!important;inset:auto 0 0!important;width:auto!important;margin:0!important;box-sizing:border-box;height:${height}px!important;overflow:visible!important} [data-testid="morphise-status-bar"]::backdrop{pointer-events:none} [data-testid="morphise-status-bar"] [role="button"]:focus-visible{outline:2px solid var(--colors-accent,#888);outline-offset:-2px}`;
   page.head.appendChild(style);
   element.setAttribute("popover", "manual");
   element.showPopover();

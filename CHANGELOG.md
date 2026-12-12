@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.161.3 - 2026-12-12
+
+- The status bar has the sidebar's edge: a 1px line along its top and sides in the same colour as the sidebar's border, with rounded top corners. The status bar settings' Top border switch turns it off.
+
 ## 0.161.2 - 2026-12-12
 
 - The status bar always takes Paseo's sidebar colour. 0.161.1 made that the default but kept a background colour saved in the status bar settings, so a bar set to a raised colour stayed lighter than the sidebar. The background setting is gone; the bar matches the sidebar on every theme.

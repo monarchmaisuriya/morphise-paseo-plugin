@@ -16,6 +16,14 @@ export function barBackground(colors: PluginSurfaceProps["theme"]["colors"]): st
   return Platform.OS === "web" ? `var(--colors-surface-sidebar, ${colors.surface0})` : colors.surface0;
 }
 
+// The line along the sidebar's edge: Paseo's border colour, or on web the hairline Morphise's window restyle gives that edge
+// (it mixes the border toward the sidebar colour), so the bar's top edge is the same line as the sidebar's.
+export function barBorder(colors: PluginSurfaceProps["theme"]["colors"]): string {
+  return Platform.OS === "web" ? `var(--cp-w-hair, var(--colors-border, ${colors.border}))` : colors.border;
+}
+// The top corners round like the panes beside the sidebar.
+export const BAR_RADIUS = 8;
+
 type Reading = { id: StatusItem; text: string; detail: string; unavailable?: boolean };
 const icons: Record<StatusItem, string> = { usage: "ChartNoAxesCombined", running: "Activity", waiting: "CircleHelp", workspaces: "PanelsTopLeft", connection: "Radio", memory: "MemoryStick", cliUpdates: "Download", doneToday: "CircleCheck", tokensToday: "Coins" };
 
@@ -123,7 +131,7 @@ function ActiveStatusBar({ client, values, theme, host, layout }: PluginSidebarI
   const ownsUsage = adapter === "global" && shown.some(({ reading }) => reading.id === "usage" && !reading.unavailable);
   useEffect(() => ownsUsage ? applyStyleSheet('[data-testid="sidebar-usage"], [data-testid="sidebar-usage-icon"] { display: none !important; }') : undefined, [ownsUsage]);
   const press = (entry: typeof visible[number]) => { if (entry.item.action === "settings") openSettingsPage(client, "status-bar"); else if (entry.item.action === "details") { setDetail(entry.reading); setMore(false); } };
-  return <View ref={root} testID="morphise-status-bar" style={{ minHeight: values.height, backgroundColor: barBackground(theme.colors), borderTopWidth: values.border ? 1 : 0, borderTopColor: theme.colors.border, paddingHorizontal: values.padding, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: values.gap }}>
+  return <View ref={root} testID="morphise-status-bar" style={{ minHeight: values.height, backgroundColor: barBackground(theme.colors), borderTopWidth: values.border ? 1 : 0, borderLeftWidth: values.border ? 1 : 0, borderRightWidth: values.border ? 1 : 0, borderBottomWidth: 0, borderColor: barBorder(theme.colors), borderTopLeftRadius: values.border ? BAR_RADIUS : 0, borderTopRightRadius: values.border ? BAR_RADIUS : 0, paddingHorizontal: values.padding, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: values.gap }}>
     <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: values.gap }}>
       {(["left", "centre", "right"] as const).map((group) => <View key={group} testID={`status-region-${group}`} style={{ flexDirection: "row", alignItems: "center", justifyContent: group === "right" ? "flex-end" : group === "centre" ? "center" : "flex-start", gap: values.gap, minWidth: 0, flexShrink: 1, ...(group === "left" ? { marginRight: "auto" as const } : {}), ...(group === "centre" ? { flex: 1 } : {}) }}>{shown.filter(({ item }) => item.group === group).map((entry, index) => <View key={entry.item.id} style={{ flexDirection: "row", alignItems: "center", gap: values.gap, minWidth: 0, flexShrink: 1 }}>{index && values.separator !== "none" ? <View style={{ width: values.separator === "dot" ? 2 : 1, height: values.separator === "dot" ? 2 : 10, borderRadius: values.separator === "dot" ? 1 : 0, opacity: 0.6, backgroundColor: theme.colors.border }} /> : null}<StatusButton reading={entry.reading} values={values} theme={theme} onPress={() => press(entry)} /></View>)}</View>)}
     </View>
