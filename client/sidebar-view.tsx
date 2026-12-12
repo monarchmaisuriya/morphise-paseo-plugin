@@ -69,6 +69,9 @@ import { useReminderClock } from "./reminder-clock";
 import { type AlertEntry, remindersOf } from "./reminder-alerts";
 import { type PickerDeps, ReminderPicker, type ReminderTarget } from "./reminder-picker";
 import { StatusBarHost } from "./status-bar";
+import { PANE_BOTTOM_INSET } from "./polish/web/sidebar-rail";
+// The sidebar footer strip below Morphise's view when every footer item sits in the rail (its bottom padding).
+const SIDEBAR_FOOT_STRIP = 8;
 import { followUpTask, snoozeTime, workspaceTask } from "../shared/task-ops";
 import { type ApplyTaskOperations, type TaskStore, tasksOf } from "./task-store";
 import { Button, Dropdown, Field, Icon as KitIcon, IconButton, MenuItem, PopoverHost, Tag, type Tokens, useTokens } from "./ui/kit";
@@ -2442,10 +2445,10 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     const stepsCards = config.stepsCard !== false && (steps.position === "top" || steps.position === "bottom") ? <StepsCards open={props.active.agent ?? null} chats={workspaceChats} paseo={paseo} t={t} options={steps} onShown={setHasSteps} /> : null;
     const visibleAuxiliary = panelOrder.filter((id) => id !== "main" && (id === "reminders" ? dueEntries.length > 0 : id === "steps" ? !!stepsCards && hasSteps : id === "quick-chats" || id === "bots" || extraSections.includes(id)));
     const auxiliaryMaxHeight = sidebarHeight > 0 ? sidebarHeight * 0.6 / Math.max(1, visibleAuxiliary.length) : 160;
-    // The last panel sits flush on the sidebar's bottom edge: the footer strip below it already leaves the 8px the app rail
-    // leaves under its last button, so folded cards and rail buttons share their tops and bottoms.
+    // The last panel ends on the composer's bottom line, as the app rail's last button does: the sidebar's footer strip below
+    // gives 8px of the 16px Paseo leaves under the composer, and the last card keeps its usual 8px below it.
     const lastPanel = [...visibleAuxiliary].pop();
-    const renderPanel = (id: string) => <ScrollView key={id} testID={`morphise-bottom-section-${id}`} nestedScrollEnabled style={{ flexGrow: 0, flexShrink: 1, minHeight: 0, maxHeight: auxiliaryMaxHeight, marginBottom: id === lastPanel ? -FOLDED_CARD_GAP : 0 }}>
+    const renderPanel = (id: string) => <ScrollView key={id} testID={`morphise-bottom-section-${id}`} nestedScrollEnabled style={{ flexGrow: 0, flexShrink: 1, minHeight: 0, maxHeight: auxiliaryMaxHeight, marginBottom: id === lastPanel ? PANE_BOTTOM_INSET - FOLDED_CARD_GAP - SIDEBAR_FOOT_STRIP : 0 }}>
       {id === "quick-chats" ? <QuickChatSidebarSection props={props} height={sidebarHeight} now={now} initiallyCollapsed waitingForPermission={(hostId, agentId) => shared.attentionOf(hostId).get(agentId)?.reason === "permission"} renderRow={(reference, previewVisible) => <QuickChatRow reference={reference} shared={shared} previewVisible={previewVisible} />} /> : null}
       {id === "bots" ? <View testID="morphise-bots-slot" style={{ minHeight: 0 }} /> : null}
       {!DEFAULT_BOTTOM_SECTIONS.includes(id) ? <View testID={`morphise-section-slot-${id}`} style={{ minHeight: 0 }} /> : null}
