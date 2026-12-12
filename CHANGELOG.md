@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.160.1 - 2026-12-12
+
+- The status bar shows when it is on. Morphise's sidebar view now draws it itself, so it no longer depends on the Status bar row in Settings > Sidebar > Footer, which Paseo adds switched off. Without Morphise's sidebar view, that footer row still places it.
+
 ## 0.160.0 - 2026-12-12
 
 - Morphise's agent tools (Show in Paseo, Workspace checkpoint, Auto-fix), its saved MCP servers and its browser-check instruction reach a chat only when its provider can take them, and tools a provider's Paseo tool policy blocks are left out. Settings > Chat > Show in Paseo names any Morphise tools a provider's tool policy blocks.

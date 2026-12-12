@@ -1,6 +1,6 @@
 import type { PluginClientContext, PluginSidebarItemProps, PluginSurfaceProps } from "@getpaseo/plugin/client";
 import { useAgents, useHosts, useSettings, useWorkspaces } from "@getpaseo/plugin/client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Modal, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { STATUS_DEFAULTS, STATUS_LABELS, compactTokens, finishedToday, localDay, moveStatusItem, statusBarSettings, type StatusBarSettings, type StatusItem } from "../shared/status-bar";
 import { activityTokens } from "../shared/activity";
@@ -123,9 +123,30 @@ function ActiveStatusBar({ client, values, theme, host, layout }: PluginSidebarI
   </View>;
 }
 
+// Paseo draws a sidebar footer item only while the user keeps it on in Settings > Sidebar > Footer, and new footer items start
+// off there. The status bar has its own on switch, so it must not also depend on that list: Morphise's sidebar view mounts it
+// itself (StatusBarHost), and the footer item draws it only while no sidebar view of Morphise's is showing.
+let viewHosts = 0;
+const viewListeners = new Set<() => void>();
+const viewHosting = () => viewHosts > 0;
+const subscribeViewHosts = (listener: () => void) => { viewListeners.add(listener); return () => { viewListeners.delete(listener); }; };
+const changeViewHosts = (by: 1 | -1) => { viewHosts += by; for (const listener of viewListeners) listener(); };
+let statusClient: PluginClientContext | null = null;
+
 export function StatusBarItem(props: PluginSidebarItemProps & { client: PluginClientContext }) {
   const stored = useSettings(statusBarSettings);
-  return stored.status === "ready" && stored.values.enabled ? <ActiveStatusBar {...props} values={stored.values} /> : null;
+  const hostedByView = useSyncExternalStore(subscribeViewHosts, viewHosting, () => false);
+  return stored.status === "ready" && stored.values.enabled && !hostedByView ? <ActiveStatusBar {...props} values={stored.values} /> : null;
+}
+
+/** The status bar inside Morphise's sidebar view, so it shows whatever Settings > Sidebar > Footer holds. */
+export function StatusBarHost({ theme, layout }: Pick<PluginSidebarItemProps, "theme" | "layout">) {
+  const stored = useSettings(statusBarSettings);
+  const hosts = useHosts();
+  useEffect(() => { changeViewHosts(1); return () => changeViewHosts(-1); }, []);
+  const host = hosts.find((value) => value.status === "online") ?? hosts[0];
+  if (!statusClient || !host || stored.status !== "ready" || !stored.values.enabled) return null;
+  return <ActiveStatusBar client={statusClient} values={stored.values} theme={theme} layout={layout} host={{ id: host.serverId, label: host.label }} currentScreen={null} openScreen={() => {}} openPopover={() => {}} />;
 }
 
 export function StatusBarSettingsScreen(props: PluginSurfaceProps & { client: PluginClientContext }) {
@@ -166,7 +187,8 @@ function StatusBarPreferences({ client, theme, layout }: PluginSurfaceProps & { 
 }
 
 export function registerStatusBar(client: PluginClientContext) {
+  statusClient = client;
   const settings = provideSettingsPage("status-bar", (props) => <StatusBarSettingsScreen {...props} client={client} />);
   const footer = client.addSidebarFooterItem({ id: "status-bar", title: "Status bar", Component: (props) => <StatusBarItem {...props} client={client} /> });
-  return () => { footer(); settings(); };
+  return () => { footer(); settings(); if (statusClient === client) statusClient = null; };
 }
