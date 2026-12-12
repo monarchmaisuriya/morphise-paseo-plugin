@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.162.2 - 2026-12-12
+
+- Stacked sticky status headers (Awaiting, Ongoing, Completed) now stick 4px apart below the first card's top line. Since 0.162.1 the first card starts at the tab tops, but the headers under it still stuck at the old 8px offset, so they overlapped the card above.
+- The status bar has 2px of space above and below its items (was 4px).
+
 ## 0.162.1 - 2026-12-12
 
 - The app rail's first button and the sidebar's first card now actually meet the top of the workspace's tab cards. Paseo's tabs start inside the height of the sidebar's top row, so 0.162.0's gap could only grow, never shrink, and the two still started lower; the rail and the sidebar view now lift into that row by the difference.

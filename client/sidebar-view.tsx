@@ -178,7 +178,9 @@ const STICKY_TOP_GAP = 8;
 // The gap above the first card: on web it follows the app rail's head, which the rail measures so the first card's top meets
 // the top of the workspace's tab cards; elsewhere, and without the rail, the usual 8px.
 const FIRST_CARD_GAP = (Platform.OS === "web" ? `var(--morphise-rail-head, ${STICKY_TOP_GAP}px)` : STICKY_TOP_GAP) as unknown as number;
-const stickyHeader = (index: number, height: number, page: string) => ({ position: "sticky", top: index === 0 ? 0 : STICKY_TOP_GAP + index * (height + 4), paddingTop: index === 0 ? FIRST_CARD_GAP : 0, zIndex: 2, backgroundColor: `var(--colors-surface-sidebar, ${page})` }) as object;
+// Where a stacked header sticks: under the first card's own gap (the rail head) and the cards above it, 4px apart.
+const stickyTop = (index: number, height: number) => (Platform.OS === "web" ? `calc(var(--morphise-rail-head, ${STICKY_TOP_GAP}px) + ${index * (height + 4)}px)` : STICKY_TOP_GAP + index * (height + 4)) as unknown as number;
+const stickyHeader = (index: number, height: number, page: string) => ({ position: "sticky", top: index === 0 ? 0 : stickyTop(index, height), paddingTop: index === 0 ? FIRST_CARD_GAP : 0, zIndex: 2, backgroundColor: `var(--colors-surface-sidebar, ${page})` }) as object;
 // Touch screens get finger-sized rows and always-visible row buttons. Paseo reports its sidebar as
 // "compact" on desktop too, so the input decides this (no hover), not the layout.
 const TOUCH = cannotHover();
