@@ -22,7 +22,7 @@ export function barBorder(colors: PluginSurfaceProps["theme"]["colors"]): string
   return Platform.OS === "web" ? `var(--cp-w-hair, var(--colors-border, ${colors.border}))` : colors.border;
 }
 // Space above and below the bar's items, inside its edge.
-export const STATUS_BAR_PAD = 4;
+export const STATUS_BAR_PAD = 2;
 // The pane's bottom-left corner, where the sidebar's edge turns into the bar's top line.
 export const BAR_RADIUS = 8;
 // The chat pane's own colour, inside the rounded corner.
