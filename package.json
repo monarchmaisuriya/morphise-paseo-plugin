@@ -1,7 +1,7 @@
 {
   "name": "morphise",
   "private": true,
-  "version": "0.164.6",
+  "version": "0.164.7",
   "files": [
     "paseo-plugin.json",
     "OVERVIEW.md",
