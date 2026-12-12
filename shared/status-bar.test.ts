@@ -46,7 +46,8 @@ it("spreads the items across both ends, and gives an unarranged saved list that 
   expect(statusBarSchema.parse(arranged).items.find((item) => item.id === "running")?.group).toBe("centre");
   expect(statusBarSchema.parse(arranged).items.find((item) => item.id === "doneToday")?.group).toBe("right");
 });
-it("matches Paseo's chrome by default: page background, no separators", () => {
-  expect(STATUS_DEFAULTS.background).toBe("surface0");
+it("matches Paseo's chrome by default: the sidebar colour, no separators", () => {
+  expect(STATUS_DEFAULTS.background).toBe("sidebar");
+  expect(statusBarSchema.parse({ background: "surface1" }).background).toBe("surface1");
   expect(STATUS_DEFAULTS.separator).toBe("none");
 });

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.161.1 - 2026-12-12
+
+- The status bar takes Paseo's sidebar colour, so it reads as one surface with the sidebar. Status bar settings offer it as **sidebar** (the new default) next to the page and raised colours; a colour you picked stays.
+
 ## 0.161.0 - 2026-12-12
 
 - The status bar uses both ends of the window: provider usage, running, waiting, done today and tokens today sit at the left; workspaces and the host at the right. A bar you never rearranged takes this layout; one you arranged keeps yours.

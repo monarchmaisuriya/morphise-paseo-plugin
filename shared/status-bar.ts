@@ -27,7 +27,8 @@ export const statusBarSchema = z.object({
   display: z.enum(["both", "icons", "labels"]).default("both"),
   separator: z.enum(["none", "line", "dot"]).default("none"),
   border: z.boolean().default(true),
-  background: z.enum(["surface0", "surface1", "surface2"]).default("surface0"),
+  // "sidebar" is Paseo's sidebar colour, so the bar reads as one surface with the sidebar beside it.
+  background: z.enum(["sidebar", "surface0", "surface1", "surface2"]).default("sidebar"),
   muted: z.boolean().default(false),
   precision: z.union([z.literal(0), z.literal(1)]).default(0),
   refreshSeconds: z.union([z.literal(30), z.literal(60), z.literal(300)]).default(60),
