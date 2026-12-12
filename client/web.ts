@@ -123,9 +123,12 @@ interface TipTarget {
 declare const window: {
   innerWidth: number;
   innerHeight: number;
-  addEventListener(type: "focus" | "blur", listener: () => void): void;
-  removeEventListener(type: "focus" | "blur", listener: () => void): void;
+  addEventListener(type: "focus" | "blur" | "resize", listener: () => void): void;
+  removeEventListener(type: "focus" | "blur" | "resize", listener: () => void): void;
 };
+declare const MutationObserver: new (callback: () => void) => { observe(target: unknown, options: { subtree?: boolean; childList?: boolean; attributes?: boolean; attributeFilter?: string[] }): void; disconnect(): void };
+declare function requestAnimationFrame(callback: () => void): number;
+declare function cancelAnimationFrame(handle: number): void;
 const TIP_GAP = 6;
 let tip: TipElement | null = null;
 let tipOwner: TipTarget | null = null;
@@ -421,6 +424,30 @@ export function mountStatusBar(node: unknown, height: number): (() => void) | nu
     element.removeAttribute("popover");
     style.remove();
   };
+}
+
+/**
+ * Where the docked left sidebar ends, in px from the window's left edge, kept current as it resizes, folds or reopens; 0 with no
+ * docked sidebar (phones, folded). Paseo marks only the docked sidebar with its resize handle (left-sidebar.tsx). Returns cleanup.
+ */
+export function watchSidebarEdge(changed: (left: number) => void): () => void {
+  if (Platform.OS !== "web" || typeof document === "undefined") return () => {};
+  interface Box { getBoundingClientRect(): { right: number; width: number } ; parentElement: Box | null }
+  const page = document as unknown as { querySelector(selector: string): Box | null };
+  let last = -1, frame = 0;
+  const measure = () => {
+    frame = 0;
+    const handle = page.querySelector('[data-testid="left-sidebar-resize-handle"]');
+    const box = handle?.parentElement?.getBoundingClientRect();
+    const left = box && box.width > 0 ? Math.round(box.right) : 0;
+    if (left !== last) { last = left; changed(left); }
+  };
+  const schedule = () => { if (!frame) frame = requestAnimationFrame(measure); };
+  const observer = new MutationObserver(schedule);
+  observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["style"] });
+  window.addEventListener("resize", schedule);
+  measure();
+  return () => { observer.disconnect(); window.removeEventListener("resize", schedule); if (frame) cancelAnimationFrame(frame); };
 }
 
 export function watchPageVisibility(changed: () => void): () => void {

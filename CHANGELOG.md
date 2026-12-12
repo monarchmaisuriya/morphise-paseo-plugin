@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.161.4 - 2026-12-12
+
+- The status bar's edge now runs along the chat and composer side only: no line under the sidebar, and a rounded corner where the edge meets the sidebar, like the panes above it. It follows the sidebar as you resize or fold it; with no docked sidebar the line runs the full width.
+
 ## 0.161.3 - 2026-12-12
 
 - The status bar has the sidebar's edge: a 1px line along its top and sides in the same colour as the sidebar's border, with rounded top corners. The status bar settings' Top border switch turns it off.
