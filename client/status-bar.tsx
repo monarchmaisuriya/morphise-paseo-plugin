@@ -7,7 +7,7 @@ import { activityTokens } from "../shared/activity";
 import { type ListeningPort, portAddress, portsList, portsStop } from "../shared/listening-ports";
 import { statusBarUsage } from "../shared/status-bar-usage";
 import { Button, Icon, PopoverHost, Select, useTokens } from "./ui/kit";
-import { applyStyleSheet, isWindowVisible, mountStatusBar, type PaneEdges, useTooltip, watchPageVisibility, watchSidebarEdge } from "./web";
+import { applyStyleSheet, isWindowVisible, mountStatusBar, useTooltip, watchPageVisibility } from "./web";
 import { openSettingsPage, provideSettingsPage } from "./settings-navigation";
 import { scaledFont } from "../shared/design/tokens";
 
@@ -107,8 +107,6 @@ function ActiveStatusBar({ client, values, theme, host, layout }: PluginSidebarI
   const [adapter, setAdapter] = useState<"pending" | "global" | "footer">("pending");
   const root = useRef<View>(null);
   // The edge runs along the chat and composer side only: it starts where the docked sidebar ends, and its corner rounds there.
-  const [edges, setEdges] = useState<PaneEdges>({ left: 0, right: 0 });
-  useEffect(() => watchSidebarEdge(setEdges), []);
   const { width, height: windowHeight } = useWindowDimensions();
   useEffect(() => { setDetail(null); setMore(false); }, [host.id]);
   const wantsUsage = values.items.some((item) => item.id === "usage" && item.visible);
@@ -208,7 +206,7 @@ function ActiveStatusBar({ client, values, theme, host, layout }: PluginSidebarI
   const close = () => { setDetail(null); setMore(false); };
   const press = (entry: typeof visible[number], from: Anchor | null) => { if (entry.item.action === "settings") openSettingsPage(client, "status-bar"); else if (entry.item.action === "details") { setDetail(entry.reading); setMore(false); if (from) setAnchor(from); if (entry.item.id === "ports") { setStopping(null); void refreshPorts(); } } };
   return <View ref={root} testID="morphise-status-bar" style={{ minHeight: values.height + STATUS_BAR_PAD * 2, paddingVertical: STATUS_BAR_PAD, backgroundColor: barBackground(theme.colors), position: "relative", paddingHorizontal: values.padding, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: values.gap }}>
-    {values.border && adapter === "global" ? <PaneEdge left={edges.left} right={edges.right} colors={theme.colors} /> : null}
+    {values.border && adapter === "global" ? <PaneEdge colors={theme.colors} /> : null}
     <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: values.gap }}>
       {(["left", "centre", "right"] as const).map((group) => <View key={group} testID={`status-region-${group}`} style={{ flexDirection: "row", alignItems: "center", justifyContent: group === "right" ? "flex-end" : group === "centre" ? "center" : "flex-start", gap: values.gap, minWidth: 0, flexShrink: 1, ...(group === "left" ? { marginRight: "auto" as const } : {}), ...(group === "centre" ? { flex: 1 } : {}) }}>{shown.filter(({ item }) => item.group === group).map((entry, index) => <View key={entry.item.id} style={{ flexDirection: "row", alignItems: "center", gap: values.gap, minWidth: 0, flexShrink: 1 }}>{index && values.separator !== "none" ? <View style={{ width: values.separator === "dot" ? 2 : 1, height: values.separator === "dot" ? 2 : 10, borderRadius: values.separator === "dot" ? 1 : 0, opacity: 0.6, backgroundColor: theme.colors.border }} /> : null}<StatusButton reading={entry.reading} values={values} theme={theme} onPress={(from) => press(entry, from)} /></View>)}</View>)}
     </View>
@@ -230,12 +228,10 @@ const subscribeViewHosts = (listener: () => void) => { viewListeners.add(listene
 const changeViewHosts = (by: 1 | -1) => { viewHosts += by; for (const listener of viewListeners) listener(); };
 let statusClient: PluginClientContext | null = null;
 
-// The chat and composer pane's bottom edge, drawn along the bar's top between the side panels: each docked panel's own edge
-// line (the left sidebar's right edge, the Explorer panel's left edge) comes down to the bar and meets this line at a square
-// corner. Nothing is drawn under a panel; a side with no panel (0) runs the line to the window's edge.
-function PaneEdge({ left, right, colors }: { left: number; right: number; colors: PluginSurfaceProps["theme"]["colors"] }) {
-  const from = left > 0 ? left - 1 : 0;
-  return <View testID="morphise-status-bar-edge" pointerEvents="none" style={{ position: "absolute", top: 0, left: from, ...(right > 0 ? { width: Math.max(0, right + 1 - from) } : { right: 0 }), height: 1, backgroundColor: barBorder(colors) }} />;
+// The bar's top line: one line across the whole window, over the side panels too, so the bar reads as one band under the
+// sidebar, the chat and the Explorer panel alike.
+function PaneEdge({ colors }: { colors: PluginSurfaceProps["theme"]["colors"] }) {
+  return <View testID="morphise-status-bar-edge" pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, height: 1, backgroundColor: barBorder(colors) }} />;
 }
 
 export function StatusBarItem(props: PluginSidebarItemProps & { client: PluginClientContext }) {
