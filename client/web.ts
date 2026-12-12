@@ -440,12 +440,17 @@ export function mountStatusBar(node: unknown, height: number): (() => void) | nu
     }
     return area && area.getBoundingClientRect().width >= 200 ? area : null;
   };
+  // The bar is drawn from inside Morphise's sidebar view; when Paseo hides the sidebar (its focus mode sets the sidebar slot to
+  // display: none), the bar cannot show, so nothing reserves room for it and the chat runs to the window's foot.
+  const view = globalThis as unknown as { getComputedStyle(element: Element): { display: string } };
+  const barHidden = () => { for (let box = element.parentElement; box && box !== root; box = box.parentElement) if (view.getComputedStyle(box).display === "none") return true; return false; };
   let host: Element | null = null, mode = "", stopped = false;
   const place = () => {
     if (stopped) return;
-    const target = chatArea();
+    const hidden = barHidden();
+    const target = hidden ? null : chatArea();
     if (target !== host) { host?.removeAttribute(BAR_HOST); target?.setAttribute(BAR_HOST, ""); host = target; }
-    const css = target ? `${column} ${bar}` : `${whole} ${bar}`;
+    const css = hidden ? bar : target ? `${column} ${bar}` : `${whole} ${bar}`;
     if (css !== mode) { mode = css; style.textContent = css; }
     const box = target?.getBoundingClientRect();
     page.documentElement.style.setProperty("--morphise-bar-left", box ? `${Math.max(0, Math.round(box.left))}px` : "0px");
@@ -458,7 +463,7 @@ export function mountStatusBar(node: unknown, height: number): (() => void) | nu
   let frame = 0;
   const schedule = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; place(); }); };
   const observer = new MutationObserver(schedule);
-  observer.observe(page.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["style"] });
+  observer.observe(page.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["style", "class"] });
   window.addEventListener("resize", schedule);
   return () => {
     stopped = true;

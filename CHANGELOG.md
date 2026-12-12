@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.169.1 - 2026-12-12
+
+- Branch and Uncommitted changes show for the chat on screen. 0.169.0 asked Paseo for the workspace by its bare id, which only resolves on surfaces Paseo gives a host; the status bar now passes a full workspace reference.
+- Focus mode leaves no empty band: the bar is drawn from the sidebar, which focus mode hides, so the chat now runs to the window's foot while the bar is hidden, and gets its room back when focus mode ends.
+
 ## 0.169.0 - 2026-12-12
 
 - The status bar drops Running, Waiting and Done today, which repeated the sidebar's counts, and adds, in this order: **Focus mode** (a button: hides both side panels, as Paseo's Cmd+Shift+F), **Branch** (the branch of the chat on screen) and **Uncommitted changes** (its lines added and removed, such as +2.1k −110). A saved list keeps its arrangement: the three new items take the places of the three removed ones.

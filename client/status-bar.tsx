@@ -1,5 +1,5 @@
 import type { PluginClientContext, PluginSidebarItemProps, PluginSurfaceProps } from "@getpaseo/plugin/client";
-import { useHosts, useSettings, useWorkspace } from "@getpaseo/plugin/client";
+import { useHosts, useSettings, useWorkspace, type WorkspaceRef } from "@getpaseo/plugin/client";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Modal, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { STATUS_DEFAULTS, STATUS_LABELS, changesText, compactTokens, localDay, moveStatusItem, statusBarSettings, type StatusBarSettings, type StatusItem } from "../shared/status-bar";
@@ -36,6 +36,15 @@ export function popoverEdge(colors: PluginSurfaceProps["theme"]["colors"]): stri
 }
 
 type Reading = { id: StatusItem; text: string; detail: string; unavailable?: boolean };
+// Paseo's workspace reference, built as its own entity refs build one (plugin client refs.ts): kind, host, id, and a key of
+// the host and id. Kept per id so the hook sees the same object each render.
+const workspaceRefs = new Map<string, WorkspaceRef>();
+function workspaceRef(hostId: string, id: string): WorkspaceRef {
+  const key = JSON.stringify([hostId, id]);
+  let ref = workspaceRefs.get(key);
+  if (!ref) { ref = Object.freeze({ kind: "workspace", key, hostId, id }) as WorkspaceRef; workspaceRefs.set(key, ref); }
+  return ref;
+}
 // Paseo's focus mode (hide both side panels) has no plugin call; its keyboard shortcut is the way in, as Paseo binds it
 // (core-actions bindings.ts: Cmd+Shift+F on a Mac, Ctrl+Shift+F elsewhere). Paseo's keyboard listener reads the window's
 // keydown events, so the bar sends that same key.
@@ -108,7 +117,8 @@ function ActiveStatusBar({ client, values, theme, host, layout }: PluginSidebarI
   const online = status === "online";
   // The workspace on screen, as Morphise's sidebar view reports it: its branch and uncommitted changes.
   const shownId = useSyncExternalStore(watchShownWorkspace, readShownWorkspace, readShownWorkspace);
-  const shownWorkspace = useWorkspace(shownId ?? "");
+  // A full reference: a bare id only resolves on surfaces Paseo gives a host, and the bar mounts outside one.
+  const shownWorkspace = useWorkspace(workspaceRef(host.id, shownId ?? ""));
   const workspace = shownId && shownWorkspace ? shownWorkspace : null;
   const [tokens, setTokens] = useState<{ host: string; day: number; tokens?: number; indexing?: { done: number; total: number; errors: number }; error?: string } | null>(null);
   const [usage, setUsage] = useState<{ host: string; report?: unknown; error?: string; at: number } | null>(null);
