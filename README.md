@@ -216,13 +216,13 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 Requires Paseo 0.21.1 or later.
 
 ```bash
-paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.164.0
+paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.164.1
 ```
 
 To update from an earlier version, keeping your settings:
 
 ```bash
-paseo plugin update morphise --ref v0.164.0
+paseo plugin update morphise --ref v0.164.1
 ```
 
 ## Credits and licences
@@ -474,7 +474,7 @@ Open Morphise settings → **Status bar** to change it. It is on by default and 
 
 Choose item visibility, ordering, left/centre/right groups and click actions (details, settings or none). Appearance controls include icon/text/both, text and icon size, spacing, edge padding, separators, theme background, border, muted text, percentage precision and a 30/60/300-second usage refresh. Lower-priority readings move into More when space is limited. Reset restores the defaults (the bar on).
 
-**Listening ports** counts the TCP ports processes on the daemon's computer are listening on (`lsof`; macOS and Linux). Click it for the list: each port with its process, process id and command line, rescanned on open. Hover a row for its stop button, which sends that process SIGTERM after a fresh scan confirms it still holds the port. Paseo, its daemon and macOS system services cannot be stopped there.
+**Agent ports** counts the TCP ports agents started on the daemon's computer (`lsof`; macOS and Linux): a process running inside an open workspace's folder, or one an agent started. Paseo's own processes never count. Click it for the list: each port with its process, workspace and command line, rescanned on open. Hover a row for its stop button, which sends that process SIGTERM after a fresh scan confirms it still holds the port.
 
 Status readings use muted labels/icons and stronger numeric values; Muted text also quiets the values. The trailing group stays anchored beside settings even when the leading group is empty. A healthy connection uses a small status dot and host name, retaining the full connection state in its accessible label and details. When a visible global quota reading is available, the duplicate native sidebar usage summary/shortcut is hidden; it returns when the global reading is unavailable or disabled. Dispatch and Next needed sit beside the sidebar status filter; secondary list settings and New group stay in its menu without duplicate Dispatch/Next entries.
 

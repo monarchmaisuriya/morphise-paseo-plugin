@@ -66,27 +66,26 @@ function StatusButton({ reading, values, theme, onPress }: { reading: Reading; v
   </Pressable>;
 }
 
-// The Ports popover: one row per listening port and process (port, process, address) with a stop button on hover, as Orca's
-// status bar lists them. Paseo itself and macOS services show no stop button.
+// The Ports popover: one row per port an agent started (port, process, workspace and command) with a stop button on hover,
+// as Orca's status bar lists a workspace's ports.
 function PortsList({ rows, error, stopping, onStop, theme, textSize }: { rows: ListeningPort[]; error?: string; stopping: { key: string; error?: string } | null; onStop(row: ListeningPort): void; theme: PluginSurfaceProps["theme"]; textSize: StatusBarSettings["textSize"] }) {
   const size = scaledFont(theme, "sm", textSize);
   return <View style={{ gap: 2 }}>
-    <Text style={{ color: theme.colors.foreground, fontSize: size, fontWeight: "600", marginBottom: 4 }}>Listening ports <Text style={{ fontWeight: "400", color: theme.colors.foregroundMuted }}>{rows.length}</Text></Text>
-    {error ? <Text style={{ color: theme.colors.foregroundMuted, fontSize: size }}>{error}</Text> : rows.length === 0 ? <Text style={{ color: theme.colors.foregroundMuted, fontSize: size }}>Nothing is listening.</Text> : null}
+    <Text style={{ color: theme.colors.foreground, fontSize: size, fontWeight: "600", marginBottom: 4 }}>Agent ports <Text style={{ fontWeight: "400", color: theme.colors.foregroundMuted }}>{rows.length}</Text></Text>
+    {error ? <Text style={{ color: theme.colors.foregroundMuted, fontSize: size }}>{error}</Text> : rows.length === 0 ? <Text style={{ color: theme.colors.foregroundMuted, fontSize: size }}>No agent has a port open.</Text> : null}
     {rows.map((row) => <PortRow key={`${row.port}:${row.pid}`} row={row} busy={stopping?.key === `${row.port}:${row.pid}` && !stopping.error} failure={stopping?.key === `${row.port}:${row.pid}` ? stopping.error : undefined} onStop={() => onStop(row)} theme={theme} size={size} />)}
   </View>;
 }
 
 function PortRow({ row, busy, failure, onStop, theme, size }: { row: ListeningPort; busy: boolean; failure?: string; onStop(): void; theme: PluginSurfaceProps["theme"]; size: number }) {
   const [hovered, setHovered] = useState(false);
-  const canStop = !row.protectedReason;
   return <Pressable accessibilityLabel={`Port ${row.port}, ${row.name}, process ${row.pid}`} onHoverIn={() => setHovered(true)} onHoverOut={() => setHovered(false)} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 4, paddingHorizontal: 6, marginHorizontal: -6, borderRadius: 6, backgroundColor: hovered ? theme.colors.surface2 : "transparent" }}>
     <Text selectable style={{ width: 48, color: theme.colors.foreground, fontSize: size, fontWeight: "600", fontVariant: ["tabular-nums"] }}>{row.port}</Text>
     <View style={{ flex: 1, minWidth: 0 }}>
       <Text numberOfLines={1} style={{ color: theme.colors.foreground, fontSize: size }}>{row.name} <Text style={{ color: theme.colors.foregroundMuted }}>{row.pid}</Text></Text>
-      <Text numberOfLines={1} selectable style={{ color: failure ? theme.colors.statusDanger : theme.colors.foregroundMuted, fontSize: size - 1 }}>{failure ?? row.command ?? portAddress(row)}</Text>
+      <Text numberOfLines={1} selectable style={{ color: failure ? theme.colors.statusDanger : theme.colors.foregroundMuted, fontSize: size - 1 }}>{failure ?? (row.workspace ? `${row.workspace} · ${row.command ?? portAddress(row)}` : row.command ?? portAddress(row))}</Text>
     </View>
-    {canStop ? <Pressable accessibilityRole="button" accessibilityLabel={`Stop ${row.name} on port ${row.port}`} disabled={busy} onPress={onStop} style={{ width: 22, height: 22, borderRadius: 6, alignItems: "center", justifyContent: "center", opacity: hovered || busy ? 1 : 0 }}><Icon name="CircleStop" size={14} color={busy ? theme.colors.foregroundMuted : theme.colors.statusDanger} /></Pressable> : <View style={{ width: 22 }} />}
+    <Pressable accessibilityRole="button" accessibilityLabel={`Stop ${row.name} on port ${row.port}`} disabled={busy} onPress={onStop} style={{ width: 22, height: 22, borderRadius: 6, alignItems: "center", justifyContent: "center", opacity: hovered || busy ? 1 : 0 }}><Icon name="CircleStop" size={14} color={busy ? theme.colors.foregroundMuted : theme.colors.statusDanger} /></Pressable>
   </Pressable>;
 }
 
@@ -190,7 +189,7 @@ function ActiveStatusBar({ client, values, theme, host, layout }: PluginSidebarI
     { id: "usage", text: online && quota.text ? quota.text : "Usage unavailable", unavailable: !online || !quota.text, detail: `${source} ${!online ? "Host is offline." : fresh?.error ?? quota.detail} ${fresh ? `Last request ${new Date(fresh.at).toLocaleTimeString()}.` : "Waiting for the first report."}` },
     { id: "running", text: online ? `${running.length} running` : "Running unavailable", unavailable: !online, detail: `${source} Top-level running or initialising agents; sub-agents excluded. Live app snapshots.` },
     { id: "waiting", text: online ? `${waiting.length} waiting` : "Waiting unavailable", unavailable: !online, detail: `${source} Top-level agents requiring attention, excluding finished turns. Live app snapshots.` },
-    { id: "ports", text: online && ports?.host === host.id && !ports.error ? `${portRows.length} ${portRows.length === 1 ? "port" : "ports"}` : "Ports unavailable", unavailable: !online || ports?.host !== host.id || !!ports.error, detail: ports?.error ?? `${host.label}: TCP ports processes on this computer are listening on.` },
+    { id: "ports", text: online && ports?.host === host.id && !ports.error ? `${portRows.length} ${portRows.length === 1 ? "port" : "ports"}` : "Ports unavailable", unavailable: !online || ports?.host !== host.id || !!ports.error, detail: ports?.error ?? `${host.label}: TCP ports opened by processes agents started, or running in a workspace folder.` },
     { id: "connection", text: `${host.label}: ${status}`, detail: `${source} App-reported host connection state.` },
     { id: "memory", text: "Memory unavailable", unavailable: true, detail: "No supported application-wide memory source. Plugin-process memory is not application memory." },
     { id: "cliUpdates", text: "CLI updates unavailable", unavailable: true, detail: "No supported provider CLI update inventory. Morphise plugin updates are a different measurement." },

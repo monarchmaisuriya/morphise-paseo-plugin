@@ -1,9 +1,9 @@
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
 
-// TCP ports something on the daemon's computer is listening on, for the status bar's Ports item. Modelled on Orca's port
-// scanner (src/main/ports in stablyai/orca): `lsof -nP -iTCP -sTCP:LISTEN`, one row per port and process, and Stop sends
-// SIGTERM only after a fresh scan shows the same process still holds that port.
+// TCP ports agents started on the daemon's computer, for the status bar's Ports item. Modelled on Orca's port scanner
+// (src/main/ports in stablyai/orca): `lsof -nP -iTCP -sTCP:LISTEN`, one row per port and process, owned by a workspace when
+// the process runs inside it, and Stop sends SIGTERM only after a fresh scan shows the same process still holds that port.
 export const listeningPortSchema = z.object({
   port: z.number().int().positive(),
   /** Addresses the process listens on for this port: `*` (every interface), `127.0.0.1`, `[::1]` and so on. */
@@ -11,8 +11,8 @@ export const listeningPortSchema = z.object({
   pid: z.number().int().positive(),
   name: z.string(),
   command: z.string().optional(),
-  /** Why Stop is refused for this row (Paseo itself), or absent when it can be stopped. */
-  protectedReason: z.string().optional(),
+  /** The workspace the process runs in, when its working folder is inside one. */
+  workspace: z.string().optional(),
 });
 export type ListeningPort = z.infer<typeof listeningPortSchema>;
 
@@ -29,8 +29,9 @@ export const portsStop = defineRpc({
 });
 
 /** Rows from `lsof -nP -iTCP -sTCP:LISTEN -F pcn`: one per port and process, addresses merged, sorted by port. */
-export function parseLsofListeners(output: string): Omit<ListeningPort, "command" | "protectedReason">[] {
-  const rows = new Map<string, Omit<ListeningPort, "command" | "protectedReason">>();
+type ListenerRow = Omit<ListeningPort, "command" | "workspace">;
+export function parseLsofListeners(output: string): ListenerRow[] {
+  const rows = new Map<string, ListenerRow>();
   let pid = 0, name = "";
   for (const line of output.split("\n")) {
     const kind = line[0], value = line.slice(1);
@@ -50,18 +51,47 @@ export function parseLsofListeners(output: string): Omit<ListeningPort, "command
   return [...rows.values()].sort((a, b) => a.port - b.port || a.pid - b.pid);
 }
 
-/** `ps -o pid=,command=` lines as a pid to command line map. */
-export function parsePsCommands(output: string): Map<number, string> {
-  const commands = new Map<number, string>();
-  for (const line of output.split("\n")) {
-    const match = /^\s*(\d+)\s+(.+)$/.exec(line);
-    if (match) commands.set(Number(match[1]), match[2]!.trim());
-  }
-  return commands;
-}
-
 /** The address to show for a row: localhost when it listens on every interface or on loopback only. */
 export function portAddress(port: Pick<ListeningPort, "port" | "hosts">): string {
   const host = port.hosts.find((value) => value !== "*" && value !== "127.0.0.1" && value !== "[::1]" && value !== "[::]");
   return `${host ?? "localhost"}:${port.port}`;
+}
+
+/** `lsof -a -p <pids> -d cwd -Fn` output as a pid to working folder map. */
+export function parseCwds(output: string): Map<number, string> {
+  const cwds = new Map<number, string>();
+  let pid = 0;
+  for (const line of output.split("\n")) {
+    if (line[0] === "p") pid = Number.parseInt(line.slice(1), 10) || 0;
+    else if (line[0] === "n" && pid > 0) cwds.set(pid, line.slice(1));
+  }
+  return cwds;
+}
+
+/**
+ * Whether the process runs under an agent: the daemon starts agents (and plugin hosts and provider servers) as its own
+ * children, and an agent's shells and servers sit below them, so a process two or more levels under the daemon is one an
+ * agent or a workspace terminal started.
+ */
+export function startedUnderDaemon(pid: number, daemon: number, parents: ReadonlyMap<number, number>): boolean {
+  let depth = 0;
+  for (let current = pid, steps = 0; current > 1 && steps < 64; steps++) {
+    const parent = parents.get(current);
+    if (parent === undefined) return false;
+    depth++;
+    if (parent === daemon) return depth >= 2;
+    current = parent;
+  }
+  return false;
+}
+
+/** The deepest workspace folder holding `cwd`, so a worktree wins over the project folder it sits in. */
+export function workspaceFor<W extends { directory: string }>(cwd: string | undefined, workspaces: readonly W[]): W | undefined {
+  if (!cwd) return undefined;
+  let best: W | undefined;
+  for (const workspace of workspaces) {
+    const dir = workspace.directory.replace(/\/+$/, "");
+    if (dir && (cwd === dir || cwd.startsWith(`${dir}/`)) && (!best || dir.length > best.directory.replace(/\/+$/, "").length)) best = workspace;
+  }
+  return best;
 }
