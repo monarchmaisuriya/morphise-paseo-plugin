@@ -10,6 +10,9 @@ declare function getComputedStyle(element: DomElement): { fontFamily: string };
 // Search and New workspace), the nav scroll with the plugin header rows, a separator, the sidebar view slot, the callout, the
 // footer and the resize handle.
 const NAV_SCROLL = '[data-testid="sidebar-nav-scroll"]';
+// Paseo 0.21's Search and New workspace in the sidebar's top row (left-sidebar.tsx, DesktopSidebarTopChrome). While the rail
+// shows, they leave the top row: Search is a rail row of its own (client/rail-search.tsx), placed by Settings > Sidebar.
+const TOP_ACTIONS = '[data-testid="sidebar-search"], [data-testid="sidebar-global-new-workspace"]';
 const FOOTER = '[data-testid="sidebar-footer"]';
 const FOOTER_LINE = '[data-testid="sidebar-footer-bottom-line"]';
 const SEPARATOR = '[data-testid="sidebar-nav-separator"]';
@@ -26,6 +29,11 @@ const STATIC = "data-morphise-rail-static";
 const FILL = "data-morphise-rail-fill";
 const STYLE = "data-morphise-rail-style";
 const HIDE = "data-morphise-rail-hide";
+// Paseo's Usage footer row (usage/sidebar-item.tsx): a button holding the usage summary, with no icon of its own once loaded.
+const USAGE = '[data-testid="sidebar-usage"]';
+const GLYPH = "data-morphise-rail-glyph";
+// Lucide "circle-gauge" (ISC), Paseo's Usage icon (sidebar-nav/model.ts), drawn in the rail where the summary would not fit.
+const GAUGE = "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M15.6 2.7a10 10 0 1 0 5.7 5.7'/><circle cx='12' cy='12' r='2'/><path d='M13.4 10.6 19 5'/></svg>\")";
 // Paseo 0.21's sidebar rows (components/ui/press-row.tsx) are a box holding an empty press target laid over the row, then the
 // icon and label in a sibling that lets presses through, then the trailing slot. Plugin markup can still put the icon inside
 // its button. `railRow` finds the box to shrink in either shape.
@@ -98,8 +106,28 @@ export const SIDEBAR_RAIL_CSS = `
 [${RAIL}="box"][${STYLE}="container"] > [${RAIL}="nav"] { padding-left: 4px; }
 [${RAIL}="box"][${STYLE}="container"] [${RAIL}="footer"] { grid-template-columns: calc(${W} + 4px) minmax(0, 1fr); }
 [${HIDE}] { display: none !important; }
+/* Sidebar footer items (Settings > Sidebar > Footer, in its order and visibility) as icons above the footer's own buttons;
+   items that are not rows (a status bar) stay under the list. */
+[${RAIL}="footer-rows"][${RAIL}-moved="all"] { padding: 0 !important; gap: 0 !important; }
+[${RAIL}="box"] { --morphise-rail-footer: calc(var(--morphise-rail-line, 0px) + var(--morphise-rail-items, 0) * var(--morphise-rail-step, 40px)); }
+[${RAIL}="footer-item"] { position: absolute !important; left: 0; bottom: calc(var(--morphise-rail-line, 0px) + var(--morphise-rail-slot, 0) * var(--morphise-rail-step, 40px)) !important; width: ${W} !important; height: 36px !important; margin: 0 !important; padding: 0 !important; display: flex !important; justify-content: center !important; align-items: center !important; z-index: 2; }
+[${RAIL}="box"][${STYLE}="container"] [${RAIL}="footer-item"] { width: calc(${W} + 4px) !important; }
+[${RAIL}="footer-item"] > :not([${RAIL}="row"]):not(:has([${RAIL}="row"])) { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip: rect(0, 0, 0, 0) !important; }
+[${RAIL}="footer-item"] :is([${RAIL}="frame"], [${RAIL}="wrap"]) { width: 36px !important; padding: 0 !important; margin: 0 !important; display: flex !important; justify-content: center !important; }
+[${GLYPH}] > * { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip: rect(0, 0, 0, 0) !important; }
+[${GLYPH}]::before { content: ""; width: var(--morphise-rail-icon, 18px); height: var(--morphise-rail-icon, 18px); background-color: var(--colors-foreground-muted, var(--colors-foreground)); -webkit-mask: ${GAUGE} center / contain no-repeat; mask: ${GAUGE} center / contain no-repeat; }
+[${GLYPH}]:hover::before { background-color: var(--colors-foreground); }
 [data-morphise-rail-tip] { position: fixed; z-index: 2147483000; pointer-events: none; transform: translateY(-50%); padding: 4px 8px; border-radius: 6px; border: 1px solid var(--colors-border); background: var(--colors-popover, var(--colors-surface2)); color: var(--colors-popover-foreground, var(--colors-foreground)); font-size: 12px; line-height: 16px; white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3); }
 `;
+
+/** Opens Paseo's Command Center through its own Search button, which the rail keeps in the page while hiding it. */
+export function openSearch(): boolean {
+  if (Platform.OS !== "web" || typeof document === "undefined") return false;
+  const search = document.querySelector('[data-testid="sidebar-search"]');
+  if (!search) return false;
+  search.click();
+  return true;
+}
 
 /** The row a press target belongs to: its box when the icon sits in a sibling (Paseo 0.21), else the target itself. */
 export function railRow(press: DomElement): { box: DomElement; face: DomElement | null } {
@@ -173,7 +201,25 @@ export function installSidebarRail() {
     return child;
   };
 
+  // Tags one row for the rail: the row to shrink, and on Paseo 0.21 rows its press target, icon, label and trailing slot.
+  const tagRow = (tags: Tags, press: DomElement) => {
+    const { box: row, face } = railRow(press);
+    put(tags, row, RAIL, "row");
+    if (face) {
+      put(tags, row, SPLIT, "");
+      put(tags, press, RAIL, "press");
+      put(tags, face, RAIL, "face");
+      for (const part of Array.from(face.children)) if (!part.matches("svg") && !part.querySelector("svg")) put(tags, part, RAIL, "label");
+      // After the face: the trailing slot. A count shows as the badge; anything else (a shortcut chip) is hidden.
+      for (let slot = face.nextElementSibling; slot; slot = slot.nextElementSibling)
+        if (COUNT.test(slot.textContent?.trim() ?? "")) put(tags, slot, RAIL, "badge");
+        else put(tags, slot, HIDE, "");
+    }
+    return { box: row, face };
+  };
+
   const sync = () => {
+    let footerLine: DomElement | null = null;
     const nextAttributes: Tags = new Map();
     const nextStyles: Tags = new Map();
     const prefs = currentPrefs();
@@ -201,6 +247,7 @@ export function installSidebarRail() {
       const top = lead ? Math.max(0, Math.round(lead.getBoundingClientRect().bottom - box.getBoundingClientRect().top)) : 0;
       put(nextStyles, box, "--morphise-rail-top", `${top}px`);
       let contentPlaced = false;
+      if (lead) for (const action of Array.from(lead.querySelectorAll(TOP_ACTIONS))) put(nextAttributes, action, HIDE, "");
       children.forEach((child, index) => {
         if (child === navChild) return;
         // Before the nav: the chrome row, kept above the list in the content column.
@@ -230,18 +277,7 @@ export function installSidebarRail() {
       })() : null;
       if (group && group !== nav) put(nextAttributes, group, RAIL, "group");
       for (const press of rows) {
-        const { box: row, face } = railRow(press);
-        put(nextAttributes, row, RAIL, "row");
-        if (face) {
-          put(nextAttributes, row, SPLIT, "");
-          put(nextAttributes, press, RAIL, "press");
-          put(nextAttributes, face, RAIL, "face");
-          for (const part of Array.from(face.children)) if (!part.matches("svg") && !part.querySelector("svg")) put(nextAttributes, part, RAIL, "label");
-          // After the face: the trailing slot. A count shows as the badge; anything else (a shortcut chip) is hidden.
-          for (let slot = face.nextElementSibling; slot; slot = slot.nextElementSibling)
-            if (COUNT.test(slot.textContent?.trim() ?? "")) put(nextAttributes, slot, RAIL, "badge");
-            else put(nextAttributes, slot, HIDE, "");
-        }
+        const { box: row, face } = tagRow(nextAttributes, press);
         // The frame is the row's outermost wrapper inside the group: it carries the badge and fixes the width.
         // Every wrapper in between (plugin rows add a padded one) is centred at the same width, so all icons line up.
         let frame: DomElement | null = row.parentElement;
@@ -260,17 +296,57 @@ export function installSidebarRail() {
         for (const child of Array.from(line.children))
           if (!child.matches('[role="button"]') && !child.querySelector('[role="button"]') && !(child.textContent ?? "").trim()) put(nextAttributes, child, HIDE, "");
         for (let element = line.parentElement; element && element !== box; element = element.parentElement) put(nextAttributes, element, STATIC, "");
-        // With no usage or plugin rows above it, the footer is now empty: its top border would draw a stray line.
-        const others = Array.from(footer.children).filter((child) => child !== line && child.getBoundingClientRect().height > 0);
+        // Paseo draws the footer items the user keeps on (Settings > Sidebar > Footer, in that order) in one view above the
+        // icon line (left-sidebar.tsx, SidebarFooterRows), then a hairline spacer. Each item that is a row moves into the rail
+        // as an icon, stacked above the icon line in the same order; any other item stays under the list.
+        const lineChild = childOf(footer, line);
+        const rowsView = Array.from(footer.children).find((child) => child !== lineChild && child.children.length > 0 && child.querySelector('[role="button"], [data-testid]')) ?? null;
+        // An item that draws nothing (Morphise's Add project dialog until it opens) takes no place in either column.
+        const items = rowsView ? Array.from(rowsView.children).filter((child) => child.getBoundingClientRect().height > 0 || child.querySelector('[role="button"]')) : [];
+        const moved: DomElement[] = [];
+        for (const item of items) {
+          const usage = item.matches(USAGE) ? item : item.querySelector(USAGE);
+          const press = usage ?? Array.from(item.querySelectorAll('[role="button"]')).find((button) => railRow(button).face !== null) ?? null;
+          if (!press) continue;
+          moved.push(item);
+          put(nextAttributes, item, RAIL, "footer-item");
+          if (usage) {
+            put(nextAttributes, usage, RAIL, "row");
+            put(nextAttributes, usage, GLYPH, "");
+          } else {
+            const { box: row } = tagRow(nextAttributes, press);
+            for (let wrap = row.parentElement; wrap && wrap !== item; wrap = wrap.parentElement) put(nextAttributes, wrap, RAIL, "wrap");
+          }
+        }
+        // Positions come from the icon line's height once it is a column, measured after the tags apply (below).
+        const step = 36 + (prefs.sidebarRailFill !== "empty" ? 8 : 4);
+        put(nextStyles, box, "--morphise-rail-step", `${step}px`);
+        put(nextStyles, box, "--morphise-rail-items", String(moved.length));
+        moved.forEach((item, index) => put(nextStyles, item, "--morphise-rail-slot", String(moved.length - 1 - index)));
+        const allMoved = rowsView !== null && moved.length > 0 && moved.length === items.length;
+        if (rowsView && moved.length) {
+          put(nextAttributes, rowsView, RAIL, "footer-rows");
+          put(nextAttributes, rowsView, STATIC, "");
+          if (allMoved) {
+            put(nextAttributes, rowsView, RAIL + "-moved", "all");
+            const spacer = rowsView.nextElementSibling;
+            if (spacer && spacer !== lineChild && spacer.children.length === 0) put(nextAttributes, spacer, HIDE, "");
+          }
+        }
+        // With nothing left above the icon line, the footer is now empty: its top border would draw a stray line.
+        const others = Array.from(footer.children).filter((child) => child !== lineChild && !(allMoved && (child === rowsView || child === rowsView?.nextElementSibling)) && child.getBoundingClientRect().height > 0);
         if (others.length === 0) put(nextAttributes, footer, STATIC, "empty");
         // The nav column ends where the footer column starts, so neither covers the other's buttons (measured once the
         // footer is in place; until then the nav runs to the bottom).
-        if (line.getAttribute(RAIL) === "footer") put(nextStyles, box, "--morphise-rail-footer", `${Math.round(line.getBoundingClientRect().height)}px`);
+        footerLine = line;
       }
     }
     const applied = nextAttributes.size > 0;
     if (applied) clearStyle ??= applyStyleSheet(SIDEBAR_RAIL_CSS);
     attributes = commit(nextAttributes, attributes, setAttribute, removeAttribute);
+    // The icon line's height as a column, now that the tags have made it one.
+    const railBox = footerLine ? Array.from(nextAttributes.keys()).find((element) => nextAttributes.get(element)?.get(RAIL) === "box") : undefined;
+    if (footerLine && railBox) put(nextStyles, railBox, "--morphise-rail-line", `${Math.round(footerLine.getBoundingClientRect().height)}px`);
     styles = commit(nextStyles, styles, setStyle, removeStyle);
     if (!applied) { clearStyle?.(); clearStyle = null; hideTip(); }
     if (applied !== railApplied) { railApplied = applied; notifyRail(); }

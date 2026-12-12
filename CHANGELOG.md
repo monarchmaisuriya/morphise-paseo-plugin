@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.157.0 - 2026-12-12
+
+- App rail: Paseo's Settings > Sidebar > Footer now controls the rail's footer. Each footer item it keeps on (Usage, Tags, Project knowledge and other footer rows) shows as an icon at the bottom of the rail, above Add project, Hosts, Help and Settings, in the same order; turning one off or moving it changes the rail. Usage shows its gauge icon. Items that are not rows (the status bar) stay under the list.
+- App rail: Paseo 0.21's Search and New workspace leave the sidebar's top row while the rail shows. Search comes back as the rail's own Search item, ordered or turned off in Settings > Sidebar > Header; it opens Paseo's Command Center. New workspace stays in the Command Center, the keyboard shortcut and each project's plus.
+
 ## 0.156.0 - 2026-12-12
 
 - The sidebar icon rail shows its icons again on Paseo 0.21.1. Paseo 0.21 draws each sidebar row as an empty press target with the icon and label beside it; the rail now shrinks the whole row, keeps the icon, hides the label (still read by screen readers) and keeps count badges, selection and keyboard focus.
