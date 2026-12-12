@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.158.0 - 2026-12-12
+
+- App rail: Paseo's fixed footer buttons are now listed in Settings > Sidebar > Footer as **Add project**, **Hosts**, **Schedules**, **Help and support** and **Settings**, next to Usage and plugin footer items. In the rail, each shows only while it is on there, in one order with the other footer items (move any of them above or below the others). Each is still Paseo's own button, with its menu, tooltip and shortcut. Without the rail these items draw nothing and Paseo's footer is unchanged.
+
 ## 0.157.1 - 2026-12-12
 
 - App rail: Settings > Sidebar > Footer alone decides whether Usage shows in the rail. Paseo adds its own Usage icon to the footer's icon line whenever the Usage footer item is off; the rail now always hides that icon, so turning Usage off removes it from the rail.

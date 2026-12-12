@@ -216,13 +216,13 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 Requires Paseo 0.21.1 or later.
 
 ```bash
-paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.157.1
+paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.158.0
 ```
 
 To update from an earlier version, keeping your settings:
 
 ```bash
-paseo plugin update morphise --ref v0.157.1
+paseo plugin update morphise --ref v0.158.0
 ```
 
 ## Credits and licences
@@ -272,7 +272,7 @@ Icons are read on the daemon hosting this Morphise installation; projects belong
 
 ### App rail
 
-Settings → Look → Sidebar navigation → **App rail** (off by default) shows the sidebar's navigation as a column of icons on the left edge, so the workspace list starts at the top and uses the full height. Paseo's Settings → Sidebar controls what the rail shows, in the same order: **Header** items (Search, Quick Chat, Workbench and other plugin items) at the top, **Footer** items (Usage, Tags, Project knowledge and other footer rows) at the bottom above the footer's own buttons (Add project, Hosts, Help, Settings). Turning an item off there removes it from the rail; moving it up or down moves it in the rail. While the rail shows, Paseo's Search and New workspace leave the sidebar's top row; Search is the rail's own Search item (turn it off or move it in Settings → Sidebar → Header), and New workspace stays in the Command Center, ⌘N and each project's plus. Footer items that are not rows, such as the status bar, stay under the list. Each icon keeps Paseo's own button, so pressing it, keyboard focus and the selected state behave as before; the label is hidden visually but stays readable by screen readers, and hovering a navigation icon shows its name at once. Counts appear as a small badge. The window-button area stays full width above the rail. Split and Tiles do not apply while the rail shows.
+Settings → Look → Sidebar navigation → **App rail** (off by default) shows the sidebar's navigation as a column of icons on the left edge, so the workspace list starts at the top and uses the full height. Paseo's Settings → Sidebar controls what the rail shows, in the same order: **Header** items (Search, Quick Chat, Workbench and other plugin items) at the top, **Footer** items at the bottom: Usage, Tags, Project knowledge and other footer rows, and Paseo's own footer buttons, which Morphise adds to that list as **Add project**, **Hosts**, **Schedules**, **Help and support** and **Settings**. All of them share one order, and each can be turned off. Turning an item off there removes it from the rail; moving it up or down moves it in the rail. While the rail shows, Paseo's Search and New workspace leave the sidebar's top row; Search is the rail's own Search item (turn it off or move it in Settings → Sidebar → Header), and New workspace stays in the Command Center, ⌘N and each project's plus. Footer items that are not rows, such as the status bar, stay under the list. Each icon keeps Paseo's own button, so pressing it, keyboard focus and the selected state behave as before; the label is hidden visually but stays readable by screen readers, and hovering a navigation icon shows its name at once. Counts appear as a small badge. The window-button area stays full width above the rail. Split and Tiles do not apply while the rail shows.
 
 **App rail width** (44, 52, 60 or 68 px; 52 by default) sets the column's width. Filled buttons and Filled container reserve at least 52 px so controls fit with consistent side padding. **App rail buttons** chooses Empty (default), Bordered or Filled. Bordered and Filled share a 1 px theme border, minimum width, 8 px edge padding and 8 px gaps, and both remove the divider. Bordered has a transparent resting background; Filled gives every rail button, footer included, a solid background like the workspace toolbar. Both retain hover and selection feedback. The first navigation button aligns with Morphise's workspace toolbar; navigation and footer icons share one centre line. **App rail icon size** offers 14, 16, 18 (default), 20 or 22 px, and **App rail icon weight** offers Light (1.5), Regular (2), Bold (2.25, default) or Heavy (2.5). Both apply to navigation and footer icons. **App rail style** chooses Divider line (default) or Filled container, a filled panel 8 px in from the left edge with the workspace dropdown's 6 px corner radius. Container mode always uses unfilled individual buttons, so the button-appearance choice is hidden; its saved value is preserved for switching back.
 
