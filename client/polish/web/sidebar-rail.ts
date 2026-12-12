@@ -121,6 +121,10 @@ export const SIDEBAR_RAIL_CSS = `
 [${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"]) :is([${RAIL}="row"], [${RAIL}="footer"] [role="button"]) { background-color: var(--morphise-rail-button-bg, var(--colors-surface1, var(--colors-surface2))) !important; border: 1px solid var(--colors-border) !important; }
 [${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"]) :is([${RAIL}="row"], [${RAIL}="footer"] [role="button"]):hover, [${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"]) :is([${RAIL}="row"][aria-selected="true"], [${RAIL}="row"]:has(> [${RAIL}="press"][aria-selected="true"])) { background-color: var(--colors-surface2) !important; border-color: var(--colors-border) !important; }
 [${RAIL}="box"][${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"])::before { display: none; }
+/* With filled or bordered buttons there is no divider, so the list's 8px card margin already spaces it from the buttons: the
+   list starts at the buttons' right edge (8px in from the column's right side), and the gaps window-button, button-card and
+   card-sidebar edge are all 8px. */
+[${RAIL}="box"][${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"]):not([${STYLE}="container"]) > :is([${RAIL}="content"], [${RAIL}="after"]) { margin-left: calc(${W} - 8px) !important; max-width: calc(100% - ${W} + 8px) !important; }
 [${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"]) [${RAIL}="group"] { gap: 8px !important; }
 [${RAIL}="box"][${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"]) [${RAIL}="footer"] { row-gap: 8px; }
 [${FILL}="bordered"] { --morphise-rail-button-bg: transparent; }
