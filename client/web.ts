@@ -424,22 +424,41 @@ export function mountStatusBar(node: unknown, height: number): (() => void) | nu
   const column = `[${BAR_HOST}]{padding-bottom:${height}px!important;box-sizing:border-box!important}`;
   const whole = `#root{height:calc(100% - ${height}px)!important;min-height:0!important;max-height:calc(100% - ${height}px)!important}`;
   const shown = (candidate: Element) => { const box = candidate.getBoundingClientRect(); return box.width > 0 && box.height > 0; };
-  // The chat pane, found from the shown workspace's own tab row (not the Explorer's): its highest ancestor that holds neither
-  // the shown Explorer panel nor the sidebar slot. With the Explorer open that is the center column beside it; without it,
-  // the content column. A pane narrower than 200px, or none (Settings and other screens), falls back to the whole window.
-  const chatPane = (slot: Element): Element | null => {
-    const tabs = Array.from(page.querySelectorAll('[data-testid="workspace-tabs-row"]')).find((row) => root.contains(row) && shown(row) && !row.parentElement?.closest?.('[data-testid="workspace-explorer-sidebar"]'));
-    if (!tabs) return null;
-    const explorer = Array.from(page.querySelectorAll('[data-testid="workspace-explorer-sidebar"]')).find((panel) => root.contains(panel) && shown(panel));
+  // The docked sidebar: Paseo marks it with its resize handle (left-sidebar.tsx), and the sidebar box is the handle's first
+  // ancestor wider than a handle. The content column is the shown box to the sidebar's right, wider than 200px, in the
+  // nearest ancestor row that holds one (the 1px division gap between them is skipped).
+  const sidebarBox = (): Element | null => {
+    let box = page.querySelector('[data-testid="left-sidebar-resize-handle"]')?.parentElement ?? null;
+    while (box && box.getBoundingClientRect().width < 120) box = box.parentElement;
+    return box && root.contains(box) && shown(box) ? box : null;
+  };
+  const contentBeside = (side: Element): Element | null => {
+    for (let level: Element | null = side; level && level !== root; level = level.parentElement) {
+      const parent = level.parentElement;
+      if (!parent) break;
+      const edge = level.getBoundingClientRect().right;
+      const beside = Array.from(parent.children).filter((child) => child !== level && shown(child) && child.getBoundingClientRect().left >= edge - 1 && child.getBoundingClientRect().width >= 200);
+      if (beside.length) return beside[0]!;
+    }
+    return null;
+  };
+  // The chat pane within it: with the Explorer panel shown, the highest ancestor of the workspace's own tab row (not the
+  // Explorer's) that does not also hold the Explorer; without it, the whole content column.
+  const chatPane = (content: Element): Element => {
+    const explorer = Array.from(page.querySelectorAll('[data-testid="workspace-explorer-sidebar"]')).find((panel) => content.contains(panel) && shown(panel));
+    if (!explorer) return content;
+    const tabs = Array.from(page.querySelectorAll('[data-testid="workspace-tabs-row"]')).find((row) => content.contains(row) && shown(row) && !explorer.contains(row));
+    if (!tabs) return content;
     let pane: Element = tabs;
-    while (pane.parentElement && pane.parentElement !== root && !pane.parentElement.contains(slot) && !(explorer && pane.parentElement.contains(explorer))) pane = pane.parentElement;
-    return pane.getBoundingClientRect().width >= 200 ? pane : null;
+    while (pane.parentElement && pane.parentElement !== content && !pane.parentElement.contains(explorer)) pane = pane.parentElement;
+    return pane;
   };
   let host: Element | null = null, mode = "", stopped = false;
   const place = () => {
     if (stopped) return;
-    const slot = Array.from(page.querySelectorAll('[data-testid="leading-region-slot"]')).find((candidate) => root.contains(candidate)) ?? null;
-    const target = slot ? chatPane(slot) : null;
+    const side = sidebarBox();
+    const content = side ? contentBeside(side) : null;
+    const target = content ? chatPane(content) : null;
     if (target !== host) { host?.removeAttribute(BAR_HOST); target?.setAttribute(BAR_HOST, ""); host = target; }
     const css = target ? `${column} ${bar}` : `${whole} ${bar}`;
     if (css !== mode) { mode = css; style.textContent = css; }
