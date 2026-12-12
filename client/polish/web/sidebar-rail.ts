@@ -32,6 +32,23 @@ const HIDE = "data-morphise-rail-hide";
 // Paseo's Usage footer row (usage/sidebar-item.tsx): a button holding the usage summary, with no icon of its own once loaded.
 const USAGE = '[data-testid="sidebar-usage"]';
 const GLYPH = "data-morphise-rail-glyph";
+// Paseo's fixed footer buttons, each listed in Settings > Sidebar > Footer by a Morphise item (client/rail-footer-buttons.tsx)
+// whose marker names the button. While those items are registered, the rail shows a button only where its item is on, in the
+// list's order.
+export const RAIL_FOOTER_BUTTONS = [
+  { id: "rail-add-project", title: "Add project", testID: "sidebar-add-project" },
+  { id: "rail-hosts", title: "Hosts", testID: "sidebar-hosts-trigger" },
+  { id: "rail-schedules", title: "Schedules", testID: "sidebar-schedules" },
+  { id: "rail-help", title: "Help and support", testID: "sidebar-help" },
+  { id: "rail-settings", title: "Settings", testID: "sidebar-settings" },
+] as const;
+const BUTTON_MARKER = "data-morphise-rail-button";
+let footerButtonsListed = false;
+/** Called while the footer items that list Paseo's footer buttons are registered. */
+export function listRailFooterButtons(listed: boolean) {
+  footerButtonsListed = listed;
+  notifyRail();
+}
 // Lucide "circle-gauge" (ISC), Paseo's Usage icon (sidebar-nav/model.ts), drawn in the rail where the summary would not fit.
 const GAUGE = "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M15.6 2.7a10 10 0 1 0 5.7 5.7'/><circle cx='12' cy='12' r='2'/><path d='M13.4 10.6 19 5'/></svg>\")";
 // Paseo 0.21's sidebar rows (components/ui/press-row.tsx) are a box holding an empty press target laid over the row, then the
@@ -114,6 +131,8 @@ export const SIDEBAR_RAIL_CSS = `
 [${RAIL}="box"] { --morphise-rail-footer: calc(var(--morphise-rail-line, 0px) + var(--morphise-rail-items, 0) * var(--morphise-rail-step, 40px)); }
 [${RAIL}="footer-item"] { position: absolute !important; left: 0; bottom: calc(var(--morphise-rail-line, 0px) + var(--morphise-rail-slot, 0) * var(--morphise-rail-step, 40px)) !important; width: ${W} !important; height: 36px !important; margin: 0 !important; padding: 0 !important; display: flex !important; justify-content: center !important; align-items: center !important; z-index: 2; }
 [${RAIL}="box"][${STYLE}="container"] [${RAIL}="footer-item"] { width: calc(${W} + 4px) !important; }
+[${RAIL}="footer"] > [${RAIL}="footer-button"] { position: absolute !important; left: calc((${W} - 36px) / 2); bottom: calc(var(--morphise-rail-line, 0px) + var(--morphise-rail-slot, 0) * var(--morphise-rail-step, 40px)) !important; width: 36px; height: 36px; display: flex; justify-content: center; align-items: center; }
+[${RAIL}="box"][${STYLE}="container"] [${RAIL}="footer"] > [${RAIL}="footer-button"] { left: calc((${W} + 4px - 36px) / 2); }
 [${RAIL}="footer-item"] > :not([${RAIL}="row"]):not(:has([${RAIL}="row"])) { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip: rect(0, 0, 0, 0) !important; }
 [${RAIL}="footer-item"] :is([${RAIL}="frame"], [${RAIL}="wrap"]) { width: 36px !important; padding: 0 !important; margin: 0 !important; display: flex !important; justify-content: center !important; }
 [${GLYPH}] > * { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip: rect(0, 0, 0, 0) !important; }
@@ -222,6 +241,7 @@ export function installSidebarRail() {
 
   const sync = () => {
     let footerLine: DomElement | null = null;
+    let controlledLine = false;
     const nextAttributes: Tags = new Map();
     const nextStyles: Tags = new Map();
     const prefs = currentPrefs();
@@ -304,12 +324,29 @@ export function installSidebarRail() {
         const lineChild = childOf(footer, line);
         const rowsView = Array.from(footer.children).find((child) => child !== lineChild && child.children.length > 0 && child.querySelector('[role="button"], [data-testid]')) ?? null;
         // An item that draws nothing (Morphise's Add project dialog until it opens) takes no place in either column.
-        const items = rowsView ? Array.from(rowsView.children).filter((child) => child.getBoundingClientRect().height > 0 || child.querySelector('[role="button"]')) : [];
+        const items = rowsView ? Array.from(rowsView.children).filter((child) => child.getBoundingClientRect().height > 0 || child.querySelector(`[role="button"], [${BUTTON_MARKER}]`)) : [];
         const moved: DomElement[] = [];
+        const placedButtons = new Set<DomElement>();
+        // Items that leave nothing under the list: moved icons, and button markers whether or not Paseo draws that button.
+        let handled = 0;
         for (const item of items) {
+          // A footer button's item: Paseo's own button, from the icon line, takes the item's place in the order.
+          const named = item.querySelector(`[${BUTTON_MARKER}]`)?.getAttribute(BUTTON_MARKER);
+          if (named !== undefined && named !== null) {
+            handled++;
+            const button = line.querySelector(`[data-testid="${named}"]`);
+            const slot = button ? childOf(line, button) : null;
+            if (slot) {
+              placedButtons.add(slot);
+              moved.push(slot);
+              put(nextAttributes, slot, RAIL, "footer-button");
+            }
+            continue;
+          }
           const usage = item.matches(USAGE) ? item : item.querySelector(USAGE);
           const press = usage ?? Array.from(item.querySelectorAll('[role="button"]')).find((button) => railRow(button).face !== null) ?? null;
           if (!press) continue;
+          handled++;
           moved.push(item);
           put(nextAttributes, item, RAIL, "footer-item");
           if (usage) {
@@ -320,13 +357,19 @@ export function installSidebarRail() {
             for (let wrap = row.parentElement; wrap && wrap !== item; wrap = wrap.parentElement) put(nextAttributes, wrap, RAIL, "wrap");
           }
         }
+        // Listed in Settings > Sidebar > Footer, a footer button shows only where its item is on: the rest of the icon line
+        // (buttons turned off, the overflow caret, the spacer) is hidden, and the line itself only pads the column's foot.
+        if (footerButtonsListed) {
+          for (const child of Array.from(line.children)) if (!placedButtons.has(child)) put(nextAttributes, child, HIDE, "");
+          controlledLine = true;
+        }
         // Positions come from the icon line's height once it is a column, measured after the tags apply (below).
         const step = 36 + (prefs.sidebarRailFill !== "empty" ? 8 : 4);
         put(nextStyles, box, "--morphise-rail-step", `${step}px`);
         put(nextStyles, box, "--morphise-rail-items", String(moved.length));
         moved.forEach((item, index) => put(nextStyles, item, "--morphise-rail-slot", String(moved.length - 1 - index)));
-        const allMoved = rowsView !== null && moved.length > 0 && moved.length === items.length;
-        if (rowsView && moved.length) {
+        const allMoved = rowsView !== null && handled > 0 && handled === items.length;
+        if (rowsView && handled) {
           put(nextAttributes, rowsView, RAIL, "footer-rows");
           put(nextAttributes, rowsView, STATIC, "");
           if (allMoved) {
@@ -348,7 +391,7 @@ export function installSidebarRail() {
     attributes = commit(nextAttributes, attributes, setAttribute, removeAttribute);
     // The icon line's height as a column, now that the tags have made it one.
     const railBox = footerLine ? Array.from(nextAttributes.keys()).find((element) => nextAttributes.get(element)?.get(RAIL) === "box") : undefined;
-    if (footerLine && railBox) put(nextStyles, railBox, "--morphise-rail-line", `${Math.round(footerLine.getBoundingClientRect().height)}px`);
+    if (footerLine && railBox) put(nextStyles, railBox, "--morphise-rail-line", controlledLine ? "8px" : `${Math.round(footerLine.getBoundingClientRect().height)}px`);
     styles = commit(nextStyles, styles, setStyle, removeStyle);
     if (!applied) { clearStyle?.(); clearStyle = null; hideTip(); }
     if (applied !== railApplied) { railApplied = applied; notifyRail(); }
@@ -365,8 +408,10 @@ export function installSidebarRail() {
   document.addEventListener("click", hideTip, true);
   sync();
   const unsubscribe = subscribePrefs(sync);
+  const unsubscribeRail = subscribeSidebarRail(() => { if (railApplied) sync(); });
   return watchDom({ settled: sync }, () => {
     unsubscribe();
+    unsubscribeRail();
     document.removeEventListener("pointerover", onOver, true);
     document.removeEventListener("click", hideTip, true);
     clearStyle?.(); clearStyle = null;
