@@ -68,6 +68,7 @@ import { refOn, registerShowNavigator } from "./show";
 import { useReminderClock } from "./reminder-clock";
 import { type AlertEntry, remindersOf } from "./reminder-alerts";
 import { type PickerDeps, ReminderPicker, type ReminderTarget } from "./reminder-picker";
+import { StatusBarHost } from "./status-bar";
 import { followUpTask, snoozeTime, workspaceTask } from "../shared/task-ops";
 import { type ApplyTaskOperations, type TaskStore, tasksOf } from "./task-store";
 import { Button, Dropdown, Field, Icon as KitIcon, IconButton, MenuItem, PopoverHost, Tag, type Tokens, useTokens } from "./ui/kit";
@@ -2540,6 +2541,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
         </View>)}
         </View>
         </PopoverHost>
+        <StatusBarHost theme={props.theme} layout={props.layout} />
       </View>
     );
   };
