@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.167.3 - 2026-12-12
+
+- The status bar is back to 0.166.2's full-width bar. The 0.167 attempts to put it under the chat pane only misplaced it in the desktop app (a sliver at the left, then covering the bottom of the sidebar); they are withdrawn until the chat pane can be found reliably in Paseo's real window.
+
 ## 0.167.2 - 2026-12-12
 
 - The status bar finds the chat pane from the docked sidebar's resize handle (the same anchor the sidebar edge used before), so it sits under the chat pane only; 0.167.1 still fell back to a full-width bar in the desktop app.
