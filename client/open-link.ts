@@ -11,7 +11,11 @@ let workspaceBrowser: Opener | undefined;
 // reports it on the plugin's own host; another host's workspace is not one this host's browser opener knows.
 let currentWorkspace: () => string | null = () => null;
 
-export function setLinkOpener(opener: Opener | undefined, workspace: () => string | null = readShownWorkspace) {
+// Links open in this host's browser, so a workspace on another host is not used.
+let ownHost: () => string | null = () => null;
+export function setOwnLinkHost(host: () => string | null) { ownHost = host; }
+const shownOnOwnHost = () => { const ref = readShownWorkspace(); return ref && ref.hostId === ownHost() ? ref.id : null; };
+export function setLinkOpener(opener: Opener | undefined, workspace: () => string | null = shownOnOwnHost) {
   workspaceBrowser = opener;
   currentWorkspace = workspace;
 }

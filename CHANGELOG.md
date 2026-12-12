@@ -2,7 +2,7 @@
 
 ## 0.169.1 - 2026-12-12
 
-- Branch and Uncommitted changes show for the chat on screen. 0.169.0 asked Paseo for the workspace by its bare id, which only resolves on surfaces Paseo gives a host; the status bar now passes a full workspace reference.
+- Branch and Uncommitted changes show for the chat on screen. The sidebar view now hands the status bar Paseo's own reference to the shown workspace; 0.169.0 passed a bare id, which resolves only on surfaces Paseo gives a host, and reported nothing when the workspace's host differed from the task host.
 - Focus mode leaves no empty band: the bar is drawn from the sidebar, which focus mode hides, so the chat now runs to the window's foot while the bar is hidden, and gets its room back when focus mode ends.
 
 ## 0.169.0 - 2026-12-12
