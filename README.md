@@ -216,13 +216,13 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 Requires Paseo 0.21.1 or later.
 
 ```bash
-paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.162.4
+paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.163.0
 ```
 
 To update from an earlier version, keeping your settings:
 
 ```bash
-paseo plugin update morphise --ref v0.162.4
+paseo plugin update morphise --ref v0.163.0
 ```
 
 ## Credits and licences
