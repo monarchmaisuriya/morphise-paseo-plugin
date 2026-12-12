@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.161.5 - 2026-12-12
+
+- The status bar's line no longer runs under the sidebar. The window-wide bar is drawn as a browser popover, which brings its own default border; 0.161.3 dropped the rule that removed it, so a full-width line showed above the bar. That rule is back, so only the edge along the chat and composer side, with its rounded corner, shows.
+- The edge finds where the docked sidebar ends even though Paseo's resize handle sits in a narrow wrapper of its own.
+
 ## 0.161.4 - 2026-12-12
 
 - The status bar's edge now runs along the chat and composer side only: no line under the sidebar, and a rounded corner where the edge meets the sidebar, like the panes above it. It follows the sidebar as you resize or fold it; with no docked sidebar the line runs the full width.
