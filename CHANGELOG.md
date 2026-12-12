@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.163.0 - 2026-12-12
+
+- Status bar popovers (an item's details and the overflow list) open just above the item that opened them, aligned to its left edge (its right edge for items on the bar's right half), instead of always at the window's right corner.
+- The popover is minimal: the item's name and value on one line, the detail below in muted text, and a small x at the top right to close it. The Close and Customise status bar buttons are gone; status bar settings stay in Morphise's settings page.
+
 ## 0.162.4 - 2026-12-12
 
 - Even sidebar gutters with filled or bordered rail buttons: the cards and rows now sit 8px from the rail's buttons, as they sit 8px from the sidebar's right edge. Before, the list started after the rail column plus its own 8px card margin, so the gap on the left was 16px against 8px on the right.

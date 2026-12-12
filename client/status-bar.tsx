@@ -31,9 +31,25 @@ export function paneBackground(colors: PluginSurfaceProps["theme"]["colors"]): s
 }
 
 type Reading = { id: StatusItem; text: string; detail: string; unavailable?: boolean };
+// Where a popover opens from: the pressed item's box in window coordinates (web only; elsewhere popovers sit at the bar's right).
+type Anchor = { left: number; right: number; top: number };
+const anchorOf = (event: unknown): Anchor | null => {
+  const target = (event as { currentTarget?: { getBoundingClientRect?: () => { left: number; right: number; top: number } } } | null)?.currentTarget;
+  const box = typeof target?.getBoundingClientRect === "function" ? target.getBoundingClientRect() : null;
+  return box ? { left: box.left, right: box.right, top: box.top } : null;
+};
+const POPOVER_WIDTH = 320;
+// A popover sits just above the item that opened it, its left edge on the item's (right edge for items on the bar's right half),
+// kept 8px inside the window.
+const popoverPlace = (anchor: Anchor | null, width: number, height: number, barHeight: number) => {
+  const w = Math.min(width - 16, POPOVER_WIDTH);
+  if (!anchor) return { width: w, right: 8, bottom: barHeight + 6 };
+  const start = anchor.left + anchor.right > width ? anchor.right - w : anchor.left;
+  return { width: w, left: Math.max(8, Math.min(width - w - 8, start)), bottom: Math.max(barHeight, height - anchor.top) + 6 };
+};
 const icons: Record<StatusItem, string> = { usage: "ChartNoAxesCombined", running: "Activity", waiting: "CircleHelp", workspaces: "PanelsTopLeft", connection: "Radio", memory: "MemoryStick", cliUpdates: "Download", doneToday: "CircleCheck", tokensToday: "Coins" };
 
-function StatusButton({ reading, values, theme, onPress }: { reading: Reading; values: StatusBarSettings; theme: PluginSurfaceProps["theme"]; onPress(): void }) {
+function StatusButton({ reading, values, theme, onPress }: { reading: Reading; values: StatusBarSettings; theme: PluginSurfaceProps["theme"]; onPress(anchor: Anchor | null): void }) {
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const count = /^(\d+) (.+)$/.exec(reading.text);
@@ -43,7 +59,7 @@ function StatusButton({ reading, values, theme, onPress }: { reading: Reading; v
   // Paseo's own chrome text: its small size, following the Appearance text size, and a medium-weight figure.
   const textSize = scaledFont(theme, "sm", values.textSize);
   const tip = useTooltip(`${STATUS_LABELS[reading.id]}: ${reading.text}. ${reading.detail}`, theme.colors, true);
-  return <Pressable ref={tip} accessibilityRole="button" accessibilityLabel={`${STATUS_LABELS[reading.id]}: ${reading.text}. ${reading.detail}`} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onHoverIn={() => setHovered(true)} onHoverOut={() => setHovered(false)} onPress={onPress} style={{ minWidth: 24, maxWidth: 440, flexShrink: 1, height: values.height, paddingHorizontal: 6, borderRadius: 6, flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: hovered || focused ? theme.colors.surface1 : "transparent" }}>
+  return <Pressable ref={tip} accessibilityRole="button" accessibilityLabel={`${STATUS_LABELS[reading.id]}: ${reading.text}. ${reading.detail}`} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onHoverIn={() => setHovered(true)} onHoverOut={() => setHovered(false)} onPress={(event) => onPress(anchorOf(event))} style={{ minWidth: 24, maxWidth: 440, flexShrink: 1, height: values.height, paddingHorizontal: 6, borderRadius: 6, flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: hovered || focused ? theme.colors.surface1 : "transparent" }}>
     {values.display !== "labels" ? reading.id === "connection" ? <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: reading.text.endsWith(": online") ? theme.colors.statusSuccess : reading.text.endsWith(": connecting") ? theme.colors.statusWarning : theme.colors.statusDanger }} /> : <Icon name={icons[reading.id]} size={values.iconSize} color={hovered || focused ? theme.colors.foreground : labelColor} /> : null}
     {values.display !== "icons" ? <Text numberOfLines={1} style={{ flexShrink: 1, minWidth: 0, fontSize: textSize, color: hovered || focused ? theme.colors.foreground : labelColor }}>{count ? <><Text style={{ color: valueColor, fontWeight: "500", fontVariant: ["tabular-nums"] }}>{count[1]}</Text>{` ${count[2]}`}</> : reading.id === "connection" && reading.text.endsWith(": online") ? reading.text.slice(0, -8) : reading.text}</Text> : null}
   </Pressable>;
@@ -61,13 +77,13 @@ function ActiveStatusBar({ client, values, theme, host, layout }: PluginSidebarI
   const [clock, setClock] = useState(Date.now());
   // Workspaces Paseo still lists (archived ones leave the app's list) that finished today; `clock` moves past midnight.
   const finished = useWorkspaces({ where: (workspace) => workspace.ref.hostId === host.id && !workspace.background && finishedToday(workspace, clock) });
-  const [detail, setDetail] = useState<Reading | null>(null), [more, setMore] = useState(false);
+  const [detail, setDetail] = useState<Reading | null>(null), [more, setMore] = useState(false), [anchor, setAnchor] = useState<Anchor | null>(null);
   const [adapter, setAdapter] = useState<"pending" | "global" | "footer">("pending");
   const root = useRef<View>(null);
   // The edge runs along the chat and composer side only: it starts where the docked sidebar ends, and its corner rounds there.
   const [edgeLeft, setEdgeLeft] = useState(0);
   useEffect(() => watchSidebarEdge(setEdgeLeft), []);
-  const { width } = useWindowDimensions();
+  const { width, height: windowHeight } = useWindowDimensions();
   useEffect(() => { setDetail(null); setMore(false); }, [host.id]);
   const wantsUsage = values.items.some((item) => item.id === "usage" && item.visible);
   useEffect(() => {
@@ -139,14 +155,18 @@ function ActiveStatusBar({ client, values, theme, host, layout }: PluginSidebarI
   const hidden = visible.filter((entry) => !shown.includes(entry));
   const ownsUsage = adapter === "global" && shown.some(({ reading }) => reading.id === "usage" && !reading.unavailable);
   useEffect(() => ownsUsage ? applyStyleSheet('[data-testid="sidebar-usage"], [data-testid="sidebar-usage-icon"] { display: none !important; }') : undefined, [ownsUsage]);
-  const press = (entry: typeof visible[number]) => { if (entry.item.action === "settings") openSettingsPage(client, "status-bar"); else if (entry.item.action === "details") { setDetail(entry.reading); setMore(false); } };
+  const close = () => { setDetail(null); setMore(false); };
+  const press = (entry: typeof visible[number], from: Anchor | null) => { if (entry.item.action === "settings") openSettingsPage(client, "status-bar"); else if (entry.item.action === "details") { setDetail(entry.reading); setMore(false); if (from) setAnchor(from); } };
   return <View ref={root} testID="morphise-status-bar" style={{ minHeight: values.height + STATUS_BAR_PAD * 2, paddingVertical: STATUS_BAR_PAD, backgroundColor: barBackground(theme.colors), position: "relative", paddingHorizontal: values.padding, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: values.gap }}>
     {values.border && adapter === "global" ? <PaneEdge left={edgeLeft} colors={theme.colors} /> : null}
     <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: values.gap }}>
-      {(["left", "centre", "right"] as const).map((group) => <View key={group} testID={`status-region-${group}`} style={{ flexDirection: "row", alignItems: "center", justifyContent: group === "right" ? "flex-end" : group === "centre" ? "center" : "flex-start", gap: values.gap, minWidth: 0, flexShrink: 1, ...(group === "left" ? { marginRight: "auto" as const } : {}), ...(group === "centre" ? { flex: 1 } : {}) }}>{shown.filter(({ item }) => item.group === group).map((entry, index) => <View key={entry.item.id} style={{ flexDirection: "row", alignItems: "center", gap: values.gap, minWidth: 0, flexShrink: 1 }}>{index && values.separator !== "none" ? <View style={{ width: values.separator === "dot" ? 2 : 1, height: values.separator === "dot" ? 2 : 10, borderRadius: values.separator === "dot" ? 1 : 0, opacity: 0.6, backgroundColor: theme.colors.border }} /> : null}<StatusButton reading={entry.reading} values={values} theme={theme} onPress={() => press(entry)} /></View>)}</View>)}
+      {(["left", "centre", "right"] as const).map((group) => <View key={group} testID={`status-region-${group}`} style={{ flexDirection: "row", alignItems: "center", justifyContent: group === "right" ? "flex-end" : group === "centre" ? "center" : "flex-start", gap: values.gap, minWidth: 0, flexShrink: 1, ...(group === "left" ? { marginRight: "auto" as const } : {}), ...(group === "centre" ? { flex: 1 } : {}) }}>{shown.filter(({ item }) => item.group === group).map((entry, index) => <View key={entry.item.id} style={{ flexDirection: "row", alignItems: "center", gap: values.gap, minWidth: 0, flexShrink: 1 }}>{index && values.separator !== "none" ? <View style={{ width: values.separator === "dot" ? 2 : 1, height: values.separator === "dot" ? 2 : 10, borderRadius: values.separator === "dot" ? 1 : 0, opacity: 0.6, backgroundColor: theme.colors.border }} /> : null}<StatusButton reading={entry.reading} values={values} theme={theme} onPress={(from) => press(entry, from)} /></View>)}</View>)}
     </View>
-    {hidden.length ? <Pressable accessibilityRole="button" accessibilityLabel={`Show ${hidden.length} more status items`} onPress={() => { setMore(!more); setDetail(null); }} style={{ minWidth: 24, height: values.height, alignItems: "center", justifyContent: "center" }}><Icon name="Ellipsis" size={values.iconSize} color={theme.colors.foregroundMuted} /></Pressable> : null}
-    {detail || more ? <Modal transparent animationType="none" onRequestClose={() => { setDetail(null); setMore(false); }}><Pressable accessibilityRole="button" accessibilityLabel="Dismiss status details" onPress={() => { setDetail(null); setMore(false); }} style={{ flex: 1 }} /><View accessibilityRole="summary" style={{ position: "absolute", bottom: values.height + 4, right: 4, width: Math.min(width - 16, 420), maxHeight: 320, padding: 12, gap: 8, backgroundColor: theme.colors.surface0, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 8 }}><ScrollView>{detail ? <><Text style={{ color: theme.colors.foreground, fontWeight: "600" }}>{STATUS_LABELS[detail.id]}: {detail.text}</Text><Text selectable style={{ color: theme.colors.foreground, fontSize: 12 }}>{detail.detail}</Text></> : hidden.map((entry) => <StatusButton key={entry.item.id} reading={entry.reading} values={{ ...values, display: "both" }} theme={theme} onPress={() => press(entry)} />)}</ScrollView><Button t={t} label="Close status details" size="sm" onPress={() => { setDetail(null); setMore(false); }} /><Button t={t} label="Customise status bar" size="sm" variant="ghost" onPress={() => openSettingsPage(client, "status-bar")} /></View></Modal> : null}
+    {hidden.length ? <Pressable accessibilityRole="button" accessibilityLabel={`Show ${hidden.length} more status items`} onPress={(event) => { setMore(!more); setDetail(null); setAnchor(anchorOf(event)); }} style={{ minWidth: 24, height: values.height, alignItems: "center", justifyContent: "center" }}><Icon name="Ellipsis" size={values.iconSize} color={theme.colors.foregroundMuted} /></Pressable> : null}
+    {detail || more ? <Modal transparent animationType="none" onRequestClose={close}><Pressable accessibilityRole="button" accessibilityLabel="Dismiss status details" onPress={close} style={{ flex: 1 }} /><View testID="morphise-status-popover" accessibilityRole="summary" style={{ position: "absolute", ...popoverPlace(anchor, width, windowHeight, values.height + STATUS_BAR_PAD * 2), maxHeight: 320, paddingVertical: 10, paddingLeft: 12, paddingRight: 32, gap: 4, backgroundColor: theme.colors.surface1, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 8 }}>
+      <ScrollView contentContainerStyle={{ gap: 4 }}>{detail ? <><Text style={{ color: theme.colors.foreground, fontSize: scaledFont(theme, "sm", values.textSize), fontWeight: "600" }}>{STATUS_LABELS[detail.id]} <Text style={{ fontWeight: "400", color: theme.colors.foregroundMuted }}>{detail.text}</Text></Text><Text selectable style={{ color: theme.colors.foregroundMuted, fontSize: scaledFont(theme, "sm", values.textSize), lineHeight: Math.round(scaledFont(theme, "sm", values.textSize) * 1.45) }}>{detail.detail}</Text></> : hidden.map((entry) => <StatusButton key={entry.item.id} reading={entry.reading} values={{ ...values, display: "both" }} theme={theme} onPress={(from) => press(entry, from ?? anchor)} />)}</ScrollView>
+      <Pressable accessibilityRole="button" accessibilityLabel="Close status details" onPress={close} style={{ position: "absolute", top: 6, right: 6, width: 22, height: 22, borderRadius: 6, alignItems: "center", justifyContent: "center" }}><Icon name="X" size={14} color={theme.colors.foregroundMuted} /></Pressable>
+    </View></Modal> : null}
   </View>;
 }
 
