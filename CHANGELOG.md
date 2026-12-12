@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.164.0 - 2026-12-12
+
+- The status bar's Workspaces item is replaced by Listening ports: the number of TCP ports processes on the daemon's computer are listening on. A saved Workspaces item becomes Ports in the same place, with the same visibility.
+- Its popover lists each port with its process, process id and command line, rescanned when it opens. Hover a row for a stop button: it stops that process (SIGTERM) after a fresh scan confirms the same process still holds the port. Paseo itself, the daemon and macOS system services have no stop button. Modelled on Orca's status bar ports list (`lsof -nP -iTCP -sTCP:LISTEN`).
+
 ## 0.163.0 - 2026-12-12
 
 - Status bar popovers (an item's details and the overflow list) open just above the item that opened them, aligned to its left edge (its right edge for items on the bar's right half), instead of always at the window's right corner.

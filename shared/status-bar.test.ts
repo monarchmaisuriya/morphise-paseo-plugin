@@ -4,7 +4,7 @@ import { STATUS_DEFAULTS, STATUS_ITEMS, compactTokens, finishedToday, localDay, 
 it("defaults on with a complete ordered item inventory and honest unsupported readings hidden", () => {
   expect(STATUS_DEFAULTS.enabled).toBe(true);
   expect(STATUS_DEFAULTS.height).toBe(28);
-  expect(STATUS_DEFAULTS.items.filter((item) => item.visible).map((item) => item.id)).toEqual(["usage", "running", "waiting", "workspaces", "connection", "doneToday", "tokensToday"]);
+  expect(STATUS_DEFAULTS.items.filter((item) => item.visible).map((item) => item.id)).toEqual(["usage", "running", "waiting", "ports", "connection", "doneToday", "tokensToday"]);
 });
 it("keeps a saved off, and gives a list saved before today's counts existed those items at its end", () => {
   const saved = { enabled: false, items: STATUS_ITEMS.slice(0, 7).map((id) => ({ id, visible: id === "running", group: id === "running" ? "centre" : "right", action: "details" })) };
@@ -39,7 +39,7 @@ it("spreads the items across both ends, and gives an unarranged saved list that 
   const left = STATUS_DEFAULTS.items.filter((item) => item.visible && item.group === "left").map((item) => item.id);
   const right = STATUS_DEFAULTS.items.filter((item) => item.visible && item.group === "right").map((item) => item.id);
   expect(left).toEqual(["usage", "running", "waiting", "doneToday", "tokensToday"]);
-  expect(right).toEqual(["workspaces", "connection"]);
+  expect(right).toEqual(["ports", "connection"]);
   const oldDefault = { items: STATUS_ITEMS.map((id) => ({ id, visible: true, group: id === "usage" ? "left" : "right", action: "details" })) };
   expect(statusBarSchema.parse(oldDefault).items.find((item) => item.id === "running")?.group).toBe("left");
   const arranged = { items: STATUS_ITEMS.map((id) => ({ id, visible: true, group: id === "running" ? "centre" : "right", action: "details" })) };
@@ -50,4 +50,10 @@ it("matches Paseo's chrome by default: the sidebar colour, no separators", () =>
   expect(STATUS_DEFAULTS.background).toBe("sidebar");
   expect(statusBarSchema.parse({ background: "surface2" }).background).toBe("sidebar");
   expect(STATUS_DEFAULTS.separator).toBe("none");
+});
+it("carries a saved Workspaces item over to Ports in the same place, visibility and end", () => {
+  const items = STATUS_DEFAULTS.items.map((value) => (value.id === "ports" ? { ...value, id: "workspaces", visible: false, group: "left" } : value));
+  const parsed = statusBarSchema.parse({ items });
+  expect(parsed.items.findIndex((value) => value.id === "ports")).toBe(STATUS_DEFAULTS.items.findIndex((value) => value.id === "ports"));
+  expect(parsed.items.find((value) => value.id === "ports")).toMatchObject({ visible: false, group: "left" });
 });

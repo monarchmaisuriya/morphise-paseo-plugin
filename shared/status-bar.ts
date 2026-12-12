@@ -1,12 +1,14 @@
 import { defineSettings } from "@getpaseo/plugin";
 import { z } from "zod";
 
-export const STATUS_ITEMS = ["usage", "running", "waiting", "workspaces", "connection", "memory", "cliUpdates", "doneToday", "tokensToday"] as const;
+export const STATUS_ITEMS = ["usage", "running", "waiting", "ports", "connection", "memory", "cliUpdates", "doneToday", "tokensToday"] as const;
 export type StatusItem = typeof STATUS_ITEMS[number];
-export const STATUS_LABELS: Record<StatusItem, string> = { usage: "Provider usage", running: "Running agents", waiting: "Waiting agents", workspaces: "Workspaces", connection: "Connection", memory: "Application memory", cliUpdates: "CLI updates", doneToday: "Done today", tokensToday: "Tokens today" };
-const item = z.object({ id: z.enum(STATUS_ITEMS), visible: z.boolean(), group: z.enum(["left", "centre", "right"]), action: z.enum(["details", "settings", "none"]).default("details") });
+export const STATUS_LABELS: Record<StatusItem, string> = { usage: "Provider usage", running: "Running agents", waiting: "Waiting agents", ports: "Listening ports", connection: "Connection", memory: "Application memory", cliUpdates: "CLI updates", doneToday: "Done today", tokensToday: "Tokens today" };
+// The Ports item took the Workspaces item's place; a saved Workspaces entry keeps its spot and visibility as Ports.
+const itemId = z.preprocess((value) => (value === "workspaces" ? "ports" : value), z.enum(STATUS_ITEMS));
+const item = z.object({ id: itemId, visible: z.boolean(), group: z.enum(["left", "centre", "right"]), action: z.enum(["details", "settings", "none"]).default("details") });
 type ItemValue = z.output<typeof item>;
-// Activity and today's counts sit at the left end, where-you-are facts (host, workspaces) at the right, so the bar spans the
+// Activity and today's counts sit at the left end, where-you-are facts (host, listening ports) at the right, so the bar spans the
 // window like a status bar instead of stacking at one end.
 const LEFT_ITEMS: readonly StatusItem[] = ["usage", "running", "waiting", "doneToday", "tokensToday"];
 export const defaultGroup = (id: StatusItem): "left" | "right" => (LEFT_ITEMS.includes(id) ? "left" : "right");
