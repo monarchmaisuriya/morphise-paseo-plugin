@@ -38,7 +38,6 @@ const GLYPH = "data-morphise-rail-glyph";
 export const RAIL_FOOTER_BUTTONS = [
   { id: "rail-add-project", title: "Add project", testID: "sidebar-add-project" },
   { id: "rail-hosts", title: "Hosts", testID: "sidebar-hosts-trigger" },
-  { id: "rail-schedules", title: "Schedules", testID: "sidebar-schedules" },
   { id: "rail-help", title: "Help and support", testID: "sidebar-help" },
   { id: "rail-settings", title: "Settings", testID: "sidebar-settings" },
 ] as const;
@@ -141,14 +140,19 @@ export const SIDEBAR_RAIL_CSS = `
 [data-morphise-rail-tip] { position: fixed; z-index: 2147483000; pointer-events: none; transform: translateY(-50%); padding: 4px 8px; border-radius: 6px; border: 1px solid var(--colors-border); background: var(--colors-popover, var(--colors-surface2)); color: var(--colors-popover-foreground, var(--colors-foreground)); font-size: 12px; line-height: 16px; white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3); }
 `;
 
-/** Opens Paseo's Command Center through its own Search button, which the rail keeps in the page while hiding it. */
-export function openSearch(): boolean {
+/** Presses one of Paseo's own sidebar buttons, which the rail keeps in the page while hiding it. */
+function pressPaseoButton(testID: string): boolean {
   if (Platform.OS !== "web" || typeof document === "undefined") return false;
-  const search = document.querySelector('[data-testid="sidebar-search"]');
-  if (!search) return false;
-  search.click();
+  const button = document.querySelector(`[data-testid="${testID}"]`);
+  if (!button) return false;
+  button.click();
   return true;
 }
+
+/** Opens Paseo's Command Center through its own Search button. */
+export const openSearch = () => pressPaseoButton("sidebar-search");
+/** Opens Paseo's Schedules through its own footer button. */
+export const openSchedules = () => pressPaseoButton("sidebar-schedules");
 
 /** The row a press target belongs to: its box when the icon sits in a sibling (Paseo 0.21), else the target itself. */
 export function railRow(press: DomElement): { box: DomElement; face: DomElement | null } {
@@ -363,6 +367,11 @@ export function installSidebarRail() {
           for (const child of Array.from(line.children)) if (!placedButtons.has(child)) put(nextAttributes, child, HIDE, "");
           controlledLine = true;
         }
+        // Schedules is a header item of the rail (client/rail-header-buttons.tsx): Paseo's footer button stays in the page
+        // for it to press, but never shows in the rail's footer.
+        const schedules = line.querySelector('[data-testid="sidebar-schedules"]');
+        const schedulesSlot = schedules ? childOf(line, schedules) : null;
+        if (schedulesSlot && !placedButtons.has(schedulesSlot)) put(nextAttributes, schedulesSlot, HIDE, "");
         // Positions come from the icon line's height once it is a column, measured after the tags apply (below).
         const step = 36 + (prefs.sidebarRailFill !== "empty" ? 8 : 4);
         put(nextStyles, box, "--morphise-rail-step", `${step}px`);

@@ -11,7 +11,7 @@ import { registerAutoFixClient } from "./client/auto-fix.register";
 import { registerQuickChatClient } from "./client/quick-chat";
 import { registerStatusBar } from "./client/status-bar";
 import { registerAddProject } from "./client/add-project.register";
-import { registerRailSearch } from "./client/rail-search";
+import { registerRailHeaderButtons } from "./client/rail-header-buttons";
 import { registerRailFooterButtons } from "./client/rail-footer-buttons";
 import { quickChatAgentChange, visibleQuickChatAgent } from "./shared/quick-chat";
 import type { z } from "zod";
@@ -86,7 +86,7 @@ export default function contribute(client: PluginClientContext) {
   const stopQuickChat = registerQuickChatClient(client);
   const stopStatusBar = registerStatusBar(client);
   const stopAddProject = registerAddProject(client);
-  const stopRailSearch = registerRailSearch(client);
+  const stopRailHeaderButtons = registerRailHeaderButtons(client);
   const stopRailFooterButtons = registerRailFooterButtons(client);
   const store = createProfileStore();
   const problems = createValueStore<Problem[]>([]);
@@ -509,7 +509,7 @@ export default function contribute(client: PluginClientContext) {
     stopQuickChat();
     stopStatusBar();
     stopAddProject();
-    stopRailSearch();
+    stopRailHeaderButtons();
     stopRailFooterButtons();
     stopped = true;
     releases.forEach((release) => release());

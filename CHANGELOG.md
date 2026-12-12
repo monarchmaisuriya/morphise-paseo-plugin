@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.159.0 - 2026-12-12
+
+- App rail: Schedules moves from the rail's footer to its header. It is a Settings > Sidebar > Header item, next to Search, that you can move or turn off; it opens Paseo's Schedules. The Schedules row leaves Settings > Sidebar > Footer, and Paseo's own footer Schedules button no longer shows in the rail. Without the rail, Paseo's footer keeps its Schedules button.
+
 ## 0.158.0 - 2026-12-12
 
 - App rail: Paseo's fixed footer buttons are now listed in Settings > Sidebar > Footer as **Add project**, **Hosts**, **Schedules**, **Help and support** and **Settings**, next to Usage and plugin footer items. In the rail, each shows only while it is on there, in one order with the other footer items (move any of them above or below the others). Each is still Paseo's own button, with its menu, tooltip and shortcut. Without the rail these items draw nothing and Paseo's footer is unchanged.
