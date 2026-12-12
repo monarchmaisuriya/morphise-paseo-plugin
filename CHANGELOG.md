@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.167.0 - 2026-12-12
+
+- The status bar sits under the chat pane only, between the side panels: the left sidebar and the Explorer panel both run the full window height, and the bar spans just the chat pane's width. The chat pane ends above the bar instead of the whole app shrinking.
+
 ## 0.166.2 - 2026-12-12
 
 - 10px of space (was 6px) between the status bar and the sidebar's last bottom card and the app rail's last footer button.
