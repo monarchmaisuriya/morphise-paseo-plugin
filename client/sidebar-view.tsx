@@ -175,7 +175,10 @@ const FLAT_GAP = 8;
 const LAYOUT_TRANSPARENT = { display: "contents" } as object;
 // The first header carries the 8px top gap itself, so it still lines up with the first app rail icon while pinned.
 const STICKY_TOP_GAP = 8;
-const stickyHeader = (index: number, height: number, page: string) => ({ position: "sticky", top: index === 0 ? 0 : STICKY_TOP_GAP + index * (height + 4), paddingTop: index === 0 ? STICKY_TOP_GAP : 0, zIndex: 2, backgroundColor: `var(--colors-surface-sidebar, ${page})` }) as object;
+// The gap above the first card: on web it follows the app rail's head, which the rail measures so the first card's top meets
+// the top of the workspace's tab cards; elsewhere, and without the rail, the usual 8px.
+const FIRST_CARD_GAP = (Platform.OS === "web" ? `var(--morphise-rail-head, ${STICKY_TOP_GAP}px)` : STICKY_TOP_GAP) as unknown as number;
+const stickyHeader = (index: number, height: number, page: string) => ({ position: "sticky", top: index === 0 ? 0 : STICKY_TOP_GAP + index * (height + 4), paddingTop: index === 0 ? FIRST_CARD_GAP : 0, zIndex: 2, backgroundColor: `var(--colors-surface-sidebar, ${page})` }) as object;
 // Touch screens get finger-sized rows and always-visible row buttons. Paseo reports its sidebar as
 // "compact" on desktop too, so the input decides this (no hover), not the layout.
 const TOUCH = cannotHover();
@@ -2445,8 +2448,8 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     const stepsCards = config.stepsCard !== false && (steps.position === "top" || steps.position === "bottom") ? <StepsCards open={props.active.agent ?? null} chats={workspaceChats} paseo={paseo} t={t} options={steps} onShown={setHasSteps} /> : null;
     const visibleAuxiliary = panelOrder.filter((id) => id !== "main" && (id === "reminders" ? dueEntries.length > 0 : id === "steps" ? !!stepsCards && hasSteps : id === "quick-chats" || id === "bots" || extraSections.includes(id)));
     const auxiliaryMaxHeight = sidebarHeight > 0 ? sidebarHeight * 0.6 / Math.max(1, visibleAuxiliary.length) : 160;
-    // The last panel ends on the chat pane's bottom edge, as the app rail's last button does: it pulls down over its own 8px
-    // gap and the sidebar's 8px footer strip.
+    // The last panel ends on the chat pane's bottom edge, as the app rail's last button does: it pulls down over its own gap
+    // and the sidebar's 8px footer strip.
     const lastPanel = [...visibleAuxiliary].pop();
     const renderPanel = (id: string) => <ScrollView key={id} testID={`morphise-bottom-section-${id}`} nestedScrollEnabled style={{ flexGrow: 0, flexShrink: 1, minHeight: 0, maxHeight: auxiliaryMaxHeight, marginBottom: id === lastPanel ? PANE_BOTTOM_INSET - FOLDED_CARD_GAP - SIDEBAR_FOOT_STRIP : 0 }}>
       {id === "quick-chats" ? <QuickChatSidebarSection props={props} height={sidebarHeight} now={now} initiallyCollapsed waitingForPermission={(hostId, agentId) => shared.attentionOf(hostId).get(agentId)?.reason === "permission"} renderRow={(reference, previewVisible) => <QuickChatRow reference={reference} shared={shared} previewVisible={previewVisible} />} /> : null}
@@ -2502,7 +2505,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
       >
         {!statusGrouping && nothing && !ready ? <LoadingRows shared={shared} /> : null}
         {!statusGrouping && nothing && ready ? <Text style={styles.empty}>{filter.search || filters || filter.statuses.length ? `No ${source.noun} match` : `No ${source.noun} yet`}</Text> : null}
-        {statusGrouping ? <View testID="morphise-status-sections" ref={sectionDrag.value.column("status-sections")} style={{ paddingTop: stickyHeaders ? 0 : STICKY_TOP_GAP }}>{statusOrder.map((id, index) => <View key={id} ref={stickyHeaders ? undefined : sectionDrag.value.card("", id)} style={stickyHeaders ? LAYOUT_TRANSPARENT : null}>{sectionTarget?.before === id ? <DropLine shared={shared} /> : null}<StatusSectionView id={id} useRows={useRows} shared={shared} state={state} projects={projects} openSettings={deps.openSidebarSettings} drag={sectionDrag.value} sticky={stickyHeaders ? index : null} details={headerDetails} cardRef={stickyHeaders ? sectionDrag.value.card("", id) : undefined} renderRows={(section, context) => renderSection(section, undefined, context)} /></View>)}{sectionTarget !== null && sectionTarget.before === null ? <DropLine shared={shared} /> : null}</View> : source.nested ? (
+        {statusGrouping ? <View testID="morphise-status-sections" ref={sectionDrag.value.column("status-sections")} style={{ paddingTop: stickyHeaders ? 0 : FIRST_CARD_GAP }}>{statusOrder.map((id, index) => <View key={id} ref={stickyHeaders ? undefined : sectionDrag.value.card("", id)} style={stickyHeaders ? LAYOUT_TRANSPARENT : null}>{sectionTarget?.before === id ? <DropLine shared={shared} /> : null}<StatusSectionView id={id} useRows={useRows} shared={shared} state={state} projects={projects} openSettings={deps.openSidebarSettings} drag={sectionDrag.value} sticky={stickyHeaders ? index : null} details={headerDetails} cardRef={stickyHeaders ? sectionDrag.value.card("", id) : undefined} renderRows={(section, context) => renderSection(section, undefined, context)} /></View>)}{sectionTarget !== null && sectionTarget.before === null ? <DropLine shared={shared} /> : null}</View> : source.nested ? (
           <>
             {sections.filter((section) => section.key === "pinned").map((section) => renderSection(section))}
             <View ref={groupDrag.value.column("groups")}>

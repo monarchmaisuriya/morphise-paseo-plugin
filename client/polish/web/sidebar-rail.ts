@@ -12,6 +12,8 @@ declare function getComputedStyle(element: DomElement): { fontFamily: string };
 const NAV_SCROLL = '[data-testid="sidebar-nav-scroll"]';
 // Paseo 0.21's Search and New workspace in the sidebar's top row (left-sidebar.tsx, DesktopSidebarTopChrome). While the rail
 // shows, they leave the top row: Search is a rail row of its own (client/rail-search.tsx), placed by Settings > Sidebar.
+// A tab card in the workspace's tab strip (workspace-desktop-tabs-row.tsx): its top is the line the sidebar's heads align to.
+const TAB_CARD = '[data-testid="workspace-tabs-row"] [data-testid^="workspace-tab-"]';
 const TOP_ACTIONS = '[data-testid="sidebar-search"], [data-testid="sidebar-global-new-workspace"]';
 const FOOTER = '[data-testid="sidebar-footer"]';
 const FOOTER_LINE = '[data-testid="sidebar-footer-bottom-line"]';
@@ -86,7 +88,7 @@ export const PANE_BOTTOM_INSET = 0;
 export const SIDEBAR_RAIL_CSS = `
 [${RAIL}="box"] { position: relative; box-sizing: border-box; }
 [${RAIL}="box"] > :is([${RAIL}="content"], [${RAIL}="after"]) { margin-left: ${W} !important; min-width: 0; max-width: calc(100% - ${W}) !important; box-sizing: border-box; }
-[${RAIL}="box"] > [${RAIL}="nav"] { position: absolute !important; left: 0; top: var(--morphise-rail-top, 0px); bottom: var(--morphise-rail-footer, 0px); width: ${W} !important; max-height: none !important; overflow-y: auto; overflow-x: hidden; box-sizing: border-box; padding-top: 8px; padding-bottom: 8px; z-index: 1; }
+[${RAIL}="box"] > [${RAIL}="nav"] { position: absolute !important; left: 0; top: var(--morphise-rail-top, 0px); bottom: var(--morphise-rail-footer, 0px); width: ${W} !important; max-height: none !important; overflow-y: auto; overflow-x: hidden; box-sizing: border-box; padding-top: var(--morphise-rail-head, 8px); padding-bottom: 8px; z-index: 1; }
 [${RAIL}="box"]::before { content: ""; position: absolute; left: calc(${W} - 1px); top: var(--morphise-rail-top, 0px); bottom: 0; width: 1px; background: var(--colors-border); pointer-events: none; z-index: 1; }
 [${RAIL}="box"] > [${RAIL}="separator"] { display: none !important; }
 [${RAIL}="box"] > [${RAIL}="content"] { flex: 1 1 auto !important; min-height: 0 !important; }
@@ -276,6 +278,11 @@ export function installSidebarRail() {
       const lead = navIndex > 0 ? children[navIndex - 1]! : null;
       const top = lead ? Math.max(0, Math.round(lead.getBoundingClientRect().bottom - box.getBoundingClientRect().top)) : 0;
       put(nextStyles, box, "--morphise-rail-top", `${top}px`);
+      // The first rail button's top meets the top of the workspace's tab cards (Paseo's tab strip), so the rail's head, the
+      // sidebar's first card and the tabs share one line. With no tab strip on screen the usual 8px stays.
+      const tab = document.querySelector(TAB_CARD);
+      const head = tab ? Math.round(tab.getBoundingClientRect().top - box.getBoundingClientRect().top - top) : NaN;
+      put(nextStyles, box, "--morphise-rail-head", Number.isFinite(head) && head >= 0 && head < 40 ? `${head}px` : "8px");
       let contentPlaced = false;
       if (lead) for (const action of Array.from(lead.querySelectorAll(TOP_ACTIONS))) put(nextAttributes, action, HIDE, "");
       children.forEach((child, index) => {
@@ -377,7 +384,8 @@ export function installSidebarRail() {
         const schedulesSlot = schedules ? childOf(line, schedules) : null;
         if (schedulesSlot && !placedButtons.has(schedulesSlot)) put(nextAttributes, schedulesSlot, HIDE, "");
         // Positions come from the icon line's height once it is a column, measured after the tags apply (below).
-        const step = 36 + (prefs.sidebarRailFill !== "empty" ? 8 : 4);
+        // The footer buttons stack at the bottom section cards' pitch (36px cards 4px apart), so each card meets a button.
+        const step = 40;
         put(nextStyles, box, "--morphise-rail-step", `${step}px`);
         put(nextStyles, box, "--morphise-rail-items", String(moved.length));
         moved.forEach((item, index) => put(nextStyles, item, "--morphise-rail-slot", String(moved.length - 1 - index)));
