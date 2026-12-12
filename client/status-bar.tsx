@@ -21,6 +21,8 @@ export function barBackground(colors: PluginSurfaceProps["theme"]["colors"]): st
 export function barBorder(colors: PluginSurfaceProps["theme"]["colors"]): string {
   return Platform.OS === "web" ? `var(--cp-w-hair, var(--colors-border, ${colors.border}))` : colors.border;
 }
+// Space above and below the bar's items, inside its edge.
+export const STATUS_BAR_PAD = 4;
 // The pane's bottom-left corner, where the sidebar's edge turns into the bar's top line.
 export const BAR_RADIUS = 8;
 // The chat pane's own colour, inside the rounded corner.
@@ -69,7 +71,7 @@ function ActiveStatusBar({ client, values, theme, host, layout }: PluginSidebarI
   useEffect(() => { setDetail(null); setMore(false); }, [host.id]);
   const wantsUsage = values.items.some((item) => item.id === "usage" && item.visible);
   useEffect(() => {
-    const stop = mountStatusBar(root.current, values.height);
+    const stop = mountStatusBar(root.current, values.height + STATUS_BAR_PAD * 2);
     setAdapter(stop ? "global" : "footer");
     return () => stop?.();
   }, [values.height, width < 900]);
@@ -138,7 +140,7 @@ function ActiveStatusBar({ client, values, theme, host, layout }: PluginSidebarI
   const ownsUsage = adapter === "global" && shown.some(({ reading }) => reading.id === "usage" && !reading.unavailable);
   useEffect(() => ownsUsage ? applyStyleSheet('[data-testid="sidebar-usage"], [data-testid="sidebar-usage-icon"] { display: none !important; }') : undefined, [ownsUsage]);
   const press = (entry: typeof visible[number]) => { if (entry.item.action === "settings") openSettingsPage(client, "status-bar"); else if (entry.item.action === "details") { setDetail(entry.reading); setMore(false); } };
-  return <View ref={root} testID="morphise-status-bar" style={{ minHeight: values.height, backgroundColor: barBackground(theme.colors), position: "relative", paddingHorizontal: values.padding, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: values.gap }}>
+  return <View ref={root} testID="morphise-status-bar" style={{ minHeight: values.height + STATUS_BAR_PAD * 2, paddingVertical: STATUS_BAR_PAD, backgroundColor: barBackground(theme.colors), position: "relative", paddingHorizontal: values.padding, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: values.gap }}>
     {values.border && adapter === "global" ? <PaneEdge left={edgeLeft} colors={theme.colors} /> : null}
     <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: values.gap }}>
       {(["left", "centre", "right"] as const).map((group) => <View key={group} testID={`status-region-${group}`} style={{ flexDirection: "row", alignItems: "center", justifyContent: group === "right" ? "flex-end" : group === "centre" ? "center" : "flex-start", gap: values.gap, minWidth: 0, flexShrink: 1, ...(group === "left" ? { marginRight: "auto" as const } : {}), ...(group === "centre" ? { flex: 1 } : {}) }}>{shown.filter(({ item }) => item.group === group).map((entry, index) => <View key={entry.item.id} style={{ flexDirection: "row", alignItems: "center", gap: values.gap, minWidth: 0, flexShrink: 1 }}>{index && values.separator !== "none" ? <View style={{ width: values.separator === "dot" ? 2 : 1, height: values.separator === "dot" ? 2 : 10, borderRadius: values.separator === "dot" ? 1 : 0, opacity: 0.6, backgroundColor: theme.colors.border }} /> : null}<StatusButton reading={entry.reading} values={values} theme={theme} onPress={() => press(entry)} /></View>)}</View>)}

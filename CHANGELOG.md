@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.162.0 - 2026-12-12
+
+- The app rail's first button and the sidebar's first card (Awaiting) start at the top of the workspace's tab cards, so the rail, the sidebar and the tab strip share one top line. The rail measures the tab strip; with no tabs on screen the usual 8px gap stays.
+- The bottom section cards (Bots, Quick Chats) sit 4px apart, as the status section cards at the top do. The rail's footer buttons follow the same pitch, so each card still meets a button, and the last card and button still end on the chat card's bottom edge.
+- The status bar has 4px of space above and below its items.
+
 ## 0.161.10 - 2026-12-12
 
 - The app rail's last footer button and the sidebar's last bottom card end on the chat card's bottom edge (the pane holding the chat and composer), not on the composer's bottom edge 16px above it.

@@ -9,9 +9,9 @@ import { quickChatStartParams } from "./quick-chat-start";
 import { SectionCount, SectionTitle } from "./sidebar-accordion";
 import { useValue } from "./profile-store";
 
-// A folded card keeps 8px below it: the app rail's button pitch (36px buttons 8px apart), so folded section cards line up
-// with the rail's footer buttons.
-export const FOLDED_CARD_GAP = 8;
+// A folded card keeps 4px below it, as the sidebar's status section cards do; the app rail's footer buttons use the same
+// pitch (36px buttons 4px apart), so folded cards line up with them.
+export const FOLDED_CARD_GAP = 4;
 
 export function QuickChatSidebarSection({ props, height, now, renderRow, initiallyCollapsed = false, waitingForPermission = () => false }: { props: PluginSidebarViewProps; height: number; now: Date; renderRow(reference: AgentRef, previewVisible: boolean): ReactNode; initiallyCollapsed?: boolean; waitingForPermission?(hostId: string, agentId: string): boolean }) {
   const stored = useSettings(quickChatSidebarSettings);
