@@ -24,10 +24,10 @@ export function barBorder(colors: PluginSurfaceProps["theme"]["colors"]): string
 }
 // Space above and below the bar's items, inside its edge.
 export const STATUS_BAR_PAD = 2;
-// A status popover's edge. Paseo's dark themes draw their border in nearly the raised colour a popover fills with, so a
-// plain border vanishes; on web the edge mixes in a sixth of the text colour so it reads against the popover and the page.
+// A status popover's edge: Paseo's own popover edge colour (`borderAccent`, which its menus and tooltips draw with), so the
+// status popovers match the app's. Plugin themes carry no such colour, but on web Paseo publishes it as a CSS variable.
 export function popoverEdge(colors: PluginSurfaceProps["theme"]["colors"]): string {
-  return Platform.OS === "web" ? `color-mix(in srgb, ${colors.foreground} 16%, ${colors.surface1})` : colors.border;
+  return Platform.OS === "web" ? `var(--colors-border-accent, ${colors.border})` : colors.border;
 }
 // The pane's bottom-left corner, where the sidebar's edge turns into the bar's top line.
 export const BAR_RADIUS = 8;

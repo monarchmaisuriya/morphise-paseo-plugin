@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.164.3 - 2026-12-12
+
+- Status bar popovers draw their edge in Paseo's own popover edge colour (`borderAccent`, as its menus and tooltips use), so they match the app's other popovers instead of 0.164.2's brighter mixed line.
+
 ## 0.164.2 - 2026-12-12
 
 - Status bar popovers have a visible 1px edge. Their border used Paseo's border colour, which in dark themes matches the popover's own fill, so the edge disappeared; it now mixes a sixth of the text colour into the fill colour.
