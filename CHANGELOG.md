@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.164.7 - 2026-12-12
+
+- The line under the Explorer panel's tabs is really gone. Paseo draws it as a separate 1px view under the tab rail (`tabRailDivider` in explorer-sidebar.tsx), not as the tab row's border that 0.164.5 cleared; Morphise now hides that view.
+
 ## 0.164.6 - 2026-12-12
 
 - The Explorer panel draws no rule under its header area: the toolbar at the top of the Files and Changes tabs (sort, file actions, diff options) loses its bottom rule too, so the line 0.164.5 left under the Name row is gone.

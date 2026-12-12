@@ -43,6 +43,10 @@ ${EXPLORER_TABS} { border-bottom-color: transparent !important; padding-top: ${E
 /* Below the tabs, each Explorer tab starts with a toolbar (Files: sort and file actions; Changes: diff options) that Paseo's
    PaneContentToolbar rules off at its foot. Nothing in the panel draws a rule under its header area. */
 ${EXPLORER_TOOLBARS} { border-bottom-color: transparent !important; }
+/* Paseo also draws the tab rail's own divider (explorer-sidebar.tsx tabRailDivider): an empty 1px view, the last child of the
+   rail that holds the tab row, with no testID and only class styles. Of the panel's elements holding the tab row, only that
+   rail ends in an empty child. */
+[data-testid="workspace-explorer-sidebar"] :has(> * [data-testid="workspace-tabs-row"]) > :empty:last-child { display: none !important; }
 `;
 
 // The button's own slot in the right group: the child of the group (or of the plugin toolbar inside it) that holds it.
