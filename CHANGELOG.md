@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.165.2 - 2026-12-12
+
+- The status bar's edge actually rounds into the Explorer panel now, and stops under it, as on the sidebar side. 0.165.0 measured the first Explorer panel in the page, which is often a hidden one Paseo keeps mounted for another open workspace (zero width), so it never drew the right corner and ran the line under the panel.
+
 ## 0.165.1 - 2026-12-12
 
 - The rule under the Explorer's Name / file-actions toolbar (and the Changes tab's toolbar) stays, as Paseo draws it. 0.165.0's rounded corner into the Explorer panel is unchanged.
