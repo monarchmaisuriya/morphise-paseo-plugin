@@ -92,7 +92,7 @@ import { RuntimeDetails, RuntimeStrip, useSidebarRuntime, type SidebarRuntime } 
 import { providerIconColor } from "./provider-icons";
 import { WorkspaceUsage } from "./workspace-usage";
 import { DetailFact } from "./detail-fact";
-import { QuickChatSidebarSection } from "./quick-chat-sidebar";
+import { FOLDED_CARD_GAP, QuickChatSidebarSection } from "./quick-chat-sidebar";
 import { installSidebarAccordionLayout, SidebarAccordion } from "./sidebar-accordion";
 import { useNavigationHistory } from "./nav-buttons";
 import { bottomSectionSettings, DEFAULT_BOTTOM_SECTIONS, sidebarBottomSpace, sidebarPanelOrder, WIDE_ONLY_BOTTOM_SECTIONS, STATUS_SECTIONS, STATUS_SECTION_TITLES, statusSectionSettings, type StatusSection } from "../shared/sidebar-sections";
@@ -2442,7 +2442,10 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     const stepsCards = config.stepsCard !== false && (steps.position === "top" || steps.position === "bottom") ? <StepsCards open={props.active.agent ?? null} chats={workspaceChats} paseo={paseo} t={t} options={steps} onShown={setHasSteps} /> : null;
     const visibleAuxiliary = panelOrder.filter((id) => id !== "main" && (id === "reminders" ? dueEntries.length > 0 : id === "steps" ? !!stepsCards && hasSteps : id === "quick-chats" || id === "bots" || extraSections.includes(id)));
     const auxiliaryMaxHeight = sidebarHeight > 0 ? sidebarHeight * 0.6 / Math.max(1, visibleAuxiliary.length) : 160;
-    const renderPanel = (id: string) => <ScrollView key={id} testID={`morphise-bottom-section-${id}`} nestedScrollEnabled style={{ flexGrow: 0, flexShrink: 1, minHeight: 0, maxHeight: auxiliaryMaxHeight }}>
+    // The last panel sits flush on the sidebar's bottom edge: the footer strip below it already leaves the 8px the app rail
+    // leaves under its last button, so folded cards and rail buttons share their tops and bottoms.
+    const lastPanel = [...visibleAuxiliary].pop();
+    const renderPanel = (id: string) => <ScrollView key={id} testID={`morphise-bottom-section-${id}`} nestedScrollEnabled style={{ flexGrow: 0, flexShrink: 1, minHeight: 0, maxHeight: auxiliaryMaxHeight, marginBottom: id === lastPanel ? -FOLDED_CARD_GAP : 0 }}>
       {id === "quick-chats" ? <QuickChatSidebarSection props={props} height={sidebarHeight} now={now} initiallyCollapsed waitingForPermission={(hostId, agentId) => shared.attentionOf(hostId).get(agentId)?.reason === "permission"} renderRow={(reference, previewVisible) => <QuickChatRow reference={reference} shared={shared} previewVisible={previewVisible} />} /> : null}
       {id === "bots" ? <View testID="morphise-bots-slot" style={{ minHeight: 0 }} /> : null}
       {!DEFAULT_BOTTOM_SECTIONS.includes(id) ? <View testID={`morphise-section-slot-${id}`} style={{ minHeight: 0 }} /> : null}
