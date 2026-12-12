@@ -79,9 +79,9 @@ const ROW_FILL = "var(--colors-surface-sidebar-hover, var(--colors-surface2))";
 // window buttons are 78px wide (Paseo constants/layout.ts DESKTOP_TRAFFIC_LIGHT_WIDTH). The footer's icon line is placed
 // at the bottom of the rail; its ancestors drop their own positioning so it is placed against the sidebar box. The resize
 // handle is absolutely positioned by Paseo and is left alone.
-// Paseo leaves 16px between the chat composer's bottom edge and the window's foot (the composer's own bottom margin); the
-// rail's last footer button and the sidebar's last bottom card end on that same line.
-export const PANE_BOTTOM_INSET = 16;
+// The chat pane (the card holding the chat and composer) reaches the sidebar's foot, where its bottom edge meets the status
+// bar. The rail's last footer button and the sidebar's last bottom card end on that same line: no inset.
+export const PANE_BOTTOM_INSET = 0;
 
 export const SIDEBAR_RAIL_CSS = `
 [${RAIL}="box"] { position: relative; box-sizing: border-box; }
