@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.164.8 - 2026-12-12
+
+- The rule under the Explorer's Files and Changes toolbars (the Name row and the diff options) is back, as 0.164.5 drew it. Only the line under the Files / Changes tabs stays removed.
+
 ## 0.164.7 - 2026-12-12
 
 - The line under the Explorer panel's tabs is really gone. Paseo draws it as a separate 1px view under the tab rail (`tabRailDivider` in explorer-sidebar.tsx), not as the tab row's border that 0.164.5 cleared; Morphise now hides that view.
