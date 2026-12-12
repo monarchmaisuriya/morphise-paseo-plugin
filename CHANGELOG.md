@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.164.2 - 2026-12-12
+
+- Status bar popovers have a visible 1px edge. Their border used Paseo's border colour, which in dark themes matches the popover's own fill, so the edge disappeared; it now mixes a sixth of the text colour into the fill colour.
+
 ## 0.164.1 - 2026-12-12
 
 - The status bar's Ports item (now named Agent ports) lists only ports agents started, not every listening port on the computer. A port counts when its process runs inside an open workspace's folder (as Orca attributes a port to a workspace) or descends from an agent the Paseo daemon started. Paseo's own processes, plugin hosts and provider servers never count. Each row names its workspace (a folder several chats share is named after its project), and Stop works only on these rows, after a fresh scan.
