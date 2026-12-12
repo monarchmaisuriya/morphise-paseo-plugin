@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.168.0 - 2026-12-12
+
+- The status bar sits under the chat area only: the left sidebar and the Explorer panel run the full window height, and the bar spans just the chat area. Built against Paseo 0.21.1's live desktop window: the bar finds the shown workspace's panes (workspace-pane-<id>) and takes the widest box that still spans exactly them, which stops at the sidebar and at an open Explorer panel. Screens with no workspace panes (Settings) keep a full-width bar.
+
 ## 0.167.3 - 2026-12-12
 
 - The status bar is back to 0.166.2's full-width bar. The 0.167 attempts to put it under the chat pane only misplaced it in the desktop app (a sliver at the left, then covering the bottom of the sidebar); they are withdrawn until the chat pane can be found reliably in Paseo's real window.

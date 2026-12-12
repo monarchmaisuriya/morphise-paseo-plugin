@@ -406,25 +406,75 @@ export function downloadFile(name: string, content: string, type: string): boole
 }
 
 // Never move a React-owned node: React must retain its original parent during unmount.
-// A single root height reservation applies to every pane, rather than covering the composer.
+// The bar sits under the chat area only, between the side panels. Read from Paseo 0.21.1's live desktop window: the chat area
+// is the shown workspace's split panes (split-container.tsx tags each pane workspace-pane-<id>), wrapped by a run of
+// same-sized boxes up to the window row, where the sidebar slot sits beside it; an open Explorer panel narrows that run. The
+// highest box that still spans exactly the panes takes a bottom padding of the bar's height, so the chat ends above the bar,
+// and the bar spans that box's width; both side panels keep the full window height. With no workspace panes on screen
+// (Settings, other screens) the whole root shrinks under a full-width bar instead.
 export function mountStatusBar(node: unknown, height: number): (() => void) | null {
   if (Platform.OS !== "web" || !node) return null;
-  interface Element { id: string; contains(node: Element): boolean; setAttribute(name: string, value: string): void; removeAttribute(name: string): void; showPopover?(): void; hidePopover?(): void; }
-  const page = document as unknown as { querySelector(selector: string): Element | null; createElement(tag: "style"): StyleElement; head: { appendChild(style: StyleElement): void } };
+  interface Box { left: number; right: number; width: number; height: number }
+  interface Element { id: string; contains(node: Element): boolean; setAttribute(name: string, value: string): void; removeAttribute(name: string): void; showPopover?(): void; hidePopover?(): void; parentElement: Element | null; closest(selector: string): Element | null; getBoundingClientRect(): Box; style: { setProperty(name: string, value: string): void; removeProperty(name: string): void } }
+  const page = document as unknown as { querySelector(selector: string): Element | null; querySelectorAll(selector: string): ArrayLike<Element>; createElement(tag: "style"): StyleElement; head: { appendChild(style: StyleElement): void }; documentElement: Element; body: unknown };
   const root = page.querySelector("#root"), element = node as Element;
   if (!root || !root.contains(element) || !element.showPopover || !element.hidePopover || window.innerWidth < 900 || page.querySelector("#morphise-status-inset")) return null;
   const style = page.createElement("style");
   style.id = "morphise-status-inset";
-  style.textContent = `#root{height:calc(100% - ${height}px)!important;min-height:0!important;max-height:calc(100% - ${height}px)!important} [data-testid="morphise-status-bar"]:popover-open{display:flex!important;position:fixed!important;inset:auto 0 0!important;width:auto!important;margin:0!important;border:0!important;border-radius:0!important;box-sizing:border-box;height:${height}px!important;overflow:visible!important} [data-testid="morphise-status-bar"]::backdrop{pointer-events:none} [data-testid="morphise-status-bar"] [role="button"]:focus-visible{outline:2px solid var(--colors-accent,#888);outline-offset:-2px}`;
+  const bar = `[data-testid="morphise-status-bar"]:popover-open{display:flex!important;position:fixed!important;inset:auto auto 0 var(--morphise-bar-left,0px)!important;width:var(--morphise-bar-width,100vw)!important;margin:0!important;border:0!important;border-radius:0!important;box-sizing:border-box;height:${height}px!important;overflow:visible!important} [data-testid="morphise-status-bar"]::backdrop{pointer-events:none} [data-testid="morphise-status-bar"] [role="button"]:focus-visible{outline:2px solid var(--colors-accent,#888);outline-offset:-2px}`;
+  const column = `[${BAR_HOST}]{padding-bottom:${height}px!important;box-sizing:border-box!important}`;
+  const whole = `#root{height:calc(100% - ${height}px)!important;min-height:0!important;max-height:calc(100% - ${height}px)!important}`;
+  const near = (a: number, b: number) => Math.abs(a - b) <= 1;
+  // The chat area: the highest ancestor of the shown workspace panes whose box still spans exactly them. Boxes with no size
+  // (display: contents wrappers) are passed through, never chosen.
+  const chatArea = (): Element | null => {
+    const panes = Array.from(page.querySelectorAll('[data-testid^="workspace-pane-"]')).filter((pane) => root.contains(pane) && !pane.closest('[data-testid="workspace-explorer-sidebar"]') && pane.getBoundingClientRect().width > 0);
+    if (!panes.length) return null;
+    const left = Math.min(...panes.map((pane) => pane.getBoundingClientRect().left)), right = Math.max(...panes.map((pane) => pane.getBoundingClientRect().right));
+    let area: Element | null = null;
+    for (let box: Element | null = panes[0]!; box && box !== root; box = box.parentElement) {
+      const r = box.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) continue;
+      if (!near(r.left, left) || !near(r.right, right)) break;
+      area = box;
+    }
+    return area && area.getBoundingClientRect().width >= 200 ? area : null;
+  };
+  let host: Element | null = null, mode = "", stopped = false;
+  const place = () => {
+    if (stopped) return;
+    const target = chatArea();
+    if (target !== host) { host?.removeAttribute(BAR_HOST); target?.setAttribute(BAR_HOST, ""); host = target; }
+    const css = target ? `${column} ${bar}` : `${whole} ${bar}`;
+    if (css !== mode) { mode = css; style.textContent = css; }
+    const box = target?.getBoundingClientRect();
+    page.documentElement.style.setProperty("--morphise-bar-left", box ? `${Math.max(0, Math.round(box.left))}px` : "0px");
+    page.documentElement.style.setProperty("--morphise-bar-width", box ? `${Math.round(box.width)}px` : "100vw");
+  };
+  place();
   page.head.appendChild(style);
   element.setAttribute("popover", "manual");
   element.showPopover();
+  let frame = 0;
+  const schedule = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; place(); }); };
+  const observer = new MutationObserver(schedule);
+  observer.observe(page.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["style"] });
+  window.addEventListener("resize", schedule);
   return () => {
+    stopped = true;
+    observer.disconnect();
+    window.removeEventListener("resize", schedule);
+    if (frame) cancelAnimationFrame(frame);
+    host?.removeAttribute(BAR_HOST);
+    host = null;
+    page.documentElement.style.removeProperty("--morphise-bar-left");
+    page.documentElement.style.removeProperty("--morphise-bar-width");
     element.hidePopover?.();
     element.removeAttribute("popover");
     style.remove();
   };
 }
+const BAR_HOST = "data-morphise-bar-host";
 
 
 export function watchPageVisibility(changed: () => void): () => void {
