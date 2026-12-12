@@ -3,7 +3,7 @@ import { z } from "zod";
 
 export const STATUS_ITEMS = ["usage", "running", "waiting", "ports", "connection", "memory", "cliUpdates", "doneToday", "tokensToday"] as const;
 export type StatusItem = typeof STATUS_ITEMS[number];
-export const STATUS_LABELS: Record<StatusItem, string> = { usage: "Provider usage", running: "Running agents", waiting: "Waiting agents", ports: "Listening ports", connection: "Connection", memory: "Application memory", cliUpdates: "CLI updates", doneToday: "Done today", tokensToday: "Tokens today" };
+export const STATUS_LABELS: Record<StatusItem, string> = { usage: "Provider usage", running: "Running agents", waiting: "Waiting agents", ports: "Agent ports", connection: "Connection", memory: "Application memory", cliUpdates: "CLI updates", doneToday: "Done today", tokensToday: "Tokens today" };
 // The Ports item took the Workspaces item's place; a saved Workspaces entry keeps its spot and visibility as Ports.
 const itemId = z.preprocess((value) => (value === "workspaces" ? "ports" : value), z.enum(STATUS_ITEMS));
 const item = z.object({ id: itemId, visible: z.boolean(), group: z.enum(["left", "centre", "right"]), action: z.enum(["details", "settings", "none"]).default("details") });

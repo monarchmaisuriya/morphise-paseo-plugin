@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.164.1 - 2026-12-12
+
+- The status bar's Ports item (now named Agent ports) lists only ports agents started, not every listening port on the computer. A port counts when its process runs inside an open workspace's folder (as Orca attributes a port to a workspace) or descends from an agent the Paseo daemon started. Paseo's own processes, plugin hosts and provider servers never count. Each row names its workspace (a folder several chats share is named after its project), and Stop works only on these rows, after a fresh scan.
+
 ## 0.164.0 - 2026-12-12
 
 - The status bar's Workspaces item is replaced by Listening ports: the number of TCP ports processes on the daemon's computer are listening on. A saved Workspaces item becomes Ports in the same place, with the same visibility.
