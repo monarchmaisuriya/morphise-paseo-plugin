@@ -79,6 +79,10 @@ const ROW_FILL = "var(--colors-surface-sidebar-hover, var(--colors-surface2))";
 // window buttons are 78px wide (Paseo constants/layout.ts DESKTOP_TRAFFIC_LIGHT_WIDTH). The footer's icon line is placed
 // at the bottom of the rail; its ancestors drop their own positioning so it is placed against the sidebar box. The resize
 // handle is absolutely positioned by Paseo and is left alone.
+// Paseo leaves 16px between the chat composer's bottom edge and the window's foot (the composer's own bottom margin); the
+// rail's last footer button and the sidebar's last bottom card end on that same line.
+export const PANE_BOTTOM_INSET = 16;
+
 export const SIDEBAR_RAIL_CSS = `
 [${RAIL}="box"] { position: relative; box-sizing: border-box; }
 [${RAIL}="box"] > :is([${RAIL}="content"], [${RAIL}="after"]) { margin-left: ${W} !important; min-width: 0; max-width: calc(100% - ${W}) !important; box-sizing: border-box; }
@@ -400,7 +404,7 @@ export function installSidebarRail() {
     attributes = commit(nextAttributes, attributes, setAttribute, removeAttribute);
     // The icon line's height as a column, now that the tags have made it one.
     const railBox = footerLine ? Array.from(nextAttributes.keys()).find((element) => nextAttributes.get(element)?.get(RAIL) === "box") : undefined;
-    if (footerLine && railBox) put(nextStyles, railBox, "--morphise-rail-line", controlledLine ? "8px" : `${Math.round(footerLine.getBoundingClientRect().height)}px`);
+    if (footerLine && railBox) put(nextStyles, railBox, "--morphise-rail-line", controlledLine ? `${PANE_BOTTOM_INSET}px` : `${Math.round(footerLine.getBoundingClientRect().height)}px`);
     styles = commit(nextStyles, styles, setStyle, removeStyle);
     if (!applied) { clearStyle?.(); clearStyle = null; hideTip(); }
     if (applied !== railApplied) { railApplied = applied; notifyRail(); }

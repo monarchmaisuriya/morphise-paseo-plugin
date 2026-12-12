@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.161.9 - 2026-12-12
+
+- The app rail's last footer button and the sidebar's last bottom card now end on the chat composer's bottom line, 16px above the status bar, as Paseo places the composer. Before, both stopped 8px lower than the composer, so the three did not line up.
+
 ## 0.161.8 - 2026-12-12
 
 - The bottom section cards sit at the same height as the app rail's footer buttons: the last card now rests on the sidebar's bottom edge, leaving the same 8px below it as the rail leaves below its last button (0.161.7 matched the spacing but left the cards 8px higher).
