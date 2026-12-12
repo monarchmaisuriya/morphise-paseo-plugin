@@ -29,6 +29,8 @@ export const PLUGIN_BUTTON = "plugin:";
 // The Explorer panel's tab row (Paseo 0.21.1 workspace-desktop-tabs-row.tsx with host "explorer").
 const EXPLORER_TABS = '[data-testid="workspace-explorer-sidebar"] [data-testid="workspace-tabs-row"]';
 export const EXPLORER_TABS_DROP = 4;
+// The toolbar at the top of each Explorer tab (file-explorer-pane.tsx, git/diff-pane.tsx in Paseo 0.21.1).
+const EXPLORER_TOOLBARS = ['files-pane-header', 'changes-header', 'changes-repository-header'].map((id) => `[data-testid="workspace-explorer-sidebar"] [data-testid="${id}"]`).join(", ");
 export const SCREEN_HEADER_CSS = `
 [data-morphise-tabs-balanced] > * { translate: 0 var(--morphise-tabs-offset, 0px); }
 [${ROW}][${DIVIDER}="off"] { border-bottom-color: transparent !important; }
@@ -38,6 +40,9 @@ export const SCREEN_HEADER_CSS = `
    edge: no rule under it, the tree below follows straight on; and its tabs sit 4px lower, clear of that edge. The row keeps
    its height and centres its tabs, so twice the drop goes on top. */
 ${EXPLORER_TABS} { border-bottom-color: transparent !important; padding-top: ${EXPLORER_TABS_DROP * 2}px; box-sizing: border-box; }
+/* Each Explorer tab starts with a toolbar (Files: Name sort and file actions; Changes: diff options) that Paseo's
+   PaneContentToolbar rules off at its foot; no rule there either, so the panel's header area runs straight into its content. */
+${EXPLORER_TOOLBARS} { border-bottom-color: transparent !important; }
 /* Paseo also draws the tab rail's own divider (explorer-sidebar.tsx tabRailDivider): an empty 1px view, the last child of the
    rail that holds the tab row, with no testID and only class styles. Of the panel's elements holding the tab row, only that
    rail ends in an empty child. */
