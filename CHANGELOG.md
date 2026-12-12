@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.167.2 - 2026-12-12
+
+- The status bar finds the chat pane from the docked sidebar's resize handle (the same anchor the sidebar edge used before), so it sits under the chat pane only; 0.167.1 still fell back to a full-width bar in the desktop app.
+
 ## 0.167.1 - 2026-12-12
 
 - The status bar actually shows under the chat pane. 0.167.0 took the window row's last child as the content column, but Paseo adds a zero-size element after it, so the bar collapsed to a sliver at the far left. The bar now finds the chat pane from the shown workspace's own tab row.
