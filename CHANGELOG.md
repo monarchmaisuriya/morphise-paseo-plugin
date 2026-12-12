@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.164.5 - 2026-12-12
+
+- The Explorer panel on the right (Files, Changes) has no rule under its tab row, and its tabs sit 4px lower, clear of the window's top edge. The row keeps its height.
+
 ## 0.164.4 - 2026-12-12
 
 - Status bar popovers are drawn as Paseo draws its own menus and tooltips: its popover colour, a 1px `borderAccent` edge and its medium shadow, so they match the thinking and model menus. 0.164.3 used that edge on a lighter fill, where it disappeared.
