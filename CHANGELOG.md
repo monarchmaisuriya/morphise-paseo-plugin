@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.166.2 - 2026-12-12
+
+- 10px of space (was 6px) between the status bar and the sidebar's last bottom card and the app rail's last footer button.
+- The app rail's first button and the sidebar's first card start exactly at the top of the active agent tab again. They measured the first tab strip in the page, which is often a hidden one Paseo keeps for another open workspace, or the Explorer panel's own tabs.
+
 ## 0.166.1 - 2026-12-12
 
 - The status bar's top line runs across the whole window again, over the sidebar and the Explorer panel too, as one even line.
