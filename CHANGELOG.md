@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.164.6 - 2026-12-12
+
+- The Explorer panel draws no rule under its header area: the toolbar at the top of the Files and Changes tabs (sort, file actions, diff options) loses its bottom rule too, so the line 0.164.5 left under the Name row is gone.
+
 ## 0.164.5 - 2026-12-12
 
 - The Explorer panel on the right (Files, Changes) has no rule under its tab row, and its tabs sit 4px lower, clear of the window's top edge. The row keeps its height.
