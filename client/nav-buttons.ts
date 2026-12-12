@@ -7,22 +7,25 @@ import { applyStyleSheet } from "./web";
 
 declare const document: WebDocument & { createElementNS(ns: string, tag: string): DomElement };
 
-// Back and Forward buttons in the top row of Paseo's desktop sidebar, the row beside macOS's window buttons, at its right end
-// across from the collapse button. Paseo draws that row with nothing in it but a drag area (left-sidebar.tsx, desktopChromeRow);
-// the plugin API has no slot there and no navigation history, so Morphise's sidebar view records the chats and workspaces it
-// sees become active and adds two plain buttons to the row. They show only on the desktop layout, while Morphise's view is the
+// Back and Forward buttons in the top row of Paseo's desktop sidebar, the row beside macOS's window buttons. Paseo 0.21 puts
+// Search and New workspace at that row's right end (left-sidebar.tsx, DesktopSidebarTopChrome); the buttons go just left of
+// them, else at the right end. The plugin API has no slot there and no navigation history, so Morphise's sidebar view records
+// the chats and workspaces it sees become active and adds two plain buttons to the row. They show only on the desktop layout, while Morphise's view is the
 // sidebar view in use.
 type Ref = AgentRef | WorkspaceRef;
 
 const FOOTER = '[data-testid="sidebar-footer"]';
 const NAV = "data-morphise-nav";
+const TOP_ACTION = '[data-testid="sidebar-search"], [data-testid="sidebar-global-new-workspace"]';
 const ARROW = (d: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 // Lucide "chevron-left" and "chevron-right" (ISC), as in Paseo's own headers.
 const BACK_ICON = ARROW("m15 18-6-6 6-6");
 const FORWARD_ICON = ARROW("m9 18 6-6-6-6");
 
 export const NAV_BUTTONS_CSS = `
-[${NAV}="group"] { position: absolute; right: 8px; top: 0; bottom: 0; display: flex; align-items: center; gap: 2px; z-index: 2; -webkit-app-region: no-drag; }
+[${NAV}="group"][${NAV}-place="end"] { position: absolute; right: 8px; top: 0; bottom: 0; }
+[${NAV}="group"][${NAV}-place="before-actions"] { position: relative; margin-right: 4px; flex: 0 0 auto; }
+[${NAV}="group"] { display: flex; align-items: center; gap: 2px; z-index: 2; -webkit-app-region: no-drag; }
 [${NAV}="group"] > button { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--colors-foreground-muted); cursor: pointer; -webkit-app-region: no-drag; }
 [${NAV}="group"] > button:hover:not(:disabled) { background: var(--colors-surface-sidebar-hover, var(--colors-surface2)); color: var(--colors-foreground); }
 [${NAV}="group"] > button:disabled { opacity: 0.35; cursor: default; }
@@ -88,6 +91,15 @@ function installNavButtons(): () => void {
   const place = () => {
     const row = chromeRow();
     if (!row) return void (group.isConnected && group.remove());
+    // The direct child of the row that holds Paseo's own top-bar actions, when there is one.
+    let actions = row.querySelector(TOP_ACTION);
+    while (actions && actions.parentElement !== row) actions = actions.parentElement;
+    if (actions) {
+      if (group.getAttribute(`${NAV}-place`) !== "before-actions") group.setAttribute(`${NAV}-place`, "before-actions");
+      if (group.nextElementSibling !== actions) row.insertBefore(group, actions);
+      return;
+    }
+    if (group.getAttribute(`${NAV}-place`) !== "end") group.setAttribute(`${NAV}-place`, "end");
     if (group.parentElement !== row) row.appendChild(group);
   };
   listeners.add(refresh);

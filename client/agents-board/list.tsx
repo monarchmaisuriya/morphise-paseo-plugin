@@ -18,7 +18,7 @@ import { fontSize } from "../../shared/design/tokens";
 // (in the row on touch). A press opens the details; right-click or a long press opens the menu.
 
 // The icon each status gets, in its colour: a hand for waiting on you, a spinner circle while running.
-export const STATUS_ICONS: Record<Indicator, string> = { needs_input: "Hand", running: "LoaderCircle", attention: "CircleDot", failed: "CircleX", done: "CircleCheck" };
+export const STATUS_ICONS: Record<Indicator, string> = { needs_input: "Hand", running: "LoaderCircle", waiting: "Hourglass", attention: "CircleDot", failed: "CircleX", done: "CircleCheck" };
 
 export function AgentRow({ t, facts, card, now, live, selected, focused, buttons, onPress, onMenu, onScreenRef }: { t: Tokens; facts: CardFacts; card: CardSettings; now: Date; live: CardLive | null; selected: boolean; focused: boolean; buttons: CardButtons; onPress(): void; onMenu: (() => void) | null; onScreenRef?(node: unknown): void }) {
   const { agent, indicator } = facts;

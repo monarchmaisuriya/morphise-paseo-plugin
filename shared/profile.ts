@@ -133,16 +133,22 @@ export const TIMELINE_ITEM_TYPES = [
 ] as const;
 
 // Paseo's own workspace statuses, in the priority order its app uses (needs_input is a pending
-// permission request; attention is a finished turn the user has not looked at yet).
-export const INDICATORS = ["needs_input", "failed", "running", "attention", "done"] as const;
+// permission request; waiting is an idle agent waiting on background work or other agents, Paseo 0.21;
+// attention is a finished turn the user has not looked at yet).
+export const INDICATORS = ["needs_input", "failed", "running", "waiting", "attention", "done"] as const;
 export type Indicator = (typeof INDICATORS)[number];
 
 const distinct = (values: readonly unknown[]) => new Set(values).size === values.length;
 
+// An order saved before Paseo 0.21 has no "waiting": it goes right after "running", which it sits beside in Paseo.
+const withWaiting = (order: unknown) => Array.isArray(order) && order.length === INDICATORS.length - 1 && !order.includes("waiting") && order.includes("running")
+  ? order.flatMap((status) => (status === "running" ? ["running", "waiting"] : [status]))
+  : order;
+
 const statusOrderSchema = z
-  .array(z.enum(INDICATORS))
+  .preprocess(withWaiting, z.array(z.enum(INDICATORS)))
   .refine((order) => order.length === INDICATORS.length && new Set(order).size === INDICATORS.length, {
-    message: "Expected each of the five statuses exactly once",
+    message: "Expected each status exactly once",
   })
   .default([...INDICATORS]);
 

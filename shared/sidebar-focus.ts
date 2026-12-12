@@ -4,9 +4,9 @@ import { formatElapsed } from "./time-text";
 
 export const FOCUS_TABS = ["all", "active", "asking"] as const;
 export type FocusTab = typeof FOCUS_TABS[number];
-const states = z.array(z.enum(INDICATORS)).min(1).max(5).refine((values) => new Set(values).size === values.length, "Choose each state once");
+const states = z.array(z.enum(INDICATORS)).min(1).max(INDICATORS.length).refine((values) => new Set(values).size === values.length, "Choose each state once");
 const tab = (label: string, defaults: Indicator[]) => z.object({ enabled: z.boolean().default(true), label: z.string().trim().min(1).max(24).default(label), states: states.default(defaults) }).prefault({});
-export const focusTabsSchema = z.object({ all: tab("All", [...INDICATORS]), active: tab("Active", ["running"]), asking: tab("Asking", ["needs_input", "failed"]) }).prefault({});
+export const focusTabsSchema = z.object({ all: tab("All", [...INDICATORS]), active: tab("Active", ["running", "waiting"]), asking: tab("Asking", ["needs_input", "failed"]) }).prefault({});
 export type FocusTabs = z.infer<typeof focusTabsSchema>;
 interface FocusState { focusTabsEnabled: boolean; focusTab: FocusTab; focusSelected?: Exclude<FocusTab, "all">[]; focusTabs: FocusTabs; }
 export function focusSelection(state: FocusState): FocusTab {

@@ -87,7 +87,7 @@ export function agentAgo(updatedAt: string, now: Date): string | null {
   return elapsed ? (elapsed === "now" ? "Just now" : `${elapsed} ago`) : null;
 }
 
-export const STATUS_WORDS: Record<Indicator, string> = { needs_input: "Waiting", running: "Running", attention: "To review", failed: "Failed", done: "Done" };
+export const STATUS_WORDS: Record<Indicator, string> = { needs_input: "Waiting", running: "Running", waiting: "Waiting on tasks", attention: "To review", failed: "Failed", done: "Done" };
 
 function Pill({ t, icon, label, tone }: { t: Tokens; icon?: string; label: string; tone?: string }) {
   return (

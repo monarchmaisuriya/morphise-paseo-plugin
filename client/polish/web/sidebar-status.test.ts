@@ -41,3 +41,9 @@ it("ignores old size and color choices and always hides Done's ring", () => {
   expect(css).not.toContain("24px");
   expect(css).toMatch(/morphise-sidebar-status-done.*::after[^\n]*display: none/);
 });
+
+it("draws Paseo 0.21's waiting indicator in the working blue with a slow turn", () => {
+  const css = sidebarStatusCss({});
+  expect(css).toMatch(/workspace-status-indicator-waiting"\][^\n]*color: var\(--colors-status-dot-running/);
+  expect(css).toMatch(/morphise-sidebar-status-waiting[^\n]*color: var\(--colors-status-dot-running/);
+});

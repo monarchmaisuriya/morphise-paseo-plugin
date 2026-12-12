@@ -6,8 +6,9 @@ import { currentPrefs, subscribePrefs } from "../prefs";
 declare const document: WebDocument;
 declare function getComputedStyle(element: DomElement): { fontFamily: string };
 
-// Paseo 0.18.1's desktop sidebar (packages/app/src/components/left-sidebar.tsx): a border box holding the chrome row, the
-// nav scroll with its header rows, a separator, the sidebar view slot, the callout, the footer and the resize handle.
+// Paseo 0.21.1's desktop sidebar (packages/app/src/components/left-sidebar.tsx): a border box holding the chrome row (with
+// Search and New workspace), the nav scroll with the plugin header rows, a separator, the sidebar view slot, the callout, the
+// footer and the resize handle.
 const NAV_SCROLL = '[data-testid="sidebar-nav-scroll"]';
 const FOOTER = '[data-testid="sidebar-footer"]';
 const FOOTER_LINE = '[data-testid="sidebar-footer-bottom-line"]';
@@ -25,6 +26,10 @@ const STATIC = "data-morphise-rail-static";
 const FILL = "data-morphise-rail-fill";
 const STYLE = "data-morphise-rail-style";
 const HIDE = "data-morphise-rail-hide";
+// Paseo 0.21's sidebar rows (components/ui/press-row.tsx) are a box holding an empty press target laid over the row, then the
+// icon and label in a sibling that lets presses through, then the trailing slot. Plugin markup can still put the icon inside
+// its button. `railRow` finds the box to shrink in either shape.
+const SPLIT = "data-morphise-rail-split";
 // Below this the sidebar is a phone or a narrow overlay: Paseo's own layout stays.
 const MIN_WIDTH = 240;
 // Paseo's footer measures its own width to decide how many buttons fit and moves the rest behind a menu
@@ -62,16 +67,18 @@ export const SIDEBAR_RAIL_CSS = `
 [${RAIL}="nav"] [${RAIL}="frame"] > * { width: 40px !important; min-width: 0 !important; }
 [${RAIL}="nav"] [${RAIL}="wrap"] { display: flex !important; justify-content: center !important; align-items: center !important; }
 [${RAIL}="row"] { width: 36px !important; min-width: 36px !important; max-width: 36px !important; height: 36px !important; min-height: 36px !important; padding: 0 !important; justify-content: center !important; align-items: center !important; gap: 0 !important; flex: 0 0 auto !important; border-radius: 8px; margin: 0 auto !important; box-sizing: border-box; }
-[${RAIL}="row"]:hover, [${RAIL}="row"][aria-selected="true"] { background-color: ${ROW_FILL} !important; }
-[${RAIL}="row"]:focus-visible { outline: 2px solid var(--colors-accent); outline-offset: -2px; }
-[${RAIL}="row"]:focus:not(:focus-visible) { outline: none !important; box-shadow: none !important; }
-[${RAIL}="row"] > :not(svg):not(:first-child) { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important; overflow: hidden !important; clip: rect(0, 0, 0, 0) !important; white-space: nowrap !important; border: 0 !important; }
-[${RAIL}="row"] ~ :not([${RAIL}="badge"]) { display: none !important; }
+[${RAIL}="row"]:hover, [${RAIL}="row"][aria-selected="true"], [${RAIL}="row"]:has(> [${RAIL}="press"][aria-selected="true"]) { background-color: ${ROW_FILL} !important; }
+:is([${RAIL}="row"], [${RAIL}="press"]):focus-visible { outline: 2px solid var(--colors-accent); outline-offset: -2px; }
+:is([${RAIL}="row"], [${RAIL}="press"]):focus:not(:focus-visible) { outline: none !important; box-shadow: none !important; }
+[${RAIL}="press"] { border-radius: 8px; }
+[${RAIL}="face"] { flex: 1 1 auto !important; justify-content: center !important; align-items: center !important; padding: 0 !important; gap: 0 !important; min-height: 0 !important; }
+:is([${RAIL}="row"]:not([${SPLIT}]) > :not(svg):not(:first-child), [${RAIL}="label"]) { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important; overflow: hidden !important; clip: rect(0, 0, 0, 0) !important; white-space: nowrap !important; border: 0 !important; }
+[${RAIL}="row"]:not([${SPLIT}]) ~ :not([${RAIL}="badge"]) { display: none !important; }
 [${RAIL}="badge"] { position: absolute !important; top: 0 !important; right: 0 !important; left: auto !important; bottom: auto !important; width: auto !important; padding: 0 3px !important; min-width: 14px; height: 14px; display: flex !important; align-items: center; justify-content: center; border-radius: 7px; background: var(--colors-surface2); font-size: 10px !important; line-height: 14px !important; pointer-events: none; }
 [${RAIL}="badge"] * { font-size: 10px !important; line-height: 14px !important; padding: 0 !important; transform: none !important; }
 :is([${RAIL}="row"], [${RAIL}="footer"]) svg { width: var(--morphise-rail-icon, 18px) !important; height: var(--morphise-rail-icon, 18px) !important; }
 :is([${RAIL}="row"], [${RAIL}="footer"]) svg * { stroke: var(--colors-foreground-muted, var(--colors-foreground)) !important; stroke-width: var(--morphise-rail-stroke, 2.25px) !important; }
-[${RAIL}="row"][aria-selected="true"] svg * { stroke: var(--colors-foreground) !important; }
+:is([${RAIL}="row"][aria-selected="true"], [${RAIL}="row"]:has(> [${RAIL}="press"][aria-selected="true"])) svg * { stroke: var(--colors-foreground) !important; }
 [${STATIC}] { position: static !important; }
 [${STATIC}="empty"] { border-top-width: 0 !important; }
 [${RAIL}="footer"] { position: absolute !important; left: 0; bottom: 0; width: ${FOOTER_MEASURE_WIDTH}px !important; min-height: 0 !important; display: grid !important; grid-template-columns: ${W} minmax(0, 1fr); justify-items: center; align-items: center; row-gap: 4px; padding: 8px 0 !important; box-sizing: border-box; pointer-events: none; z-index: 2; }
@@ -80,7 +87,7 @@ export const SIDEBAR_RAIL_CSS = `
 [${RAIL}="footer"] [role="button"] { width: 36px !important; height: 36px !important; border-radius: 8px; box-sizing: border-box; }
 [${RAIL}="footer"] [role="button"]:hover { background-color: ${ROW_FILL} !important; }
 [${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"]) :is([${RAIL}="row"], [${RAIL}="footer"] [role="button"]) { background-color: var(--morphise-rail-button-bg, var(--colors-surface1, var(--colors-surface2))) !important; border: 1px solid var(--colors-border) !important; }
-[${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"]) :is([${RAIL}="row"], [${RAIL}="footer"] [role="button"]):hover, [${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"]) [${RAIL}="row"][aria-selected="true"] { background-color: var(--colors-surface2) !important; border-color: var(--colors-border) !important; }
+[${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"]) :is([${RAIL}="row"], [${RAIL}="footer"] [role="button"]):hover, [${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"]) :is([${RAIL}="row"][aria-selected="true"], [${RAIL}="row"]:has(> [${RAIL}="press"][aria-selected="true"])) { background-color: var(--colors-surface2) !important; border-color: var(--colors-border) !important; }
 [${RAIL}="box"][${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"])::before { display: none; }
 [${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"]) [${RAIL}="group"] { gap: 8px !important; }
 [${RAIL}="box"][${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"]) [${RAIL}="footer"] { row-gap: 8px; }
@@ -93,6 +100,14 @@ export const SIDEBAR_RAIL_CSS = `
 [${HIDE}] { display: none !important; }
 [data-morphise-rail-tip] { position: fixed; z-index: 2147483000; pointer-events: none; transform: translateY(-50%); padding: 4px 8px; border-radius: 6px; border: 1px solid var(--colors-border); background: var(--colors-popover, var(--colors-surface2)); color: var(--colors-popover-foreground, var(--colors-foreground)); font-size: 12px; line-height: 16px; white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3); }
 `;
+
+/** The row a press target belongs to: its box when the icon sits in a sibling (Paseo 0.21), else the target itself. */
+export function railRow(press: DomElement): { box: DomElement; face: DomElement | null } {
+  const empty = press.firstElementChild === null && !(press.textContent ?? "").trim();
+  const face = empty ? press.nextElementSibling : null;
+  if (face && press.parentElement && !face.matches('[role="button"]') && face.querySelector("svg")) return { box: press.parentElement, face };
+  return { box: press, face: null };
+}
 
 const isInside = (ancestor: DomElement, element: DomElement) => {
   for (let step: DomElement | null = element; step; step = step.parentElement) if (step === ancestor) return true;
@@ -119,7 +134,7 @@ export function installSidebarRail() {
   const onOver = (event: { target: unknown }) => {
     const target = event.target as DomElement | null;
     const row = railApplied && target && typeof target.closest === "function" ? target.closest(`[${RAIL}="row"]`) : null;
-    const label = row?.getAttribute("aria-label");
+    const label = row?.getAttribute("aria-label") ?? row?.querySelector(`[${RAIL}="press"]`)?.getAttribute("aria-label");
     if (!row || !label) return hideTip();
     if (!tip) {
       tip = document.createElement("div");
@@ -130,7 +145,7 @@ export function installSidebarRail() {
     const rect = row.getBoundingClientRect();
     tip.textContent = label;
     // The tooltip sits on <body>, which Paseo leaves without a font (it sets one on the app root); take the icon's own.
-    tip.style.setProperty("font-family", getComputedStyle(row).fontFamily);
+    tip.style.setProperty("font-family", getComputedStyle(row.querySelector(`[${RAIL}="label"]`) ?? row).fontFamily);
     tip.style.setProperty("left", `${Math.round(rect.right + 8)}px`);
     tip.style.setProperty("top", `${Math.round(rect.top + rect.height / 2)}px`);
   };
@@ -199,8 +214,8 @@ export function installSidebarRail() {
       for (const block of Array.from(nav.querySelectorAll(BLOCK))) {
         // The block's icon: its first button that starts with an icon and has a label (Botwise's Bots row, or its first
         // bot), so a bare arrow or chevron button is never the one shown; else its first button that starts with an icon.
-        const leads = Array.from(block.querySelectorAll('[role="button"]')).filter((button) => button.firstElementChild?.matches("svg") || button.firstElementChild?.querySelector("svg"));
-        const icon = leads.find((button) => (button.textContent ?? "").trim() !== "") ?? leads[0];
+        const leads = Array.from(block.querySelectorAll('[role="button"]')).filter((button) => button.firstElementChild?.matches("svg") || button.firstElementChild?.querySelector("svg") || railRow(button).face !== null);
+        const icon = leads.find((button) => (railRow(button).box.textContent ?? "").trim() !== "") ?? leads[0];
         if (!icon) continue;
         // Everything in the block beside the path down to that button is hidden while the rail shows.
         for (let element: DomElement = icon; element !== block && element.parentElement; element = element.parentElement)
@@ -214,8 +229,19 @@ export function installSidebarRail() {
         return candidate;
       })() : null;
       if (group && group !== nav) put(nextAttributes, group, RAIL, "group");
-      for (const row of rows) {
+      for (const press of rows) {
+        const { box: row, face } = railRow(press);
         put(nextAttributes, row, RAIL, "row");
+        if (face) {
+          put(nextAttributes, row, SPLIT, "");
+          put(nextAttributes, press, RAIL, "press");
+          put(nextAttributes, face, RAIL, "face");
+          for (const part of Array.from(face.children)) if (!part.matches("svg") && !part.querySelector("svg")) put(nextAttributes, part, RAIL, "label");
+          // After the face: the trailing slot. A count shows as the badge; anything else (a shortcut chip) is hidden.
+          for (let slot = face.nextElementSibling; slot; slot = slot.nextElementSibling)
+            if (COUNT.test(slot.textContent?.trim() ?? "")) put(nextAttributes, slot, RAIL, "badge");
+            else put(nextAttributes, slot, HIDE, "");
+        }
         // The frame is the row's outermost wrapper inside the group: it carries the badge and fixes the width.
         // Every wrapper in between (plugin rows add a padded one) is centred at the same width, so all icons line up.
         let frame: DomElement | null = row.parentElement;
@@ -224,7 +250,7 @@ export function installSidebarRail() {
           frame = frame.parentElement;
         }
         if (frame && frame !== group) put(nextAttributes, frame, RAIL, "frame");
-        const trailing = row.nextElementSibling;
+        const trailing = face ? null : row.nextElementSibling;
         if (trailing && COUNT.test(trailing.textContent?.trim() ?? "")) put(nextAttributes, trailing, RAIL, "badge");
       }
       const line = footer.querySelector(FOOTER_LINE);

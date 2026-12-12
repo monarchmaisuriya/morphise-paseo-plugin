@@ -38,3 +38,9 @@ it("summarises each section for its header: why items wait, the longest run, the
   expect(statusSectionDetail("awaiting", [], now)).toBeNull();
   expect(statusSectionDetail("completed", [], now)).toBeNull();
 });
+
+it("lists a workspace waiting on its background work under Ongoing, beside running ones", () => {
+  expect(statusLayoutKey("waiting")).toBe("status-layout:ongoing");
+  expect(statusLayoutSummary(["running", "waiting", "done"])).toMatchObject({ awaiting: 0, ongoing: 2, completed: 1 });
+  expect(statusLayoutGroups([{ key: "status:waiting", items: [{ key: "local:w" }] }], ["ongoing"])).toEqual([{ key: "status-layout:ongoing", title: "Ongoing", items: [{ key: "local:w" }] }]);
+});
