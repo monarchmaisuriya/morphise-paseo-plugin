@@ -277,12 +277,15 @@ export function installSidebarRail() {
       // The rail starts below the chrome row so it never sits under macOS's window buttons.
       const lead = navIndex > 0 ? children[navIndex - 1]! : null;
       const top = lead ? Math.max(0, Math.round(lead.getBoundingClientRect().bottom - box.getBoundingClientRect().top)) : 0;
-      put(nextStyles, box, "--morphise-rail-top", `${top}px`);
       // The first rail button's top meets the top of the workspace's tab cards (Paseo's tab strip), so the rail's head, the
-      // sidebar's first card and the tabs share one line. With no tab strip on screen the usual 8px stays.
+      // sidebar's first card and the tabs share one line. The tabs can start above the chrome row's foot; then the rail and
+      // the sidebar view lift into that row by the difference. With no tab strip on screen the usual 8px gap stays.
       const tab = document.querySelector(TAB_CARD);
-      const head = tab ? Math.round(tab.getBoundingClientRect().top - box.getBoundingClientRect().top - top) : NaN;
-      put(nextStyles, box, "--morphise-rail-head", Number.isFinite(head) && head >= 0 && head < 40 ? `${head}px` : "8px");
+      const measured = tab ? Math.round(tab.getBoundingClientRect().top - box.getBoundingClientRect().top - top) : NaN;
+      const head = Number.isFinite(measured) && measured > -top && measured < 40 ? measured : 8;
+      const lift = Math.min(0, head);
+      put(nextStyles, box, "--morphise-rail-top", `${top + lift}px`);
+      put(nextStyles, box, "--morphise-rail-head", `${Math.max(0, head)}px`);
       let contentPlaced = false;
       if (lead) for (const action of Array.from(lead.querySelectorAll(TOP_ACTIONS))) put(nextAttributes, action, HIDE, "");
       children.forEach((child, index) => {
@@ -292,6 +295,7 @@ export function installSidebarRail() {
         if (child.matches(SEPARATOR)) return void put(nextAttributes, child, RAIL, "separator");
         // The first child after the nav (the view slot) takes the stretching row; the rest (callout, footer) follow it.
         put(nextAttributes, child, RAIL, contentPlaced ? "after" : "content");
+        if (!contentPlaced && lift < 0) put(nextStyles, child, "margin-top", `${lift}px`);
         contentPlaced = true;
       });
       const rows = Array.from(nav.querySelectorAll(ROW)).filter((row) => !row.closest(BLOCK));
