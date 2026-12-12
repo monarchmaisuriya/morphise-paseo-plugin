@@ -14,6 +14,7 @@ const NAV_SCROLL = '[data-testid="sidebar-nav-scroll"]';
 // shows, they leave the top row: Search is a rail row of its own (client/rail-search.tsx), placed by Settings > Sidebar.
 // A tab card in the workspace's tab strip (workspace-desktop-tabs-row.tsx): its top is the line the sidebar's heads align to.
 const TAB_CARD = '[data-testid="workspace-tabs-row"] [data-testid^="workspace-tab-"]';
+const EXPLORER = '[data-testid="workspace-explorer-sidebar"]';
 const TOP_ACTIONS = '[data-testid="sidebar-search"], [data-testid="sidebar-global-new-workspace"]';
 const FOOTER = '[data-testid="sidebar-footer"]';
 const FOOTER_LINE = '[data-testid="sidebar-footer-bottom-line"]';
@@ -83,7 +84,7 @@ const ROW_FILL = "var(--colors-surface-sidebar-hover, var(--colors-surface2))";
 // handle is absolutely positioned by Paseo and is left alone.
 // The space between the status bar's top line and the rail's last footer button and the sidebar's last bottom card, which
 // end on the same line.
-export const PANE_BOTTOM_INSET = 6;
+export const PANE_BOTTOM_INSET = 10;
 
 export const SIDEBAR_RAIL_CSS = `
 [${RAIL}="box"] { position: relative; box-sizing: border-box; }
@@ -284,7 +285,9 @@ export function installSidebarRail() {
       // The first rail button's top meets the top of the workspace's tab cards (Paseo's tab strip), so the rail's head, the
       // sidebar's first card and the tabs share one line. The tabs can start above the chrome row's foot; then the rail and
       // the sidebar view lift into that row by the difference. With no tab strip on screen the usual 8px gap stays.
-      const tab = document.querySelector(TAB_CARD);
+      // Paseo keeps other open workspaces' tab strips mounted but hidden (retained-panel.tsx, display none: a zero box), and the
+      // Explorer panel has its own tab strip; the line is the shown workspace's own tab cards.
+      const tab = Array.from(document.querySelectorAll(TAB_CARD)).find((card) => !card.closest(EXPLORER) && card.getBoundingClientRect().height > 0) ?? null;
       const measured = tab ? Math.round(tab.getBoundingClientRect().top - box.getBoundingClientRect().top - top) : NaN;
       const head = Number.isFinite(measured) && measured > -top && measured < 40 ? measured : 8;
       const lift = Math.min(0, head);
