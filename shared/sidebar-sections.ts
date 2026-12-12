@@ -59,3 +59,12 @@ export function moveSidebarPanel(order: readonly string[], id: string, by: -1 | 
   [next[index], next[target]] = [next[target]!, next[index]!];
   return next;
 }
+
+// Paseo 0.21's phone sidebar floats its controls (Search, Settings, More, New workspace) over the bottom of the sidebar:
+// 48px tall (FLOATING_CONTROL_SIZE) a 12px gap (FLOATING_GAP) above the bottom safe area. It tells only its own list how
+// much room to leave, so on compact layouts Morphise's view keeps that room itself. Plugins cannot read the safe area.
+export const FLOATING_CONTROLS_HEIGHT = 48;
+export const FLOATING_CONTROLS_GAP = 12;
+
+/** The space at the bottom of Morphise's sidebar view: clear of Paseo's floating controls on compact layouts. */
+export const sidebarBottomSpace = (compact: boolean) => (compact ? FLOATING_CONTROLS_GAP + FLOATING_CONTROLS_HEIGHT + FLOATING_CONTROLS_GAP : 8);

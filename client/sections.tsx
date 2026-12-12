@@ -41,6 +41,7 @@ import { setCurrentTheme } from "./polish/theme-registry";
 import { addStatsHeaderButton, createStatsPanel, STATS_PANEL_ID, statsReader } from "./stats/session-stats";
 import { startStatsStrip } from "./stats/strip";
 import { detailWorkspaces, timelineModeButton } from "./timeline-mode-button";
+import { SIDEBAR_VIEW_ID, sidebarToggleItem, sidebarViewOf } from "./sidebar-view-choice";
 
 
 export interface Applied {
@@ -195,12 +196,15 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
         if (!sidebar.view.enabled) return;
         track(
           client.addSidebarView({
-            id: "profile-view",
+            id: SIDEBAR_VIEW_ID,
             title: "Morphise",
             description: "Workspaces laid out by your Morphise profile",
             Component: createSidebarView(sidebar.view, tasks),
           }),
         );
+        // Paseo 0.21 and later let a plugin switch between its sidebar view and Paseo's own.
+        const control = sidebarViewOf(client);
+        if (control) track(client.addCommandCenterItem(sidebarToggleItem(control)));
       },
     },
     {

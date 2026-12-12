@@ -123,3 +123,39 @@ describe("helpers", () => {
     expect(changesFiles("/bin/rm -f a")).toBe(true);
   });
 });
+
+describe("ActivityFold, tokens per slot", () => {
+  const tokens = (fold: ActivityFold) => Object.fromEntries(Object.entries(fold.activity.slots).filter(([, slot]) => slot.t).map(([key, slot]) => [key, slot.t]));
+
+  it("counts each Claude message's usage once, in the slot of the line that brings it, including cache reads and writes", () => {
+    const fold = new ActivityFold("claude");
+    const usage = (output: number) => ({ input_tokens: 10, cache_read_input_tokens: 100, cache_creation_input_tokens: 5, output_tokens: output });
+    const line = (minutes: number, output: number, id = "m1") => ({ type: "assistant", timestamp: at(minutes), message: { id, model: "claude-opus-5-5", content: [{ type: "text", text: "x" }], usage: usage(output) } });
+    fold.apply(line(1, 20));
+    fold.apply(line(2, 20));
+    fold.apply(line(3, 50));
+    fold.apply(line(20, 30, "m2"));
+    fold.apply({ ...line(21, 999, "side"), isSidechain: true });
+    expect(tokens(fold)).toEqual({ [String(slotOf(Date.parse(at(1))))]: 165, [String(slotOf(Date.parse(at(20))))]: 145 });
+  });
+
+  it("counts Codex per-response records once, and running totals only from a Codex that writes no per-response records", () => {
+    const record = (minutes: number, id: string) => ({ type: "token_usage_record", timestamp: at(minutes), payload: { response_id: id, usage: { input_tokens: 100, cached_input_tokens: 60, output_tokens: 10 } } });
+    const total = (minutes: number, input: number, output: number) => ({ type: "event_msg", timestamp: at(minutes), payload: { type: "token_count", info: { total_token_usage: { input_tokens: input, output_tokens: output } } } });
+    const modern = new ActivityFold("codex");
+    for (const row of [record(1, "r1"), record(1, "r1"), total(1, 100, 10), record(2, "r2")]) modern.apply(row);
+    expect(tokens(modern)).toEqual({ [String(slotOf(Date.parse(at(1))))]: 220 });
+    const legacy = new ActivityFold("codex");
+    for (const row of [total(1, 100, 10), total(2, 300, 30), total(20, 50, 5)]) legacy.apply(row);
+    expect(tokens(legacy)).toEqual({ [String(slotOf(Date.parse(at(1))))]: 330, [String(slotOf(Date.parse(at(20))))]: 55 });
+  });
+
+  it("does not count a Claude message again after a saved position", () => {
+    const first = new ActivityFold("claude");
+    const line = (minutes: number) => ({ type: "assistant", timestamp: at(minutes), message: { id: "m1", content: [], usage: { input_tokens: 10, output_tokens: 5 } } });
+    first.apply(line(1));
+    const next = ActivityFold.restore("claude", first.activity, first.pending);
+    next.apply(line(2));
+    expect(Object.values(next.activity.slots).reduce((sum, slot) => sum + (slot.t ?? 0), 0)).toBe(15);
+  });
+});

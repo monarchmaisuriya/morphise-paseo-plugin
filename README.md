@@ -216,13 +216,13 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 Requires Paseo 0.21.1 or later.
 
 ```bash
-paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.159.0
+paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.160.0
 ```
 
 To update from an earlier version, keeping your settings:
 
 ```bash
-paseo plugin update morphise --ref v0.159.0
+paseo plugin update morphise --ref v0.160.0
 ```
 
 ## Credits and licences
@@ -470,13 +470,13 @@ Older entries fold under each group's **Show more**, which reveals the full grou
 
 ### Bottom status bar
 
-Open Morphise settings → **Status bar** and turn it on. It is off by default and saved on this device. On desktop/web at least 900 px wide, a 24/28/32 px full-width bottom band reserves space beneath the application. Native, narrower clients and browsers without the Popover API use the sidebar footer. Keep the Status bar footer contribution visible in Paseo's Sidebar settings, because that contribution owns its lifetime.
+Open Morphise settings → **Status bar** to change it. It is on by default and saved on this device; a device that saved it off keeps it off. On desktop/web at least 900 px wide, a 24/28/32 px full-width bottom band reserves space beneath the application. Native, narrower clients and browsers without the Popover API use the sidebar footer. Keep the Status bar footer contribution visible in Paseo's Sidebar settings, because that contribution owns its lifetime.
 
-Choose item visibility, ordering, left/centre/right groups and click actions (details, settings or none). Appearance controls include icon/text/both, text and icon size, spacing, edge padding, separators, theme background, border, muted text, percentage precision and a 30/60/300-second usage refresh. Lower-priority readings move into More when space is limited. Reset restores defaults and turns the bar off.
+Choose item visibility, ordering, left/centre/right groups and click actions (details, settings or none). Appearance controls include icon/text/both, text and icon size, spacing, edge padding, separators, theme background, border, muted text, percentage precision and a 30/60/300-second usage refresh. Lower-priority readings move into More when space is limited. Reset restores the defaults (the bar on).
 
 Status readings use muted labels/icons and stronger numeric values; Muted text also quiets the values. The trailing group stays anchored beside settings even when the leading group is empty. A healthy connection uses a small status dot and host name, retaining the full connection state in its accessible label and details. When a visible global quota reading is available, the duplicate native sidebar usage summary/shortcut is hidden; it returns when the global reading is unavailable or disabled. Dispatch and Next needed sit beside the sidebar status filter; secondary list settings and New group stay in its menu without duplicate Dispatch/Next entries.
 
-Readings are scoped to the contribution's selected host: top-level running/initialising agents, agents waiting for attention (excluding completed turns), non-background/non-archiving workspaces, app-reported connection state and fresh named provider quota windows when the host exposes them. Offline/malformed/stale data is unavailable, not zero. Usage polling pauses while hidden or offline. Details include host, source and quota timestamps. Application memory and generic CLI update counts have no supported source; their optional placeholders start hidden. No automatic update/install, credentials, vendor mutation or remote writes are involved.
+Readings are scoped to the contribution's selected host: top-level running/initialising agents, agents waiting for attention (excluding completed turns), non-background/non-archiving workspaces, app-reported connection state and fresh named provider quota windows when the host exposes them. **Done today** counts workspaces that finished since local midnight after a prompt sent today (Paseo's finished or seen state, from the app's live workspace list; a workspace archived since leaves the count). **Tokens today** adds the input (cache reads and writes included) and output tokens since local midnight from the Claude Code and Codex logs on the daemon's computer, as the Activity tab reads them (for example `240M today`); other providers' chats are not counted, and its details say how many chat logs are read so far. Offline/malformed/stale data is unavailable, not zero. Usage polling pauses while hidden or offline. Details include host, source and quota timestamps. Application memory and generic CLI update counts have no supported source; their optional placeholders start hidden. No automatic update/install, credentials, vendor mutation or remote writes are involved.
 
 The web adapter uses a manual top-layer popover without moving React-owned nodes or changing sidebar transforms. Disable, navigation/unmount and reload remove its owned stylesheet and popover attribute, restoring the host root height. The global layout adapter relies on the host's `#root` container; unsupported layouts retain the footer presentation. Native runtime rendering has not been verified.
 

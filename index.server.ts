@@ -38,6 +38,8 @@ import { bookmarkSettings } from "./shared/bookmarks";
 import { readImage, readText, revealFile } from "./shared/files";
 import { taskSettings } from "./shared/tasks";
 import { bookmarksWatch, profileWatch, tasksWatch } from "./shared/watch";
+import { MORPHISE_AGENT_TOOLS, toolPolicyRead } from "./shared/tool-policy";
+import { createToolPolicyNote } from "./server/open-capabilities";
 
 export default function contribute(server: PluginServerContext) {
   const stopMcpManager = registerMcpManagerServer(server);
@@ -113,10 +115,14 @@ export default function contribute(server: PluginServerContext) {
   const showSetting = server.registerSettings(showSettings);
   const showOn = readShowSetting(() => showSetting.read(), console.log);
   const windows = createShowWindows();
-  server.handle(showChannel, ({ windowId }, { push, signal }) => windows.serve(windowId, push, signal));
+  server.handle(showChannel, ({ windowId }, { push }) => windows.serve(windowId, push));
   server.handle(showUsed, ({ windowId, inFront }) => (windows.used(windowId, inFront), { ok: true as const }));
   server.handle(showResult, ({ requestId, ok, message }) => (windows.answer(requestId, ok, message), { ok: true as const }));
   const stopShowTool = server.addHook("agent.open.before", createShowHook({ enabled: showOn, tool: createShowTool({ windows, enabled: showOn, log: console.log }) }));
+  // Which of Morphise's agent tools each provider's Paseo tool policy blocks, for a line in Settings.
+  const toolPolicy = createToolPolicyNote(MORPHISE_AGENT_TOOLS);
+  const stopToolPolicy = server.addHook("agent.open.before", toolPolicy.hook);
+  server.handle(toolPolicyRead, () => toolPolicy.read());
   return () => {
     stopMcpManager();
     stopProviderChecks(); stopAgentTreeNotifications(); stopBrowserCheck();
@@ -125,6 +131,7 @@ export default function contribute(server: PluginServerContext) {
     stopWork();
     stopStats();
     stopShowTool();
+    stopToolPolicy();
     windows.stop();
     stopRecap();
     stopPlanTools();

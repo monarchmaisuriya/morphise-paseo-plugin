@@ -76,8 +76,8 @@ const withTask = (operation: Partial<Extract<TaskOperation, { kind: "addTask" }>
 
 function connect(keeper: ReturnType<typeof createTaskKeeper>, paseo: KeeperPaseo) {
   const controller = new AbortController();
-  keeper.watch({}, { paseo, signal: controller.signal });
-  return () => controller.abort();
+  const cleanup = keeper.watch({}, { paseo, signal: controller.signal });
+  return () => (controller.abort(), cleanup());
 }
 
 describe("task keeper", () => {

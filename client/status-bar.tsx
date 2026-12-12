@@ -2,14 +2,15 @@ import type { PluginClientContext, PluginSidebarItemProps, PluginSurfaceProps } 
 import { useAgents, useHosts, useSettings, useWorkspaces } from "@getpaseo/plugin/client";
 import { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
-import { STATUS_DEFAULTS, STATUS_LABELS, moveStatusItem, statusBarSettings, type StatusBarSettings, type StatusItem } from "../shared/status-bar";
+import { STATUS_DEFAULTS, STATUS_LABELS, compactTokens, finishedToday, localDay, moveStatusItem, statusBarSettings, type StatusBarSettings, type StatusItem } from "../shared/status-bar";
+import { activityTokens } from "../shared/activity";
 import { statusBarUsage } from "../shared/status-bar-usage";
 import { Button, Icon, PopoverHost, Select, useTokens } from "./ui/kit";
 import { applyStyleSheet, isWindowVisible, mountStatusBar, useTooltip, watchPageVisibility } from "./web";
 import { openSettingsPage, provideSettingsPage } from "./settings-navigation";
 
 type Reading = { id: StatusItem; text: string; detail: string; unavailable?: boolean };
-const icons: Record<StatusItem, string> = { usage: "ChartNoAxesCombined", running: "Activity", waiting: "CircleHelp", workspaces: "PanelsTopLeft", connection: "Radio", memory: "MemoryStick", cliUpdates: "Download" };
+const icons: Record<StatusItem, string> = { usage: "ChartNoAxesCombined", running: "Activity", waiting: "CircleHelp", workspaces: "PanelsTopLeft", connection: "Radio", memory: "MemoryStick", cliUpdates: "Download", doneToday: "CircleCheck", tokensToday: "Coins" };
 
 function StatusButton({ reading, values, theme, onPress }: { reading: Reading; values: StatusBarSettings; theme: PluginSurfaceProps["theme"]; onPress(): void }) {
   const [hovered, setHovered] = useState(false);
@@ -32,8 +33,11 @@ function ActiveStatusBar({ client, values, theme, host, layout }: PluginSidebarI
   const running = useAgents({ where: (agent) => agent.hostId === host.id && agent.parentAgentId === null && (agent.status === "running" || agent.status === "initializing") });
   const waiting = useAgents({ where: (agent) => agent.hostId === host.id && agent.parentAgentId === null && (agent.requiresAttention && agent.attentionReason !== "finished") });
   const workspaces = useWorkspaces({ where: (workspace) => workspace.ref.hostId === host.id && !workspace.background && !workspace.archivingAt });
+  const [tokens, setTokens] = useState<{ host: string; day: number; tokens?: number; indexing?: { done: number; total: number; errors: number }; error?: string } | null>(null);
   const [usage, setUsage] = useState<{ host: string; report?: unknown; error?: string; at: number } | null>(null);
   const [clock, setClock] = useState(Date.now());
+  // Workspaces Paseo still lists (archived ones leave the app's list) that finished today; `clock` moves past midnight.
+  const finished = useWorkspaces({ where: (workspace) => workspace.ref.hostId === host.id && !workspace.background && finishedToday(workspace, clock) });
   const [detail, setDetail] = useState<Reading | null>(null), [more, setMore] = useState(false);
   const [adapter, setAdapter] = useState<"pending" | "global" | "footer">("pending");
   const root = useRef<View>(null);
@@ -63,7 +67,33 @@ function ActiveStatusBar({ client, values, theme, host, layout }: PluginSidebarI
     visibility(); const stop = watchPageVisibility(visibility);
     return () => { alive = false; clearInterval(timer); clearTimeout(timeout); stop(); };
   }, [client, host.id, online, wantsUsage, values.refreshSeconds]);
+  const wantsTokens = values.items.some((item) => item.id === "tokensToday" && item.visible);
+  const wantsDone = values.items.some((item) => item.id === "doneToday" && item.visible);
+  // Today's counts start again at local midnight, so the clock moves on its own while they show.
+  useEffect(() => {
+    if (!wantsDone && !wantsTokens) return;
+    const timer = setInterval(() => setClock(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, [wantsDone, wantsTokens]);
+  useEffect(() => {
+    if (!online || !wantsTokens) return;
+    let alive = true, pending = false, timer: ReturnType<typeof setInterval> | undefined;
+    const refresh = async () => {
+      if (!isWindowVisible() || pending) return;
+      pending = true;
+      const day = localDay(Date.now());
+      try {
+        const result = await client.rpc(activityTokens, day);
+        if (alive) setTokens({ host: host.id, day: day.from, ...result });
+      } catch (error) { if (alive) setTokens({ host: host.id, day: day.from, error: error instanceof Error ? error.message : String(error) }); }
+      finally { pending = false; }
+    };
+    const visibility = () => { clearInterval(timer); if (isWindowVisible()) { void refresh(); timer = setInterval(() => void refresh(), values.refreshSeconds * 1000); } };
+    visibility(); const stop = watchPageVisibility(visibility);
+    return () => { alive = false; clearInterval(timer); stop(); };
+  }, [client, host.id, online, wantsTokens, values.refreshSeconds]);
   const source = `${host.label} (${host.id}). Current host only.`;
+  const today = tokens?.host === host.id && tokens.day === localDay(clock).from ? tokens : null;
   const fresh = usage?.host === host.id ? usage : null;
   const quota = statusBarUsage(fresh?.report, clock, values.precision);
   const readings: Reading[] = [
@@ -74,6 +104,8 @@ function ActiveStatusBar({ client, values, theme, host, layout }: PluginSidebarI
     { id: "connection", text: `${host.label}: ${status}`, detail: `${source} App-reported host connection state.` },
     { id: "memory", text: "Memory unavailable", unavailable: true, detail: "No supported application-wide memory source. Plugin-process memory is not application memory." },
     { id: "cliUpdates", text: "CLI updates unavailable", unavailable: true, detail: "No supported provider CLI update inventory. Morphise plugin updates are a different measurement." },
+    { id: "doneToday", text: online ? `${finished.length} done today` : "Done today unavailable", unavailable: !online, detail: `${source} Workspaces that finished since local midnight after a prompt sent today (Paseo's finished or seen state), background ones excluded. Live app snapshots; an archived workspace leaves the count.` },
+    { id: "tokensToday", text: online && today?.tokens !== undefined ? `${compactTokens(today.tokens)} today` : "Tokens unavailable", unavailable: !online || today?.tokens === undefined, detail: `${source} Input (cache included) and output tokens since local midnight, from the Claude Code and Codex logs on the daemon's computer (the Activity index). ${today?.error ?? (today?.indexing ? `${today.indexing.done} of ${today.indexing.total} chat logs read${today.indexing.errors ? `, ${today.indexing.errors} unreadable` : ""}.` : "Waiting for the first count.")}` },
   ];
   const visible = values.items.filter((item) => item.visible).map((item) => ({ item, reading: readings.find((reading) => reading.id === item.id)! })).filter(({ reading }) => values.unavailable === "show" || !reading.unavailable);
   const narrow = width < 900 || adapter === "footer";

@@ -19,6 +19,8 @@ export interface SlotCounts {
   r: number;
   w: number;
   models?: Record<string, number>;
+  // Tokens the model used in this slot: input (cache reads and writes included) plus output, as the session stats count them.
+  t?: number;
 }
 export const emptySlot = (): SlotCounts => ({ p: 0, k: 0, m: 0, x: 0, r: 0, w: 0 });
 
@@ -116,6 +118,26 @@ export const activitySummary = defineRpc({
   input: z.object({ provider: z.string().max(100).nullable(), workspaceId: z.string().max(300).nullable(), tzOffsetMinutes: z.number().int().min(-840).max(840) }),
   output: activitySummarySchema,
 });
+
+// Tokens used from `from` to `to` (the app's local day), over every chat the Activity index has read, and how far it got.
+export const activityTokens = defineRpc({
+  name: "morphise.activity.tokens",
+  input: z.object({ from: z.number().nonnegative(), to: z.number().nonnegative() }).refine((value) => value.to > value.from && value.to - value.from <= 2 * 86400000, "Choose a range of at most two days"),
+  output: z.object({ tokens: count, indexing: z.object({ done: count, total: count, errors: count }) }),
+});
+
+/** Tokens in the slots that start inside [from, to); local midnights fall on slot edges, as every UTC offset is whole quarter hours. */
+export function tokensBetween(activities: readonly (ChatActivity | null)[], from: number, to: number): number {
+  let total = 0;
+  for (const activity of activities) {
+    if (!activity) continue;
+    for (const [key, slot] of Object.entries(activity.slots)) {
+      const start = Number(key) * SLOT_MS;
+      if (start >= from && start < to) total += slot.t ?? 0;
+    }
+  }
+  return total;
+}
 
 // One agent as the summary sees it.
 export interface ActivityAgent {

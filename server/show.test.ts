@@ -15,9 +15,8 @@ function windowsWithClock(options: { timeoutMs?: number } = {}) {
 // A window that records what it was asked and can answer.
 function openWindow(windows: ReturnType<typeof createShowWindows>, windowId: string) {
   const asked: ShowRequest[] = [];
-  const controller = new AbortController();
-  const served = windows.serve(windowId, async (request) => void asked.push(request), controller.signal);
-  return { asked, close: () => controller.abort(), served };
+  const close = windows.serve(windowId, async (request) => void asked.push(request));
+  return { asked, close };
 }
 
 describe("choosing the window", () => {
@@ -90,7 +89,6 @@ describe("choosing the window", () => {
     const old = openWindow(windows, "desk");
     const reopened = openWindow(windows, "desk");
     old.close();
-    await old.served;
     void windows.request("a1", chat);
     await flush();
     expect(reopened.asked).toHaveLength(1);
@@ -270,6 +268,19 @@ describe("attaching the tool", () => {
     expect(await hook({ request: { ...request, labels: { "paseo.parent-agent-id": "a0" } } } as never)).toBeUndefined();
     expect(await hook({ request: { ...request, labels: {}, background: true } } as never)).toBeUndefined();
     expect((await hook({ request: { ...request, labels: {}, background: false } } as never))?.tools).toEqual([tool]);
+  });
+});
+
+describe("attaching the tool where the session can take it", () => {
+  const request = { agentId: "a1", provider: "claude", tools: [], metadata: {}, labels: {} };
+  const capabilities = (extra: Record<string, unknown>) => ({ tools: true, disabledTools: [], appendSystemPrompt: true, mcpServers: true, ...extra });
+
+  it("leaves the session alone when Paseo delivers no plugin tools or the provider's tool policy blocks it", async () => {
+    const { tool } = toolWith();
+    const hook = createShowHook({ enabled: async () => true, tool });
+    expect(await hook({ request: { ...request, capabilities: capabilities({ tools: false }) } } as never)).toBeUndefined();
+    expect(await hook({ request: { ...request, capabilities: capabilities({ disabledTools: [tool.name] }) } } as never)).toBeUndefined();
+    expect((await hook({ request: { ...request, capabilities: capabilities({ disabledTools: ["other"] }) } } as never))?.tools).toEqual([tool]);
   });
 });
 

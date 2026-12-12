@@ -4,6 +4,7 @@ import { CONSENT_METADATA_KEY } from "../shared/auto-fix/types";
 import { changesSubscription, checkNowRpc, disableRpc, enableRpc, findPrRpc, listRpc, statusRpc } from "../shared/auto-fix/rpc";
 import { createAgentTools } from "./auto-fix/tools";
 import { createWatcher } from "./auto-fix/watcher";
+import { deliverableTools } from "./open-capabilities";
 
 export function registerAutoFixServer(server: PluginServerContext) {
   const watcher = createWatcher(server);
@@ -37,7 +38,8 @@ export function registerAutoFixServer(server: PluginServerContext) {
     // Never await restoration here: it may persist metadata on this same opening agent.
     void watcher.use(paseo).catch((error) => console.error("[morphise:auto-fix] restore failed", error));
     if (request.metadata[CONSENT_METADATA_KEY] !== true) return;
-    return { ...request, tools: [...request.tools, ...tools] };
+    const added = deliverableTools(request.capabilities, tools);
+    return added.length ? { ...request, tools: [...request.tools, ...added] } : undefined;
   });
   return async () => { stopped = true; stopOpen(); for (const close of closeStreams) close(); await watcher.dispose(); };
 }

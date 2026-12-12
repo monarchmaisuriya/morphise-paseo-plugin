@@ -1,4 +1,6 @@
-import { useSettings } from "@getpaseo/plugin/client";
+import { useRpc, useSettings } from "@getpaseo/plugin/client";
+import { useQuery } from "@tanstack/react-query";
+import { toolPolicyLines, toolPolicyRead } from "../../shared/tool-policy";
 import { BottomSectionSettings } from "../sidebar-section-settings";
 import { CURSOR_DARK } from "../../shared/cursor-theme";
 import { statsSettings } from "../../shared/stats";
@@ -35,6 +37,7 @@ import { EMPTY_PROFILE, type Profile, TIMELINE_ITEM_TYPES } from "../../shared/p
 import { presetTitle } from "../../shared/reminders";
 import { useValue } from "../profile-store";
 import { viewPresence } from "../view-presence";
+import { showMorphiseSidebar, sidebarViewControl, useMorphiseSidebarActive } from "../sidebar-view-choice";
 import { viewStateSettings } from "../../shared/view-state";
 import { SidebarFocusSettings } from "./sidebar-focus";
 import { ActionFields, ChipRow, type Form, ICON_HINT, ListEditor, multiline, NumberField, SelectField, StoredSettingStatus, SwitchField, TextField } from "./fields";
@@ -502,6 +505,19 @@ function reminderFields(form: Form): { [Key in keyof Profile["reminders"]]: Reac
 
 // Paseo shows one sidebar view at a time and plugins cannot pick it, so say plainly when the
 // Morphise view is on but not the one Paseo is showing.
+// Paseo 0.21 and later: picks the sidebar view in this window from here, following Paseo's own choice.
+function SidebarViewSwitch() {
+  const control = useValue(sidebarViewControl);
+  const active = useMorphiseSidebarActive(control);
+  const [failed, setFailed] = useState<string | null>(null);
+  if (!control) return null;
+  const set = (on: boolean) => {
+    setFailed(null);
+    showMorphiseSidebar(control, on).catch((error: unknown) => setFailed(error instanceof Error ? error.message : String(error)));
+  };
+  return <SwitchField label="Use Morphise's sidebar" hint="Shows the Morphise sidebar view in this window; off shows Paseo's own sidebar." value={active} onChange={set} error={failed} />;
+}
+
 function ViewCallout({ form }: { form: Form }) {
   const shownNow = useValue(viewPresence);
   const device = useSettings(viewStateSettings);
@@ -817,7 +833,7 @@ export function ChatTab(form: Form): ReactNode {
         </>
       ) : null}
       {/* Not about drawing rows, so they stay when Morphise's chat rows are off. */}
-      <ShowInPaseoSetting />
+      <ShowInPaseoSetting theme={form.theme} />
       <SessionStatsSetting />
       <SettingsSection title="Hidden rows" info="Whole kinds of rows hidden in every chat.">
         <SettingsCard>
@@ -984,7 +1000,16 @@ function ActivityTabSetting() {
   );
 }
 
-function ShowInPaseoSetting() {
+// Morphise's agent tools that a provider's Paseo tool policy blocks, as the daemon saw on the latest chat it opened for that provider.
+function ToolPolicyNote({ theme }: { theme: Form["theme"] }) {
+  const read = useRpc(toolPolicyRead);
+  const policy = useQuery({ queryKey: ["morphise", "tool-policy"], queryFn: () => read({}), retry: false, refetchOnWindowFocus: false });
+  const lines = policy.data ? toolPolicyLines(policy.data) : [];
+  if (!lines.length) return null;
+  return <View style={{ paddingHorizontal: 12, gap: 2 }}>{lines.map((line) => <Text key={line} style={{ color: theme.colors.foregroundMuted, fontSize: fontSize.sm }}>{line}</Text>)}</View>;
+}
+
+function ShowInPaseoSetting({ theme }: { theme: Form["theme"] }) {
   const stored = useSettings(showSettings);
   const [failed, setFailed] = useState<string | null>(null);
   if (stored.status !== "ready") {
@@ -1008,6 +1033,7 @@ function ShowInPaseoSetting() {
           onChange={set}
         />
       </SettingsCard>
+      <ToolPolicyNote theme={theme} />
     </SettingsSection>
   );
 }
@@ -1159,7 +1185,10 @@ export function SidebarTab(form: Form): ReactNode {
       <ViewCallout form={form} />
       <SidebarPreview theme={form.theme} profile={form.profile} />
       <SettingsSection title="Morphise sidebar view" info="These settings apply inside the Morphise sidebar view only.">
-        <SettingsCard>{VIEW_SECTIONS.general.map((key) => view[key])}</SettingsCard>
+        <SettingsCard>
+          {form.profile.sidebar.view.enabled ? <SidebarViewSwitch /> : null}
+          {VIEW_SECTIONS.general.map((key) => view[key])}
+        </SettingsCard>
       </SettingsSection>
       <SettingsSection title="Rows" info="What each workspace row in the Morphise sidebar view shows.">
         <SettingsCard>{VIEW_SECTIONS.rows.map((key) => view[key])}</SettingsCard>

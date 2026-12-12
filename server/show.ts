@@ -6,6 +6,7 @@ import { defineAgentTool, type AgentToolDefinition } from "@getpaseo/plugin/serv
 import { SHOW_TOOL, showEnabled, showInput, type ShowInput, type ShowRequest } from "../shared/show";
 import { PARENT_AGENT_ID_LABEL } from "../shared/chat-status";
 import { TITLE_HELPER } from "./titles";
+import { deliverableTools, type OpenCapabilities } from "./open-capabilities";
 
 export interface ShowAnswer {
   ok: boolean;
@@ -54,19 +55,14 @@ export function createShowWindows({
   }
 
   return {
-    /** Serves one window's subscription until it closes. */
-    serve(windowId: string, push: (request: ShowRequest) => Promise<void>, signal: AbortSignal): Promise<void> {
+    /** Serves one window's subscription; the returned cleanup closes it. */
+    serve(windowId: string, push: (request: ShowRequest) => Promise<void>): () => void {
       const subscription: Subscription = { windowId, openedAt: now(), push };
       subscriptions.add(subscription);
-      return new Promise<void>((resolve) => {
-        const close = () => {
-          subscriptions.delete(subscription);
-          for (const request of pending.values()) if (request.subscription === subscription) request.finish({ ok: false, message: CLOSED });
-          resolve();
-        };
-        if (signal.aborted) close();
-        else signal.addEventListener("abort", close, { once: true });
-      });
+      return () => {
+        subscriptions.delete(subscription);
+        for (const request of pending.values()) if (request.subscription === subscription) request.finish({ ok: false, message: CLOSED });
+      };
     },
     used(windowId: string, inFront: boolean) {
       // Leaving is not a use: a window that only ever reported leaving ranks below any that was used.
@@ -127,6 +123,7 @@ interface ToolAgent {
   parentAgentId: string | null;
   // Sent by Paseo 0.16.0-beta.2 and later; absent from the installed SDK's type.
   background?: boolean;
+  capabilities?: OpenCapabilities;
 }
 
 interface Pinning {
@@ -234,6 +231,7 @@ interface OpenRequest {
   metadata?: Readonly<Record<string, unknown>>;
   // Sent by Paseo 0.16.0-beta.2 and later; absent from the installed SDK's type.
   background?: boolean;
+  capabilities?: OpenCapabilities;
 }
 
 /**
@@ -245,6 +243,7 @@ export function createShowHook({ enabled, tool }: { enabled(): Promise<boolean>;
     if (request.metadata?.[TITLE_HELPER] === true || request.labels?.[PARENT_AGENT_ID_LABEL] || request.background === true) return undefined;
     const on = await enabled().catch((error: unknown) => (console.error("[morphise] Could not read the show-in-Paseo setting; the tool is not attached", error), false));
     if (!on) return undefined;
-    return { ...request, tools: [...request.tools, tool] };
+    const added = deliverableTools(request.capabilities, [tool]);
+    return added.length ? { ...request, tools: [...request.tools, ...added] } : undefined;
   };
 }

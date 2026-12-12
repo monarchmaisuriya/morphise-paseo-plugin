@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.160.0 - 2026-12-12
+
+- Morphise's agent tools (Show in Paseo, Workspace checkpoint, Auto-fix), its saved MCP servers and its browser-check instruction reach a chat only when its provider can take them, and tools a provider's Paseo tool policy blocks are left out. Settings > Chat > Show in Paseo names any Morphise tools a provider's tool policy blocks.
+- Settings > Sidebar has **Use Morphise's sidebar**, which switches this window between Morphise's sidebar view and Paseo's own, and the Command Center has **Toggle Morphise sidebar** (Paseo 0.21 or later).
+- Project headings in the sidebar and the project on Agents cards and rows show Paseo's own project icon. A project colour you picked, and a heading with no project, keep Morphise's letter tile.
+- Morphise's sidebar, Agents view and screens follow Paseo's text size setting.
+- In the Agents view's details, a sub-agent in another workspace opens in Paseo, where Paseo shows its pull request, checks and changes; one in the same workspace still opens in the details.
+- On phones, the end of Morphise's sidebar stays clear of Paseo's floating Search, Settings and New workspace controls.
+- A workspace that is its project's main checkout (not a worktree) shows a small lock after its name in the sidebar, and its label and tooltip say "Main checkout".
+- The status bar is on by default; a device that turned it off keeps it off. It has two new items, **Done today** (workspaces that finished today) and **Tokens today** (tokens used today in Claude Code and Codex chats, for example "240M today"); both can be moved, hidden or given a click action like the others. The Activity index reads every chat log once more to count tokens.
+
 ## 0.159.0 - 2026-12-12
 
 - App rail: Schedules moves from the rail's footer to its header. It is a Settings > Sidebar > Header item, next to Search, that you can move or turn off; it opens Paseo's Schedules. The Schedules row leaves Settings > Sidebar > Footer, and Paseo's own footer Schedules button no longer shows in the rail. Without the rail, Paseo's footer keeps its Schedules button.

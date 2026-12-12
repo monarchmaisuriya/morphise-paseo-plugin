@@ -8,11 +8,11 @@ import { createReadStream } from "node:fs";
 import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import type { ActivityAgent, ChatActivity } from "../../shared/activity";
-import { type ActivityPending, ActivityFold } from "../stats/fold-activity";
+import { type ActivityPending, ActivityFold, emptyActivityPending } from "../stats/fold-activity";
 import type { SessionReader } from "../stats/sessions";
 
 // Raise when the saved fields change: an index file of another version is rebuilt.
-const VERSION = 2;
+const VERSION = 3;
 const LIST_TTL_MS = 30_000;
 const MISSING_TTL_MS = 5 * 60_000;
 const PAGE = 200;
@@ -89,7 +89,7 @@ export interface IndexState {
 
 const READABLE = new Set(["claude", "codex"]);
 const emptyActivity = (): ChatActivity => ({ slots: {}, skills: {}, mcp: {}, coding: false });
-const emptyPending = (): ActivityPending => ({ openMcp: {}, awaitingModel: [], model: null });
+const emptyPending = emptyActivityPending;
 
 export class ActivityIndex {
   private data: IndexFile | null = null;

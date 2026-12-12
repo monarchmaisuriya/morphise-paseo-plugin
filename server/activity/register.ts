@@ -2,7 +2,7 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { type ActivitySummary, activitySettings, activitySummary, summarize } from "../../shared/activity";
+import { type ActivitySummary, activitySettings, activitySummary, activityTokens, summarize, tokensBetween } from "../../shared/activity";
 import { SessionReader } from "../stats/sessions";
 import { type ActivityPaseo, ActivityIndex } from "./index";
 
@@ -22,4 +22,8 @@ export function registerActivity(server: PluginServerContext): void {
   const index = new ActivityIndex(activityIndexFile(), new SessionReader());
   const handle = createActivityHandler(index);
   server.handle(activitySummary, (input, { paseo }) => handle(input, paseo));
+  server.handle(activityTokens, async ({ from, to }, { paseo }) => {
+    const state = await index.run(paseo);
+    return { tokens: tokensBetween(state.agents.map((agent) => agent.activity), from, to), indexing: state.indexing };
+  });
 }

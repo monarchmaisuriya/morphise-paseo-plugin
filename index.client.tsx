@@ -33,6 +33,7 @@ import { AgentsBoardTab } from "./client/forms/agents-tab";
 import { AGENTS_SETTINGS_TAB } from "./client/agents-board/board";
 import { type ActionDeps, EDITOR_SCREEN_ID, JSON_SCREEN_ID } from "./client/run-action";
 import { createRowActions, createSections } from "./client/sections";
+import { sidebarViewControl, sidebarViewOf } from "./client/sidebar-view-choice";
 import type { PolishContext } from "./client/polish/context";
 import { registerMedia } from "./client/polish/media.register";
 import { registerPages } from "./client/polish/pages.register";
@@ -78,6 +79,7 @@ interface ListSubscription<Snapshot> {
 export default function contribute(client: PluginClientContext) {
   const stopMcpManager = registerMcpManagerClient(client);
   const stopSettingsTabs = registerSettingsTabs(client);
+  sidebarViewControl.set(sidebarViewOf(client));
   const stopBranches = registerBranches(client);
   const stopPaneSplits = registerPaneSplits(client);
   const stopWorkspaceBrowser = registerWorkspaceBrowser(client);
@@ -503,6 +505,7 @@ export default function contribute(client: PluginClientContext) {
     stopMcpManager();
     stopAutoFix();
     stopSettingsTabs();
+    sidebarViewControl.set(null);
     stopBranches();
     stopPaneSplits();
     stopWorkspaceBrowser();

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { checkpointFields, checkpointRead, checkpointSave, workId } from "../shared/work-checkpoints";
 import { calendarRead } from "../shared/work-calendar";
 import { WorkStore } from "./work-store";
+import { deliverableTools } from "./open-capabilities";
 
 export function registerWork(server: PluginServerContext) {
   const store = new WorkStore(join(process.env.PASEO_HOME || join(homedir(), ".paseo"), "plugin-data", "morphise", "work", "records.json"));
@@ -31,7 +32,7 @@ export function registerWork(server: PluginServerContext) {
   server.handle(calendarRead, ({ from, to }) => store.calendar(from, to));
   const visible = (agent: { metadata: Record<string, unknown>; background?: boolean }) => !agent.background && !agent.metadata["morphise.titleHelper"];
   const stops = [
-    server.addHook("agent.open.before", async ({ request }) => request.purpose !== "history" && !request.labels?.["paseo.parent-agent-id"] && !(request as unknown as { background?: boolean }).background && !request.metadata?.["morphise.titleHelper"] ? { ...request, tools: [...request.tools, tool] } : undefined),
+    server.addHook("agent.open.before", async ({ request }) => request.purpose !== "history" && !request.labels?.["paseo.parent-agent-id"] && !(request as unknown as { background?: boolean }).background && !request.metadata?.["morphise.titleHelper"] && deliverableTools(request.capabilities, [tool]).length ? { ...request, tools: [...request.tools, tool] } : undefined),
     server.addHook("agent.turn.before", async ({ agent, turnId }) => { if (visible(agent)) await store.start(agent, turnId); }),
     server.addHook("agent.turn.after", async ({ agent, turnId, outcome }) => { if (visible(agent)) await store.end(agent.id, turnId, outcome.kind, agent.title); }),
     server.addHook("agent.close.after", async ({ agent }) => { await store.close(agent.id); }),

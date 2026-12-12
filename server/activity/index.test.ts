@@ -164,7 +164,7 @@ describe("ActivityIndex", () => {
     await writeFile(file, "{ broken");
     await writeFile(join(dir, "a.jsonl"), `${prompt(1)}\n`);
     expect(promptsOf(await make().run(paseo), "a")?.prompts).toBe(1);
-    expect(JSON.parse(await readFile(file, "utf8")).version).toBe(2);
+    expect(JSON.parse(await readFile(file, "utf8")).version).toBe(3);
   });
 
   it("does not read providers without a log reader, and names projects from workspaces", async () => {
