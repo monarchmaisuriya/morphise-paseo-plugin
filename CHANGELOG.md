@@ -1,8 +1,12 @@
 # Changelog
 
+## 0.161.2 - 2026-12-12
+
+- The status bar always takes Paseo's sidebar colour. 0.161.1 made that the default but kept a background colour saved in the status bar settings, so a bar set to a raised colour stayed lighter than the sidebar. The background setting is gone; the bar matches the sidebar on every theme.
+
 ## 0.161.1 - 2026-12-12
 
-- The status bar takes Paseo's sidebar colour, so it reads as one surface with the sidebar. Status bar settings offer it as **sidebar** (the new default) next to the page and raised colours; a colour you picked stays.
+- The status bar takes Paseo's sidebar colour, so it reads as one surface with the sidebar. 
 
 ## 0.161.0 - 2026-12-12
 

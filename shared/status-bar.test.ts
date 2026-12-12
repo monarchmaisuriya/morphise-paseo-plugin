@@ -48,6 +48,6 @@ it("spreads the items across both ends, and gives an unarranged saved list that 
 });
 it("matches Paseo's chrome by default: the sidebar colour, no separators", () => {
   expect(STATUS_DEFAULTS.background).toBe("sidebar");
-  expect(statusBarSchema.parse({ background: "surface1" }).background).toBe("surface1");
+  expect(statusBarSchema.parse({ background: "surface2" }).background).toBe("sidebar");
   expect(STATUS_DEFAULTS.separator).toBe("none");
 });
