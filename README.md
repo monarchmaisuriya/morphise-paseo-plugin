@@ -216,13 +216,13 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 Requires Paseo 0.21.1 or later.
 
 ```bash
-paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.168.0
+paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.169.0
 ```
 
 To update from an earlier version, keeping your settings:
 
 ```bash
-paseo plugin update morphise --ref v0.168.0
+paseo plugin update morphise --ref v0.169.0
 ```
 
 ## Credits and licences
@@ -478,7 +478,7 @@ Choose item visibility, ordering, left/centre/right groups and click actions (de
 
 Status readings use muted labels/icons and stronger numeric values; Muted text also quiets the values. The trailing group stays anchored beside settings even when the leading group is empty. A healthy connection uses a small status dot and host name, retaining the full connection state in its accessible label and details. When a visible global quota reading is available, the duplicate native sidebar usage summary/shortcut is hidden; it returns when the global reading is unavailable or disabled. Dispatch and Next needed sit beside the sidebar status filter; secondary list settings and New group stay in its menu without duplicate Dispatch/Next entries.
 
-Readings are scoped to the contribution's selected host: top-level running/initialising agents, agents waiting for attention (excluding completed turns), non-background/non-archiving workspaces, app-reported connection state and fresh named provider quota windows when the host exposes them. **Done today** counts workspaces that finished since local midnight after a prompt sent today (Paseo's finished or seen state, from the app's live workspace list; a workspace archived since leaves the count). **Tokens today** adds the input (cache reads and writes included) and output tokens since local midnight from the Claude Code and Codex logs on the daemon's computer, as the Activity tab reads them (for example `240M today`); other providers' chats are not counted, and its details say how many chat logs are read so far. Offline/malformed/stale data is unavailable, not zero. Usage polling pauses while hidden or offline. Details include host, source and quota timestamps. Application memory and generic CLI update counts have no supported source; their optional placeholders start hidden. No automatic update/install, credentials, vendor mutation or remote writes are involved.
+Readings are scoped to the contribution's selected host: app-reported connection state and fresh named provider quota windows when the host exposes them. **Focus mode** is a button: it hides both side panels, as Paseo's own focus mode (Cmd+Shift+F, Ctrl+Shift+F elsewhere). **Branch** and **Uncommitted changes** read the chat on screen: its Git branch, and the lines added and removed but not yet committed (such as +2.1k −110). **Tokens today** adds the input (cache reads and writes included) and output tokens since local midnight from the Claude Code and Codex logs on the daemon's computer, as the Activity tab reads them (for example `240M today`); other providers' chats are not counted, and its details say how many chat logs are read so far. Offline/malformed/stale data is unavailable, not zero. Usage polling pauses while hidden or offline. Details include host, source and quota timestamps. Application memory and generic CLI update counts have no supported source; their optional placeholders start hidden. No automatic update/install, credentials, vendor mutation or remote writes are involved.
 
 The web adapter uses a manual top-layer popover without moving React-owned nodes or changing sidebar transforms. Disable, navigation/unmount and reload remove its owned stylesheet and popover attribute, restoring the host root height. The global layout adapter relies on the host's `#root` container; unsupported layouts retain the footer presentation. Native runtime rendering has not been verified.
 

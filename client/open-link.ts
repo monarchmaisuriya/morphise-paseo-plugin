@@ -1,6 +1,7 @@
 import { openExternalUrl } from "@getpaseo/plugin/client";
 import { browserUrl } from "../shared/workspace-browser";
 import { currentPrefs } from "./polish/prefs";
+import { readShownWorkspace } from "./shown-workspace";
 
 type Opener = (workspaceId: string, url: string, title: string) => void;
 
@@ -9,16 +10,13 @@ let workspaceBrowser: Opener | undefined;
 // The workspace on screen, for links opened from surfaces that do not belong to one (task cards, the Activity tab). Morphise's sidebar
 // reports it on the plugin's own host; another host's workspace is not one this host's browser opener knows.
 let currentWorkspace: () => string | null = () => null;
-let shownWorkspace: string | null = null;
 
-export function setLinkOpener(opener: Opener | undefined, workspace: () => string | null = () => shownWorkspace) {
+export function setLinkOpener(opener: Opener | undefined, workspace: () => string | null = readShownWorkspace) {
   workspaceBrowser = opener;
   currentWorkspace = workspace;
 }
 
-export function noteShownWorkspace(workspaceId: string | null) {
-  shownWorkspace = workspaceId;
-}
+export { noteShownWorkspace } from "./shown-workspace";
 
 /**
  * Opens a link the way Settings › Chat › Links chooses: a web address goes to the workspace browser on Paseo's desktop app (the default),
