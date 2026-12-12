@@ -21,8 +21,12 @@ export function barBackground(colors: PluginSurfaceProps["theme"]["colors"]): st
 export function barBorder(colors: PluginSurfaceProps["theme"]["colors"]): string {
   return Platform.OS === "web" ? `var(--cp-w-hair, var(--colors-border, ${colors.border}))` : colors.border;
 }
-// The corner where the edge meets the sidebar rounds like the panes beside the sidebar.
+// The pane's bottom-left corner, where the sidebar's edge turns into the bar's top line.
 export const BAR_RADIUS = 8;
+// The chat pane's own colour, inside the rounded corner.
+export function paneBackground(colors: PluginSurfaceProps["theme"]["colors"]): string {
+  return Platform.OS === "web" ? `var(--colors-surface0, ${colors.surface0})` : colors.surface0;
+}
 
 type Reading = { id: StatusItem; text: string; detail: string; unavailable?: boolean };
 const icons: Record<StatusItem, string> = { usage: "ChartNoAxesCombined", running: "Activity", waiting: "CircleHelp", workspaces: "PanelsTopLeft", connection: "Radio", memory: "MemoryStick", cliUpdates: "Download", doneToday: "CircleCheck", tokensToday: "Coins" };
@@ -135,7 +139,7 @@ function ActiveStatusBar({ client, values, theme, host, layout }: PluginSidebarI
   useEffect(() => ownsUsage ? applyStyleSheet('[data-testid="sidebar-usage"], [data-testid="sidebar-usage-icon"] { display: none !important; }') : undefined, [ownsUsage]);
   const press = (entry: typeof visible[number]) => { if (entry.item.action === "settings") openSettingsPage(client, "status-bar"); else if (entry.item.action === "details") { setDetail(entry.reading); setMore(false); } };
   return <View ref={root} testID="morphise-status-bar" style={{ minHeight: values.height, backgroundColor: barBackground(theme.colors), position: "relative", paddingHorizontal: values.padding, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: values.gap }}>
-    {values.border ? <View testID="morphise-status-bar-edge" pointerEvents="none" style={{ position: "absolute", top: 0, bottom: 0, left: edgeLeft, right: 0, borderTopWidth: 1, borderLeftWidth: edgeLeft > 0 ? 1 : 0, borderColor: barBorder(theme.colors), borderTopLeftRadius: edgeLeft > 0 ? BAR_RADIUS : 0 }} /> : null}
+    {values.border && adapter === "global" ? <PaneEdge left={edgeLeft} colors={theme.colors} /> : null}
     <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: values.gap }}>
       {(["left", "centre", "right"] as const).map((group) => <View key={group} testID={`status-region-${group}`} style={{ flexDirection: "row", alignItems: "center", justifyContent: group === "right" ? "flex-end" : group === "centre" ? "center" : "flex-start", gap: values.gap, minWidth: 0, flexShrink: 1, ...(group === "left" ? { marginRight: "auto" as const } : {}), ...(group === "centre" ? { flex: 1 } : {}) }}>{shown.filter(({ item }) => item.group === group).map((entry, index) => <View key={entry.item.id} style={{ flexDirection: "row", alignItems: "center", gap: values.gap, minWidth: 0, flexShrink: 1 }}>{index && values.separator !== "none" ? <View style={{ width: values.separator === "dot" ? 2 : 1, height: values.separator === "dot" ? 2 : 10, borderRadius: values.separator === "dot" ? 1 : 0, opacity: 0.6, backgroundColor: theme.colors.border }} /> : null}<StatusButton reading={entry.reading} values={values} theme={theme} onPress={() => press(entry)} /></View>)}</View>)}
     </View>
@@ -153,6 +157,22 @@ const viewHosting = () => viewHosts > 0;
 const subscribeViewHosts = (listener: () => void) => { viewListeners.add(listener); return () => { viewListeners.delete(listener); }; };
 const changeViewHosts = (by: 1 | -1) => { viewHosts += by; for (const listener of viewListeners) listener(); };
 let statusClient: PluginClientContext | null = null;
+
+// The chat and composer pane's bottom edge, drawn along the bar's top: the sidebar's own edge line comes down to the bar and
+// turns right into it through a rounded corner, as the pane's bottom-left corner, and the line runs on to the window's right
+// edge. Nothing is drawn under the sidebar. The corner sits just above the bar: a square in the bar's colour hides the last
+// stretch of the sidebar's straight line, and a pane-coloured quarter with the two edges and the radius draws the curve.
+// With no docked sidebar (left 0) the line runs the full width with no corner.
+function PaneEdge({ left, colors }: { left: number; colors: PluginSurfaceProps["theme"]["colors"] }) {
+  const line = barBorder(colors);
+  if (left <= 0) return <View testID="morphise-status-bar-edge" pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, height: 1, backgroundColor: line }} />;
+  const x = left - 1, size = BAR_RADIUS + 1;
+  return <>
+    <View pointerEvents="none" style={{ position: "absolute", left: x, top: -BAR_RADIUS, width: size, height: size, backgroundColor: barBackground(colors) }} />
+    <View testID="morphise-status-bar-corner" pointerEvents="none" style={{ position: "absolute", left: x, top: -BAR_RADIUS, width: size, height: size, backgroundColor: paneBackground(colors), borderLeftWidth: 1, borderBottomWidth: 1, borderColor: line, borderBottomLeftRadius: BAR_RADIUS }} />
+    <View testID="morphise-status-bar-edge" pointerEvents="none" style={{ position: "absolute", top: 0, left: x + BAR_RADIUS, right: 0, height: 1, backgroundColor: line }} />
+  </>;
+}
 
 export function StatusBarItem(props: PluginSidebarItemProps & { client: PluginClientContext }) {
   const stored = useSettings(statusBarSettings);
