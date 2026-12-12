@@ -122,13 +122,13 @@ export function createTaskKeeper(settings: WatchableSettings<TaskDocument>, cloc
   resync();
 
   return {
-    // The `reminders.keeper` subscription: open while an app is connected.
+    // The `reminders.keeper` subscription: open while an app is connected; the returned cleanup forgets the app.
     watch(_input: unknown, { paseo, signal }: { paseo: KeeperPaseo; signal: AbortSignal }) {
       connections.set(signal, paseo);
-      signal.addEventListener("abort", () => connections.delete(signal), { once: true });
       // Rows that came due while no app was connected fire now.
       for (const taskId of [...timers.keys()]) cancel(taskId);
       resync();
+      return () => void connections.delete(signal);
     },
     dispose() {
       stopped = true;

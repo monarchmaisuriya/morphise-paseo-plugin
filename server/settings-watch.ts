@@ -24,27 +24,18 @@ function toEvent<Value>(state: SettingsState<Value>): SettingsEvent<Value> {
 }
 
 export function watchSettings<Value>(settings: WatchableSettings<Value>) {
-  return (_input: unknown, { push, signal }: WatchContext<Value>): Promise<void> =>
-    new Promise<void>((resolve, reject) => {
-      let sawSave = false;
-      const stopListening = settings.subscribe((state) => {
-        sawSave = true;
-        void push(toEvent(state));
-      });
-      const finish = () => {
-        stopListening();
-        resolve();
-      };
-      signal.addEventListener("abort", finish, { once: true });
-      settings.read().then(
-        (state) => {
-          if (!sawSave && !signal.aborted) void push(toEvent(state));
-        },
-        (error: unknown) => {
-          signal.removeEventListener("abort", finish);
-          stopListening();
-          reject(error);
-        },
-      );
+  // Returns the cleanup, which Paseo calls once when the app stops listening.
+  return async (_input: unknown, { push, signal }: WatchContext<Value>): Promise<() => void> => {
+    let sawSave = false;
+    const stopListening = settings.subscribe((state) => {
+      sawSave = true;
+      void push(toEvent(state));
     });
+    const state = await settings.read().catch((error: unknown) => {
+      stopListening();
+      throw error;
+    });
+    if (!sawSave && !signal.aborted) void push(toEvent(state));
+    return stopListening;
+  };
 }

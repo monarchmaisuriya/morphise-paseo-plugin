@@ -42,3 +42,15 @@ it("off revokes corrupt persisted state even when the global agent directory is 
   expect(list).toHaveBeenCalledTimes(1);
   await stop();
 });
+
+it("gives consented agents only the Auto-fix tools their session can take", async () => {
+  const hooks = new Map<string, (payload: unknown, ctx: unknown) => Promise<any>>();
+  const server = { registerSettings: () => ({ read: async () => ({ status: "ready", values: {} }) }), handle: () => {}, addHook: (name: string, hook: (payload: unknown, ctx: unknown) => Promise<any>) => { hooks.set(name, hook); return () => hooks.delete(name); } } as unknown as PluginServerContext;
+  const paseo = { agents: { list: async () => ({ entries: [], pageInfo: { hasMore: false } }) } };
+  const stop = registerAutoFixServer(server);
+  const open = hooks.get("agent.open.before")!;
+  const request = (capabilities: Record<string, unknown>) => ({ request: { metadata: { [CONSENT_METADATA_KEY]: true }, tools: [], capabilities: { tools: true, disabledTools: [], appendSystemPrompt: true, mcpServers: true, ...capabilities } } });
+  expect(await open(request({ tools: false }), { paseo })).toBeUndefined();
+  expect((await open(request({ disabledTools: ["autofix_enable"] }), { paseo })).tools.map((tool: { name: string }) => tool.name)).toEqual(["autofix_status", "autofix_disable"]);
+  await stop();
+});

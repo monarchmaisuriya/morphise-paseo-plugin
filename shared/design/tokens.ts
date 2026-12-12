@@ -8,6 +8,15 @@ export const radius = { sm: 2, base: 4, md: 6, lg: 8, xl: 12, "2xl": 16, full: 9
 /** Font sizes (theme `fontSize`); `content` is a reply's text, `base` the same in a compact layout, `code` inline and block code. */
 export const fontSize = { code: 12, sm: 12, base: 14, content: 15, lg: 16, xl: 18, "2xl": 20, "3xl": 22 } as const;
 
+/**
+ * A text size that follows Paseo's text size setting (theme `fontSize`, Paseo 0.21 and later): `original` (the key's default
+ * when left out) scaled by how far the user moved that key from its default. Without `theme.fontSize`, `original` unchanged.
+ */
+export function scaledFont(theme: { fontSize?: Partial<Record<keyof typeof fontSize, number>> }, key: keyof typeof fontSize, original: number = fontSize[key]): number {
+  const chosen = theme.fontSize?.[key];
+  return typeof chosen === "number" && chosen > 0 ? Math.round((original * chosen) / fontSize[key]) : original;
+}
+
 /** A reply's text size: `fontSize.content`, or `fontSize.base` when Paseo lays the chat out compact. */
 export const textSize = (compact: boolean) => (compact ? fontSize.base : fontSize.content);
 

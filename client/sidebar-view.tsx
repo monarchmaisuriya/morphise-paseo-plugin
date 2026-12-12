@@ -20,10 +20,11 @@ import {
   useWorkspaces,
 } from "@getpaseo/plugin/client";
 import type { PluginAgentSnapshot, PluginWorkspaceSnapshot } from "@getpaseo/plugin";
-import { copyText, ProviderIcon as KitProviderIcon, useToast } from "@getpaseo/plugin/client/ui";
+import { copyText, ProjectIcon, ProviderIcon as KitProviderIcon, useToast } from "@getpaseo/plugin/client/ui";
 import { type ComponentProps, type ReactNode, type RefObject, createContext, useContext, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ProjectFolderIcon } from "./project-folder-icon";
-import { projectIconSource } from "../shared/project-icons";
+import { projectFallback, projectIconSource } from "../shared/project-icons";
+import { isMainCheckout, MAIN_CHECKOUT_LABEL } from "../shared/checkout-kind";
 import { Animated, Platform, Pressable, ScrollView, Text as NativeText, View } from "react-native";
 import {
   capRows,
@@ -80,7 +81,7 @@ import { archiveConfirm, atRiskOfArchive, type HostWorkspace, markableDone, useH
 import { viewPresence } from "./view-presence";
 import { createHoverTracker, type HoverTracker, useHovered } from "./hover-tracker";
 import { afterPointerMoves, cannotHover, useFocusWithin, useTooltip } from "./web";
-import { fontSize, radius } from "../shared/design/tokens";
+import { radius, scaledFont } from "../shared/design/tokens";
 import { FOCUS_TABS, focusSelections, focusStatuses, toggleFocus, sidebarSummary, semanticLine, sidebarTime, sidebarTimestamp, type FocusTab } from "../shared/sidebar-focus";
 import { checkpointRead, type Checkpoint } from "../shared/work-checkpoints";
 import { FocusOption, SidebarFocusDropdown } from "./sidebar-focus";
@@ -93,7 +94,7 @@ import { DetailFact } from "./detail-fact";
 import { QuickChatSidebarSection } from "./quick-chat-sidebar";
 import { installSidebarAccordionLayout, SidebarAccordion } from "./sidebar-accordion";
 import { useNavigationHistory } from "./nav-buttons";
-import { bottomSectionSettings, DEFAULT_BOTTOM_SECTIONS, sidebarPanelOrder, WIDE_ONLY_BOTTOM_SECTIONS, STATUS_SECTIONS, STATUS_SECTION_TITLES, statusSectionSettings, type StatusSection } from "../shared/sidebar-sections";
+import { bottomSectionSettings, DEFAULT_BOTTOM_SECTIONS, sidebarBottomSpace, sidebarPanelOrder, WIDE_ONLY_BOTTOM_SECTIONS, STATUS_SECTIONS, STATUS_SECTION_TITLES, statusSectionSettings, type StatusSection } from "../shared/sidebar-sections";
 import { useDeviceValue } from "./device-choices";
 import { statusLayoutGroups, statusLayoutKey, statusSectionDetail } from "../shared/sidebar-status-layout";
 import { SidebarSectionHeader } from "./sidebar-section-header";
@@ -205,14 +206,17 @@ function viewStyles(theme: Theme, config: ViewConfig, look: ReturnType<typeof si
   const { height, childHeight, textSize, groupGap, rowPad, branchLines, branchRadius } = look;
   // Rows and their chat lines move in by the indent beyond the usual 8.
   const shift = rowPad - 8;
+  // Text follows Paseo's text size setting; the row text keeps this device's own size, scaled the same way.
+  const size = (key: "sm" | "base") => scaledFont(theme, key);
+  const rowText = scaledFont(theme, "base", textSize);
   return {
     scroll: { flex: 1 },
     header: { flexDirection: "row" as const, alignItems: "center" as const, minHeight: 36, paddingHorizontal: 8, paddingTop: 8, paddingBottom: 8, gap: 8 },
     tools: { paddingHorizontal: 8, paddingBottom: 6, gap: 6 },
     // More space above a heading than below it: the heading belongs to the rows that follow.
     heading: { flexDirection: "row" as const, alignItems: "center" as const, gap: 6, minHeight: TOUCH ? 40 : 28, paddingLeft: 16, paddingRight: 12, marginTop: groupGap },
-    headingText: { color: c.foregroundMuted, fontSize: fontSize.sm, flexShrink: 1, fontWeight: look.boldGroups ? ("600" as const) : ("400" as const) },
-    count: { color: c.foregroundMuted, fontSize: fontSize.sm, opacity: 0.6 },
+    headingText: { color: c.foregroundMuted, fontSize: size("sm"), flexShrink: 1, fontWeight: look.boldGroups ? ("600" as const) : ("400" as const) },
+    count: { color: c.foregroundMuted, fontSize: size("sm"), opacity: 0.6 },
     // Paseo's measured columns: tiles and status dots share a 16px slot at x=16; text starts at x=40.
     project: { flexDirection: "row" as const, alignItems: "center" as const, minHeight: TOUCH ? 44 : 40, marginHorizontal: 8, marginTop: 10, paddingLeft: rowPad, paddingRight: 4, borderRadius: radius.lg, gap: 2 },
     projectMain: { flex: 1, minWidth: 0, flexDirection: "row" as const, alignItems: "center" as const, gap: 8, minHeight: TOUCH ? 44 : 40 },
@@ -222,8 +226,8 @@ function viewStyles(theme: Theme, config: ViewConfig, look: ReturnType<typeof si
     githubAvatars: look.githubAvatars,
     muteInactive: look.muteInactive,
     mutedRowOpacity: look.mutedRowOpacity,
-    tileText: { fontSize: fontSize.sm, fontWeight: "600" as const },
-    projectText: { color: c.foregroundMuted, fontSize: fontSize.base, flexShrink: 1 },
+    tileText: { fontSize: size("sm"), fontWeight: "600" as const },
+    projectText: { color: c.foregroundMuted, fontSize: size("base"), flexShrink: 1 },
     row: { minHeight: height, marginHorizontal: 8, paddingLeft: rowPad, paddingRight: 6, borderRadius: radius.lg, flexDirection: "row" as const, alignItems: "center" as const, gap: 2 },
     rowMain: { flex: 1, minWidth: 0, minHeight: height, flexDirection: "row" as const, alignItems: "center" as const, gap: 8 },
     // Two-line rows: the status mark and time line up with the title line.
@@ -234,7 +238,7 @@ function viewStyles(theme: Theme, config: ViewConfig, look: ReturnType<typeof si
     lines: { flex: 1, minWidth: 0, gap: 3 },
     line: { flexDirection: "row" as const, alignItems: "center" as const, gap: 6, minHeight: 20 },
     subLine: { flexDirection: "row" as const, alignItems: "center" as const, gap: 8, minHeight: 16, overflow: "hidden" as const },
-    meta: { color: c.foregroundMuted, fontSize: fontSize.sm, flexShrink: 1 },
+    meta: { color: c.foregroundMuted, fontSize: size("sm"), flexShrink: 1 },
     // Chats hang off a thin line under their workspace's status mark, sub-agents off one under their chat's.
     branchDown: { position: "absolute" as const, top: 0, bottom: 0, width: 1, backgroundColor: c.border },
     branchTurn: { position: "absolute" as const, top: 0, borderLeftWidth: 1, borderBottomWidth: 1, borderBottomLeftRadius: branchRadius, borderColor: c.border },
@@ -257,17 +261,17 @@ function viewStyles(theme: Theme, config: ViewConfig, look: ReturnType<typeof si
     // The open row: the theme's second surface, softened so it does not weigh more than the rows around it.
     selected: { backgroundColor: withAlpha(c.surface2, 0.7) ?? c.surface2 },
     hovered: { backgroundColor: c.surface1 },
-    label: { color: c.foreground, fontSize: textSize, flexShrink: 1 },
-    childLabel: { color: c.foregroundMuted, fontSize: textSize, flexShrink: 1 },
-    secondary: { color: c.foregroundMuted, fontSize: fontSize.sm, flexShrink: 1, opacity: 0.75 },
-    time: { color: c.foregroundMuted, fontSize: fontSize.sm, opacity: 0.7, marginLeft: "auto" as const },
-    added: { color: c.statusSuccess, fontSize: fontSize.sm },
-    removed: { color: c.statusDanger, fontSize: fontSize.sm },
+    label: { color: c.foreground, fontSize: rowText, flexShrink: 1 },
+    childLabel: { color: c.foregroundMuted, fontSize: rowText, flexShrink: 1 },
+    secondary: { color: c.foregroundMuted, fontSize: size("sm"), flexShrink: 1, opacity: 0.75 },
+    time: { color: c.foregroundMuted, fontSize: size("sm"), opacity: 0.7, marginLeft: "auto" as const },
+    added: { color: c.statusSuccess, fontSize: size("sm") },
+    removed: { color: c.statusDanger, fontSize: size("sm") },
     dot: { width: 7, height: 7, borderRadius: 4 },
     more: { flexDirection: "row" as const, alignItems: "center" as const, gap: 10, minHeight: TOUCH ? 40 : 32, marginHorizontal: 8, paddingLeft: 10, borderRadius: radius.lg },
-    moreText: { color: c.foregroundMuted, fontSize: textSize },
+    moreText: { color: c.foregroundMuted, fontSize: rowText },
     bulk: { flexDirection: "row" as const, alignItems: "center" as const, gap: 2, minHeight: 40, paddingLeft: 16, paddingRight: 8, borderTopWidth: 1, borderTopColor: c.border, backgroundColor: c.surface1 },
-    empty: { color: c.foregroundMuted, fontSize: textSize, paddingHorizontal: 16, paddingVertical: 12 },
+    empty: { color: c.foregroundMuted, fontSize: rowText, paddingHorizontal: 16, paddingVertical: 12 },
   };
 }
 
@@ -337,7 +341,7 @@ function DragPill({ title, shared }: { title: string; shared: Shared }) {
   const { t } = shared;
   return (
     <View style={{ marginHorizontal: 8, paddingHorizontal: 10, minHeight: 32, justifyContent: "center", borderRadius: radius.lg, backgroundColor: t.c.surface2, borderWidth: 1, borderColor: t.c.border }}>
-      <Text style={{ color: t.c.foreground, fontSize: fontSize.base }} numberOfLines={1}>
+      <Text style={{ color: t.c.foreground, fontSize: t.size("base") }} numberOfLines={1}>
         {title}
       </Text>
     </View>
@@ -500,7 +504,7 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
               {chat.name}
             </Text>
             <DraftMark agent={reference} color={props.theme.colors.foregroundMuted} />
-            {indicator === "attention" ? <Text style={{ color: props.theme.colors.accent, fontSize: 11, flexShrink: 0 }}>New</Text> : null}
+            {indicator === "attention" ? <Text style={{ color: props.theme.colors.accent, fontSize: scaledFont(props.theme, "sm", 11), flexShrink: 0 }}>New</Text> : null}
             {waiting && !sub ? (
               <Text accessibilityLabel={`${waiting} sub-agents waiting on you`} style={[styles.meta, { color: props.theme.colors.statusWarning }]}>
                 {waiting} waiting
@@ -759,6 +763,17 @@ function ReminderRow({ entry, chat, shared }: { entry: AlertEntry; chat: AgentRe
   );
 }
 
+// A lock after the name of a project's main checkout, so it is not taken for a worktree; sized with the row's meta text.
+function MainCheckoutMark({ testID, shared }: { testID: string; shared: Shared }) {
+  const tooltip = useTooltip(MAIN_CHECKOUT_LABEL, shared.props.theme.colors, false, true);
+  const size = (shared.styles.meta as { fontSize?: number }).fontSize ?? 12;
+  return (
+    <View ref={tooltip} testID={testID} accessibilityLabel={MAIN_CHECKOUT_LABEL} style={{ flexShrink: 0 }}>
+      <Icon name="Lock" size={size - 1} color={shared.props.theme.colors.foregroundMuted} />
+    </View>
+  );
+}
+
 // A small icon and text on a row's second line or in the hover card.
 function Meta({ icon, text, color, shared }: { icon?: string; text: string; color?: string; shared: Shared }) {
   const tooltip = useTooltip(text, shared.props.theme.colors, false, true);
@@ -777,7 +792,7 @@ function Meta({ icon, text, color, shared }: { icon?: string; text: string; colo
 function AheadBehind({ ahead, behind, shared }: { ahead: number; behind: number; shared: Shared }) {
   const c = shared.props.theme.colors;
   return (
-    <Text numberOfLines={1} style={{ fontSize: fontSize.sm, flexShrink: 0 }} accessibilityLabel={`${ahead} commits to push, ${behind} to pull`}>
+    <Text numberOfLines={1} style={{ fontSize: shared.t.size("sm"), flexShrink: 0 }} accessibilityLabel={`${ahead} commits to push, ${behind} to pull`}>
       {ahead ? <Text style={{ color: shared.workspaceText ?? statusColor(c, "running") }}>{ahead} to push</Text> : null}
       {ahead && behind ? " · " : null}
       {behind ? <Text style={{ color: shared.workspaceText ?? c.statusWarning }}>{behind} to pull</Text> : null}
@@ -806,7 +821,7 @@ function LabelsMeta({ labels, shared }: { labels: readonly string[]; shared: Sha
 
 function DiffText({ diff, shared }: { diff: { additions: number; deletions: number }; shared: Shared }) {
   return (
-    <Text numberOfLines={1} style={{ fontSize: fontSize.sm, flexShrink: 0 }} accessibilityLabel={`${diff.additions} lines added, ${diff.deletions} removed`}>
+    <Text numberOfLines={1} style={{ fontSize: shared.t.size("sm"), flexShrink: 0 }} accessibilityLabel={`${diff.additions} lines added, ${diff.deletions} removed`}>
       <Text style={shared.styles.added}>+{diff.additions}</Text> <Text style={shared.styles.removed}>-{diff.deletions}</Text>
     </Text>
   );
@@ -941,6 +956,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
     pinned: item.pinnedAt !== null,
     labels: item.labels,
     directory: item.directory,
+    mainCheckout: isMainCheckout(item),
   }));
   const found = shared.infoOf(reference);
   const info = found === "loading" ? null : found;
@@ -1106,6 +1122,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
       {workspace.title}
     </Text>
   );
+  const checkoutMark = workspace.mainCheckout ? <MainCheckoutMark testID={`workspace-main-checkout-${reference.key}`} shared={shared} /> : null;
   const stateMark = selecting ? (
     <View style={[styles.slot, { height: 20 }]}>
       <Icon name={picked ? "SquareCheck" : "Square"} size={14} color={picked ? c.accent : c.foregroundMuted} />
@@ -1126,8 +1143,9 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
         <View style={[styles.line, { gap: 8 }]}>
           <View testID={`workspace-title-content-${reference.key}`} style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 6 }}>
           {titleText}
+          {checkoutMark}
           {pr ? <PullRequestBadge pr={pr} checks={shows.checks} shared={rowShared} /> : null}
-           {indicator === "attention" ? <Text accessibilityLabel="New unread result" style={{ color: c.accent, fontSize: 11, fontWeight: "600", flexShrink: 0 }}>New</Text> : null}
+           {indicator === "attention" ? <Text accessibilityLabel="New unread result" style={{ color: c.accent, fontSize: scaledFont(shared.props.theme, "sm", 11), fontWeight: "600", flexShrink: 0 }}>New</Text> : null}
           {draftMark}
           {pinIcon}
           </View>
@@ -1141,7 +1159,8 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
     <>
       {mark0}
       {titleText}
-       {indicator === "attention" ? <Text accessibilityLabel="New unread result" style={{ color: c.accent, fontSize: 11, fontWeight: "600", flexShrink: 0 }}>New</Text> : null}
+      {checkoutMark}
+       {indicator === "attention" ? <Text accessibilityLabel="New unread result" style={{ color: c.accent, fontSize: scaledFont(shared.props.theme, "sm", 11), fontWeight: "600", flexShrink: 0 }}>New</Text> : null}
       {pr ? <PullRequestBadge pr={pr} checks={shows.checks} shared={rowShared} /> : null}
       {details}
       {draftMark}
@@ -1150,6 +1169,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   );
   // A row's label replaces the names of everything inside it, so it also says what the row shows beyond its status.
   const spoken = [
+    workspace.mainCheckout ? MAIN_CHECKOUT_LABEL : null,
     shows.branch && workspace.branch ? `branch ${workspace.branch}` : null,
     shows.branch && info?.ahead ? `${info.ahead} commits to push` : null,
     shows.branch && info?.behind ? `${info.behind} commits to pull` : null,
@@ -1375,7 +1395,7 @@ function ChatRow({ reference, shared }: { reference: AgentRef; shared: Shared })
               {chat.name}
             </Text>
             <DraftMark agent={reference} color={props.theme.colors.foregroundMuted} />
-            {indicator === "attention" ? <Text style={{ color: props.theme.colors.accent, fontSize: 11, flexShrink: 0 }}>New</Text> : null}
+            {indicator === "attention" ? <Text style={{ color: props.theme.colors.accent, fontSize: scaledFont(props.theme, "sm", 11), flexShrink: 0 }}>New</Text> : null}
             {!groupedByWorkspace && workspace ? <Text style={styles.secondary} numberOfLines={1}>{workspace}</Text> : null}
           </>
         }
@@ -1589,7 +1609,8 @@ function ProjectHeading({ title, first, projectRef = null, count, collapsed, onT
   // project up to drag while grouped by your groups on a touch screen). Right-click is passed untyped, as in RowShell.
   const openMenu = project ? () => setMenu("actions") : undefined;
   const contextMenu = openMenu && Platform.OS === "web" ? { onContextMenu: (event: { preventDefault(): void }) => (event.preventDefault(), openMenu()) } : {};
-  const letterTile = <View style={[styles.tile, { backgroundColor: decor.color ?? tileColor(title) }]}>
+  // Morphise's own letter tile stays for a heading with no project and for a colour the user picked; otherwise Paseo's project icon.
+  const letterTile = project && projectFallback({ hasProject: true, customColor: Boolean(decor.color) }) === "paseo" ? <View style={styles.tile}><ProjectIcon project={project} displayName={title} size={16} /></View> : <View style={[styles.tile, { backgroundColor: decor.color ?? tileColor(title) }]}>
     <Text style={[styles.tileText, { color: isDarkSurface(decor.color ?? tileColor(title)) ? "#ffffff" : "#18181b" }]}>{title.trim().charAt(0).toUpperCase() || "?"}</Text>
   </View>;
   const iconSource = projectIconSource({ custom: Boolean(decor.icon), folderIcons: styles.projectIcons, sameHost: project?.hostId === shared.taskHost });
@@ -1622,7 +1643,7 @@ function ProjectHeading({ title, first, projectRef = null, count, collapsed, onT
           {title}
         </Text>
         {config.counts && count > 0 && (hovered || collapsed || TOUCH) ? <Text style={styles.count}>{count}</Text> : null}
-        {config.counts && summary && (summary.running || summary.asking || summary.unread) ? <Text numberOfLines={1} accessibilityLabel={`${summary.running} running, ${summary.asking} asking, ${summary.unread} unread in this project`} style={{ color: summary.asking ? t.c.statusWarning : t.c.foregroundMuted, fontSize: 11, flexShrink: 1 }}>{[summary.running ? `${summary.running} running` : "", summary.asking ? `${summary.asking} asking` : "", summary.unread ? `${summary.unread} new` : ""].filter(Boolean).join(" · ") || `${summary.total} settled`}</Text> : null}
+        {config.counts && summary && (summary.running || summary.asking || summary.unread) ? <Text numberOfLines={1} accessibilityLabel={`${summary.running} running, ${summary.asking} asking, ${summary.unread} unread in this project`} style={{ color: summary.asking ? t.c.statusWarning : t.c.foregroundMuted, fontSize: scaledFont(props.theme, "sm", 11), flexShrink: 1 }}>{[summary.running ? `${summary.running} running` : "", summary.asking ? `${summary.asking} asking` : "", summary.unread ? `${summary.unread} new` : ""].filter(Boolean).join(" · ") || `${summary.total} settled`}</Text> : null}
         <View style={{ flex: 1 }} />
       </Pressable>
       {project && (hovered || focused || TOUCH) ? <IconButton t={t} size="sm" icon="Plus" label={`New workspace in ${title}`} onPress={() => props.navigation.openProject(project)} /> : null}
@@ -2446,7 +2467,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
             ) : null}
           </View>
         ) : null}
-        <View testID="morphise-sidebar-bottom" style={{ flex: 1, minHeight: 0, marginBottom: 8 }}>
+        <View testID="morphise-sidebar-bottom" style={{ flex: 1, minHeight: 0, marginBottom: sidebarBottomSpace(props.layout.compact) }}>
         {panelOrder.map((id) => id !== "main" ? renderPanel(id) : <View key="main" ref={dragRoot} testID="morphise-main-panel" style={{ flex: 1, minHeight: 0 }}>
       <ScrollView
         testID="morphise-workspace-scroll"

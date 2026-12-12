@@ -10,13 +10,13 @@ import type { Indicator } from "../../shared/profile";
 import { latestPlan, type Step } from "../../shared/steps";
 import { formatElapsed } from "../../shared/time-text";
 import { statusColor } from "../ui/hues";
+import { subAgentPress } from "./actions";
 import { statsSettings } from "../../shared/stats";
 import { StatsRows, statsReader, useSessionStats } from "../stats/session-stats";
 import { Button, Field, Icon, IconButton, PropertyRow, type Tokens } from "../ui/kit";
 import { type CardFacts, StopButton } from "./card";
 import { type CliActions, useCardLive } from "./data";
 import { GenerateTitleButton } from "./title-button";
-import { fontSize } from "../../shared/design/tokens";
 import { lastProviderCheck, providerVersions } from "../../shared/provider-updates";
 
 // The chosen card in full: its request or error, first prompt and last reply, a reply box, sub-agents,
@@ -279,7 +279,7 @@ export function AgentDetails({
             </Panel>
           ) : request.subject || request.body ? (
             <Panel t={t}>
-              <Text selectable style={{ color: t.c.foreground, fontSize: fontSize.sm }}>
+              <Text selectable style={{ color: t.c.foreground, fontSize: t.size("sm") }}>
                 {[request.subject, request.body].filter(Boolean).join("\n\n")}
               </Text>
             </Panel>
@@ -299,7 +299,7 @@ export function AgentDetails({
         <Section t={t} title="Error">
           {agent.lastError ? (
             <Panel t={t}>
-              <Text selectable style={{ color: t.c.statusDanger, fontSize: fontSize.sm }}>
+              <Text selectable style={{ color: t.c.statusDanger, fontSize: t.size("sm") }}>
                 {agent.lastError}
               </Text>
             </Panel>
@@ -344,7 +344,11 @@ export function AgentDetails({
       {subAgents.length ? (
         <Section t={t} title={[`${subAgents.length} sub-agent${subAgents.length === 1 ? "" : "s"}`, counts.running ? `${counts.running} running` : null, counts.waiting ? `${counts.waiting} waiting` : null, counts.failed ? `${counts.failed} failed` : null].filter(Boolean).join(" · ")}>
           {subAgents.map((child) => (
-            <Button key={child.agent.id} t={t} variant="ghost" label={child.agent.title} accessibilityLabel={`Show ${child.agent.title}`} style={{ justifyContent: "flex-start" }} onPress={() => onSelect(child.agent.id)} />
+            subAgentPress(agent.workspaceId, child.agent, onOpen !== null) === "open" ? (
+              <Button key={child.agent.id} t={t} variant="ghost" icon="ArrowUpRight" label={child.agent.title} accessibilityLabel={`Open ${child.agent.title} in its workspace`} style={{ justifyContent: "flex-start" }} onPress={() => onOpen?.(child.agent.id)} />
+            ) : (
+              <Button key={child.agent.id} t={t} variant="ghost" label={child.agent.title} accessibilityLabel={`Show ${child.agent.title}`} style={{ justifyContent: "flex-start" }} onPress={() => onSelect(child.agent.id)} />
+            )
           ))}
         </Section>
       ) : null}

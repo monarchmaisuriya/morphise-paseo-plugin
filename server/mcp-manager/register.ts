@@ -6,6 +6,7 @@ import type { McpServer } from "../../shared/mcp-manager";
 import { createMcpStore } from "./store";
 import { ConfigError } from "./codecs";
 import { createNativeConfig, type LegacyStore } from "./native-config";
+import { acceptsMcpServers } from "../open-capabilities";
 
 export function mcpInjection(servers: readonly McpServer[], request: { provider: string; purpose: string; background: boolean }): PluginSessionOpenRequest["mcpServers"] {
   const selected: PluginSessionOpenRequest["mcpServers"] = {};
@@ -36,7 +37,7 @@ export function registerMcpManagerServer(server: PluginServerContext, store: Leg
   // Scaffold: servers saved by Morphise 0.137-0.138 keep reaching chats until they are moved into provider files.
   // Remove this hook and store.ts once the maintainer host shows no earlier Morphise servers.
   const stopHook = server.addHook("agent.open.before", async ({ request }) => {
-    if (request.purpose !== "interactive" || request.background) return;
+    if (request.purpose !== "interactive" || request.background || !acceptsMcpServers(request.capabilities)) return;
     const definitions = await store.definitions();
     const selected = mcpInjection(definitions, request);
     if (!Object.keys(selected).length) return;

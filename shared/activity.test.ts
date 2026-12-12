@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type ActivityAgent, type ChatActivity, emptySlot, type SlotCounts, slotOf, summarize } from "./activity";
+import { type ActivityAgent, type ChatActivity, emptySlot, type SlotCounts, SLOT_MS, slotOf, summarize, tokensBetween } from "./activity";
 
 const IST = 330; // +05:30
 const now = Date.parse("2026-11-17T12:00:00Z"); // 17:30 local
@@ -97,5 +97,15 @@ describe("summarize", () => {
     expect(summary.insights.find((row) => row.label === "Peak hour")?.value).toBe("None");
     expect(summary.insights.find((row) => row.label === "MCP failure rate")?.value).toBe("None");
     expect(summary.top.skills).toEqual([]);
+  });
+});
+
+describe("tokens in a time range", () => {
+  it("adds the token counts of the slots that start inside the range, over every chat", () => {
+    const slot = (start: number, t: number) => [String(start / SLOT_MS), { p: 0, k: 0, m: 0, x: 0, r: 0, w: 0, t }] as const;
+    const chat = (...slots: (readonly [string, { t: number }])[]) => ({ slots: Object.fromEntries(slots), skills: {}, mcp: {}, coding: false }) as ChatActivity;
+    const day = 20 * 86400000;
+    const activities = [chat(slot(day - SLOT_MS, 7), slot(day, 100), slot(day + 3 * SLOT_MS, 50)), chat(slot(day + 86400000, 9), slot(day + 86400000 - SLOT_MS, 1)), null];
+    expect(tokensBetween(activities, day, day + 86400000)).toBe(151);
   });
 });

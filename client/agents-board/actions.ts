@@ -23,3 +23,11 @@ export function descendantStopTargets(parentId: string, agents: readonly { id: s
 export function boardDetailsWidth(requested: number, viewport: number): number {
   return Math.max(0, Math.min(requested, viewport - 320));
 }
+
+/**
+ * What pressing a sub-agent row does: a child in another workspace opens in Paseo, whose own sub-agent view shows its pull request,
+ * checks and changes; a child in the same workspace (or with no way to open chats) is shown here.
+ */
+export function subAgentPress(parentWorkspaceId: string | null, child: { workspaceId: string | null }, canOpen: boolean): "open" | "show" {
+  return canOpen && child.workspaceId !== null && child.workspaceId !== parentWorkspaceId ? "open" : "show";
+}

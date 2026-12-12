@@ -1,12 +1,17 @@
 import { defineSettings } from "@getpaseo/plugin";
 import { z } from "zod";
 
-export const STATUS_ITEMS = ["usage", "running", "waiting", "workspaces", "connection", "memory", "cliUpdates"] as const;
+export const STATUS_ITEMS = ["usage", "running", "waiting", "workspaces", "connection", "memory", "cliUpdates", "doneToday", "tokensToday"] as const;
 export type StatusItem = typeof STATUS_ITEMS[number];
-export const STATUS_LABELS: Record<StatusItem, string> = { usage: "Provider usage", running: "Running agents", waiting: "Waiting agents", workspaces: "Workspaces", connection: "Connection", memory: "Application memory", cliUpdates: "CLI updates" };
+export const STATUS_LABELS: Record<StatusItem, string> = { usage: "Provider usage", running: "Running agents", waiting: "Waiting agents", workspaces: "Workspaces", connection: "Connection", memory: "Application memory", cliUpdates: "CLI updates", doneToday: "Done today", tokensToday: "Tokens today" };
 const item = z.object({ id: z.enum(STATUS_ITEMS), visible: z.boolean(), group: z.enum(["left", "centre", "right"]), action: z.enum(["details", "settings", "none"]).default("details") });
+type ItemValue = z.output<typeof item>;
+const defaultItem = (id: StatusItem): ItemValue => ({ id, visible: id !== "memory" && id !== "cliUpdates", group: id === "usage" ? "left" : "right", action: "details" });
+// A list saved before an item existed gets that item at its end, so older saved settings keep working.
+const withEveryItem = (items: ItemValue[]) => [...items, ...STATUS_ITEMS.filter((id) => !items.some((value) => value.id === id)).map(defaultItem)];
 export const statusBarSchema = z.object({
-  enabled: z.boolean().default(false),
+  // On unless this device saved it off: a saved document always holds its own value.
+  enabled: z.boolean().default(true),
   height: z.union([z.literal(24), z.literal(28), z.literal(32)]).default(28),
   textSize: z.union([z.literal(11), z.literal(12), z.literal(13)]).default(12),
   iconSize: z.union([z.literal(12), z.literal(14), z.literal(16)]).default(14),
@@ -20,7 +25,7 @@ export const statusBarSchema = z.object({
   precision: z.union([z.literal(0), z.literal(1)]).default(0),
   refreshSeconds: z.union([z.literal(30), z.literal(60), z.literal(300)]).default(60),
   unavailable: z.enum(["show", "hide"]).default("show"),
-  items: z.array(item).length(STATUS_ITEMS.length).refine((items) => new Set(items.map((value) => value.id)).size === STATUS_ITEMS.length, "Each status item must appear exactly once").default(STATUS_ITEMS.map((id) => ({ id, visible: id !== "memory" && id !== "cliUpdates", group: id === "usage" ? "left" : "right", action: "details" }))),
+  items: z.array(item).min(1).refine((items) => new Set(items.map((value) => value.id)).size === items.length, "Each status item must appear exactly once").transform(withEveryItem).default(STATUS_ITEMS.map(defaultItem)),
 });
 export const statusBarSettings = defineSettings({ id: "status-bar", scope: "device", version: 1, schema: statusBarSchema });
 export type StatusBarSettings = z.output<typeof statusBarSchema>;
@@ -29,4 +34,30 @@ export function moveStatusItem(items: StatusBarSettings["items"], id: StatusItem
   const next = [...items], index = next.findIndex((value) => value.id === id), target = index + offset;
   if (index >= 0 && target >= 0 && target < next.length) [next[index], next[target]] = [next[target]!, next[index]!];
   return next;
+}
+
+const DAY_START = (now: number) => { const day = new Date(now); day.setHours(0, 0, 0, 0); return +day; };
+/** The start of the local day `now` falls in, and of the next one. */
+export const localDay = (now: number) => { const from = DAY_START(now); const next = new Date(from); next.setDate(next.getDate() + 1); return { from, to: +next }; };
+
+// Paseo's workspace `status`: "attention" is finished and not yet seen, "done" finished and seen. Seeing it stamps a new
+// `statusEnteredAt`, so a workspace counts only when its last prompt was also today: one finished yesterday and opened
+// today is not counted again.
+const FINISHED = new Set(["attention", "done"]);
+
+type FinishFields = { status: string; statusEnteredAt: string | null; lastPromptAt: string | null };
+
+/** Whether a workspace finished today (local day): finished since midnight, after a prompt sent today. */
+export function finishedToday(workspace: FinishFields, now: number): boolean {
+  if (!FINISHED.has(workspace.status) || !workspace.statusEnteredAt || !workspace.lastPromptAt) return false;
+  const { from } = localDay(now);
+  const entered = Date.parse(workspace.statusEnteredAt), prompted = Date.parse(workspace.lastPromptAt);
+  return entered >= from && prompted >= from && prompted <= entered;
+}
+
+/** A token count as the status bar shows it: "950", "1.2k", "24k", "240M". */
+export function compactTokens(count: number): string {
+  const units: [number, string][] = [[1e9, "B"], [1e6, "M"], [1e3, "k"]];
+  for (const [size, unit] of units) if (count >= size) { const value = count / size; return `${value < 10 ? Math.floor(value * 10) / 10 : Math.floor(value)}${unit}`; }
+  return String(Math.max(0, Math.floor(count)));
 }

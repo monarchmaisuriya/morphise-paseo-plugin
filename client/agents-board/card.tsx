@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
+import { useWorkspace } from "@getpaseo/plugin/client";
+import { ProjectIcon } from "@getpaseo/plugin/client/ui";
 import { agentHeadline, type BoardAgent, type CardSettings, contextShare, folderAddsSomething, folderOf, labelLimitCount, modelLabel, rowLine } from "../../shared/agents-board";
 import { oneTapLabel, summarizePermission } from "../../shared/inbox";
 import type { Indicator } from "../../shared/profile";
@@ -72,8 +74,15 @@ export function subtasksText(subtasks: NonNullable<CardFacts["subtasks"]>): stri
   return [`${subtasks.total} sub-agent${subtasks.total === 1 ? "" : "s"}`, subtasks.running ? `${subtasks.running} running` : null, subtasks.waiting ? `${subtasks.waiting} waiting` : null, subtasks.failed ? `${subtasks.failed} failed` : null].filter(Boolean).join(" · ");
 }
 
-// A project's letter tile, as Paseo's own sidebar draws it.
-export function ProjectTile({ name }: { name: string }) {
+// The project's icon as Paseo draws it, found through the agent's workspace; the letter tile when Paseo has no such workspace
+// on this host (Settings previews, or a workspace not loaded yet).
+export function ProjectTile({ name, workspaceId }: { name: string; workspaceId: string | null }) {
+  const project = useWorkspace(workspaceId ?? "", (workspace) => workspace.project);
+  return project ? <ProjectIcon project={project} displayName={name} size={14} /> : <LetterTile name={name} />;
+}
+
+function LetterTile({ name }: { name: string }) {
+  // Sized to fit the 14px tile, so it does not follow the text size.
   return (
     <View style={{ width: 14, height: 14, borderRadius: radius.base, alignItems: "center", justifyContent: "center", backgroundColor: tileColor(name) }}>
       <Text style={{ fontSize: fontSize.sm, color: "#ffffff", fontWeight: "700" }}>{name.slice(0, 1).toUpperCase()}</Text>
@@ -93,7 +102,7 @@ function Pill({ t, icon, label, tone }: { t: Tokens; icon?: string; label: strin
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 4, height: 20, paddingHorizontal: 6, borderRadius: 10, backgroundColor: t.c.surface2, maxWidth: "100%" }}>
       {icon ? <Icon name={icon} size={11} color={tone ?? t.c.foregroundMuted} /> : null}
-      <Text style={{ fontSize: fontSize.sm, color: tone ?? t.c.foreground, flexShrink: 1 }} numberOfLines={1} ellipsizeMode="middle">
+      <Text style={{ fontSize: t.size("sm"), color: tone ?? t.c.foreground, flexShrink: 1 }} numberOfLines={1} ellipsizeMode="middle">
         {label}
       </Text>
     </View>
@@ -183,7 +192,7 @@ export function AgentCard({ t, facts, card, preview = true, now, live, selected,
     >
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
         {dot ? <View style={{ width: 8, height: 8, borderRadius: 4, marginTop: 5, backgroundColor: dot }} /> : null}
-        <Text style={{ flex: 1, color: t.c.foreground, fontSize: fontSize.base, fontWeight: "500", lineHeight: 18 }} numberOfLines={2}>
+        <Text style={{ flex: 1, color: t.c.foreground, fontSize: t.size("base"), fontWeight: "500", lineHeight: Math.round(t.size("base") * 18 / 14) }} numberOfLines={2}>
           {headline.title}
         </Text>
       </View>
@@ -193,13 +202,13 @@ export function AgentCard({ t, facts, card, preview = true, now, live, selected,
         </Text>
       ) : null}
       {waitsOn ? (
-        <Text style={{ fontSize: fontSize.sm, color: indicator === "failed" ? t.c.statusDanger : t.c.statusWarning }} numberOfLines={2}>
+        <Text style={{ fontSize: t.size("sm"), color: indicator === "failed" ? t.c.statusDanger : t.c.statusWarning }} numberOfLines={2}>
           {waitsOn}
         </Text>
       ) : null}
       {project || facts1.length ? (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6, minWidth: 0 }}>
-          {project && card.projectIcon ? <ProjectTile name={project} /> : null}
+          {project && card.projectIcon ? <ProjectTile name={project} workspaceId={facts.agent.workspaceId} /> : null}
           <Text style={[t.text.small, { flex: 1 }]} numberOfLines={1}>
             {[project, ...facts1].filter(Boolean).join(" · ")}
           </Text>

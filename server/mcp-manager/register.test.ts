@@ -51,3 +51,13 @@ it("does not read private definitions for history or background opens and propag
   await expect(hook({ request: { provider: "custom/provider", purpose: "interactive", background: false, mcpServers: {} } })).rejects.toThrow("MCP storage is corrupt.");
   stop();
 });
+
+it("adds no MCP server to a provider that does not accept them, and still does when the host sends no capabilities", async () => {
+  let hook: (payload: { request: Record<string, unknown> }) => Promise<unknown> = async () => undefined;
+  const server = { handle: () => {}, addHook: (_name: string, handler: typeof hook) => { hook = handler; return () => {}; } };
+  const stop = registerMcpManagerServer(server as never, legacy([entry]));
+  const request = { provider: "custom/provider", purpose: "interactive", background: false, mcpServers: {} };
+  expect(await hook({ request: { ...request, capabilities: { tools: true, disabledTools: [], appendSystemPrompt: true, mcpServers: false } } })).toBeUndefined();
+  expect(await hook({ request })).toMatchObject({ mcpServers: { tools: { type: "stdio" } } });
+  stop();
+});

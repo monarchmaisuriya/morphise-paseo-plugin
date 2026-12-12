@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { bottomSectionOrder, bottomSectionSettings, moveBottomSection, moveSidebarPanel, sidebarPanelOrder, statusSectionSettings } from "./sidebar-sections";
+import { bottomSectionOrder, bottomSectionSettings, moveBottomSection, moveSidebarPanel, sidebarBottomSpace, sidebarPanelOrder, statusSectionSettings } from "./sidebar-sections";
 
 it("defaults to Classic and retains an explicit panel layout independently of legacy order", () => {
   const defaults = bottomSectionSettings.schema.parse({});
@@ -46,4 +46,9 @@ it("always puts Reminders first, whatever order was saved, and keeps anything fr
   expect(bottomSectionOrder(["steps", "reminders"], ["quick-chats", "steps"])).toEqual(["steps", "quick-chats"]);
   expect(moveBottomSection(["reminders", "bots", "steps"], "bots", -1)).toEqual(["reminders", "bots", "steps"]);
   expect(moveBottomSection(["reminders", "bots", "steps"], "reminders", 1)).toEqual(["reminders", "bots", "steps"]);
+});
+
+it("keeps the sidebar view's last rows above Paseo's floating phone controls, and the usual 8px elsewhere", () => {
+  expect(sidebarBottomSpace(true)).toBe(72);
+  expect(sidebarBottomSpace(false)).toBe(8);
 });

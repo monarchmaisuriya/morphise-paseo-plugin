@@ -47,11 +47,24 @@ export interface ActivityPending {
   awaitingModel: number[];
   // Codex: the model of the current turn.
   model: string | null;
+  // Tokens already counted per Claude message id (a message's usage repeats on each of its lines), the latest ones.
+  claudeTokens: Record<string, number>;
+  // Codex response ids already counted, the latest ones.
+  codexResponses: string[];
+  // Codex before per-response records: the last running total of the session's tokens.
+  codexTotal: number | null;
+  // Codex writes per-response records: its running totals are then not counted again.
+  codexPerResponse: boolean;
 }
+
+export const emptyActivityPending = (): ActivityPending => ({ openMcp: {}, awaitingModel: [], model: null, claudeTokens: {}, codexResponses: [], codexTotal: null, codexPerResponse: false });
+
+const tokenCount = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : 0);
+const codexTokens = (usage: unknown) => tokenCount(record(usage).input_tokens) + tokenCount(record(usage).output_tokens);
 
 export class ActivityFold {
   readonly activity: ChatActivity = { slots: {}, skills: {}, mcp: {}, coding: false };
-  pending: ActivityPending = { openMcp: {}, awaitingModel: [], model: null };
+  pending: ActivityPending = emptyActivityPending();
   // The newest line time counted so far.
   lastAt = 0;
   private seenTools = new Set<string>();
@@ -88,6 +101,12 @@ export class ActivityFold {
     const use = (map[name] ??= { count: 0, failures: 0, lastAt: at });
     use.count++;
     use.lastAt = Math.max(use.lastAt, at);
+  }
+
+  private tokens(at: number, count: number) {
+    if (count <= 0) return;
+    const slot = this.slot(at);
+    slot.t = (slot.t ?? 0) + count;
   }
 
   private model(slot: SlotCounts, model: string) {
@@ -149,6 +168,16 @@ export class ActivityFold {
   private claude(row: RecordValue, at: number) {
     if (row.isSidechain === true) return;
     const message = record(row.message);
+    if (row.type === "assistant" && row.isApiErrorMessage !== true && typeof message.id === "string" && message.usage) {
+      const usage = record(message.usage);
+      const total = tokenCount(usage.input_tokens) + tokenCount(usage.cache_read_input_tokens) + tokenCount(usage.cache_creation_input_tokens) + tokenCount(usage.output_tokens);
+      const counted = this.pending.claudeTokens[message.id] ?? 0;
+      if (total > counted) {
+        this.tokens(at, total - counted);
+        if (!(message.id in this.pending.claudeTokens) && Object.keys(this.pending.claudeTokens).length >= MAX_OPEN) this.pending.claudeTokens = {};
+        this.pending.claudeTokens[message.id] = total;
+      }
+    }
     const content = Array.isArray(message.content) ? message.content.map(record) : null;
     if (row.type === "user") {
       if (content) {
@@ -183,6 +212,23 @@ export class ActivityFold {
 
   private codex(row: RecordValue, at: number) {
     const payload = record(row.payload);
+    if (row.type === "token_usage_record") {
+      const id = typeof payload.response_id === "string" ? payload.response_id : String(row.ordinal ?? row.timestamp);
+      this.pending.codexPerResponse = true;
+      if (this.pending.codexResponses.includes(id)) return;
+      this.pending.codexResponses = [...this.pending.codexResponses.slice(-(MAX_OPEN - 1)), id];
+      this.tokens(at, codexTokens(payload.usage));
+      return;
+    }
+    if (row.type === "event_msg" && payload.type === "token_count" && !this.pending.codexPerResponse) {
+      const usage = record(payload.info).total_token_usage;
+      if (!usage) return;
+      const total = codexTokens(usage), previous = this.pending.codexTotal;
+      // Older Codex restarts its running total at compaction or resume.
+      this.tokens(at, previous === null || total < previous ? total : total - previous);
+      this.pending.codexTotal = total;
+      return;
+    }
     if (row.type === "turn_context") {
       const model = text(payload.model);
       if (model) this.pending.model = model;

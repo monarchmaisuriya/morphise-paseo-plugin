@@ -1,7 +1,7 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { type IconProps, Icon as PaseoIcon, TextInput } from "@getpaseo/plugin/client/ui";
 import { createContext, Fragment, type ReactNode, type RefObject, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { fontSize, lineHeight, radius } from "../../shared/design/tokens";
+import { fontSize, lineHeight, radius, scaledFont } from "../../shared/design/tokens";
 import { createValueStore, useValue, type ValueStore } from "../profile-store";
 import { onPressOutside, useTooltip } from "../web";
 import { Modal as Layer, Platform, Pressable, ScrollView, type StyleProp, Text, type TextStyle, useWindowDimensions, View, type ViewStyle } from "react-native";
@@ -25,7 +25,10 @@ export function Icon(props: IconProps) {
 
 export function tokens(theme: PluginTheme, compact: boolean) {
   const c = theme.colors;
+  // Paseo's sizes, moved with the user's text size in Paseo's settings.
+  const size = (key: keyof typeof fontSize, original?: number) => scaledFont(theme, key, original);
   return {
+    size,
     c,
     compact,
     control: compact ? 40 : 32,
@@ -36,14 +39,14 @@ export function tokens(theme: PluginTheme, compact: boolean) {
     inset: compact ? 12 : 16,
     space: { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 },
     text: {
-      title: { color: c.foreground, fontSize: fontSize["2xl"], fontWeight: "600" as const },
-      heading: { color: c.foreground, fontSize: fontSize.base, fontWeight: "600" as const },
-      body: { color: c.foreground, fontSize: compact ? fontSize.content : fontSize.base, lineHeight: lineHeight(compact ? fontSize.content : fontSize.base) },
-      row: { color: c.foreground, fontSize: fontSize.base },
-      label: { color: c.foregroundMuted, fontSize: fontSize.sm },
-      meta: { color: c.foregroundMuted, fontSize: fontSize.sm },
-      small: { color: c.foregroundMuted, fontSize: fontSize.sm },
-      danger: { color: c.statusDanger, fontSize: fontSize.sm },
+      title: { color: c.foreground, fontSize: size("2xl"), fontWeight: "600" as const },
+      heading: { color: c.foreground, fontSize: size("base"), fontWeight: "600" as const },
+      body: { color: c.foreground, fontSize: compact ? size("content") : size("base"), lineHeight: lineHeight(compact ? size("content") : size("base")) },
+      row: { color: c.foreground, fontSize: size("base") },
+      label: { color: c.foregroundMuted, fontSize: size("sm") },
+      meta: { color: c.foregroundMuted, fontSize: size("sm") },
+      small: { color: c.foregroundMuted, fontSize: size("sm") },
+      danger: { color: c.statusDanger, fontSize: size("sm") },
     },
   };
 }

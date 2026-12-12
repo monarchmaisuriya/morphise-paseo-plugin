@@ -16,6 +16,8 @@ it("attaches checkpoint tools only to interactive top-level sessions and rejects
     const attach = hooks.get("agent.open.before")!;
     expect(await attach({ request: { purpose: "history", tools: [] } })).toBeUndefined();
     expect(await attach({ request: { purpose: "interactive", labels: { "paseo.parent-agent-id": "parent" }, tools: [] } })).toBeUndefined();
+    expect(await attach({ request: { purpose: "interactive", tools: [], capabilities: { tools: false, disabledTools: [], appendSystemPrompt: true, mcpServers: true } } })).toBeUndefined();
+    expect(await attach({ request: { purpose: "interactive", tools: [], capabilities: { tools: true, disabledTools: ["workspace_checkpoint"], appendSystemPrompt: true, mcpServers: true } } })).toBeUndefined();
     const { tools } = await attach({ request: { purpose: "interactive", tools: [] } });
     const tool = tools[0];
     const caller = { id: "owner", workspaceId: "own", parentAgentId: null, metadata: {} };

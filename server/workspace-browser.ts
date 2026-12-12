@@ -1,7 +1,8 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { BROWSER_CHECK_PROMPT, browserCheckSettings } from "../shared/workspace-browser";
+import { appliesSystemPrompt, type OpenCapabilities } from "./open-capabilities";
 
-type OpenRequest = { purpose?: string; background?: boolean; labels?: Readonly<Record<string, string>>; metadata?: Readonly<Record<string, unknown>>; appendSystemPrompt?: string[] };
+type OpenRequest = { purpose?: string; background?: boolean; labels?: Readonly<Record<string, string>>; metadata?: Readonly<Record<string, unknown>>; appendSystemPrompt?: string[]; capabilities?: OpenCapabilities };
 
 /**
  * For `agent.open.before`: while the setting is on, an agent you talk to is asked to check interface changes in the workspace browser.
@@ -9,7 +10,7 @@ type OpenRequest = { purpose?: string; background?: boolean; labels?: Readonly<R
  */
 export function createBrowserCheckHook(enabled: () => Promise<boolean>) {
   return async <Request extends OpenRequest>({ request }: { request: Request }): Promise<Request | undefined> => {
-    if (request.purpose === "history" || request.background === true || request.labels?.["paseo.parent-agent-id"] || request.metadata?.["morphise.titleHelper"] === true) return undefined;
+    if (request.purpose === "history" || !appliesSystemPrompt(request.capabilities) || request.background === true || request.labels?.["paseo.parent-agent-id"] || request.metadata?.["morphise.titleHelper"] === true) return undefined;
     const on = await enabled().catch((error: unknown) => (console.error("[morphise] Could not read the workspace browser setting; no browser instruction added", error), false));
     if (!on) return undefined;
     return { ...request, appendSystemPrompt: [...(request.appendSystemPrompt ?? []), BROWSER_CHECK_PROMPT] };

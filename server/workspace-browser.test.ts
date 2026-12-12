@@ -19,6 +19,12 @@ describe("browser check instruction", () => {
     expect(await on({ request: request({ metadata: { "morphise.titleHelper": true } }) })).toBeUndefined();
   });
 
+  it("adds nothing when the provider does not apply appended instructions", async () => {
+    const capabilities = { tools: true, disabledTools: [], mcpServers: true };
+    expect(await createBrowserCheckHook(async () => true)({ request: request({ capabilities: { ...capabilities, appendSystemPrompt: false } }) })).toBeUndefined();
+    expect((await createBrowserCheckHook(async () => true)({ request: request({ capabilities: { ...capabilities, appendSystemPrompt: true } }) }))?.appendSystemPrompt).toEqual(["earlier", BROWSER_CHECK_PROMPT]);
+  });
+
   it("stays out when the setting cannot be read", async () => {
     expect(await createBrowserCheckHook(async () => { throw new Error("unreadable"); })({ request: request() })).toBeUndefined();
   });

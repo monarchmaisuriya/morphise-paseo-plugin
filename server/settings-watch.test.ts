@@ -85,14 +85,26 @@ describe("watchSettings", () => {
     expect(client.events).toEqual([{ status: "invalid", revision: "r9", error: "theme: Required" }]);
   });
 
-  it("stops listening when the client leaves", async () => {
+  it("stays open after the first read and stops listening through the cleanup Paseo calls when the client leaves", async () => {
     const fake = fakeSettings(ready("r1"));
     const client = subscriber();
-    const running = watchSettings(fake.settings)({}, client.context);
-    await flush();
+    const cleanup = await watchSettings(fake.settings)({}, client.context);
+    expect(typeof cleanup).toBe("function");
     expect(fake.listenerCount()).toBe(1);
     client.controller.abort();
-    await running;
+    cleanup();
+    expect(fake.listenerCount()).toBe(0);
+  });
+
+  it("sends nothing from a first read that finishes after the client left", async () => {
+    const fake = fakeSettings(ready("r1"));
+    fake.deferNextRead();
+    const client = subscriber();
+    const running = watchSettings(fake.settings)({}, client.context);
+    client.controller.abort();
+    fake.resolveRead(ready("r1"));
+    (await running)();
+    expect(client.events).toEqual([]);
     expect(fake.listenerCount()).toBe(0);
   });
 

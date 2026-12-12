@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { PluginClientContext } from "@getpaseo/plugin/client";
-import { boardDetailsWidth, descendantStopTargets, restoreBoardAgent } from "./actions";
+import { boardDetailsWidth, descendantStopTargets, restoreBoardAgent, subAgentPress } from "./actions";
 
 it("uses the clamped panel width after narrowing a previously wide board", () => {
   expect(boardDetailsWidth(900, 1020)).toBe(700);
@@ -22,4 +22,12 @@ it("restores an archived agent only after the host confirms the archive flag cle
 it("reports unconfirmed restoration instead of claiming success", async () => {
   const client = { paseo: { agents: { ref: () => ({ refresh: async () => ({ agent: { archivedAt: "archived" } }), reload: async () => undefined }) } } } as unknown as PluginClientContext;
   await expect(restoreBoardAgent(client, "synthetic")).rejects.toThrow("did not confirm");
+});
+
+it("opens a sub-agent in another workspace in Paseo, and shows one in the same workspace here", () => {
+  expect(subAgentPress("w1", { workspaceId: "w2" }, true)).toBe("open");
+  expect(subAgentPress("w1", { workspaceId: "w1" }, true)).toBe("show");
+  expect(subAgentPress("w1", { workspaceId: null }, true)).toBe("show");
+  expect(subAgentPress("w1", { workspaceId: "w2" }, false)).toBe("show");
+  expect(subAgentPress(null, { workspaceId: "w2" }, true)).toBe("open");
 });
