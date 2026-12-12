@@ -91,7 +91,9 @@ export const SIDEBAR_RAIL_CSS = `
 [${STATIC}="empty"] { border-top-width: 0 !important; }
 [${RAIL}="footer"] { position: absolute !important; left: 0; bottom: 0; width: ${FOOTER_MEASURE_WIDTH}px !important; min-height: 0 !important; display: grid !important; grid-template-columns: ${W} minmax(0, 1fr); justify-items: center; align-items: center; row-gap: 4px; padding: 8px 0 !important; box-sizing: border-box; pointer-events: none; z-index: 2; }
 [${RAIL}="footer"] > * { grid-column: 1; pointer-events: auto; }
-[${RAIL}="box"]:has([data-testid="sidebar-usage"]) [data-testid="sidebar-usage-icon"] { display: none !important; }
+/* Paseo adds its own Usage icon to the icon line whenever the Usage footer item is off (sidebar-footer-layout.ts,
+   sidebarFooterActions). In the rail, Settings > Sidebar > Footer alone decides whether Usage shows, so that icon never does. */
+[${RAIL}="box"] [data-testid="sidebar-usage-icon"] { display: none !important; }
 [${RAIL}="footer"] [role="button"] { width: 36px !important; height: 36px !important; border-radius: 8px; box-sizing: border-box; }
 [${RAIL}="footer"] [role="button"]:hover { background-color: ${ROW_FILL} !important; }
 [${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"]) :is([${RAIL}="row"], [${RAIL}="footer"] [role="button"]) { background-color: var(--morphise-rail-button-bg, var(--colors-surface1, var(--colors-surface2))) !important; border: 1px solid var(--colors-border) !important; }
