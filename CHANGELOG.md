@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.162.4 - 2026-12-12
+
+- Even sidebar gutters with filled or bordered rail buttons: the cards and rows now sit 8px from the rail's buttons, as they sit 8px from the sidebar's right edge. Before, the list started after the rail column plus its own 8px card margin, so the gap on the left was 16px against 8px on the right.
+
 ## 0.162.3 - 2026-12-12
 
 - The status bar no longer shows a settings button at its right end. Its settings stay in Morphise's settings page; the button at the right end now appears only when items overflow, to show the hidden ones.
