@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.162.1 - 2026-12-12
+
+- The app rail's first button and the sidebar's first card now actually meet the top of the workspace's tab cards. Paseo's tabs start inside the height of the sidebar's top row, so 0.162.0's gap could only grow, never shrink, and the two still started lower; the rail and the sidebar view now lift into that row by the difference.
+
 ## 0.162.0 - 2026-12-12
 
 - The app rail's first button and the sidebar's first card (Awaiting) start at the top of the workspace's tab cards, so the rail, the sidebar and the tab strip share one top line. The rail measures the tab strip; with no tabs on screen the usual 8px gap stays.
