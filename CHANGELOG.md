@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.166.1 - 2026-12-12
+
+- The status bar's top line runs across the whole window again, over the sidebar and the Explorer panel too, as one even line.
+- 6px of space between the status bar and the sidebar's last bottom card (Quick Chats) and the app rail's last footer button (Settings), which still end on the same line.
+
 ## 0.166.0 - 2026-12-12
 
 - The status bar's edge meets the side panels at square corners again, on both sides: no rounded corner into the sidebar or the Explorer panel. The line still runs only between them, nothing under a panel.

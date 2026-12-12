@@ -426,44 +426,6 @@ export function mountStatusBar(node: unknown, height: number): (() => void) | nu
   };
 }
 
-/**
- * Where the docked left sidebar ends, in px from the window's left edge, kept current as it resizes, folds or reopens; 0 with no
- * docked sidebar (phones, folded). Paseo marks only the docked sidebar with its resize handle (left-sidebar.tsx). Returns cleanup.
- */
-const SIDEBAR_MIN_WIDTH = 120;
-/** Where the chat pane meets the side panels: the docked left sidebar's right edge, and the Explorer panel's left edge (0 when
- * that side has no panel). */
-export type PaneEdges = { left: number; right: number };
-export function watchSidebarEdge(changed: (edges: PaneEdges) => void): () => void {
-  if (Platform.OS !== "web" || typeof document === "undefined") return () => {};
-  interface Box { getBoundingClientRect(): { left: number; right: number; width: number } ; parentElement: Box | null }
-  const page = document as unknown as { querySelector(selector: string): Box | null; querySelectorAll(selector: string): ArrayLike<Box> };
-  let last = "", frame = 0;
-  const measure = () => {
-    frame = 0;
-    // Paseo lays the handle over the sidebar's right edge (sidebar-resize-handle.tsx), so the sidebar ends at the handle's
-    // centre line when the handle straddles the edge, or at its right side when it sits inside. The sidebar box is the
-    // handle's first ancestor wider than a handle.
-    const handle = page.querySelector('[data-testid="left-sidebar-resize-handle"]');
-    let element = handle?.parentElement ?? null;
-    while (element && element.getBoundingClientRect().width < SIDEBAR_MIN_WIDTH) element = element.parentElement;
-    const box = element?.getBoundingClientRect();
-    const left = box && box.width > 0 && box.width < window.innerWidth ? Math.round(box.right) : 0;
-    // The Explorer panel on the right (explorer-sidebar.tsx) starts at its own box's left edge. Paseo keeps the panels of
-    // other open workspaces mounted but hidden (retained-panel.tsx, display none, so zero width), so the shown one is the
-    // panel that has a width.
-    const explorer = Array.from(page.querySelectorAll('[data-testid="workspace-explorer-sidebar"]')).map((panel) => panel.getBoundingClientRect()).find((box) => box.width > 0 && box.left > left);
-    const right = explorer ? Math.round(explorer.left) : 0;
-    const key = `${left}:${right}`;
-    if (key !== last) { last = key; changed({ left, right }); }
-  };
-  const schedule = () => { if (!frame) frame = requestAnimationFrame(measure); };
-  const observer = new MutationObserver(schedule);
-  observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["style"] });
-  window.addEventListener("resize", schedule);
-  measure();
-  return () => { observer.disconnect(); window.removeEventListener("resize", schedule); if (frame) cancelAnimationFrame(frame); };
-}
 
 export function watchPageVisibility(changed: () => void): () => void {
   if (Platform.OS !== "web") return () => {};
