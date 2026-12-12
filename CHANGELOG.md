@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.165.1 - 2026-12-12
+
+- The rule under the Explorer's Name / file-actions toolbar (and the Changes tab's toolbar) stays, as Paseo draws it. 0.165.0's rounded corner into the Explorer panel is unchanged.
+
 ## 0.165.0 - 2026-12-12
 
 - The status bar's edge now rounds into the Explorer panel on the right as it does into the sidebar on the left: the chat pane gets a matching bottom-right corner, and the edge line stops there instead of running under the Explorer.
