@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.169.0 - 2026-12-12
+
+- The status bar drops Running, Waiting and Done today, which repeated the sidebar's counts, and adds, in this order: **Focus mode** (a button: hides both side panels, as Paseo's Cmd+Shift+F), **Branch** (the branch of the chat on screen) and **Uncommitted changes** (its lines added and removed, such as +2.1k −110). A saved list keeps its arrangement: the three new items take the places of the three removed ones.
+
 ## 0.168.0 - 2026-12-12
 
 - The status bar sits under the chat area only: the left sidebar and the Explorer panel run the full window height, and the bar spans just the chat area. Built against Paseo 0.21.1's live desktop window: the bar finds the shown workspace's panes (workspace-pane-<id>) and takes the widest box that still spans exactly them, which stops at the sidebar and at an open Explorer panel. Screens with no workspace panes (Settings) keep a full-width bar.

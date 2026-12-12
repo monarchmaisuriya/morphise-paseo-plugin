@@ -1,14 +1,15 @@
 import type { PluginClientContext, PluginSidebarItemProps, PluginSurfaceProps } from "@getpaseo/plugin/client";
-import { useAgents, useHosts, useSettings, useWorkspaces } from "@getpaseo/plugin/client";
+import { useHosts, useSettings, useWorkspace } from "@getpaseo/plugin/client";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Modal, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
-import { STATUS_DEFAULTS, STATUS_LABELS, compactTokens, finishedToday, localDay, moveStatusItem, statusBarSettings, type StatusBarSettings, type StatusItem } from "../shared/status-bar";
+import { STATUS_DEFAULTS, STATUS_LABELS, changesText, compactTokens, localDay, moveStatusItem, statusBarSettings, type StatusBarSettings, type StatusItem } from "../shared/status-bar";
 import { activityTokens } from "../shared/activity";
 import { type ListeningPort, portAddress, portsList, portsStop } from "../shared/listening-ports";
 import { statusBarUsage } from "../shared/status-bar-usage";
 import { Button, Icon, PopoverHost, Select, useTokens } from "./ui/kit";
 import { applyStyleSheet, isWindowVisible, mountStatusBar, useTooltip, watchPageVisibility } from "./web";
 import { openSettingsPage, provideSettingsPage } from "./settings-navigation";
+import { readShownWorkspace, watchShownWorkspace } from "./shown-workspace";
 import { scaledFont } from "../shared/design/tokens";
 
 // Paseo's sidebar colour. Plugin themes carry no sidebar colour, but on web Paseo publishes it as a CSS variable that
@@ -35,6 +36,15 @@ export function popoverEdge(colors: PluginSurfaceProps["theme"]["colors"]): stri
 }
 
 type Reading = { id: StatusItem; text: string; detail: string; unavailable?: boolean };
+// Paseo's focus mode (hide both side panels) has no plugin call; its keyboard shortcut is the way in, as Paseo binds it
+// (core-actions bindings.ts: Cmd+Shift+F on a Mac, Ctrl+Shift+F elsewhere). Paseo's keyboard listener reads the window's
+// keydown events, so the bar sends that same key.
+function toggleFocusMode() {
+  const page = globalThis as unknown as { window?: { dispatchEvent(event: unknown): boolean }; navigator?: { platform?: string; userAgent?: string }; KeyboardEvent?: new (type: string, init: object) => unknown };
+  if (Platform.OS !== "web" || !page.window || !page.KeyboardEvent) return;
+  const mac = /Mac/i.test(page.navigator?.platform || page.navigator?.userAgent || "");
+  page.window.dispatchEvent(new page.KeyboardEvent("keydown", { key: "F", code: "KeyF", shiftKey: true, metaKey: mac, ctrlKey: !mac, bubbles: true, cancelable: true }));
+}
 // Where a popover opens from: the pressed item's box in window coordinates (web only; elsewhere popovers sit at the bar's right).
 type Anchor = { left: number; right: number; top: number };
 const anchorOf = (event: unknown): Anchor | null => {
@@ -51,7 +61,7 @@ const popoverPlace = (anchor: Anchor | null, width: number, height: number, barH
   const start = anchor.left + anchor.right > width ? anchor.right - w : anchor.left;
   return { width: w, left: Math.max(8, Math.min(width - w - 8, start)), bottom: Math.max(barHeight, height - anchor.top) + 6 };
 };
-const icons: Record<StatusItem, string> = { usage: "ChartNoAxesCombined", running: "Activity", waiting: "CircleHelp", ports: "EthernetPort", connection: "Radio", memory: "MemoryStick", cliUpdates: "Download", doneToday: "CircleCheck", tokensToday: "Coins" };
+const icons: Record<StatusItem, string> = { usage: "ChartNoAxesCombined", focus: "Focus", branch: "GitBranch", ports: "EthernetPort", connection: "Radio", memory: "MemoryStick", cliUpdates: "Download", changes: "FileDiff", tokensToday: "Coins" };
 
 function StatusButton({ reading, values, theme, onPress }: { reading: Reading; values: StatusBarSettings; theme: PluginSurfaceProps["theme"]; onPress(anchor: Anchor | null): void }) {
   const [hovered, setHovered] = useState(false);
@@ -96,13 +106,13 @@ function ActiveStatusBar({ client, values, theme, host, layout }: PluginSidebarI
   const t = useTokens(theme, layout.compact);
   const hosts = useHosts(), status = hosts.find((value) => value.serverId === host.id)?.status ?? "offline";
   const online = status === "online";
-  const running = useAgents({ where: (agent) => agent.hostId === host.id && agent.parentAgentId === null && (agent.status === "running" || agent.status === "initializing") });
-  const waiting = useAgents({ where: (agent) => agent.hostId === host.id && agent.parentAgentId === null && (agent.requiresAttention && agent.attentionReason !== "finished") });
+  // The workspace on screen, as Morphise's sidebar view reports it: its branch and uncommitted changes.
+  const shownId = useSyncExternalStore(watchShownWorkspace, readShownWorkspace, readShownWorkspace);
+  const shownWorkspace = useWorkspace(shownId ?? "");
+  const workspace = shownId && shownWorkspace ? shownWorkspace : null;
   const [tokens, setTokens] = useState<{ host: string; day: number; tokens?: number; indexing?: { done: number; total: number; errors: number }; error?: string } | null>(null);
   const [usage, setUsage] = useState<{ host: string; report?: unknown; error?: string; at: number } | null>(null);
   const [clock, setClock] = useState(Date.now());
-  // Workspaces Paseo still lists (archived ones leave the app's list) that finished today; `clock` moves past midnight.
-  const finished = useWorkspaces({ where: (workspace) => workspace.ref.hostId === host.id && !workspace.background && finishedToday(workspace, clock) });
   const [detail, setDetail] = useState<Reading | null>(null), [more, setMore] = useState(false), [anchor, setAnchor] = useState<Anchor | null>(null);
   const [adapter, setAdapter] = useState<"pending" | "global" | "footer">("pending");
   const root = useRef<View>(null);
@@ -158,13 +168,12 @@ function ActiveStatusBar({ client, values, theme, host, layout }: PluginSidebarI
   };
   const portRows = ports?.host === host.id ? ports.list : [];
   const wantsTokens = values.items.some((item) => item.id === "tokensToday" && item.visible);
-  const wantsDone = values.items.some((item) => item.id === "doneToday" && item.visible);
-  // Today's counts start again at local midnight, so the clock moves on its own while they show.
+  // Today's count starts again at local midnight, so the clock moves on its own while it shows.
   useEffect(() => {
-    if (!wantsDone && !wantsTokens) return;
+    if (!wantsTokens) return;
     const timer = setInterval(() => setClock(Date.now()), 60_000);
     return () => clearInterval(timer);
-  }, [wantsDone, wantsTokens]);
+  }, [wantsTokens]);
   useEffect(() => {
     if (!online || !wantsTokens) return;
     let alive = true, pending = false, timer: ReturnType<typeof setInterval> | undefined;
@@ -188,13 +197,13 @@ function ActiveStatusBar({ client, values, theme, host, layout }: PluginSidebarI
   const quota = statusBarUsage(fresh?.report, clock, values.precision);
   const readings: Reading[] = [
     { id: "usage", text: online && quota.text ? quota.text : "Usage unavailable", unavailable: !online || !quota.text, detail: `${source} ${!online ? "Host is offline." : fresh?.error ?? quota.detail} ${fresh ? `Last request ${new Date(fresh.at).toLocaleTimeString()}.` : "Waiting for the first report."}` },
-    { id: "running", text: online ? `${running.length} running` : "Running unavailable", unavailable: !online, detail: `${source} Top-level running or initialising agents; sub-agents excluded. Live app snapshots.` },
-    { id: "waiting", text: online ? `${waiting.length} waiting` : "Waiting unavailable", unavailable: !online, detail: `${source} Top-level agents requiring attention, excluding finished turns. Live app snapshots.` },
+    { id: "focus", text: "Focus mode", detail: "Hides the side panels so the chat fills the window, as Paseo's own focus mode (Cmd+Shift+F). Click again, or press the shortcut, to bring them back." },
+    { id: "branch", text: workspace?.branch ?? "No branch", unavailable: !workspace?.branch, detail: workspace ? (workspace.branch ? `${workspace.title || workspace.name}: on branch ${workspace.branch}.` : `${workspace.title || workspace.name} is not on a Git branch.`) : "Open a chat to see its branch." },
     { id: "ports", text: online && ports?.host === host.id && !ports.error ? `${portRows.length} ${portRows.length === 1 ? "port" : "ports"}` : "Ports unavailable", unavailable: !online || ports?.host !== host.id || !!ports.error, detail: ports?.error ?? `${host.label}: TCP ports opened by processes agents started, or running in a workspace folder.` },
     { id: "connection", text: `${host.label}: ${status}`, detail: `${source} App-reported host connection state.` },
     { id: "memory", text: "Memory unavailable", unavailable: true, detail: "No supported application-wide memory source. Plugin-process memory is not application memory." },
     { id: "cliUpdates", text: "CLI updates unavailable", unavailable: true, detail: "No supported provider CLI update inventory. Morphise plugin updates are a different measurement." },
-    { id: "doneToday", text: online ? `${finished.length} done today` : "Done today unavailable", unavailable: !online, detail: `${source} Workspaces that finished since local midnight after a prompt sent today (Paseo's finished or seen state), background ones excluded. Live app snapshots; an archived workspace leaves the count.` },
+    { id: "changes", text: changesText(workspace?.diffStat ?? null), unavailable: !workspace?.diffStat, detail: workspace ? (workspace.diffStat ? `${workspace.title || workspace.name}: ${workspace.diffStat.additions} lines added and ${workspace.diffStat.deletions} removed, not yet committed.` : `${workspace.title || workspace.name} has no uncommitted changes.`) : "Open a chat to see its uncommitted changes." },
     { id: "tokensToday", text: online && today?.tokens !== undefined ? `${compactTokens(today.tokens)} today` : "Tokens unavailable", unavailable: !online || today?.tokens === undefined, detail: `${source} Input (cache included) and output tokens since local midnight, from the Claude Code and Codex logs on the daemon's computer (the Activity index). ${today?.error ?? (today?.indexing ? `${today.indexing.done} of ${today.indexing.total} chat logs read${today.indexing.errors ? `, ${today.indexing.errors} unreadable` : ""}.` : "Waiting for the first count.")}` },
   ];
   const visible = values.items.filter((item) => item.visible).map((item) => ({ item, reading: readings.find((reading) => reading.id === item.id)! })).filter(({ reading }) => values.unavailable === "show" || !reading.unavailable);
@@ -204,7 +213,8 @@ function ActiveStatusBar({ client, values, theme, host, layout }: PluginSidebarI
   const ownsUsage = adapter === "global" && shown.some(({ reading }) => reading.id === "usage" && !reading.unavailable);
   useEffect(() => ownsUsage ? applyStyleSheet('[data-testid="sidebar-usage"], [data-testid="sidebar-usage-icon"] { display: none !important; }') : undefined, [ownsUsage]);
   const close = () => { setDetail(null); setMore(false); };
-  const press = (entry: typeof visible[number], from: Anchor | null) => { if (entry.item.action === "settings") openSettingsPage(client, "status-bar"); else if (entry.item.action === "details") { setDetail(entry.reading); setMore(false); if (from) setAnchor(from); if (entry.item.id === "ports") { setStopping(null); void refreshPorts(); } } };
+  const press = (entry: typeof visible[number], from: Anchor | null) => {
+    if (entry.item.id === "focus") return void toggleFocusMode(); if (entry.item.action === "settings") openSettingsPage(client, "status-bar"); else if (entry.item.action === "details") { setDetail(entry.reading); setMore(false); if (from) setAnchor(from); if (entry.item.id === "ports") { setStopping(null); void refreshPorts(); } } };
   return <View ref={root} testID="morphise-status-bar" style={{ minHeight: values.height + STATUS_BAR_PAD * 2, paddingVertical: STATUS_BAR_PAD, backgroundColor: barBackground(theme.colors), position: "relative", paddingHorizontal: values.padding, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: values.gap }}>
     {values.border && adapter === "global" ? <PaneEdge colors={theme.colors} /> : null}
     <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: values.gap }}>
