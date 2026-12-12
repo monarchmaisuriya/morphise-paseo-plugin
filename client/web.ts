@@ -415,7 +415,7 @@ export function mountStatusBar(node: unknown, height: number): (() => void) | nu
   if (!root || !root.contains(element) || !element.showPopover || !element.hidePopover || window.innerWidth < 900 || page.querySelector("#morphise-status-inset")) return null;
   const style = page.createElement("style");
   style.id = "morphise-status-inset";
-  style.textContent = `#root{height:calc(100% - ${height}px)!important;min-height:0!important;max-height:calc(100% - ${height}px)!important} [data-testid="morphise-status-bar"]:popover-open{display:flex!important;position:fixed!important;inset:auto 0 0!important;width:auto!important;margin:0!important;box-sizing:border-box;height:${height}px!important;overflow:visible!important} [data-testid="morphise-status-bar"]::backdrop{pointer-events:none} [data-testid="morphise-status-bar"] [role="button"]:focus-visible{outline:2px solid var(--colors-accent,#888);outline-offset:-2px}`;
+  style.textContent = `#root{height:calc(100% - ${height}px)!important;min-height:0!important;max-height:calc(100% - ${height}px)!important} [data-testid="morphise-status-bar"]:popover-open{display:flex!important;position:fixed!important;inset:auto 0 0!important;width:auto!important;margin:0!important;border:0!important;border-radius:0!important;box-sizing:border-box;height:${height}px!important;overflow:visible!important} [data-testid="morphise-status-bar"]::backdrop{pointer-events:none} [data-testid="morphise-status-bar"] [role="button"]:focus-visible{outline:2px solid var(--colors-accent,#888);outline-offset:-2px}`;
   page.head.appendChild(style);
   element.setAttribute("popover", "manual");
   element.showPopover();
@@ -430,6 +430,7 @@ export function mountStatusBar(node: unknown, height: number): (() => void) | nu
  * Where the docked left sidebar ends, in px from the window's left edge, kept current as it resizes, folds or reopens; 0 with no
  * docked sidebar (phones, folded). Paseo marks only the docked sidebar with its resize handle (left-sidebar.tsx). Returns cleanup.
  */
+const SIDEBAR_MIN_WIDTH = 120;
 export function watchSidebarEdge(changed: (left: number) => void): () => void {
   if (Platform.OS !== "web" || typeof document === "undefined") return () => {};
   interface Box { getBoundingClientRect(): { right: number; width: number } ; parentElement: Box | null }
@@ -437,9 +438,14 @@ export function watchSidebarEdge(changed: (left: number) => void): () => void {
   let last = -1, frame = 0;
   const measure = () => {
     frame = 0;
+    // Paseo lays the handle over the sidebar's right edge (sidebar-resize-handle.tsx), so the sidebar ends at the handle's
+    // centre line when the handle straddles the edge, or at its right side when it sits inside. The sidebar box is the
+    // handle's first ancestor wider than a handle.
     const handle = page.querySelector('[data-testid="left-sidebar-resize-handle"]');
-    const box = handle?.parentElement?.getBoundingClientRect();
-    const left = box && box.width > 0 ? Math.round(box.right) : 0;
+    let element = handle?.parentElement ?? null;
+    while (element && element.getBoundingClientRect().width < SIDEBAR_MIN_WIDTH) element = element.parentElement;
+    const box = element?.getBoundingClientRect();
+    const left = box && box.width > 0 && box.width < window.innerWidth ? Math.round(box.right) : 0;
     if (left !== last) { last = left; changed(left); }
   };
   const schedule = () => { if (!frame) frame = requestAnimationFrame(measure); };
