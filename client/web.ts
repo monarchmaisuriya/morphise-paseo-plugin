@@ -414,7 +414,7 @@ export function downloadFile(name: string, content: string, type: string): boole
 export function mountStatusBar(node: unknown, height: number): (() => void) | null {
   if (Platform.OS !== "web" || !node) return null;
   interface Box { left: number; right: number; width: number; height: number }
-  interface Element { id: string; contains(node: Element): boolean; setAttribute(name: string, value: string): void; removeAttribute(name: string): void; showPopover?(): void; hidePopover?(): void; parentElement: Element | null; children: ArrayLike<Element>; getBoundingClientRect(): Box; style: { setProperty(name: string, value: string): void; removeProperty(name: string): void } }
+  interface Element { id: string; closest?(selector: string): Element | null; contains(node: Element): boolean; setAttribute(name: string, value: string): void; removeAttribute(name: string): void; showPopover?(): void; hidePopover?(): void; parentElement: Element | null; children: ArrayLike<Element>; getBoundingClientRect(): Box; style: { setProperty(name: string, value: string): void; removeProperty(name: string): void } }
   const page = document as unknown as { querySelector(selector: string): Element | null; querySelectorAll(selector: string): ArrayLike<Element>; createElement(tag: "style"): StyleElement; head: { appendChild(style: StyleElement): void }; documentElement: Element; body: unknown };
   const root = page.querySelector("#root"), element = node as Element;
   if (!root || !root.contains(element) || !element.showPopover || !element.hidePopover || window.innerWidth < 900 || page.querySelector("#morphise-status-inset")) return null;
@@ -424,24 +424,22 @@ export function mountStatusBar(node: unknown, height: number): (() => void) | nu
   const column = `[${BAR_HOST}]{padding-bottom:${height}px!important;box-sizing:border-box!important}`;
   const whole = `#root{height:calc(100% - ${height}px)!important;min-height:0!important;max-height:calc(100% - ${height}px)!important}`;
   const shown = (candidate: Element) => { const box = candidate.getBoundingClientRect(); return box.width > 0 && box.height > 0; };
-  // The chat pane: the shown center column. With the Explorer open it is the sibling before the Explorer's frame; without it,
-  // the first shown child down the content column that is wider than half of it.
-  const chatPane = (content: Element): Element | null => {
-    const explorer = Array.from(page.querySelectorAll('[data-testid="workspace-explorer-sidebar"]')).find((panel) => content.contains(panel) && shown(panel));
-    for (let frame = explorer ?? null; frame && frame !== content; frame = frame.parentElement) {
-      const siblings = frame.parentElement ? Array.from(frame.parentElement.children).filter((child) => child !== frame && shown(child)) : [];
-      const center = siblings.filter((child) => child.getBoundingClientRect().right <= frame!.getBoundingClientRect().left + 1).pop();
-      if (center && center.getBoundingClientRect().width > 120) return center;
-    }
-    return content;
+  // The chat pane, found from the shown workspace's own tab row (not the Explorer's): its highest ancestor that holds neither
+  // the shown Explorer panel nor the sidebar slot. With the Explorer open that is the center column beside it; without it,
+  // the content column. A pane narrower than 200px, or none (Settings and other screens), falls back to the whole window.
+  const chatPane = (slot: Element): Element | null => {
+    const tabs = Array.from(page.querySelectorAll('[data-testid="workspace-tabs-row"]')).find((row) => root.contains(row) && shown(row) && !row.parentElement?.closest?.('[data-testid="workspace-explorer-sidebar"]'));
+    if (!tabs) return null;
+    const explorer = Array.from(page.querySelectorAll('[data-testid="workspace-explorer-sidebar"]')).find((panel) => root.contains(panel) && shown(panel));
+    let pane: Element = tabs;
+    while (pane.parentElement && pane.parentElement !== root && !pane.parentElement.contains(slot) && !(explorer && pane.parentElement.contains(explorer))) pane = pane.parentElement;
+    return pane.getBoundingClientRect().width >= 200 ? pane : null;
   };
   let host: Element | null = null, mode = "", stopped = false;
   const place = () => {
     if (stopped) return;
     const slot = Array.from(page.querySelectorAll('[data-testid="leading-region-slot"]')).find((candidate) => root.contains(candidate)) ?? null;
-    const row = slot?.parentElement ?? null;
-    const content = row && row.children.length > 1 ? row.children[row.children.length - 1]! : null;
-    const target = content && content !== slot ? chatPane(content) : null;
+    const target = slot ? chatPane(slot) : null;
     if (target !== host) { host?.removeAttribute(BAR_HOST); target?.setAttribute(BAR_HOST, ""); host = target; }
     const css = target ? `${column} ${bar}` : `${whole} ${bar}`;
     if (css !== mode) { mode = css; style.textContent = css; }

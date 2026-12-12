@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.167.1 - 2026-12-12
+
+- The status bar actually shows under the chat pane. 0.167.0 took the window row's last child as the content column, but Paseo adds a zero-size element after it, so the bar collapsed to a sliver at the far left. The bar now finds the chat pane from the shown workspace's own tab row.
+
 ## 0.167.0 - 2026-12-12
 
 - The status bar sits under the chat pane only, between the side panels: the left sidebar and the Explorer panel both run the full window height, and the bar spans just the chat pane's width. The chat pane ends above the bar instead of the whole app shrinking.
