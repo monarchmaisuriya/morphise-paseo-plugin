@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.157.1 - 2026-12-12
+
+- App rail: Settings > Sidebar > Footer alone decides whether Usage shows in the rail. Paseo adds its own Usage icon to the footer's icon line whenever the Usage footer item is off; the rail now always hides that icon, so turning Usage off removes it from the rail.
+
 ## 0.157.0 - 2026-12-12
 
 - App rail: Paseo's Settings > Sidebar > Footer now controls the rail's footer. Each footer item it keeps on (Usage, Tags, Project knowledge and other footer rows) shows as an icon at the bottom of the rail, above Add project, Hosts, Help and Settings, in the same order; turning one off or moving it changes the rail. Usage shows its gauge icon. Items that are not rows (the status bar) stay under the list.
