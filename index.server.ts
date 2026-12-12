@@ -40,6 +40,7 @@ import { taskSettings } from "./shared/tasks";
 import { bookmarksWatch, profileWatch, tasksWatch } from "./shared/watch";
 import { MORPHISE_AGENT_TOOLS, toolPolicyRead } from "./shared/tool-policy";
 import { createToolPolicyNote } from "./server/open-capabilities";
+import { registerListeningPorts } from "./server/listening-ports";
 
 export default function contribute(server: PluginServerContext) {
   const stopMcpManager = registerMcpManagerServer(server);
@@ -73,6 +74,8 @@ export default function contribute(server: PluginServerContext) {
   // timeline, which would resume a finished agent). Registers its own "stats" settings.
   const stopStats = registerStats(server);
   registerActivity(server);
+  // The status bar's Ports item: listening TCP ports on this computer, and Stop for their process.
+  registerListeningPorts(server);
   const agentActions = registerAgentActions(server);
   // "Generate a title" on an agent card: a hidden helper agent writes it, the CLI applies it.
   const titlesSettings = server.registerSettings(titleSettings);

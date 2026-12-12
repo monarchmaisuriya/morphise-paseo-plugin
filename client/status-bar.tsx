@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Modal, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { STATUS_DEFAULTS, STATUS_LABELS, compactTokens, finishedToday, localDay, moveStatusItem, statusBarSettings, type StatusBarSettings, type StatusItem } from "../shared/status-bar";
 import { activityTokens } from "../shared/activity";
+import { type ListeningPort, portAddress, portsList, portsStop } from "../shared/listening-ports";
 import { statusBarUsage } from "../shared/status-bar-usage";
 import { Button, Icon, PopoverHost, Select, useTokens } from "./ui/kit";
 import { applyStyleSheet, isWindowVisible, mountStatusBar, useTooltip, watchPageVisibility, watchSidebarEdge } from "./web";
@@ -41,13 +42,13 @@ const anchorOf = (event: unknown): Anchor | null => {
 const POPOVER_WIDTH = 320;
 // A popover sits just above the item that opened it, its left edge on the item's (right edge for items on the bar's right half),
 // kept 8px inside the window.
-const popoverPlace = (anchor: Anchor | null, width: number, height: number, barHeight: number) => {
-  const w = Math.min(width - 16, POPOVER_WIDTH);
+const popoverPlace = (anchor: Anchor | null, width: number, height: number, barHeight: number, wide = false) => {
+  const w = Math.min(width - 16, wide ? 400 : POPOVER_WIDTH);
   if (!anchor) return { width: w, right: 8, bottom: barHeight + 6 };
   const start = anchor.left + anchor.right > width ? anchor.right - w : anchor.left;
   return { width: w, left: Math.max(8, Math.min(width - w - 8, start)), bottom: Math.max(barHeight, height - anchor.top) + 6 };
 };
-const icons: Record<StatusItem, string> = { usage: "ChartNoAxesCombined", running: "Activity", waiting: "CircleHelp", workspaces: "PanelsTopLeft", connection: "Radio", memory: "MemoryStick", cliUpdates: "Download", doneToday: "CircleCheck", tokensToday: "Coins" };
+const icons: Record<StatusItem, string> = { usage: "ChartNoAxesCombined", running: "Activity", waiting: "CircleHelp", ports: "EthernetPort", connection: "Radio", memory: "MemoryStick", cliUpdates: "Download", doneToday: "CircleCheck", tokensToday: "Coins" };
 
 function StatusButton({ reading, values, theme, onPress }: { reading: Reading; values: StatusBarSettings; theme: PluginSurfaceProps["theme"]; onPress(anchor: Anchor | null): void }) {
   const [hovered, setHovered] = useState(false);
@@ -65,13 +66,36 @@ function StatusButton({ reading, values, theme, onPress }: { reading: Reading; v
   </Pressable>;
 }
 
+// The Ports popover: one row per listening port and process (port, process, address) with a stop button on hover, as Orca's
+// status bar lists them. Paseo itself and macOS services show no stop button.
+function PortsList({ rows, error, stopping, onStop, theme, textSize }: { rows: ListeningPort[]; error?: string; stopping: { key: string; error?: string } | null; onStop(row: ListeningPort): void; theme: PluginSurfaceProps["theme"]; textSize: StatusBarSettings["textSize"] }) {
+  const size = scaledFont(theme, "sm", textSize);
+  return <View style={{ gap: 2 }}>
+    <Text style={{ color: theme.colors.foreground, fontSize: size, fontWeight: "600", marginBottom: 4 }}>Listening ports <Text style={{ fontWeight: "400", color: theme.colors.foregroundMuted }}>{rows.length}</Text></Text>
+    {error ? <Text style={{ color: theme.colors.foregroundMuted, fontSize: size }}>{error}</Text> : rows.length === 0 ? <Text style={{ color: theme.colors.foregroundMuted, fontSize: size }}>Nothing is listening.</Text> : null}
+    {rows.map((row) => <PortRow key={`${row.port}:${row.pid}`} row={row} busy={stopping?.key === `${row.port}:${row.pid}` && !stopping.error} failure={stopping?.key === `${row.port}:${row.pid}` ? stopping.error : undefined} onStop={() => onStop(row)} theme={theme} size={size} />)}
+  </View>;
+}
+
+function PortRow({ row, busy, failure, onStop, theme, size }: { row: ListeningPort; busy: boolean; failure?: string; onStop(): void; theme: PluginSurfaceProps["theme"]; size: number }) {
+  const [hovered, setHovered] = useState(false);
+  const canStop = !row.protectedReason;
+  return <Pressable accessibilityLabel={`Port ${row.port}, ${row.name}, process ${row.pid}`} onHoverIn={() => setHovered(true)} onHoverOut={() => setHovered(false)} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 4, paddingHorizontal: 6, marginHorizontal: -6, borderRadius: 6, backgroundColor: hovered ? theme.colors.surface2 : "transparent" }}>
+    <Text selectable style={{ width: 48, color: theme.colors.foreground, fontSize: size, fontWeight: "600", fontVariant: ["tabular-nums"] }}>{row.port}</Text>
+    <View style={{ flex: 1, minWidth: 0 }}>
+      <Text numberOfLines={1} style={{ color: theme.colors.foreground, fontSize: size }}>{row.name} <Text style={{ color: theme.colors.foregroundMuted }}>{row.pid}</Text></Text>
+      <Text numberOfLines={1} selectable style={{ color: failure ? theme.colors.statusDanger : theme.colors.foregroundMuted, fontSize: size - 1 }}>{failure ?? row.command ?? portAddress(row)}</Text>
+    </View>
+    {canStop ? <Pressable accessibilityRole="button" accessibilityLabel={`Stop ${row.name} on port ${row.port}`} disabled={busy} onPress={onStop} style={{ width: 22, height: 22, borderRadius: 6, alignItems: "center", justifyContent: "center", opacity: hovered || busy ? 1 : 0 }}><Icon name="CircleStop" size={14} color={busy ? theme.colors.foregroundMuted : theme.colors.statusDanger} /></Pressable> : <View style={{ width: 22 }} />}
+  </Pressable>;
+}
+
 function ActiveStatusBar({ client, values, theme, host, layout }: PluginSidebarItemProps & { client: PluginClientContext; values: StatusBarSettings }) {
   const t = useTokens(theme, layout.compact);
   const hosts = useHosts(), status = hosts.find((value) => value.serverId === host.id)?.status ?? "offline";
   const online = status === "online";
   const running = useAgents({ where: (agent) => agent.hostId === host.id && agent.parentAgentId === null && (agent.status === "running" || agent.status === "initializing") });
   const waiting = useAgents({ where: (agent) => agent.hostId === host.id && agent.parentAgentId === null && (agent.requiresAttention && agent.attentionReason !== "finished") });
-  const workspaces = useWorkspaces({ where: (workspace) => workspace.ref.hostId === host.id && !workspace.background && !workspace.archivingAt });
   const [tokens, setTokens] = useState<{ host: string; day: number; tokens?: number; indexing?: { done: number; total: number; errors: number }; error?: string } | null>(null);
   const [usage, setUsage] = useState<{ host: string; report?: unknown; error?: string; at: number } | null>(null);
   const [clock, setClock] = useState(Date.now());
@@ -109,6 +133,30 @@ function ActiveStatusBar({ client, values, theme, host, layout }: PluginSidebarI
     visibility(); const stop = watchPageVisibility(visibility);
     return () => { alive = false; clearInterval(timer); clearTimeout(timeout); stop(); };
   }, [client, host.id, online, wantsUsage, values.refreshSeconds]);
+  const wantsPorts = values.items.some((item) => item.id === "ports" && item.visible);
+  const [ports, setPorts] = useState<{ host: string; list: ListeningPort[]; error?: string } | null>(null);
+  const [stopping, setStopping] = useState<{ key: string; error?: string } | null>(null);
+  const refreshPorts = async () => {
+    try { const result = await client.rpc(portsList, {}); setPorts({ host: host.id, list: result.ports, error: result.error }); }
+    catch (error) { setPorts({ host: host.id, list: [], error: error instanceof Error ? error.message : String(error) }); }
+  };
+  useEffect(() => {
+    if (!online || !wantsPorts) return;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const visibility = () => { clearInterval(timer); if (isWindowVisible()) { void refreshPorts(); timer = setInterval(() => void refreshPorts(), values.refreshSeconds * 1000); } };
+    visibility(); const stop = watchPageVisibility(visibility);
+    return () => { clearInterval(timer); stop(); };
+  }, [client, host.id, online, wantsPorts, values.refreshSeconds]);
+  const stopPort = async (row: ListeningPort) => {
+    const key = `${row.port}:${row.pid}`;
+    setStopping({ key });
+    try {
+      const result = await client.rpc(portsStop, { pid: row.pid, port: row.port });
+      setStopping(result.ok ? null : { key, error: result.reason });
+    } catch (error) { setStopping({ key, error: error instanceof Error ? error.message : String(error) }); }
+    await refreshPorts();
+  };
+  const portRows = ports?.host === host.id ? ports.list : [];
   const wantsTokens = values.items.some((item) => item.id === "tokensToday" && item.visible);
   const wantsDone = values.items.some((item) => item.id === "doneToday" && item.visible);
   // Today's counts start again at local midnight, so the clock moves on its own while they show.
@@ -142,7 +190,7 @@ function ActiveStatusBar({ client, values, theme, host, layout }: PluginSidebarI
     { id: "usage", text: online && quota.text ? quota.text : "Usage unavailable", unavailable: !online || !quota.text, detail: `${source} ${!online ? "Host is offline." : fresh?.error ?? quota.detail} ${fresh ? `Last request ${new Date(fresh.at).toLocaleTimeString()}.` : "Waiting for the first report."}` },
     { id: "running", text: online ? `${running.length} running` : "Running unavailable", unavailable: !online, detail: `${source} Top-level running or initialising agents; sub-agents excluded. Live app snapshots.` },
     { id: "waiting", text: online ? `${waiting.length} waiting` : "Waiting unavailable", unavailable: !online, detail: `${source} Top-level agents requiring attention, excluding finished turns. Live app snapshots.` },
-    { id: "workspaces", text: online ? `${workspaces.length} workspaces` : "Workspaces unavailable", unavailable: !online, detail: `${source} Non-background, non-archiving workspaces in the app snapshot.` },
+    { id: "ports", text: online && ports?.host === host.id && !ports.error ? `${portRows.length} ${portRows.length === 1 ? "port" : "ports"}` : "Ports unavailable", unavailable: !online || ports?.host !== host.id || !!ports.error, detail: ports?.error ?? `${host.label}: TCP ports processes on this computer are listening on.` },
     { id: "connection", text: `${host.label}: ${status}`, detail: `${source} App-reported host connection state.` },
     { id: "memory", text: "Memory unavailable", unavailable: true, detail: "No supported application-wide memory source. Plugin-process memory is not application memory." },
     { id: "cliUpdates", text: "CLI updates unavailable", unavailable: true, detail: "No supported provider CLI update inventory. Morphise plugin updates are a different measurement." },
@@ -156,15 +204,15 @@ function ActiveStatusBar({ client, values, theme, host, layout }: PluginSidebarI
   const ownsUsage = adapter === "global" && shown.some(({ reading }) => reading.id === "usage" && !reading.unavailable);
   useEffect(() => ownsUsage ? applyStyleSheet('[data-testid="sidebar-usage"], [data-testid="sidebar-usage-icon"] { display: none !important; }') : undefined, [ownsUsage]);
   const close = () => { setDetail(null); setMore(false); };
-  const press = (entry: typeof visible[number], from: Anchor | null) => { if (entry.item.action === "settings") openSettingsPage(client, "status-bar"); else if (entry.item.action === "details") { setDetail(entry.reading); setMore(false); if (from) setAnchor(from); } };
+  const press = (entry: typeof visible[number], from: Anchor | null) => { if (entry.item.action === "settings") openSettingsPage(client, "status-bar"); else if (entry.item.action === "details") { setDetail(entry.reading); setMore(false); if (from) setAnchor(from); if (entry.item.id === "ports") { setStopping(null); void refreshPorts(); } } };
   return <View ref={root} testID="morphise-status-bar" style={{ minHeight: values.height + STATUS_BAR_PAD * 2, paddingVertical: STATUS_BAR_PAD, backgroundColor: barBackground(theme.colors), position: "relative", paddingHorizontal: values.padding, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: values.gap }}>
     {values.border && adapter === "global" ? <PaneEdge left={edgeLeft} colors={theme.colors} /> : null}
     <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: values.gap }}>
       {(["left", "centre", "right"] as const).map((group) => <View key={group} testID={`status-region-${group}`} style={{ flexDirection: "row", alignItems: "center", justifyContent: group === "right" ? "flex-end" : group === "centre" ? "center" : "flex-start", gap: values.gap, minWidth: 0, flexShrink: 1, ...(group === "left" ? { marginRight: "auto" as const } : {}), ...(group === "centre" ? { flex: 1 } : {}) }}>{shown.filter(({ item }) => item.group === group).map((entry, index) => <View key={entry.item.id} style={{ flexDirection: "row", alignItems: "center", gap: values.gap, minWidth: 0, flexShrink: 1 }}>{index && values.separator !== "none" ? <View style={{ width: values.separator === "dot" ? 2 : 1, height: values.separator === "dot" ? 2 : 10, borderRadius: values.separator === "dot" ? 1 : 0, opacity: 0.6, backgroundColor: theme.colors.border }} /> : null}<StatusButton reading={entry.reading} values={values} theme={theme} onPress={(from) => press(entry, from)} /></View>)}</View>)}
     </View>
     {hidden.length ? <Pressable accessibilityRole="button" accessibilityLabel={`Show ${hidden.length} more status items`} onPress={(event) => { setMore(!more); setDetail(null); setAnchor(anchorOf(event)); }} style={{ minWidth: 24, height: values.height, alignItems: "center", justifyContent: "center" }}><Icon name="Ellipsis" size={values.iconSize} color={theme.colors.foregroundMuted} /></Pressable> : null}
-    {detail || more ? <Modal transparent animationType="none" onRequestClose={close}><Pressable accessibilityRole="button" accessibilityLabel="Dismiss status details" onPress={close} style={{ flex: 1 }} /><View testID="morphise-status-popover" accessibilityRole="summary" style={{ position: "absolute", ...popoverPlace(anchor, width, windowHeight, values.height + STATUS_BAR_PAD * 2), maxHeight: 320, paddingVertical: 10, paddingLeft: 12, paddingRight: 32, gap: 4, backgroundColor: theme.colors.surface1, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 8 }}>
-      <ScrollView contentContainerStyle={{ gap: 4 }}>{detail ? <><Text style={{ color: theme.colors.foreground, fontSize: scaledFont(theme, "sm", values.textSize), fontWeight: "600" }}>{STATUS_LABELS[detail.id]} <Text style={{ fontWeight: "400", color: theme.colors.foregroundMuted }}>{detail.text}</Text></Text><Text selectable style={{ color: theme.colors.foregroundMuted, fontSize: scaledFont(theme, "sm", values.textSize), lineHeight: Math.round(scaledFont(theme, "sm", values.textSize) * 1.45) }}>{detail.detail}</Text></> : hidden.map((entry) => <StatusButton key={entry.item.id} reading={entry.reading} values={{ ...values, display: "both" }} theme={theme} onPress={(from) => press(entry, from ?? anchor)} />)}</ScrollView>
+    {detail || more ? <Modal transparent animationType="none" onRequestClose={close}><Pressable accessibilityRole="button" accessibilityLabel="Dismiss status details" onPress={close} style={{ flex: 1 }} /><View testID="morphise-status-popover" accessibilityRole="summary" style={{ position: "absolute", ...popoverPlace(anchor, width, windowHeight, values.height + STATUS_BAR_PAD * 2, detail?.id === "ports"), maxHeight: 320, paddingVertical: 10, paddingLeft: 12, paddingRight: 32, gap: 4, backgroundColor: theme.colors.surface1, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 8 }}>
+      <ScrollView contentContainerStyle={{ gap: 4 }}>{detail?.id === "ports" ? <PortsList rows={portRows} error={ports?.error} stopping={stopping} onStop={(row) => void stopPort(row)} theme={theme} textSize={values.textSize} /> : detail ? <><Text style={{ color: theme.colors.foreground, fontSize: scaledFont(theme, "sm", values.textSize), fontWeight: "600" }}>{STATUS_LABELS[detail.id]} <Text style={{ fontWeight: "400", color: theme.colors.foregroundMuted }}>{detail.text}</Text></Text><Text selectable style={{ color: theme.colors.foregroundMuted, fontSize: scaledFont(theme, "sm", values.textSize), lineHeight: Math.round(scaledFont(theme, "sm", values.textSize) * 1.45) }}>{detail.detail}</Text></> : hidden.map((entry) => <StatusButton key={entry.item.id} reading={entry.reading} values={{ ...values, display: "both" }} theme={theme} onPress={(from) => press(entry, from ?? anchor)} />)}</ScrollView>
       <Pressable accessibilityRole="button" accessibilityLabel="Close status details" onPress={close} style={{ position: "absolute", top: 6, right: 6, width: 22, height: 22, borderRadius: 6, alignItems: "center", justifyContent: "center" }}><Icon name="X" size={14} color={theme.colors.foregroundMuted} /></Pressable>
     </View></Modal> : null}
   </View>;
