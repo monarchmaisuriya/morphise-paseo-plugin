@@ -33,12 +33,6 @@ export function popoverFill(colors: PluginSurfaceProps["theme"]["colors"]): stri
 export function popoverEdge(colors: PluginSurfaceProps["theme"]["colors"]): string {
   return Platform.OS === "web" ? `var(--colors-border-accent, ${colors.border})` : colors.border;
 }
-// The pane's bottom-left corner, where the sidebar's edge turns into the bar's top line.
-export const BAR_RADIUS = 8;
-// The chat pane's own colour, inside the rounded corner.
-export function paneBackground(colors: PluginSurfaceProps["theme"]["colors"]): string {
-  return Platform.OS === "web" ? `var(--colors-surface0, ${colors.surface0})` : colors.surface0;
-}
 
 type Reading = { id: StatusItem; text: string; detail: string; unavailable?: boolean };
 // Where a popover opens from: the pressed item's box in window coordinates (web only; elsewhere popovers sit at the bar's right).
@@ -236,27 +230,12 @@ const subscribeViewHosts = (listener: () => void) => { viewListeners.add(listene
 const changeViewHosts = (by: 1 | -1) => { viewHosts += by; for (const listener of viewListeners) listener(); };
 let statusClient: PluginClientContext | null = null;
 
-// The chat and composer pane's bottom edge, drawn along the bar's top, between the side panels: each docked panel's edge line
-// (the left sidebar's right edge, the Explorer panel's left edge) comes down to the bar and turns into it through a rounded
-// corner, as the pane's bottom corners, and the line runs between them. Nothing is drawn under a panel. A corner sits just
-// above the bar: a square in the bar's colour hides the last stretch of the panel's straight line, and a pane-coloured quarter
-// with the two edges and the radius draws the curve. A side with no panel (0) runs the line to the window's edge, no corner.
+// The chat and composer pane's bottom edge, drawn along the bar's top between the side panels: each docked panel's own edge
+// line (the left sidebar's right edge, the Explorer panel's left edge) comes down to the bar and meets this line at a square
+// corner. Nothing is drawn under a panel; a side with no panel (0) runs the line to the window's edge.
 function PaneEdge({ left, right, colors }: { left: number; right: number; colors: PluginSurfaceProps["theme"]["colors"] }) {
-  const line = barBorder(colors);
-  const size = BAR_RADIUS + 1;
-  const corner = (side: "left" | "right", at: number) => {
-    const place = side === "left" ? { left: at - 1 } : { left: at - BAR_RADIUS };
-    return <>
-      <View pointerEvents="none" style={{ position: "absolute", ...place, top: -BAR_RADIUS, width: size, height: size, backgroundColor: barBackground(colors) }} />
-      <View testID={`morphise-status-bar-corner${side === "right" ? "-right" : ""}`} pointerEvents="none" style={{ position: "absolute", ...place, top: -BAR_RADIUS, width: size, height: size, backgroundColor: paneBackground(colors), borderBottomWidth: 1, borderColor: line, ...(side === "left" ? { borderLeftWidth: 1, borderBottomLeftRadius: BAR_RADIUS } : { borderRightWidth: 1, borderBottomRightRadius: BAR_RADIUS }) }} />
-    </>;
-  };
-  const from = left > 0 ? left - 1 + BAR_RADIUS : 0;
-  return <>
-    {left > 0 ? corner("left", left) : null}
-    {right > 0 ? corner("right", right) : null}
-    <View testID="morphise-status-bar-edge" pointerEvents="none" style={{ position: "absolute", top: 0, left: from, ...(right > 0 ? { width: Math.max(0, right - BAR_RADIUS - from) } : { right: 0 }), height: 1, backgroundColor: line }} />
-  </>;
+  const from = left > 0 ? left - 1 : 0;
+  return <View testID="morphise-status-bar-edge" pointerEvents="none" style={{ position: "absolute", top: 0, left: from, ...(right > 0 ? { width: Math.max(0, right + 1 - from) } : { right: 0 }), height: 1, backgroundColor: barBorder(colors) }} />;
 }
 
 export function StatusBarItem(props: PluginSidebarItemProps & { client: PluginClientContext }) {

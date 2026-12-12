@@ -31,6 +31,7 @@ const EXPLORER_TABS = '[data-testid="workspace-explorer-sidebar"] [data-testid="
 export const EXPLORER_TABS_DROP = 4;
 export const SCREEN_HEADER_CSS = `
 [data-morphise-tabs-balanced] > * { translate: 0 var(--morphise-tabs-offset, 0px); }
+[data-morphise-header-even] > * { translate: 0 var(--morphise-header-shift, 0px); }
 [${ROW}][${DIVIDER}="off"] { border-bottom-color: transparent !important; }
 [${RIGHT}="hidden"], [${HIDDEN}] { display: none !important; }
 [${RIGHT}] { padding-top: var(--morphise-header-top, 0px); }
@@ -59,21 +60,35 @@ export function installScreenHeader() {
   const balanced = new Set<DomElement>();
 
   const sync = () => {
+    // A workspace header stacks the title row (title and its buttons) over the tab row. Space them evenly: the gap from the
+    // header's top to the buttons, from the buttons to the tabs, and from the tabs to the tab row's foot are all equal. Both
+    // rows move by a translate, measured from where Paseo put them (the previous translate taken off), so the result does not
+    // depend on padding such as "Space above the buttons".
     for (const row of Array.from(document.querySelectorAll('[data-testid="workspace-tabs-row"]'))) {
-      const tab = row.querySelector('[data-testid^="workspace-tab-agent_"], [data-testid^="workspace-tab-terminal_"], [data-testid^="workspace-tab-file_"]');
+      const tab = row.querySelector('[data-testid^="workspace-tab-agent_"], [data-testid^="workspace-tab-terminal_"], [data-testid^="workspace-tab-file_"], [data-testid^="workspace-tab-browser_"]');
       if (!tab) continue;
       let scope = row.parentElement;
-      while (scope && !scope.querySelector('[data-testid="workspace-header-title"]')) scope = scope.parentElement;
-      const title = scope?.querySelector('[data-testid="workspace-header-title"]');
-      if (!title) continue;
-      const previous = Number.parseFloat(row.style.getPropertyValue('--morphise-tabs-offset')) || 0;
-      const chip = tab.getBoundingClientRect(), heading = title.getBoundingClientRect(), frame = row.getBoundingClientRect();
-      const unshiftedTop = chip.top - previous, unshiftedBottom = chip.bottom - previous;
-      const offset = Math.min(0, ((frame.bottom - unshiftedBottom) - (unshiftedTop - heading.bottom)) / 2);
-      const value = `${Math.round(offset * 2) / 2}px`;
-      if (row.style.getPropertyValue('--morphise-tabs-offset') !== value) row.style.setProperty('--morphise-tabs-offset', value);
-      if (!row.hasAttribute('data-morphise-tabs-balanced')) row.setAttribute('data-morphise-tabs-balanced', '');
-      balanced.add(row);
+      while (scope && !scope.querySelector(FRAME)) scope = scope.parentElement;
+      const frame = scope?.querySelector(FRAME);
+      const header = frame ? headerRow(frame) : null;
+      const right = header && header.children.length >= 2 ? header.lastElementChild : null;
+      if (!frame || !header || !right) continue;
+      const shifted = (element: DomElement, name: string) => Number.parseFloat(element.style.getPropertyValue(name)) || 0;
+      const lift = shifted(header, "--morphise-header-shift"), drop = shifted(row, "--morphise-tabs-offset");
+      const slots = Array.from(right.children).map((slot) => slot.getBoundingClientRect()).filter((box) => box.height > 0);
+      if (!slots.length) continue;
+      const top = frame.getBoundingClientRect().top, bottom = row.getBoundingClientRect().bottom;
+      const buttonsTop = Math.min(...slots.map((box) => box.top)) - lift, buttonsHeight = Math.max(...slots.map((box) => box.bottom)) - buttonsTop - lift;
+      const chip = tab.getBoundingClientRect(), chipTop = chip.top - drop;
+      const gap = (bottom - top - buttonsHeight - chip.height) / 3;
+      if (gap < 0) continue;
+      const half = (value: number) => `${Math.round(value * 2) / 2}px`;
+      const headerShift = half(top + gap - buttonsTop), tabsOffset = half(top + gap + buttonsHeight + gap - chipTop);
+      if (header.style.getPropertyValue("--morphise-header-shift") !== headerShift) header.style.setProperty("--morphise-header-shift", headerShift);
+      if (!header.hasAttribute("data-morphise-header-even")) header.setAttribute("data-morphise-header-even", "");
+      if (row.style.getPropertyValue("--morphise-tabs-offset") !== tabsOffset) row.style.setProperty("--morphise-tabs-offset", tabsOffset);
+      if (!row.hasAttribute("data-morphise-tabs-balanced")) row.setAttribute("data-morphise-tabs-balanced", "");
+      balanced.add(row); balanced.add(header);
     }
     const prefs = currentPrefs();
     const next = new Map<DomElement, Map<string, string>>();
@@ -127,7 +142,7 @@ export function installScreenHeader() {
   return watchDom({ settled: sync }, () => {
     unsubscribe();
     window.removeEventListener("resize", sync);
-    for (const row of balanced) { row.removeAttribute('data-morphise-tabs-balanced'); row.style.removeProperty('--morphise-tabs-offset'); }
+    for (const row of balanced) { row.removeAttribute('data-morphise-tabs-balanced'); row.style.removeProperty('--morphise-tabs-offset'); row.removeAttribute('data-morphise-header-even'); row.style.removeProperty('--morphise-header-shift'); }
     balanced.clear();
     for (const [element, names] of tagged) for (const name of names.keys()) element.removeAttribute(name);
     for (const element of styled.keys()) element.style.removeProperty("--morphise-header-top");
