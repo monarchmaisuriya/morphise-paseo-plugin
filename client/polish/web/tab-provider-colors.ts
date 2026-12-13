@@ -1,6 +1,6 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { Platform } from "react-native";
-import { providerIconColor } from "../../provider-icons";
+import { MONOCHROME_PROVIDERS, providerIconColor } from "../../provider-icons";
 import { watchDom, type DomElement, type WebDocument } from "./dom";
 
 declare const document: WebDocument;
@@ -35,7 +35,9 @@ export function paintTabs(root: Root, providerOf: (agentId: string) => string | 
   for (const tab of Array.from(root.querySelectorAll(`[data-testid^="${AGENT_TAB}"]`))) {
     const agentId = tab.getAttribute("data-testid")!.slice(AGENT_TAB.length);
     const provider = providerOf(agentId);
-    const color = provider ? providerIconColor(provider, "") : "";
+    // A monochrome logo takes the theme's text colour, so it reads white like the logo itself; Paseo's inactive tabs would
+    // otherwise draw it grey.
+    const color = provider ? providerIconColor(provider, MONOCHROME_PROVIDERS.has(provider) ? "var(--colors-foreground, #fff)" : "") : "";
     const glyph = tab.querySelector("svg");
     if (!glyph || !color) continue;
     // The mark holds the colour as written: the browser reads an inline colour back as rgb(), never as the hex given.

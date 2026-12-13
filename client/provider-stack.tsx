@@ -15,7 +15,7 @@ export function ProviderStack({ providers, hostId, colors, testID }: { providers
   const ring = Platform.OS === "web" ? `var(--colors-surface-sidebar, ${colors.surface0})` : colors.surface0;
   return <View testID={testID} accessibilityLabel={label} style={{ flexDirection: "row", alignItems: "center", height: SIZE + 2 }}>
     {shown.map((provider, index) => <View key={index} testID={`${testID}-${index}-${provider}`} style={{ marginLeft: index ? -3 : 0, width: SIZE + 2, height: SIZE + 2, borderRadius: (SIZE + 2) / 2, backgroundColor: ring, alignItems: "center", justifyContent: "center", zIndex: shown.length - index }}>
-      <ProviderIcon provider={provider} hostId={hostId} size={SIZE} color={providerIconColor(provider, colors.foregroundMuted)} />
+      <ProviderIcon provider={provider} hostId={hostId} size={SIZE} color={providerIconColor(provider, colors.foreground)} />
     </View>)}
   </View>;
 }
