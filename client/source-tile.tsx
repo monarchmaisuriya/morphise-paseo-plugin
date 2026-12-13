@@ -48,15 +48,6 @@ export function useChatSource(agent: { key: string; id: string } | null, input: 
 
 export const TILE_SIZE = 24;
 
-// The reminder alarm on a tile's upper-right corner, sticking out by 2px, ringed in the sidebar colour like the status dot.
-// Exported so a row can draw it over a tile it fades (a due reminder keeps its colour on a muted row).
-export function ReminderBadge({ reminder, colors, small }: { reminder: { due: boolean; text: string }; colors: Tokens["c"]; small: boolean }) {
-  const tooltip = useTooltip(reminder.text, colors);
-  const icon = small ? 8 : 9, ring = 1.5, box = icon + ring * 2;
-  return <View ref={tooltip} testID="morphise-reminder-badge" accessibilityLabel={reminder.text} style={{ position: "absolute", right: -2, top: -2, width: box, height: box, borderRadius: box / 2, backgroundColor: tileRing(colors), alignItems: "center", justifyContent: "center" }}>
-    <Icon name="AlarmClock" size={icon} color={reminder.due ? colors.statusWarning : colors.foregroundMuted} />
-  </View>;
-}
 const DOT_OVERLAP = 2;
 // The ring around the corner dot: the sidebar's colour, so the dot reads as cut out of the tile's corner.
 const tileRing = (colors: Tokens["c"]) => (Platform.OS === "web" ? `var(--colors-surface-sidebar, ${colors.surface0})` : colors.surface0);
@@ -66,10 +57,8 @@ const tileRing = (colors: Tokens["c"]) => (Platform.OS === "web" ? `var(--colors
  * corner (the same dot, colours and pulse as everywhere else). A chat row inside a workspace also shows its provider on the
  * lower-left corner, ringed the same way. The source icon is monochrome, in the
  * theme's main text colour; only the dot and the provider carry colour. The sidebar's mute setting fades a whole inactive row.
- * A row with a reminder shows a small alarm on the tile's upper-right corner, muted, or amber once due; hovering it shows the
- * reminder's details.
  */
-export function SourceTile({ source, status, provider, reminder, colors, size = TILE_SIZE }: { source: ChatSource; status?: { indicator: Indicator; pullRequest: PullRequestState | null; reason?: string | null; enteredAt?: string | null; now?: number } | null; provider?: { provider: string; hostId: string } | null; reminder?: { due: boolean; text: string } | null; colors: Tokens["c"]; size?: number }) {
+export function SourceTile({ source, status, provider, colors, size = TILE_SIZE }: { source: ChatSource; status?: { indicator: Indicator; pullRequest: PullRequestState | null; reason?: string | null; enteredAt?: string | null; now?: number } | null; provider?: { provider: string; hostId: string } | null; colors: Tokens["c"]; size?: number }) {
   const dot = status ? statusDot(status.indicator, status.pullRequest) : null;
   const explanation = `${CHAT_SOURCE_LABELS[source]}${status ? `. ${dot ? `${STATUS_DOT_LABELS[dot.dot]}. ` : ""}${statusTooltip(status.indicator, status.reason, status.enteredAt, status.now ?? Date.now())}` : ""}`;
   const tooltip = useTooltip(explanation, colors);
@@ -81,7 +70,6 @@ export function SourceTile({ source, status, provider, reminder, colors, size = 
   return <View ref={tooltip} testID={`morphise-source-tile-${source}`} accessibilityLabel={explanation} style={{ width: size, height: size, borderRadius: 6, backgroundColor: colors.surface2, alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
     <Icon name={CHAT_SOURCE_ICONS[source]} size={glyph} color={colors.foreground} />
     {dot ? <View {...({ dataSet: { [STATUS_DOT_ATTRIBUTE]: dot.dot, [STATUS_PULSE_ATTRIBUTE]: dot.pulse ? "on" : "off" } } as object)} testID={`morphise-status-dot-${dot.dot}`} style={{ position: "absolute", right: dotOffset, bottom: dotOffset, width: dotSize + ring * 2, height: dotSize + ring * 2, borderRadius: (dotSize + ring * 2) / 2, borderWidth: ring, borderColor: colors.surface2, backgroundColor: statusDotColor(colors, dot.dot) }} /> : null}
-    {reminder ? <ReminderBadge reminder={reminder} colors={colors} small={size < TILE_SIZE} /> : null}
     {provider ? <View testID={`morphise-source-provider-${provider.provider}`} accessibilityLabel={`Provider: ${provider.provider}`} style={{ position: "absolute", left: -ring - 1, bottom: -ring - 1, width: providerSize + ring * 2, height: providerSize + ring * 2, borderRadius: (providerSize + ring * 2) / 2, backgroundColor: tileRing(colors), alignItems: "center", justifyContent: "center" }}>
       <ProviderIcon provider={provider.provider} hostId={provider.hostId} size={providerSize} color={providerIconColor(provider.provider, colors.foreground)} />
     </View> : null}
