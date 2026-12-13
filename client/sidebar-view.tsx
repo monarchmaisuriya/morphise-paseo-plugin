@@ -79,7 +79,7 @@ import { isDarkSurface, PURPLE, statusColor, tileColor, withAlpha } from "./ui/h
 import { usePulse } from "./ui/pulse";
 import { SidebarStatusMark } from "./sidebar-status-mark";
 import { SourceTile, TILE_SIZE, useChatSource } from "./source-tile";
-import { ProviderStack } from "./provider-stack";
+import { PROVIDER_STACK_CHATS, ProviderStack } from "./provider-stack";
 // A chat row's tile, sized to its smaller text.
 const CHAT_TILE_SIZE = 18;
 import { isBotChat } from "../shared/chat-source";
@@ -490,9 +490,9 @@ function InlinePicker({ target, title, onDone, shared }: { target: ReminderTarge
 // highlighted.
 function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; sub?: boolean; subs?: readonly AgentRef[]; shared: Shared }) {
   const { props, styles, now } = shared;
-  const chat = useAgent(reference, (item) => ({ name: chatName(item), indicator: chatIndicator(item), workspaceId: item.workspaceId, last: item.lastActivityAt, title: item.title, bot: isBotChat(item.metadata) }));
-  // A chat under its workspace shows where it came from (its source tile, no dot: the workspace row carries the status); a
-  // sub-agent keeps its status dot.
+  const chat = useAgent(reference, (item) => ({ name: chatName(item), indicator: chatIndicator(item), workspaceId: item.workspaceId, last: item.lastActivityAt, title: item.title, bot: isBotChat(item.metadata), provider: item.provider }));
+  // A chat under its workspace shows where it came from on its source tile, with its own status dot on the tile's lower-right
+  // corner and its provider on the lower-left; a sub-agent keeps its status dot.
   const source = useChatSource(sub ? null : reference, { title: chat?.title ?? null, bot: chat?.bot ?? false, ownBranch: false });
   const remind = useRemindToggle();
   const attention = shared.attentionOf(reference.hostId);
@@ -519,7 +519,7 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
         showActions={linksTasks(shared, reference.hostId) && shared.chatReminders.has(reference.id)}
         main={
           <>
-            {sub ? <StatusMark indicator={indicator} branch shared={shared} reason={attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title} workspace={chat.workspaceId ? { hostId: reference.hostId, id: chat.workspaceId } : null} /> : <View style={{ width: CHAT_TILE_SIZE, height: 20, alignItems: "center", justifyContent: "center", flexShrink: 0 }}><SourceTile source={source} colors={props.theme.colors} size={CHAT_TILE_SIZE} /></View>}
+            {sub ? <StatusMark indicator={indicator} branch shared={shared} reason={attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title} workspace={chat.workspaceId ? { hostId: reference.hostId, id: chat.workspaceId } : null} /> : <View style={{ width: CHAT_TILE_SIZE, height: 20, alignItems: "center", justifyContent: "center", flexShrink: 0 }}><SourceTile source={source} status={{ indicator, pullRequest: chat.workspaceId ? pullRequestState(shared.infoOf({ hostId: reference.hostId, id: chat.workspaceId })) : null, reason: attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title, now: +now }} provider={{ provider: chat.provider, hostId: reference.hostId }} colors={props.theme.colors} size={CHAT_TILE_SIZE} /></View>}
             <Text style={[styles.childLabel, onActivePath ? { color: props.theme.colors.foreground } : null, indicator === "attention" ? { fontWeight: "600", color: props.theme.colors.foreground } : null]} numberOfLines={1}>
               {chat.name}
             </Text>
@@ -994,9 +994,10 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   const matching = useAgents({ hosts: [reference.hostId], where: (agent) => inWorkspace(agent) && chatMatches(permissionSnapshot(agent, shared.attentionOf), { statuses: shared.statuses, search: "" }) });
   const running = useAgents({ hosts: [reference.hostId], where: (agent) => inWorkspace(agent) && chatIndicator(agent) === "running" });
   const tree = chatTree(agents, parentsOf(byParent));
-  // The providers the workspace's top-level chats use, most recently active first, each once.
-  const providerList = useAgents({ hosts: [reference.hostId], where: (agent) => inWorkspace(agent) && agent.parentAgentId === null, orderBy: ["lastActivityAt", "desc"], groupBy: (agent) => ({ key: agent.provider, title: agent.provider }) });
-  const providers = providerList.map((group) => group.key);
+  // The providers of the workspace's latest top-level chats, one per chat, most recently active first (one group per chat,
+  // titled with its provider).
+  const latestChats = useAgents({ hosts: [reference.hostId], where: (agent) => inWorkspace(agent) && agent.parentAgentId === null, orderBy: ["lastActivityAt", "desc"], groupBy: (agent) => ({ key: agent.id, title: agent.provider }) });
+  const providers = latestChats.slice(0, PROVIDER_STACK_CHATS).map((group) => group.title ?? "");
   // The workspace's source: its latest top-level chat's (Botwise marks its chats), read from the chat's title, then from its
   // first message; the workspace's own title stands in until a chat exists.
   const latestChat = useAgent(tree.top[0] ?? "", (agent) => ({ key: agent.ref.key, id: agent.id, title: agent.title, bot: isBotChat(agent.metadata) })) ?? null;

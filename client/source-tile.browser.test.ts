@@ -18,12 +18,13 @@ createRoot(document.getElementById('root')).render(<View style={{gap:8,padding:8
 <Row id="a2" title="Explain simply how the recovery will work" status={{indicator:'done',pullRequest:'merged'}}/>
 <Row id="a3" title="Stage Klaviyo to Brevo branches" ownBranch status={{indicator:'needs_input',pullRequest:null}}/>
 <Row id="a4" title="Nightly triage" bot status={null}/>
+<View testID="chat-row"><SourceTile source="slack" size={18} status={{indicator:'running',pullRequest:null}} provider={{provider:'codex',hostId:'h'}} colors={colors}/></View>
 </View>);`;
     const result = await build({ stdin: { contents: entry, loader: "tsx", resolveDir: root }, bundle: true, write: false, platform: "browser", format: "iife", define: { "process.env.NODE_ENV": '"development"', __DEV__: "true" }, plugins: [{ name: "runtime", setup(b) {
       b.onResolve({ filter: /^(react|react-dom)(\/.*)?$/ }, (args) => ({ path: require.resolve(args.path, { paths: [runtime] }) }));
       b.onResolve({ filter: /^react-native$/ }, () => ({ path: require.resolve("react-native-web", { paths: [runtime] }) }));
       b.onResolve({ filter: /^@getpaseo\/plugin\/client\/ui$/ }, () => ({ path: "ui", namespace: "fixture" }));
-      b.onLoad({ filter: /^ui$/, namespace: "fixture" }, () => ({ contents: `import React from'react';export const Icon=({name,size,color})=>React.createElement('span',{'data-icon':name,style:{display:'inline-block',width:size,height:size,background:color}});export const TextInput=()=>null;`, loader: "tsx" }));
+      b.onLoad({ filter: /^ui$/, namespace: "fixture" }, () => ({ contents: `import React from'react';export const Icon=({name,size,color})=>React.createElement('span',{'data-icon':name,style:{display:'inline-block',width:size,height:size,background:color}});export const TextInput=()=>null;export const ProviderIcon=({provider,size})=>React.createElement('span',{'data-provider':provider,style:{display:'inline-block',width:size,height:size}});`, loader: "tsx" }));
     } }] });
     await writeFile(join(temp, "app.js"), result.outputFiles[0]!.text);
     const runner = `const{chromium}=require(process.env.PLAYWRIGHT_MODULE);const assert=require('node:assert/strict');const fs=require('node:fs');const http=require('node:http');
@@ -34,6 +35,9 @@ assert.deepEqual(await p.evaluate(()=>window.asked.sort()),['a2','a3'],'only cha
 assert.deepEqual(g.map(r=>r.dot),['running','done_pr_merged','waiting_on_you',null],'the status dot sits on the tile, none without a status');
 assert.ok(g.slice(0,3).every(r=>r.corner[0]>=1&&r.corner[0]<=4&&r.corner[1]>=1&&r.corner[1]<=4),'the dot overlaps the tile\\u2019s lower-right corner '+JSON.stringify(g.map(r=>r.corner)));
 assert.ok(g.every(r=>r.tile===24),'tiles are 24px');
+const c=await p.evaluate(()=>{const row=document.querySelector('[data-testid="chat-row"]'),t=row.querySelector('[data-testid^="morphise-source-tile-"]').getBoundingClientRect(),pv=row.querySelector('[data-testid="morphise-source-provider-codex"]').getBoundingClientRect(),d=row.querySelector('[data-status-dot]').getBoundingClientRect();return{tile:Math.round(t.width),provider:[Math.round(t.left-pv.left),Math.round(pv.bottom-t.bottom)],dot:[Math.round(d.right-t.right),Math.round(d.bottom-t.bottom)],state:row.querySelector('[data-status-dot]').getAttribute('data-status-dot')}});
+assert.equal(c.tile,18,'a chat row\u2019s tile is 18px');assert.equal(c.state,'running','the chat\u2019s own status dot');
+assert.ok(c.provider.every(v=>v>=1&&v<=4)&&c.dot.every(v=>v>=1&&v<=4),'provider on the lower-left corner, status on the lower-right '+JSON.stringify(c));
 assert.deepEqual(errors,[]);console.log('PASS source tile')}finally{await browser.close();server.close()}})().catch(e=>{console.error(e);process.exitCode=1});`;
     await writeFile(join(temp, "run.cjs"), runner);
     const { stdout } = await promisify(execFile)(process.execPath, [join(temp, "run.cjs"), join(temp, "app.js")], { timeout: 45000, env: process.env });
