@@ -1,5 +1,6 @@
 // Ported from Chat Polish (lthieu96/paseo-chat-polish, MIT, see NOTICE.md): client/web/restyle-css.ts
 // Morphise's chat design for what Paseo draws itself: chat chrome, composer, cards, popovers, tool rows and markdown.
+import { ARC_LOADER_TURN_MS } from "../../../shared/status-dot";
 import { icon } from "./icons";
 import { BUBBLE, CHIP, CODE_BLOCK, CTX, CTX_HEAD, HEADING, INLINE_CODE, LANG, LIMIT, MARK, MARK_OL, md, MD, MSG, DOC_MD, PERMISSION, PLAN, QUESTION, ROW, ROW_ICON, SLASH, SLASH_GLIDE_MS, SURFACE, IN_SURFACE, TAG, TRACK_PANEL, USAGE, WORKING_BOX } from "./selectors";
 
@@ -55,7 +56,7 @@ ${L("ring")}::before, ${L("dualring")}::before { content: ""; position: absolute
 ${L("dualring")}::before { border-left-color: transparent; }
 ${L("centerring")}::before { content: ""; position: absolute; inset: 0; border: var(--cp-loader-stroke, 1.5px) solid color-mix(in srgb, currentColor 30%, transparent); border-left-color: currentColor; border-bottom-color: currentColor; border-radius: 50%; animation: cp-spin var(--cp-loader-duration, 1s) linear infinite; }
 /* Arc: a faint full ring with one brighter quarter turning round it, no centre dot. */
-${L("arc")}::before { content: ""; position: absolute; inset: 1px; border: var(--cp-loader-stroke, 1.5px) solid color-mix(in srgb, currentColor 25%, transparent); border-top-color: currentColor; border-radius: 50%; animation: cp-spin var(--cp-loader-duration, 0.9s) linear infinite; }
+${L("arc")}::before { content: ""; position: absolute; inset: 1px; border: var(--cp-loader-stroke, 1.5px) solid color-mix(in srgb, currentColor 25%, transparent); border-top-color: currentColor; border-radius: 50%; animation: cp-spin var(--cp-loader-duration, ${ARC_LOADER_TURN_MS}ms) linear infinite; }
 ${L("centerring")}::after { content: ""; position: absolute; width: 6px; height: 6px; left: 4px; top: 4px; border-radius: 50%; background: currentColor; }
 ${L("bars")} > i:nth-child(-n+3) { display: block; width: var(--cp-loader-bar, 2px); height: 12px; top: 1px; left: calc(1px + var(--i) * 5px); border-radius: 1px; animation: cp-loader-bars var(--cp-loader-duration, 0.9s) ease-in-out infinite; animation-delay: calc(var(--i) * -0.15s); }
 @keyframes cp-loader-bars { 0%,100% { transform: scaleY(0.35); opacity: 0.4; } 50% { transform: scaleY(1); opacity: 1; } }
