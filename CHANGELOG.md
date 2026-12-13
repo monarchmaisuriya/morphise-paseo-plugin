@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.174.4 - 2026-12-13
+
+- The workspace hover card shows a reminder as one short line with its date and time ("Reminder: Mon 15 Dec, 09:00", plus how long ago once due), instead of the task title and note, so the card's other lines stay in view.
+
 ## 0.174.3 - 2026-12-13
 
 - A row's reminder moves from the source tile's corner to a small alarm just before the time on the first line, muted, or orange once due. Its time, task and note show in the workspace row's hover card; the alarm itself has no hover. On a muted row a due reminder keeps its colour, and one not yet due fades with the row.

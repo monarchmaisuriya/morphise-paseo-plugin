@@ -476,6 +476,13 @@ function unlinkedHint(shared: Shared): string {
   return shared.taskHost === null ? "Unavailable" : "Other host";
 }
 
+// When a reminder is due, as a date and time ("Mon 15 Dec, 09:00"), and how long ago once it has passed.
+function reminderWhen(reminder: Reminder, now: Date): string {
+  const at = new Date(reminder.at);
+  const when = at.toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  return isDue(reminder, now) ? `${when} (${formatDue(reminder, now)})` : when;
+}
+
 // A reminder with its task's title.
 type TitledReminder = Reminder & { title: string };
 
@@ -1260,7 +1267,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
       )}
       <Dropdown t={t} open={(detailsOpen || card) && menu === null && renaming === null} onClose={() => { setCard(false); setDetailsOpen(false); }} anchor={rowRef} passive={!detailsOpen} width={360} maxHeight={detailsOpen ? 520 : 180} header={<View testID="workspace-details-header" style={{ padding: 10, gap: 6, borderBottomWidth: 1, borderColor: c.border }}><View style={{ flexDirection: "row", gap: 6, alignItems: "flex-start" }}><Text selectable style={[t.text.heading, { flex: 1 }]}>{workspace.title}</Text>{detailsOpen ? <><IconButton t={t} size="sm" icon="RefreshCw" label="Refresh checkpoint details" disabled={reference.hostId !== shared.taskHost} onPress={() => refreshCheckpoint((value) => value + 1)} /><IconButton t={t} size="sm" icon="X" label="Close workspace details" onPress={() => { setDetailsOpen(false); setCard(false); }} /></> : null}</View><Text style={t.text.meta}>Current state: {STATUS_TITLES[indicator]}</Text></View>}>
         {!detailsOpen ? <View testID="workspace-hover-summary" style={{ padding: 10, gap: 6 }}>
-          {reminder ? <DetailFact t={t} label={isDue(reminder, now) ? "Reminder due" : "Reminder"} value={[formatDue(reminder, now), reminder.title, reminder.note].filter(Boolean).join(" · ")} /> : null}
+          {reminder ? <Text testID="workspace-hover-reminder" style={t.text.meta} numberOfLines={1}>Reminder: {reminderWhen(reminder, now)}</Text> : null}
           {timestamp ? <Text style={t.text.meta}>{timestamp.label}: {timestamp.elapsed === "now" ? "just now" : `${timestamp.elapsed} ago`}</Text> : null}
           <RuntimeStrip value={shared.runtime} hostId={reference.hostId} workspaceId={reference.id} t={t} presentation="summary" />
           <Text style={t.text.meta}>Click Info for agents, usage and workspace details.</Text>
