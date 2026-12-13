@@ -214,13 +214,13 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 Requires Paseo 0.21.1 or later.
 
 ```bash
-paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.174.4
+paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.174.5
 ```
 
 To update from an earlier version, keeping your settings:
 
 ```bash
-paseo plugin update morphise --ref v0.174.4
+paseo plugin update morphise --ref v0.174.5
 ```
 
 ## Credits and licences
@@ -402,7 +402,7 @@ Recorded activity now preserves seconds below one hour (`9m54s /24h`) rather tha
 
 ### Hover summary versus full Info
 
-Hover popovers are intentionally short: workspace title/state, sourced age, compact recorded activity and a hint to click Info. They never mount token stats, agent/model lists, checkpoints or detailed calculation help. Clicking Info opens the full fixed-header view. Agents/models are always visible there, without a Show/Hide toggle. Counts, provider/model/state, lifetime token input/output/cache/turns, activity scope/coverage/window, host/path/Git and checkpoint facts use consistent wrapping label/value rows. No information is removed from full Info; the activity calculation explanation remains expandable. Tokens are still one-shot/latest-chat/host-and-setting-gated.
+Hover popovers stay short: the workspace title and state, its reminder, sourced age and compact recorded activity, then its project, branch (with uncommitted changes, commits to push or pull and changed lines), pull request and checks, chats and sub-agents, services, labels, last prompt and creation time, and folder, each only when it applies. They never mount token stats, agent/model lists, checkpoints or detailed calculation help. Clicking Info opens the full fixed-header view. Agents/models are always visible there, without a Show/Hide toggle. Counts, provider/model/state, lifetime token input/output/cache/turns, activity scope/coverage/window, host/path/Git and checkpoint facts use consistent wrapping label/value rows. No information is removed from full Info; the activity calculation explanation remains expandable. Tokens are still one-shot/latest-chat/host-and-setting-gated.
 
 Compact row runtime uses `~9m / 24h` again: no seconds, no trailing asterisk. Detailed Info retains the existing detailed-duration precision. The tilde indicates incomplete coverage, not an estimate of unobserved work.
 

@@ -483,6 +483,31 @@ function reminderWhen(reminder: Reminder, now: Date): string {
   return isDue(reminder, now) ? `${when} (${formatDue(reminder, now)})` : when;
 }
 
+// The row's hover card, below its state and runtime: where the workspace is and what it holds, each line only when it has
+// something to say. The Info button opens the full details.
+function HoverFacts({ workspace, info, chats, subAgents, running, now, shared }: { workspace: { project: string; branch: string | null; directory: string; diff: { additions: number; deletions: number } | null; labels: readonly string[]; createdAt: string | null; lastPrompt: string | null }; info: HostWorkspace | null; chats: number; subAgents: number; running: number; now: Date; shared: Shared }) {
+  const { t } = shared;
+  const ready = info && info !== "loading" ? info : null;
+  const pr = ready?.pullRequest ?? null;
+  const sync = ready ? [ready.ahead ? `${ready.ahead} to push` : "", ready.behind ? `${ready.behind} to pull` : ""].filter(Boolean).join(", ") : "";
+  const diff = workspace.diff && workspace.diff.additions + workspace.diff.deletions > 0 ? `+${workspace.diff.additions} −${workspace.diff.deletions}` : "";
+  const ago = (at: string | null) => (at ? formatElapsed(at, now) : null);
+  const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
+  const lines: [string, string][] = [];
+  lines.push(["Project", workspace.project]);
+  if (workspace.branch) lines.push(["Branch", [workspace.branch, ready?.dirty ? "uncommitted changes" : "", sync, diff].filter(Boolean).join(" · ")]);
+  if (pr) lines.push(["Pull request", `${pr.number ? `#${pr.number} ` : ""}${pr.state}${pr.checks !== "none" ? ` · ${CHECKS_TEXT[pr.checks]}` : ""}`]);
+  if (chats) lines.push(["Chats", [plural(chats, "chat"), subAgents ? plural(subAgents, "sub-agent") : "", running ? `${running} running` : ""].filter(Boolean).join(" · ")]);
+  if (ready?.services.length) lines.push(["Services", ready.services.map((service) => `${service.name}${service.port ? `:${service.port}` : ""}`).join(", ")]);
+  if (workspace.labels.length) lines.push(["Labels", workspace.labels.join(", ")]);
+  const prompted = ago(workspace.lastPrompt), created = ago(workspace.createdAt);
+  if (prompted || created) lines.push(["Activity", [prompted ? `last prompt ${prompted === "now" ? "just now" : `${prompted} ago`}` : "", created ? `created ${created === "now" ? "just now" : `${created} ago`}` : ""].filter(Boolean).join(" · ")]);
+  lines.push(["Folder", workspace.directory]);
+  return <View testID="workspace-hover-facts" style={{ gap: 4, paddingTop: 4 }}>
+    {lines.map(([label, value]) => <DetailFact key={label} t={t} label={label} value={value} />)}
+  </View>;
+}
+
 // A reminder with its task's title.
 type TitledReminder = Reminder & { title: string };
 
@@ -1265,12 +1290,12 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
           shared={rowShared}
         />
       )}
-      <Dropdown t={t} open={(detailsOpen || card) && menu === null && renaming === null} onClose={() => { setCard(false); setDetailsOpen(false); }} anchor={rowRef} passive={!detailsOpen} width={360} maxHeight={detailsOpen ? 520 : 180} header={<View testID="workspace-details-header" style={{ padding: 10, gap: 6, borderBottomWidth: 1, borderColor: c.border }}><View style={{ flexDirection: "row", gap: 6, alignItems: "flex-start" }}><Text selectable style={[t.text.heading, { flex: 1 }]}>{workspace.title}</Text>{detailsOpen ? <><IconButton t={t} size="sm" icon="RefreshCw" label="Refresh checkpoint details" disabled={reference.hostId !== shared.taskHost} onPress={() => refreshCheckpoint((value) => value + 1)} /><IconButton t={t} size="sm" icon="X" label="Close workspace details" onPress={() => { setDetailsOpen(false); setCard(false); }} /></> : null}</View><Text style={t.text.meta}>Current state: {STATUS_TITLES[indicator]}</Text></View>}>
+      <Dropdown t={t} open={(detailsOpen || card) && menu === null && renaming === null} onClose={() => { setCard(false); setDetailsOpen(false); }} anchor={rowRef} passive={!detailsOpen} width={360} maxHeight={detailsOpen ? 520 : 360} header={<View testID="workspace-details-header" style={{ padding: 10, gap: 6, borderBottomWidth: 1, borderColor: c.border }}><View style={{ flexDirection: "row", gap: 6, alignItems: "flex-start" }}><Text selectable style={[t.text.heading, { flex: 1 }]}>{workspace.title}</Text>{detailsOpen ? <><IconButton t={t} size="sm" icon="RefreshCw" label="Refresh checkpoint details" disabled={reference.hostId !== shared.taskHost} onPress={() => refreshCheckpoint((value) => value + 1)} /><IconButton t={t} size="sm" icon="X" label="Close workspace details" onPress={() => { setDetailsOpen(false); setCard(false); }} /></> : null}</View><Text style={t.text.meta}>Current state: {STATUS_TITLES[indicator]}</Text></View>}>
         {!detailsOpen ? <View testID="workspace-hover-summary" style={{ padding: 10, gap: 6 }}>
           {reminder ? <Text testID="workspace-hover-reminder" style={t.text.meta} numberOfLines={1}>Reminder: {reminderWhen(reminder, now)}</Text> : null}
           {timestamp ? <Text style={t.text.meta}>{timestamp.label}: {timestamp.elapsed === "now" ? "just now" : `${timestamp.elapsed} ago`}</Text> : null}
           <RuntimeStrip value={shared.runtime} hostId={reference.hostId} workspaceId={reference.id} t={t} presentation="summary" />
-          <Text style={t.text.meta}>Click Info for agents, usage and workspace details.</Text>
+          <HoverFacts workspace={workspace} info={info} chats={rootAgents.length} subAgents={childAgents.length} running={running.length} now={now} shared={shared} />
         </View> : <>
         <View style={{ padding: 10, gap: 6 }}>
           {timestamp ? <><DetailFact t={t} label={timestamp.label} value={timestamp.elapsed === "now" ? "just now" : `${timestamp.elapsed} ago`} /><DetailFact t={t} label="At" value={new Date(timestamp.at).toLocaleString()} /></> : <Text style={t.text.meta}>Activity timestamp unavailable</Text>}
