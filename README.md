@@ -214,13 +214,13 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 Requires Paseo 0.21.1 or later.
 
 ```bash
-paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.171.7
+paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.172.0
 ```
 
 To update from an earlier version, keeping your settings:
 
 ```bash
-paseo plugin update morphise --ref v0.171.7
+paseo plugin update morphise --ref v0.172.0
 ```
 
 ## Credits and licences
@@ -284,7 +284,7 @@ The rail applies only to the docked desktop and web sidebar at least 240px wide.
 
 ### Status dots, source tiles and provider icons
 
-Every chat and workspace status is one dot, the same in the sidebar and on agent tabs: **Waiting on you** amber, **Running** blue, **Failed** red, and a finished chat by what it shipped: **Done, PR open** green (open or draft), **Done, PR merged** purple, **Done, unread** white (no pull request, not yet opened), **Done, nothing to ship** grey (no pull request, or a closed one, once seen). On the row or agent tab you are in, that grey dot shows white so it stays visible on the highlight. A row's source icon is monochrome white; only the dot carries the status colour. With **Mute inactive rows** on, an inactive row fades and goes monochrome as a whole: text, source tile, status dot, provider icons and the pull request checks dot. Live, failed and unread dots pulse; a finished chat you have opened holds still, and reduced motion stops every pulse. Settings → Look → **Status dots** shows the legend. On an agent tab the dot sits on the provider icon's lower-right corner, in place of Paseo's ring over it.
+Every chat and workspace status is one dot, the same in the sidebar and on agent tabs: **Waiting on you** amber, **Running** blue, **Failed** red, and a finished chat by what it shipped: **Done, PR open** green (open or draft), **Done, PR merged** purple, **Done, unread** white (no pull request, not yet opened). A finished chat you have opened with no open or merged pull request shows no dot. A row's source icon is monochrome white; only the dot carries the status colour. With **Mute inactive rows** on, an inactive row fades and goes monochrome as a whole: text, source tile, status dot, provider icons and the pull request checks dot. Live, failed and unread dots pulse; a finished chat you have opened holds still, and reduced motion stops every pulse. Settings → Look → **Status dots** shows the legend. On an agent tab the dot sits on the provider icon's lower-right corner, in place of Paseo's ring over it.
 
 Each workspace row leads with a **source tile**: where its latest chat came from (Slack, Jira, Notion, a pull request review, a branch or repo task, a plain chat, or a Botwise bot run), with its status dot on the tile's corner. The source is read from the chat's title, then from the links in its first message (read once from the provider's own log, never from Paseo's timeline); Botwise marks its chats exactly. A project's main checkout shows a small home after its name.
 

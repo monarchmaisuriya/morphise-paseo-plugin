@@ -25,7 +25,6 @@ export const TAB_STATUS_CSS = `${HANDLE}[${DOT}] > :first-child > :first-child >
 ${HANDLE}[${DOT}] > :first-child { overflow: visible !important; position: relative !important; }
 ${HANDLE}[${DOT}] > :first-child::after { content: ""; position: absolute; right: -${DOT_OUT}px; bottom: -${DOT_OUT}px; width: ${DOT_SIZE}px; height: ${DOT_SIZE}px; box-sizing: content-box; border: ${DOT_RING}px solid var(--morphise-tab-dot-ring, var(--colors-surface-sidebar, #141414)); border-radius: 50%; background: var(--morphise-tab-dot-color); pointer-events: none; z-index: 1; }
 ${HANDLE}[${PULSE}="on"] > :first-child::after { animation: morphise-status-pulse var(--morphise-tab-dot-pulse, 1200ms) ease-in-out infinite; }
-${TAB}[aria-selected="true"] > [${DOT}="done_nothing"] > :first-child::after { background: var(--colors-foreground, #fff); }
 @media (prefers-reduced-motion: reduce) { ${HANDLE} > :first-child::after { animation: none !important; } }`;
 
 // The dot colours as CSS: the same sources as statusDotColor (client/ui/hues.ts), read from Paseo's published theme
@@ -37,9 +36,8 @@ const COLOR: Record<(typeof STATUS_DOTS)[number], string> = {
   done_pr_open: "var(--colors-status-success, #30a46c)",
   done_pr_merged: "#a371f7",
   done_unread: "var(--colors-foreground, #fff)",
-  done_nothing: "var(--colors-foreground-muted, #888)",
 };
-const PULSE_MS: Record<(typeof STATUS_DOTS)[number], number> = { waiting_on_you: 1200, running: 1200, failed: 1200, done_pr_open: 2400, done_pr_merged: 2400, done_unread: 2400, done_nothing: 2400 };
+const PULSE_MS: Record<(typeof STATUS_DOTS)[number], number> = { waiting_on_you: 1200, running: 1200, failed: 1200, done_pr_open: 2400, done_pr_merged: 2400, done_unread: 2400 };
 
 interface Handle { getAttribute(name: string): string | null; setAttribute(name: string, value: string): void; removeAttribute(name: string): void; style: { setProperty(name: string, value: string): void; removeProperty(name: string): void } }
 
@@ -48,7 +46,9 @@ export function markTabs(root: { querySelectorAll(selector: string): ArrayLike<H
   for (const handle of Array.from(root.querySelectorAll(HANDLE))) {
     const bucket = handle.getAttribute("data-status-bucket") as Indicator | "none" | null;
     if (!bucket || !BUCKETS.includes(bucket as Indicator)) { unmark(handle); continue; }
-    const { dot, pulse } = statusDot(bucket as Indicator, pullRequest);
+    const mark = statusDot(bucket as Indicator, pullRequest);
+    if (!mark) { unmark(handle); continue; }
+    const { dot, pulse } = mark;
     if (handle.getAttribute(DOT) !== dot) handle.setAttribute(DOT, dot);
     if (handle.getAttribute(PULSE) !== (pulse ? "on" : "off")) handle.setAttribute(PULSE, pulse ? "on" : "off");
     handle.style.setProperty("--morphise-tab-dot-color", COLOR[dot]);

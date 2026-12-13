@@ -55,16 +55,14 @@ export function statusColor(colors: StatusColors, status: Status): string {
 }
 
 /** The colour of each status dot (shared/status-dot.ts): the theme's own status colours, Paseo's running blue, and the
- * purple the sidebar's merged pull requests already use. On the row or tab you are in (`active`), the grey "nothing to ship"
- * dot shows white like an unread one, so it stays visible on the highlighted background. */
-export function statusDotColor(colors: StatusColors, dot: "waiting_on_you" | "running" | "failed" | "done_pr_open" | "done_pr_merged" | "done_unread" | "done_nothing", active = false): string {
+ * purple the sidebar's merged pull requests already use. */
+export function statusDotColor(colors: StatusColors, dot: "waiting_on_you" | "running" | "failed" | "done_pr_open" | "done_pr_merged" | "done_unread"): string {
   if (dot === "waiting_on_you") return colors.statusWarning;
   if (dot === "running") return isDarkSurface(colors.surface0) ? RUNNING_ON_DARK : RUNNING_ON_LIGHT;
   if (dot === "failed") return colors.statusDanger;
   if (dot === "done_pr_open") return colors.statusSuccess;
   if (dot === "done_pr_merged") return PURPLE;
-  if (dot === "done_unread" || active) return colors.foreground;
-  return colors.foregroundMuted;
+  return colors.foreground;
 }
 
 // Letter tiles for projects, as Paseo's own sidebar draws them; picked by the project's name.
