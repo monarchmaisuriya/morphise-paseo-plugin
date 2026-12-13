@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.174.3 - 2026-12-13
+
+- A row's reminder moves from the source tile's corner to a small alarm just before the time on the first line, muted, or orange once due. Its time, task and note show in the workspace row's hover card; the alarm itself has no hover. On a muted row a due reminder keeps its colour, and one not yet due fades with the row.
+
 ## 0.174.2 - 2026-12-13
 
 - Reminders move off the workspace row's last line onto the source tile: a small alarm on its top-right corner, muted, or amber once due. Hovering it shows when it is due, the task and its note. Chat rows get the same badge. On a muted row a due reminder keeps its colour.

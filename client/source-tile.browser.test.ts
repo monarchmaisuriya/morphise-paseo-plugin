@@ -19,8 +19,6 @@ createRoot(document.getElementById('root')).render(<View style={{gap:8,padding:8
 <Row id="a3" title="Stage Klaviyo to Brevo branches" ownBranch status={{indicator:'needs_input',pullRequest:null}}/>
 <Row id="a4" title="Nightly triage" bot status={null}/>
 <View testID="chat-row"><SourceTile source="slack" size={18} status={{indicator:'running',pullRequest:null}} provider={{provider:'codex',hostId:'h'}} colors={colors}/></View>
-<View testID="reminder-row"><SourceTile source="branch" status={{indicator:'done',pullRequest:'open'}} reminder={{due:false,text:'Reminder: Mon 09:00. Follow up on staging'}} colors={colors}/></View>
-<View testID="due-row"><SourceTile source="branch" size={18} reminder={{due:true,text:'Reminder due 5m ago'}} colors={colors}/></View>
 </View>);`;
     const result = await build({ stdin: { contents: entry, loader: "tsx", resolveDir: root }, bundle: true, write: false, platform: "browser", format: "iife", define: { "process.env.NODE_ENV": '"development"', __DEV__: "true" }, plugins: [{ name: "runtime", setup(b) {
       b.onResolve({ filter: /^(react|react-dom)(\/.*)?$/ }, (args) => ({ path: require.resolve(args.path, { paths: [runtime] }) }));
@@ -36,12 +34,7 @@ assert.deepEqual(g.map(r=>r.icon),['Ticket','MessageSquareShare','GitBranch','Bo
 assert.deepEqual(await p.evaluate(()=>window.asked.sort()),['a2','a3'],'only chats whose title names no source ask for their first message (not Jira by title, not a bot run)');
 assert.deepEqual(g.map(r=>r.dot),['running','done_pr_open','waiting_on_you',null],'the status dot sits on the tile, none without a status');
 assert.ok(g.slice(0,3).every(r=>r.corner[0]>=0&&r.corner[1]>=0),'the dot stays inside the tile '+JSON.stringify(g.map(r=>r.corner)));assert.ok(g.slice(0,3).every(r=>r.overlap[0]>=1&&r.overlap[0]<=4&&r.overlap[1]>=1&&r.overlap[1]<=4),'the dot slightly overlaps the source icon\\u2019s lower-right corner '+JSON.stringify(g.map(r=>r.overlap)));
-assert.ok(g.every(r=>r.tile===24),'tiles are 24px');
-const rm=await p.evaluate(()=>['reminder-row','due-row','chat-row'].map(id=>{const row=document.querySelector('[data-testid="'+id+'"]'),t=row.querySelector('[data-testid^="morphise-source-tile-"]').getBoundingClientRect(),b=row.querySelector('[data-testid="morphise-reminder-badge"]');if(!b)return null;const r=b.getBoundingClientRect();return{over:[Math.round(r.right-t.right),Math.round(t.top-r.top)],inTile:[Math.round(t.right-r.left),Math.round(r.bottom-t.top)],icon:getComputedStyle(b.querySelector('[data-icon]')).backgroundColor,label:b.getAttribute('aria-label'),w:Math.round(r.width)}}));
-assert.equal(rm[2],null,'no badge without a reminder');
-assert.ok(rm[0].over.every(v=>v>=1&&v<=4)&&rm[0].inTile.every(v=>v>=4),'the reminder badge sits on the tile\u2019s top-right corner, slightly overlapping '+JSON.stringify(rm));
-assert.equal(rm[0].icon,'rgb(136, 136, 136)','a reminder not yet due is muted');assert.equal(rm[1].icon,'rgb(224, 176, 64)','a due reminder is amber');
-assert.equal(rm[0].label,'Reminder: Mon 09:00. Follow up on staging','its details are the hover text');assert.deepEqual(g.slice(0,3).map(r=>r.dotSize),[10,10,10],'a 6px dot with its 2px ring');
+assert.ok(g.every(r=>r.tile===24),'tiles are 24px');assert.deepEqual(g.slice(0,3).map(r=>r.dotSize),[10,10,10],'a 6px dot with its 2px ring');
 assert.ok(g.every(r=>r.iconColor==='rgb(238, 238, 238)'),'the source icon is monochrome white whatever the status '+JSON.stringify(g.map(r=>r.iconColor)));
 const c=await p.evaluate(()=>{const row=document.querySelector('[data-testid="chat-row"]'),t=row.querySelector('[data-testid^="morphise-source-tile-"]').getBoundingClientRect(),pv=row.querySelector('[data-testid="morphise-source-provider-codex"]').getBoundingClientRect(),d=row.querySelector('[data-status-dot]').getBoundingClientRect();return{tile:Math.round(t.width),provider:[Math.round(t.left-pv.left),Math.round(pv.bottom-t.bottom)],dot:[Math.round(t.right-d.right),Math.round(t.bottom-d.bottom)],state:row.querySelector('[data-status-dot]').getAttribute('data-status-dot')}});
 assert.equal(c.tile,18,'a chat row\u2019s tile is 18px');assert.equal(c.state,'running','the chat\u2019s own status dot');
