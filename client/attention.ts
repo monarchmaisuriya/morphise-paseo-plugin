@@ -3,6 +3,7 @@
 // opening clears it in Paseo, and this list follows. Archived and background agents never appear.
 
 import { chatIndicator, type ChatStatusFields, parentFromLabels } from "../shared/chat-status";
+import type { Indicator } from "../shared/profile";
 import { type PermissionSummary, summarizePermission } from "../shared/inbox";
 import { visibleQuickChatAgent } from "../shared/quick-chat";
 
@@ -26,6 +27,12 @@ export interface AttentionItem {
 }
 
 export type AttentionList = ReadonlyMap<string, AttentionItem>;
+
+// Paseo's plugin snapshots carry no pending permission requests, so a chat's "waiting for
+// permission" comes from the attention store, read from the daemon's agent records.
+export function withPermission(indicator: Indicator, attention: AttentionList, agentId: string): Indicator {
+  return attention.get(agentId)?.reason === "permission" ? "needs_input" : indicator;
+}
 
 type Change = { snapshot: readonly { agent: unknown }[] } | { message: { type: string; payload?: unknown } };
 

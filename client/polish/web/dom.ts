@@ -203,7 +203,7 @@ export function watchDom(watcher: DomWatcher, cleanup: () => void) {
       if (removed.length) for (const w of watchers) guarded(() => w.removed?.(removed));
       settleTimer ??= setTimeout(settle, 250);
     });
-    observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["class", "style", "hidden", "aria-hidden", "aria-expanded", "data-state", "data-paseo-markdown-language"] });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["class", "style", "hidden", "aria-hidden", "aria-expanded", "data-state", "data-paseo-markdown-language", "data-status-bucket"] });
   }
   watcher.added?.([document.body as DomElement]);
   watcher.settled?.([]);

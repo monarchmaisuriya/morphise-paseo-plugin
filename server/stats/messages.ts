@@ -103,3 +103,46 @@ export async function searchLog(
     await file.close();
   }
 }
+
+/** The text of a log row's user message, or null when the row is not one. Claude Code and Codex alike. */
+export function userMessageText(provider: StatsProvider, value: unknown): string | null {
+  const row = record(value);
+  if (provider === "claude") {
+    if (row.type !== "user" || row.isSidechain === true || row.isMeta === true) return null;
+    const content = record(row.message).content;
+    // A user row that only carries tool results has no text block.
+    const text = typeof content === "string" ? content : strings(blocks(content).map((block) => (block.type === "text" ? block.text : undefined))).join("\n");
+    return text.trim() ? text : null;
+  }
+  if (row.type !== "response_item") return null;
+  const payload = record(row.payload);
+  if (payload.type !== "message" || payload.role !== "user") return null;
+  const text = strings(blocks(payload.content).map((block) => block.text)).join("\n");
+  // Codex opens a session with its own environment and instruction blocks, in tags; they are not the user's request.
+  return text.trim() && !/^\s*<(environment_context|user_instructions|permissions instructions)/.test(text) ? text : null;
+}
+
+/** The first user message in a log, from the start of the file, reading at most `maxBytes`. */
+export async function firstUserMessage(path: string, provider: StatsProvider, maxBytes = 1024 * 1024): Promise<string | null> {
+  const file = await open(path, "r");
+  try {
+    const buffer = Buffer.alloc(Math.min(maxBytes, 64 * 1024));
+    let carried = "", read = 0;
+    while (read < maxBytes) {
+      const { bytesRead } = await file.read(buffer, 0, buffer.length, read);
+      if (!bytesRead) break;
+      read += bytesRead;
+      const lines = (carried + buffer.toString("utf8", 0, bytesRead)).split("\n");
+      carried = lines.pop() ?? "";
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        let row: unknown;
+        try { row = JSON.parse(line); } catch { continue; }
+        const text = userMessageText(provider, row);
+        if (text) return text;
+      }
+    }
+    if (carried.trim()) { try { const text = userMessageText(provider, JSON.parse(carried)); if (text) return text; } catch { /* a cut-off last line */ } }
+    return null;
+  } finally { await file.close(); }
+}

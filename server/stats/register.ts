@@ -2,7 +2,10 @@ import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { checkAgentId } from "../../shared/agent-actions";
 import { type ConversationSearchInput, type ConversationSearchPage, conversationSearch } from "../../shared/conversation-search";
 import { type StatsReadResult, statsRead, statsSettings } from "../../shared/stats";
-import { DEFAULT_SEARCH_LIMITS, type SearchLimits, searchLog } from "./messages";
+import { DEFAULT_SEARCH_LIMITS, type SearchLimits, firstUserMessage, searchLog } from "./messages";
+import { FIRST_MESSAGE_MAX, chatFirstMessage } from "../../shared/chat-source";
+// First messages kept, oldest dropped first: enough for every chat a sidebar lists.
+const FIRST_MESSAGE_CACHE = 2000;
 import { SessionReader } from "./sessions";
 import { watchSettings } from "../settings-watch";
 import { statsWatch } from "../../shared/watch";
@@ -45,6 +48,7 @@ export function createStatsHandlers(reader: SessionReader, searchLimits: SearchL
     return { ...(await reader.findLog(agent.provider, sessionId, agent.cwd)), sessionId, cwd: agent.cwd };
   }
 
+  const firstMessages = new Map<string, string | null>();
   return {
     async read({ agentId, turns }: { agentId: string; turns?: boolean }, paseo: StatsPaseo): Promise<StatsReadResult> {
       console.log(`[morphise] stats ${agentId}`);
@@ -56,6 +60,19 @@ export function createStatsHandlers(reader: SessionReader, searchLimits: SearchL
       } catch (error) {
         return { status: "error", error: error instanceof Error ? error.message : String(error) };
       }
+    },
+    // A chat's first user message, for its source icon; read once per chat and kept, since it never changes.
+    async firstMessage({ agentId }: { agentId: string }, paseo: StatsPaseo): Promise<{ text: string | null }> {
+      const cached = firstMessages.get(agentId);
+      if (cached !== undefined) return { text: cached };
+      try {
+        const log = await findLog(agentId, paseo);
+        if (log.kind === "unavailable") return { text: null };
+        const text = (await firstUserMessage(log.path, log.provider))?.slice(0, FIRST_MESSAGE_MAX) ?? null;
+        if (firstMessages.size >= FIRST_MESSAGE_CACHE) firstMessages.delete(firstMessages.keys().next().value!);
+        firstMessages.set(agentId, text);
+        return { text };
+      } catch { return { text: null }; }
     },
     async search({ agentId, query, cursor }: ConversationSearchInput, paseo: StatsPaseo): Promise<ConversationSearchPage> {
       console.log(`[morphise] search ${agentId}`);
@@ -75,5 +92,6 @@ export function registerStats(server: PluginServerContext): () => void {
   const handlers = createStatsHandlers(reader);
   server.handle(statsRead, (input, { paseo }) => handlers.read(input, paseo));
   server.handle(conversationSearch, (input, { paseo }) => handlers.search(input, paseo));
+  server.handle(chatFirstMessage, (input, { paseo }) => handlers.firstMessage(input, paseo));
   return () => reader.clear();
 }

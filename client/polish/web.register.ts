@@ -20,11 +20,12 @@ import { paintSidebar } from "./web/sidebar";
 import { watchTables } from "./web/tables";
 import { installRunButtons } from "../run/web/run-buttons";
 import { tagWindow } from "./web/window";
-import { installSidebarStatus } from "./web/sidebar-status";
 import { installSidebarNavigation } from "./web/sidebar-navigation";
 import { installSidebarRail } from "./web/sidebar-rail";
 import { installScreenHeader } from "./web/screen-header";
 import { installTabProviderColors } from "./web/tab-provider-colors";
+import { installStatusDots } from "./web/status-dots";
+import { installTabStatusDots } from "./web/tab-status-dots";
 import { installLinkIcons } from "./web/link-icons";
 import { installLoaders } from "./web/loaders";
 import { installTimelineFind } from "./web/timeline-find";
@@ -88,12 +89,13 @@ export const registerWeb: PolishPart = ({ client }) => {
   const unwatchTables = watchTables(client);
   // Run buttons on shell code blocks (Settings, Messages, Commands); not a ported part.
   const removeRunButtons = installRunButtons(client);
-  const removeSidebarStatus = installSidebarStatus();
   const removeSidebarNavigation = installSidebarNavigation();
   const removeSidebarRail = installSidebarRail();
   const removeScreenHeader = installScreenHeader();
   // Agent tabs in their provider colours, as the sidebar rows draw them.
   const removeTabProviderColors = installTabProviderColors(client);
+  const removeStatusDots = installStatusDots();
+  const removeTabStatusDots = installTabStatusDots();
   // A site logo, globe or file mark before each link in replies (Settings, Messages, Link icons).
   const removeLinkIcons = installLinkIcons(client);
   const removeLoaders = installLoaders();
@@ -198,11 +200,12 @@ export const registerWeb: PolishPart = ({ client }) => {
     stopped = true;
     unwatchTables();
     removeRunButtons();
-    removeSidebarStatus();
     removeSidebarNavigation();
     removeSidebarRail();
     removeScreenHeader();
     removeTabProviderColors();
+    removeStatusDots();
+    removeTabStatusDots();
     removeLinkIcons();
     removeLoaders();
     removeTimelineFind();
