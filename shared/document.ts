@@ -94,7 +94,7 @@ function freeReservedNames(profile: unknown): unknown {
 
 // Version 1 stored the profile itself. It becomes the only layout, unchanged; the schema then
 // fills the new fields with their defaults. Version 2 stored this document; only its layouts'
-// profiles change.
+// profiles change. Version 3 profiles may hold options Settings no longer offers; they are dropped.
 export function migrateDocument(values: unknown, fromVersion: number): unknown {
   if (fromVersion === 1) return { activeLayout: "default", layouts: [{ id: "default", name: "Default", profile: freeReservedNames(keepBranchDetail(values)) }], prompts: [] };
   if (fromVersion === 2) {
@@ -106,13 +106,38 @@ export function migrateDocument(values: unknown, fromVersion: number): unknown {
     });
     return { ...document, layouts };
   }
+  if (fromVersion === 3) {
+    const document = record(values);
+    if (!document || !Array.isArray(document.layouts)) return values;
+    return { ...document, layouts: document.layouts.map((layout) => {
+      const entry = record(layout);
+      return entry ? { ...entry, profile: withoutRemovedOptions(entry.profile) } : layout;
+    }) };
+  }
   throw new Error(`Morphise cannot upgrade a profile saved as settings version ${fromVersion}`);
+}
+
+/**
+ * Profile options Settings no longer offers, as dotted paths; each one's behaviour is fixed at the value the current setup
+ * uses. The profile schemas reject keys they do not know, so version 3 documents drop these on upgrade.
+ */
+export const REMOVED_PROFILE_OPTIONS: readonly string[] = [];
+
+function withoutRemovedOptions(profile: unknown): unknown {
+  const copy = structuredClone(record(profile));
+  if (!copy) return profile;
+  for (const path of REMOVED_PROFILE_OPTIONS) {
+    const keys = path.split(".");
+    const parent = keys.slice(0, -1).reduce<Record<string, unknown> | null>((node, key) => (node ? record(node[key]) : null), copy);
+    if (parent) delete parent[keys.at(-1)!];
+  }
+  return copy;
 }
 
 export const profileSettings = defineSettings({
   id: "profile",
   scope: "host",
-  version: 3,
+  version: 4,
   schema: documentSchema,
   migrate: migrateDocument,
 });

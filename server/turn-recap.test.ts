@@ -5,7 +5,7 @@ import { createTurnRecap, turnDetails } from "./turn-recap";
 const documentWith = (recap: boolean): ProfileDocument => {
   const document = structuredClone(EMPTY_DOCUMENT);
   const layout = document.layouts.find((item) => item.id === document.activeLayout);
-  if (layout && recap) layout.profile.chat = { recap: true };
+  if (layout) layout.profile.chat = { recap };
   return document;
 };
 

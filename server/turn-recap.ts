@@ -1,5 +1,5 @@
 import type { PluginHookContext } from "@getpaseo/plugin/server";
-import { TURN_RECAP_KIND, turnRecap } from "../shared/chat-view";
+import { recapOn, TURN_RECAP_KIND, turnRecap } from "../shared/chat-view";
 import { activeProfile, type ProfileDocument } from "../shared/document";
 import type { SettingsState } from "./settings-watch";
 
@@ -40,7 +40,7 @@ export function createTurnRecap(profile: ProfileReader) {
       const state = await profile.read();
       if (state.status !== "ready") return;
       const chat = activeProfile(state.values).chat;
-      if (chat?.recap !== true || chat.enabled === false) return;
+      if (!recapOn(chat) || chat?.enabled === false) return;
       const handle = paseo.agents.ref(agent.id);
       const page = await handle.timeline.refetch({ direction: "tail", limit: 1000, wholeTurns: true });
       const entries = page.entries.filter((entry) => entry.turnId === turnId);

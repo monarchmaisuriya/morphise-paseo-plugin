@@ -8,14 +8,14 @@ function issues(input: unknown): string[] {
 }
 
 describe("profileSchema", () => {
-  it("parses an empty document to a profile that changes nothing", () => {
+  it("parses an empty document to the default profile: the Morphise sidebar view on, nothing else changed", () => {
     expect(profileSchema.parse({})).toEqual({
       theme: null,
       sidebar: {
         headerRows: [],
         footerRows: [],
         view: {
-          enabled: false,
+          enabled: true,
           list: "workspaces",
           groupBy: "project",
           orderBy: "activity",

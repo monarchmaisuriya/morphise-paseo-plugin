@@ -32,7 +32,7 @@ import { useDeviceChoice, useDeviceValue, workbenchSettings } from "../device-ch
 import type { ViewLayout } from "../../shared/agents-board";
 import { DEFAULT_DONE_SECONDS, type StepsSettings, stepsOptions } from "../../shared/steps";
 import type { Layout, Prompt } from "../../shared/document";
-import { type ChatSettings, type ChatWebSettings, chatLook, withLineLimit, TURN_RECAP_KIND, chatView, FOLD_KINDS, type FoldKind, TOOL_KIND_TITLES, TOOL_KINDS, type ToolKind } from "../../shared/chat-view";
+import { type ChatSettings, type ChatWebSettings, chatLook, withLineLimit, recapOn, TURN_RECAP_KIND, chatView, FOLD_KINDS, type FoldKind, TOOL_KIND_TITLES, TOOL_KINDS, type ToolKind } from "../../shared/chat-view";
 import { EMPTY_PROFILE, type Profile, TIMELINE_ITEM_TYPES } from "../../shared/profile";
 import { presetTitle } from "../../shared/reminders";
 import { useValue } from "../profile-store";
@@ -636,7 +636,7 @@ function ChatPreview({ form, look, chat, compact }: { form: Form; look: ReturnTy
               <NoticeItem {...props} item={plugin(NOTICE_ROW_KIND, noticeData({ type: "compaction", status: "completed", trigger: "auto", preTokens: 152000 }))} />
             </View>
           ) : null}
-          {chat.recap === true ? (
+          {recapOn(chat) ? (
             <View style={gap}>
               <RecapRow {...props} item={plugin(TURN_RECAP_KIND, PREVIEW_RECAP)} />
             </View>
@@ -814,7 +814,7 @@ export function ChatTab(form: Form): ReactNode {
           ) : null}
           <SettingsSection title="Turn recap" info="After a turn that changed files or had a command fail, one row that sums it up: the files changed (+ and − lines) and the commands that failed. It opens to an Edited row per file and a Ran row per failed command. Turns that changed nothing get none; Paseo already shows how long each turn took.">
             <SettingsCard>
-              <SwitchField label="Add a recap after each turn" hint="Written into the chat by this host's daemon, so every app sees it." value={chat.recap === true} onChange={(value) => setChat("recap", value ? true : undefined)} />
+              <SwitchField label="Add a recap after each turn" hint="Written into the chat by this host's daemon, so every app sees it." value={recapOn(chat)} onChange={(value) => setChat("recap", value ? undefined : false)} />
             </SettingsCard>
           </SettingsSection>
           <SettingsSection title="Phones" info="On iOS and Android.">
