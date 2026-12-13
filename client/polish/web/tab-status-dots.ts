@@ -35,9 +35,10 @@ const COLOR: Record<(typeof STATUS_DOTS)[number], string> = {
   failed: "var(--colors-status-danger, #e5484d)",
   done_pr_open: "var(--colors-status-success, #30a46c)",
   done_pr_merged: "#a371f7",
+  done_unread: "var(--colors-foreground, #fff)",
   done_nothing: "var(--colors-foreground-muted, #888)",
 };
-const PULSE_MS: Record<(typeof STATUS_DOTS)[number], number> = { waiting_on_you: 1200, running: 1200, failed: 1200, done_pr_open: 2400, done_pr_merged: 2400, done_nothing: 2400 };
+const PULSE_MS: Record<(typeof STATUS_DOTS)[number], number> = { waiting_on_you: 1200, running: 1200, failed: 1200, done_pr_open: 2400, done_pr_merged: 2400, done_unread: 2400, done_nothing: 2400 };
 
 interface Handle { getAttribute(name: string): string | null; setAttribute(name: string, value: string): void; removeAttribute(name: string): void; style: { setProperty(name: string, value: string): void; removeProperty(name: string): void } }
 

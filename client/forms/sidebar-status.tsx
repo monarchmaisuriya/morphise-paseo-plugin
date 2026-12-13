@@ -15,7 +15,8 @@ const HINTS: Record<(typeof STATUS_DOTS)[number], string> = {
   failed: "The agent stopped with an error.",
   done_pr_open: "Finished; its branch has an open or draft pull request.",
   done_pr_merged: "Finished; its pull request is merged.",
-  done_nothing: "Finished with no pull request, or a closed one.",
+  done_unread: "Finished with no pull request, not yet opened.",
+  done_nothing: "Finished with no pull request, or a closed one; already seen.",
 };
 
 // The status dots, shown as a legend: one pulsing dot per state, the same in the sidebar and on agent tabs. The earlier ring
