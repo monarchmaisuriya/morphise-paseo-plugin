@@ -25,6 +25,7 @@ export const TAB_STATUS_CSS = `${HANDLE}[${DOT}] > :first-child > :first-child >
 ${HANDLE}[${DOT}] > :first-child { overflow: visible !important; position: relative !important; }
 ${HANDLE}[${DOT}] > :first-child::after { content: ""; position: absolute; right: -${DOT_OUT}px; bottom: -${DOT_OUT}px; width: ${DOT_SIZE}px; height: ${DOT_SIZE}px; box-sizing: content-box; border: ${DOT_RING}px solid var(--morphise-tab-dot-ring, var(--colors-surface-sidebar, #141414)); border-radius: 50%; background: var(--morphise-tab-dot-color); pointer-events: none; z-index: 1; }
 ${HANDLE}[${PULSE}="on"] > :first-child::after { animation: morphise-status-pulse var(--morphise-tab-dot-pulse, 1200ms) ease-in-out infinite; }
+${TAB}[aria-selected="true"] > [${DOT}="done_nothing"] > :first-child::after { background: var(--colors-foreground, #fff); }
 @media (prefers-reduced-motion: reduce) { ${HANDLE} > :first-child::after { animation: none !important; } }`;
 
 // The dot colours as CSS: the same sources as statusDotColor (client/ui/hues.ts), read from Paseo's published theme
