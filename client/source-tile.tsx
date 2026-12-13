@@ -47,6 +47,7 @@ export function useChatSource(agent: { key: string; id: string } | null, input: 
 }
 
 export const TILE_SIZE = 24;
+const DOT_OVERLAP = 2;
 // The ring around the corner dot: the sidebar's colour, so the dot reads as cut out of the tile's corner.
 const tileRing = (colors: Tokens["c"]) => (Platform.OS === "web" ? `var(--colors-surface-sidebar, ${colors.surface0})` : colors.surface0);
 
@@ -61,9 +62,13 @@ export function SourceTile({ source, status, provider, colors, size = TILE_SIZE 
   const explanation = `${CHAT_SOURCE_LABELS[source]}${status ? `. ${dot ? `${STATUS_DOT_LABELS[dot.dot]}. ` : ""}${statusTooltip(status.indicator, status.reason, status.enteredAt, status.now ?? Date.now())}` : ""}`;
   const tooltip = useTooltip(explanation, colors);
   const dotSize = size < TILE_SIZE ? 5 : 6, ring = 2, providerSize = 9;
+  // The dot overlaps the source icon's lower-right corner by DOT_OVERLAP px (the tab's dot sits centred on its icon's corner;
+  // this one overlaps less), ringed in the tile's colour so it reads as cut out of the icon, and kept inside the tile.
+  const glyph = Math.round(size * 0.58), inset = (size - glyph) / 2;
+  const dotOffset = Math.max(0, inset - (dotSize - DOT_OVERLAP) - ring);
   return <View ref={tooltip} testID={`morphise-source-tile-${source}`} accessibilityLabel={explanation} style={{ width: size, height: size, borderRadius: 6, backgroundColor: colors.surface2, alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-    <Icon name={CHAT_SOURCE_ICONS[source]} size={Math.round(size * 0.58)} color={colors.foreground} />
-    {dot ? <View {...({ dataSet: { [STATUS_DOT_ATTRIBUTE]: dot.dot, [STATUS_PULSE_ATTRIBUTE]: dot.pulse ? "on" : "off" } } as object)} testID={`morphise-status-dot-${dot.dot}`} style={{ position: "absolute", right: -ring - 1, bottom: -ring - 1, width: dotSize + ring * 2, height: dotSize + ring * 2, borderRadius: (dotSize + ring * 2) / 2, borderWidth: ring, borderColor: tileRing(colors), backgroundColor: statusDotColor(colors, dot.dot) }} /> : null}
+    <Icon name={CHAT_SOURCE_ICONS[source]} size={glyph} color={colors.foreground} />
+    {dot ? <View {...({ dataSet: { [STATUS_DOT_ATTRIBUTE]: dot.dot, [STATUS_PULSE_ATTRIBUTE]: dot.pulse ? "on" : "off" } } as object)} testID={`morphise-status-dot-${dot.dot}`} style={{ position: "absolute", right: dotOffset, bottom: dotOffset, width: dotSize + ring * 2, height: dotSize + ring * 2, borderRadius: (dotSize + ring * 2) / 2, borderWidth: ring, borderColor: colors.surface2, backgroundColor: statusDotColor(colors, dot.dot) }} /> : null}
     {provider ? <View testID={`morphise-source-provider-${provider.provider}`} accessibilityLabel={`Provider: ${provider.provider}`} style={{ position: "absolute", left: -ring - 1, bottom: -ring - 1, width: providerSize + ring * 2, height: providerSize + ring * 2, borderRadius: (providerSize + ring * 2) / 2, backgroundColor: tileRing(colors), alignItems: "center", justifyContent: "center" }}>
       <ProviderIcon provider={provider.provider} hostId={provider.hostId} size={providerSize} color={providerIconColor(provider.provider, colors.foreground)} />
     </View> : null}
