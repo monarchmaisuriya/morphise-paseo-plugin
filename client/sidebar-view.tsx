@@ -873,7 +873,7 @@ function PullRequestBadge({ pr, checks, shared }: { pr: PullRequestInfo; checks:
     <View accessibilityLabel={`Pull request${pr.number ? ` ${pr.number}` : ""}, ${pr.state}${checks ? `, ${CHECKS_TEXT[pr.checks]}` : ""}`} style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 0 }}>
       <Icon name={PR_ICON[pr.state]} size={12} color={pullRequestColor(c, pr)} />
       {pr.number ? <Text style={shared.styles.meta}>#{pr.number}</Text> : null}
-      {dot ? <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: dot }} /> : null}
+      {dot ? <MutedMark><View testID="pull-request-checks-dot" style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: dot }} /></MutedMark> : null}
     </View>
   );
 }
