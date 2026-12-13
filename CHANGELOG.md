@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.176.1 - 2026-12-13
+
+- **Status spinners:** the blue working spinner turns at the same speed as the arc loader on the composer's background-task pill (one turn every 0.9 s, was 0.7 s). Both read one shared constant, so they stay in step.
+
 ## 0.176.0 - 2026-12-13
 
 - **Status spinners:** every status dot (sidebar rows, chat rows, sub-agents, Quick Chats, agent tabs) is now a mini spinner: a faint ring with one bright quarter turning. Running is blue and turns fast; waiting on you (yellow), failed (red) and a finished chat not yet opened (green) turn slowly. Reduced motion stops them.

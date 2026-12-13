@@ -27,8 +27,11 @@ export function statusDot(indicator: Indicator): { dot: StatusDot; spin: StatusS
   return indicator === "attention" ? { dot: "done_unread", spin: "slow" } : null;
 }
 
-/** How long one turn takes. */
-export const STATUS_SPIN_MS: Record<StatusSpin, number> = { fast: 700, slow: 2400 };
+/** One turn of the arc loader at its normal speed, as the composer's background-task pill draws it. */
+export const ARC_LOADER_TURN_MS = 900;
+
+/** How long one turn takes: working matches the arc loader, everything else is slower. */
+export const STATUS_SPIN_MS: Record<StatusSpin, number> = { fast: ARC_LOADER_TURN_MS, slow: 2400 };
 
 // How many of a workspace's latest chats show their provider under its source tile.
 export const PROVIDER_STACK_CHATS = 3;
