@@ -1,8 +1,8 @@
 import { type AgentRef, type PluginSidebarViewProps, useAgents, useSettings } from "@getpaseo/plugin/client";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
-import { QUICK_CHAT_SORTS, QUICK_CHAT_WINDOWS, compareSidebarQuickChats, quickChatActivity, quickChatSidebarSettings, sidebarQuickChat, type QuickChatSidebarOptions, type SidebarQuickChat } from "../shared/quick-chat-sidebar";
-import { Button, Icon, IconButton, Select, type Tokens, useTokens } from "./ui/kit";
+import { QUICK_CHAT_SIDEBAR_ORDER, QUICK_CHAT_WINDOWS, compareSidebarQuickChats, quickChatActivity, quickChatSidebarSettings, sidebarQuickChat, type QuickChatSidebarOptions, type SidebarQuickChat } from "../shared/quick-chat-sidebar";
+import { Button, Icon, IconButton, type Tokens, useTokens } from "./ui/kit";
 import { screenOpener } from "./dispatch";
 import { SectionStatusCounts } from "./section-status";
 import { quickChatStartParams } from "./quick-chat-start";
@@ -21,7 +21,7 @@ export function QuickChatSidebarSection({ props, height, now, renderRow, initial
   const [headingHovered, setHeadingHovered] = useState(false);
   const scroll = useRef<ScrollView>(null);
   const [offset, setOffset] = useState(0);
-  const ready = stored.status === "ready", options = ready ? stored.values : null;
+  const ready = stored.status === "ready", options = ready ? { ...stored.values, ...QUICK_CHAT_SIDEBAR_ORDER } : null;
   const eligible = useAgents({ where: (chat) => !!options?.enabled && sidebarQuickChat(chat, "all", +now) });
   // Snapshot queries rerun between display-clock ticks; new activity must use the current clock.
   const chats = useAgents({ where: (chat) => !!options?.enabled && sidebarQuickChat(chat, options.window, Math.max(+now, Date.now())), orderBy: (left, right) => compareSidebarQuickChats(options?.sort ?? "recent", Math.max(+now, Date.now()))(left, right) });
@@ -63,9 +63,8 @@ export function QuickChatSidebarPreferences({ t }: { t: Tokens }) {
     finally { pending.current = false; setBusy(false); }
   };
   return <View style={{ gap: 12, paddingVertical: 20, borderBottomWidth: 1, borderBottomColor: t.c.border }}>
-    <Text style={t.text.heading}>Sidebar · on this device</Text><Text style={t.text.meta}>Quick Chats appear in a collapsible bottom section below the workspace list. All matching chats are available by scrolling inside the fixed responsive height. Filtering older chats does not archive them. The full Quick Chat screen and rail shortcut stay available.</Text>
+    <Text style={t.text.heading}>Sidebar · on this device</Text><Text style={t.text.meta}>Quick Chats appear in a collapsible bottom section below the workspace list, most recent first. All of them are available by scrolling inside the fixed responsive height. The full Quick Chat screen and rail shortcut stay available.</Text>
     <Button t={t} label={values.enabled ? "Show Quick Chats in sidebar: on" : "Show Quick Chats in sidebar: off"} disabled={disabled} onPress={() => change({ enabled: !values.enabled })} />
-    <View pointerEvents={disabled ? "none" : "auto"} style={{ gap: 12 }}><Select t={t} label="Quick Chats sort" value={values.sort} options={QUICK_CHAT_SORTS} onChange={(sort) => change({ sort })} /><Select t={t} label="Last active within" value={values.window} options={QUICK_CHAT_WINDOWS} onChange={(window) => change({ window })} /></View>
     <View style={{ alignSelf: "flex-start" }}><Button t={t} label="Save sidebar preferences" disabled={disabled} onPress={() => void save()} /></View>
     {feedback ? <Text accessibilityLiveRegion="polite" style={t.text.meta}>{feedback}</Text> : null}{error ? <Text accessibilityRole="alert" style={t.text.danger}>{error}</Text> : null}
   </View>;

@@ -6,24 +6,6 @@ import { promisify } from "node:util";
 import { expect, it, vi } from "vitest";
 vi.mock("react-native", () => ({ Platform: { OS: "web" } }));
 import { NATIVE_CSS } from "./restyle-css";
-import { build } from "esbuild";
-
-it.skipIf(!process.env.PLAYWRIGHT_MODULE || !process.env.MORPHISE_UI_RUNTIME)("isolates the actual unsaved loader preview from saved speed", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "morphise-loader-preview-"));
-  try {
-    const runtime = process.env.MORPHISE_UI_RUNTIME!;
-    const bundle = await build({ stdin: { contents: `import React from 'react';import{createRoot}from'react-dom/client';import{LoaderTile}from'${join(__dirname, "../../forms/previews/web/loader-tile")}';const root=createRoot(document.getElementById('root'));window.preview=(speed)=>root.render(<LoaderTile loader="ring" size="s" tint="#ffffff" speed={speed}/>);window.preview('normal');`, loader: "tsx", resolveDir: __dirname }, bundle: true, write: false, platform: "browser", format: "iife", plugins: [{ name: "runtime", setup(b) {
-      b.onResolve({ filter: /^(react|react-dom)(\/.*)?$/ }, (args) => ({ path: require.resolve(args.path, { paths: [runtime] }) }));
-      b.onResolve({ filter: /^react-native$/ }, () => ({ path: "native", namespace: "fixture" }));
-      b.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({ contents: "export const Platform={OS:'web'};", loader: "js" }));
-    } }] });
-    await writeFile(join(dir, "app.js"), bundle.outputFiles[0]!.text);
-    await writeFile(join(dir, "style.css"), NATIVE_CSS);
-    await writeFile(join(dir, "test.cjs"), `const{chromium}=require(process.env.PLAYWRIGHT_MODULE),assert=require('node:assert/strict'),fs=require('node:fs');(async()=>{const b=await chromium.launch();try{const p=await b.newPage();await p.setContent('<div id="root"></div>');await p.addStyleTag({content:fs.readFileSync(process.argv[3],'utf8')});await p.evaluate(()=>document.documentElement.setAttribute('data-cp-rt-loader-speed','fast'));await p.addScriptTag({path:process.argv[2]});await p.locator('[data-cp-tile="ring"]').waitFor();assert.equal(await p.locator('[data-cp-tile="ring"]').evaluate(e=>getComputedStyle(e,'::before').animationDuration),'0.9s','unsaved Normal overrides saved Fast');await p.evaluate(()=>window.preview('slow'));await p.waitForFunction(()=>getComputedStyle(document.querySelector('[data-cp-tile="ring"]'),'::before').animationDuration==='1.8s');console.log('PASS isolated loader preview')}finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});`);
-    const result = await promisify(execFile)(process.execPath, [join(dir, "test.cjs"), join(dir, "app.js"), join(dir, "style.css")], { timeout: 30000 });
-    expect(result.stdout).toContain("PASS isolated loader preview");
-  } finally { await rm(dir, { recursive: true, force: true }); }
-});
 
 it.skipIf(!process.env.PLAYWRIGHT_MODULE)("renders loader variants with customization and reduced motion", async () => {
   const dir = await mkdtemp(join(tmpdir(), "morphise-loader-"));

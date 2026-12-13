@@ -52,10 +52,3 @@ export function profileOf(state: ProfileState): Profile {
 export function promptsOf(state: ProfileState): readonly Prompt[] {
   return state.event?.status === "ready" ? state.event.document.prompts : [];
 }
-
-// Every layout's id and name and the active one, for the layout switch commands.
-export function layoutsOf(state: ProfileState): { active: string; list: { id: string; name: string }[] } {
-  if (state.event?.status !== "ready") return { active: "", list: [] };
-  const { document } = state.event;
-  return { active: document.activeLayout, list: document.layouts.map(({ id, name }) => ({ id, name })) };
-}

@@ -23,9 +23,7 @@ describe("opening links", () => {
     expect(external).not.toHaveBeenCalled();
   });
 
-  it("uses the system browser when chosen, for addresses that are not web pages, and with no workspace or no workspace browser", async () => {
-    setPrefs(polishPrefs({ polish: { linkTarget: "system" } }));
-    await openLink("https://example.com/a", { workspaceId: "w1" });
+  it("uses the system browser for addresses that are not web pages, and with no workspace or no workspace browser", async () => {
     setPrefs(polishPrefs(undefined));
     await openLink("mailto:a@b.c", { workspaceId: "w1" });
     setLinkOpener(browser, () => null);
@@ -33,7 +31,7 @@ describe("opening links", () => {
     setLinkOpener(undefined, () => "w1");
     await openLink("https://example.com/c");
     expect(browser).not.toHaveBeenCalled();
-    expect(external.mock.calls.map((call) => (call as unknown[])[0])).toEqual(["https://example.com/a", "mailto:a@b.c", "https://example.com/b", "https://example.com/c"]);
+    expect(external.mock.calls.map((call) => (call as unknown[])[0])).toEqual(["mailto:a@b.c", "https://example.com/b", "https://example.com/c"]);
   });
 
   it("defaults to the workspace browser", () => {

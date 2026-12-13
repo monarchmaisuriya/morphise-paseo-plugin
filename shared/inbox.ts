@@ -177,11 +177,7 @@ export const inboxSettings = defineSettings({
   scope: "device",
   version: 1,
   schema: z.object({
-    // No longer read (the list always groups by status); kept so older versions read the settings.
-    group: z.enum(["reason", "workspace"]).default("reason"),
     cleared: z.array(z.string().max(400)).max(MAX_CLEARED).default([]),
-    // The workspace a card's chat is in.
-    cardWorkspace: z.boolean().default(true),
     // What it waits on: the request or the error.
     cardPreview: z.boolean().default(true),
     // "Search conversations" in the Agents view: the search also reads Claude Code and Codex chats' own logs.

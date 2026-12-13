@@ -5,10 +5,9 @@ import { z } from "zod";
 
 it("loads bounded layout separately without changing saved state choices", () => {
   const polish = polishSchema.parse({ sidebarStatus: { states: { running: { color: "#123456" } } }, sidebarIndicatorLayout: { size: 24, alignment: "bottom" } });
-  expect(polishPrefs({ polish }).sidebarIndicatorLayout).toEqual({ size: 24, alignment: "bottom" });
+  expect(polishPrefs({ polish }).sidebarIndicatorLayout).toEqual({ size: 12 });
   expect(sidebarIndicatorLayout()).toEqual({ size: 12 });
   expect(sidebarIndicatorLayout({ size: 24, alignment: "bottom" })).toEqual({ size: 12 });
-  expect(sidebarStatusSchema.parse(polish.sidebarStatus)).toEqual({ states: { running: { color: "#123456" } } });
 });
 
 it("preserves the new sibling layout through an older reader without invalidating state choices", () => {
@@ -21,9 +20,9 @@ it.each([{ size: 9 }, { size: 25 }, { size: 14.5 }, { alignment: "left" }])("rej
   expect(sidebarIndicatorLayoutSchema.safeParse(input).success).toBe(false);
 });
 
-it("loads saved sidebar choices through the real profile preference boundary", () => {
+it("ignores saved sidebar status choices: the status marks are fixed", () => {
   const polish = polishSchema.parse({ sidebarStatus: { style: "paseo", states: { running: { color: "#123456", speed: "slow" } } } });
-  expect((polishPrefs({ polish }) as unknown as { sidebarStatus: unknown }).sidebarStatus).toEqual({ style: "paseo", states: { running: { color: "#123456", speed: "slow" } } });
+  expect(polishPrefs({ polish }).sidebarStatus).toBeUndefined();
 });
 
 it("uses ring style and a separate recommended speed for every state", () => {

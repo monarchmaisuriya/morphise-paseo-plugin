@@ -5,14 +5,13 @@ import { z } from "zod";
 // add a tab to Paseo's own dialog, so Morphise opens this one from the sidebar's Add project button while the switch is on.
 // The daemon side runs Paseo's CLI (server/add-project.ts).
 
+// The dialog always opens on Independent.
 export const addProjectSettings = defineSettings({ id: "add-project", scope: "device", version: 1, schema: z.object({
   // Morphise's dialog opens from Add project (button and shortcut) instead of Paseo's.
   replaceDialog: z.boolean().default(true),
-  // The tab the dialog opens on.
-  defaultTab: z.enum(["independent", "existing", "clone", "new-folder"]).default("independent"),
   // Where Clone and New folder put a new folder; empty means the folder last used, else the home folder.
   location: z.string().max(1000).default(""),
-}) });
+}).transform((stored) => ({ ...stored, defaultTab: "independent" as const })) });
 
 const opened = z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), projectId: z.string(), path: z.string() }), z.object({ ok: z.literal(false), error: z.string() })]);
 export type OpenedProject = z.output<typeof opened>;

@@ -199,16 +199,18 @@ export interface StepsOptions {
 
 export const DEFAULT_DONE_SECONDS = 8;
 
-export function stepsOptions(saved: StepsSettings | undefined): StepsOptions {
+// Where the card shows is a choice (at the end of the chat unless set); how it shows is fixed: for as long as the chat has a
+// plan, folded to the current step, the open chat's plan only.
+export function stepsOptions(saved?: StepsSettings): StepsOptions {
   return {
-    show: saved?.show ?? "unfinished",
-    doneSeconds: saved?.doneSeconds ?? DEFAULT_DONE_SECONDS,
+    show: "always",
+    doneSeconds: DEFAULT_DONE_SECONDS,
     position: saved?.position ?? "footer",
-    scope: saved?.scope ?? "open",
-    startFolded: saved?.startFolded ?? false,
-    hideCompleted: saved?.hideCompleted ?? false,
-    maxSteps: saved?.maxSteps ?? null,
-    progress: saved?.progress ?? true,
+    scope: "open",
+    startFolded: true,
+    hideCompleted: false,
+    maxSteps: null,
+    progress: true,
   };
 }
 

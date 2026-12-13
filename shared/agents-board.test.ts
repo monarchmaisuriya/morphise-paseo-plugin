@@ -1,14 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   agentsBoardSchema,
-  applyDensity,
   assignLanes,
   type BoardAgent,
   CARD_PRESETS,
   compareAgents,
   contextShare,
   DEFAULT_AGENTS_BOARD,
-  densityOf,
   dueForRefresh,
   effectiveCard,
   filterGroups,
@@ -20,7 +18,6 @@ import {
   readUsage,
   applyAgentUpdate,
   entriesFromSnapshot,
-  setCardSetting,
   folderAddsSomething,
   foldedLanes,
   LANE_MAX,
@@ -84,58 +81,21 @@ const lanesOf = (agents: BoardAgent[], options: Partial<Parameters<typeof assign
 };
 
 describe("agents board settings", () => {
-  it("defaults: view on, standard density, 2 labels, 7 days, default width, subtasks, archived and empty groups on, phone cards full", () => {
+  it("stores only the view switch; cards and lanes are fixed: Standard with the folder, 2 labels, 7 days, minimal cards on phones", () => {
     expect(DEFAULT_AGENTS_BOARD).toEqual({
       enabled: true,
       density: "standard",
-      card: { ...CARD_PRESETS.standard.fields, labelLimit: "2" },
+      card: { ...CARD_PRESETS.standard.fields, folder: true, labelLimit: "2" },
       board: { doneWindow: "7d", laneWidth: "default", showSubtasks: true, showArchived: true, showEmptyGroups: true },
-      phone: { minimalCards: false },
+      phone: { minimalCards: true },
     });
+    expect(agentsBoardSchema.parse({ enabled: false, density: "full", card: { path: true } })).toEqual({ enabled: false });
+    expect(agentsBoardSchema.parse({ enabled: "yes" })).toEqual({ enabled: true });
   });
 
-  it("keeps every good value when one is unusable", () => {
-    const parsed = agentsBoardSchema.parse({ enabled: "yes", density: "full", card: { ...CARD_PRESETS.full.fields, model: 3, labelLimit: "9" }, board: { doneWindow: "24h", laneWidth: "huge" } });
-    expect(parsed.enabled).toBe(true);
-    expect(parsed.density).toBe("full");
-    expect(parsed.card.model).toBe(true);
-    expect(parsed.card.path).toBe(true);
-    expect(parsed.card.labelLimit).toBe("2");
-    expect(parsed.board.doneWindow).toBe("24h");
-    expect(parsed.board.laneWidth).toBe("default");
-  });
-
-  it("keeps keys a newer version added through a read and a save, so saving here does not erase them", () => {
-    const stored = { ...DEFAULT_AGENTS_BOARD, sortBy: "age", card: { ...DEFAULT_AGENTS_BOARD.card, cost: true }, board: { ...DEFAULT_AGENTS_BOARD.board, lanes: ["a"] }, phone: { minimalCards: true, swipe: false } };
-    const saved = setCardSetting(agentsBoardSchema.parse(stored), "branch", false);
-    expect(agentsBoardSchema.parse(saved)).toMatchObject({ sortBy: "age", card: { cost: true, branch: false }, board: { lanes: ["a"] }, phone: { swipe: false } });
-  });
-
-  it("a preset sets all 16 fields and the label limit at once", () => {
-    const full = applyDensity(DEFAULT_AGENTS_BOARD, "full");
-    expect(full.density).toBe("full");
-    expect(Object.values(full.card).filter((value) => value === true)).toHaveLength(16);
-    expect(full.card.labelLimit).toBe("all");
-    expect(applyDensity(full, "minimal").card).toEqual({ ...CARD_PRESETS.minimal.fields, labelLimit: "2" });
-  });
-
-  it("editing one field makes the density custom, and matching a preset again names it", () => {
-    const edited = setCardSetting(DEFAULT_AGENTS_BOARD, "branch", false);
-    expect(edited.density).toBe("custom");
-    expect(edited.card.branch).toBe(false);
-    expect(setCardSetting(edited, "branch", true).density).toBe("standard");
-  });
-
-  it("the label limit only decides the density while labels show", () => {
-    expect(densityOf({ ...CARD_PRESETS.standard.fields, labelLimit: "3" })).toBe("custom");
-    expect(densityOf({ ...CARD_PRESETS.minimal.fields, labelLimit: "3" })).toBe("minimal");
-  });
-
-  it("phones draw the minimal card only when that switch is on", () => {
-    const phone = { ...DEFAULT_AGENTS_BOARD, phone: { minimalCards: true } };
-    expect(effectiveCard(phone, true).branch).toBe(false);
-    expect(effectiveCard(phone, false).branch).toBe(true);
-    expect(effectiveCard(DEFAULT_AGENTS_BOARD, true).branch).toBe(true);
+  it("phones draw the minimal card", () => {
+    expect(effectiveCard(DEFAULT_AGENTS_BOARD, true).branch).toBe(false);
+    expect(effectiveCard(DEFAULT_AGENTS_BOARD, false).branch).toBe(true);
     expect(labelLimitCount("all")).toBe(Number.POSITIVE_INFINITY);
     expect(labelLimitCount("3")).toBe(3);
   });

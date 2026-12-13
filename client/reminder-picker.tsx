@@ -2,7 +2,7 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import { useState } from "react";
 import { Text, View } from "react-native";
 import type { Profile } from "../shared/profile";
-import { MAX_NOTE_LENGTH, presetTitle, type Reminder, reminderAt } from "../shared/reminders";
+import { MAX_NOTE_LENGTH, presetTitle, type Reminder, reminderAt, REMINDER_PRESETS } from "../shared/reminders";
 import { followUpTask, remoteTask, snoozeTime, workspaceTask, type TaskOperation } from "../shared/task-ops";
 import type { TaskDocument } from "../shared/tasks";
 import { formatDue } from "../shared/time-text";
@@ -158,7 +158,7 @@ export function ReminderPicker({ deps, target, title, theme, onDone, onCancel, e
       <Field t={t} icon="StickyNote" value={note} onChangeText={setNote} maxLength={MAX_NOTE_LENGTH} placeholder="Note for when you come back (optional)" accessibilityLabel="Note" />
       <View>
         {current ? <Text style={[t.text.label, { paddingHorizontal: 8, paddingBottom: 4 }]}>Change to</Text> : null}
-        {choices(settings.presets, now).map((choice) => (
+        {choices(REMINDER_PRESETS, now).map((choice) => (
           <MenuItem key={choice.label} t={t} icon="Clock" label={choice.label} hint={clock(choice.at(now), now)} onPress={() => setAt(choice.at(new Date()))} />
         ))}
         <MenuItem t={t} icon="PencilLine" label="Custom time…" expanded={custom} onPress={() => setCustom(!custom)} />

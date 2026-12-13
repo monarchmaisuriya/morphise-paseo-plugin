@@ -10,15 +10,8 @@ describe("selection bar buttons", () => {
     expect(shape(barItems(prefs({})))).toEqual(["quote:quote:quote", "reply:reply:reply", "side:side:side", "|", "copy-text:copy:text", "copy-markdown:copy:markdown", "|", "bookmark:bookmark:"]);
   });
 
-  it("drops every word for icons only, giving each copy format its own icon and every button an accessible name", () => {
-    const items = barItems(prefs({ barButtons: "icons" }));
-    expect(shape(items)).toEqual(["quote:quote:", "reply:reply:", "side:side:", "|", "copy-text:text:", "copy-markdown:markdown:", "|", "bookmark:bookmark:"]);
-    for (const item of items) if (item.kind === "button") expect(item.label).toBeTruthy();
-  });
-
-  it("puts a divider only between two groups that both show, and nothing when the bar is off", () => {
-    expect(shape(barItems(prefs({ selectionActions: ["copy", "bookmark"] })))).toEqual(["copy-text:copy:text", "copy-markdown:copy:markdown", "|", "bookmark:bookmark:"]);
-    expect(shape(barItems(prefs({ selectionActions: ["reply"] })))).toEqual(["reply:reply:reply"]);
+  it("gives every button an accessible name, and draws nothing when the bar is off", () => {
+    for (const item of barItems(prefs({}))) if (item.kind === "button") expect(item.label).toBeTruthy();
     expect(barItems(prefs({ selection: false }))).toEqual([]);
   });
 });

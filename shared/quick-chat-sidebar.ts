@@ -5,14 +5,11 @@ import { QUICK_CHAT_KEY } from "./quick-chat";
 
 export const quickChatSidebarSettings = defineSettings({ id: "quick-chat-sidebar", scope: "device", version: 1, schema: z.object({
   enabled: z.boolean().default(true),
-  // No longer read: the viewport is fixed at five rows. Kept so older clients still parse saved settings.
-  count: z.int().min(1).max(20).default(3),
-  sort: z.enum(["recent", "oldest", "title"]).default("recent"),
-  window: z.enum(["all", "24h", "48h", "7d", "30d"]).default("all"),
 }) });
-export type QuickChatSidebarOptions = z.output<typeof quickChatSidebarSettings.schema>;
+// Quick Chats in the sidebar are listed most recent first, however long ago they were active.
+export type QuickChatSidebarOptions = z.output<typeof quickChatSidebarSettings.schema> & { sort: "recent" | "oldest" | "title"; window: "all" | "24h" | "48h" | "7d" | "30d" };
+export const QUICK_CHAT_SIDEBAR_ORDER = { sort: "recent", window: "all" } as const;
 export const QUICK_CHAT_WINDOWS = [{ value: "all", label: "All time" }, { value: "24h", label: "24 hours" }, { value: "48h", label: "48 hours" }, { value: "7d", label: "7 days" }, { value: "30d", label: "30 days" }] as const;
-export const QUICK_CHAT_SORTS = [{ value: "recent", label: "Most recent activity" }, { value: "oldest", label: "Oldest activity" }, { value: "title", label: "Title A-Z" }] as const;
 export interface SidebarQuickChat {
   id: string;
   hostId: string;

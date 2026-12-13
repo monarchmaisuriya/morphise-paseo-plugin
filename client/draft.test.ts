@@ -14,10 +14,10 @@ describe("draft store", () => {
   it("starts the draft from the saved document and the revision it was loaded at, without touching the saved copy", () => {
     const store = createDraftStore();
     store.edit(saved, (document) => {
-      document.layouts[0].profile.sidebar.view.counts = false;
+      document.layouts[0].profile.sidebar.view.enabled = false;
     });
-    expect(store.working(saved).layouts[0].profile.sidebar.view.counts).toBe(false);
-    expect(saved.document.layouts[0].profile.sidebar.view.counts).toBe(true);
+    expect(store.working(saved).layouts[0].profile.sidebar.view.enabled).toBe(false);
+    expect(saved.document.layouts[0].profile.sidebar.view.enabled).toBe(true);
     expect(store.get().draft?.revision).toBe("r1");
     store.edit({ ...saved, revision: "r2" }, (document) => void (document.activeLayout = "default"));
     expect(store.get().draft?.revision).toBe("r1");
@@ -37,19 +37,19 @@ describe("draft store", () => {
     const generation = store.get().generation;
     store.edit(saved, (document) => void (document.prompts = []));
     expect(store.get().generation).toBe(generation);
-    store.edit(saved, (document) => void (document.layouts[0].profile.sidebar.view.counts = false), { rewritesInputs: true });
+    store.edit(saved, (document) => void (document.layouts[0].profile.sidebar.view.enabled = false), { rewritesInputs: true });
     expect(store.get().generation).toBe(generation + 1);
-    expect(store.working(saved).layouts[0].profile.sidebar.view.counts).toBe(false);
+    expect(store.working(saved).layouts[0].profile.sidebar.view.enabled).toBe(false);
   });
 
   it("lists each problem by its path in the document", () => {
     const store = createDraftStore();
     store.edit(saved, (document) => {
-      document.layouts[0].profile.sidebar.view.rowLimit.rows = 0;
+      document.prompts = [{ id: "p", title: "P", text: "", starred: false }];
       document.activeLayout = "missing";
     });
     expect([...store.issues(saved)]).toEqual([
-      ["layouts.0.profile.sidebar.view.rowLimit.rows", "Too small: expected number to be >=3"],
+      ["prompts.0.text", "Write the prompt text"],
       ["activeLayout", 'No layout has the id "missing"'],
     ]);
   });
@@ -69,7 +69,7 @@ describe("draft store", () => {
 
   it("sends one draft at a time, keeps edits made while saving, and builds them on the saved revision", () => {
     const store = createDraftStore();
-    store.edit(saved, (document) => void (document.layouts[0].profile.sidebar.view.counts = false));
+    store.edit(saved, (document) => void (document.layouts[0].profile.sidebar.view.enabled = false));
     const sent = store.take(saved);
     expect(sent?.revision).toBe("r1");
     expect(store.take(saved)).toBeNull();
@@ -85,7 +85,7 @@ describe("draft store", () => {
 
   it("refuses an edit made during its own save when another app saved after that save, and keeps it", () => {
     const store = createDraftStore();
-    store.edit(saved, (document) => void (document.layouts[0].profile.sidebar.view.counts = false));
+    store.edit(saved, (document) => void (document.layouts[0].profile.sidebar.view.enabled = false));
     store.take(saved);
     store.edit(saved, (document) => void (document.activeLayout = "default"));
     store.finish(true);
@@ -110,7 +110,7 @@ describe("draft store", () => {
   it("changes the input version for another app's save, not for its own", () => {
     const store = createDraftStore();
     expect(store.inputVersion(saved)).toBe(0);
-    store.edit(saved, (document) => void (document.layouts[0].profile.sidebar.view.counts = false));
+    store.edit(saved, (document) => void (document.layouts[0].profile.sidebar.view.enabled = false));
     const sent = store.take(saved);
     store.finish(true);
     // The stored copy comes back with its keys in schema order.

@@ -38,14 +38,10 @@ it("sorts sidebar activity deterministically with unknown dates last and host-qu
   expect([...chats].sort(compareSidebarQuickChats("title", now)).map((chat) => chat.title)).toEqual(["Alpha", "Alpha", "Beta", "Zeta"]);
 });
 
-it("defaults sidebar display independently and rejects invalid row budgets", () => {
-  expect(quickChatSidebarSettings.schema.parse({})).toEqual({ enabled: true, count: 3, sort: "recent", window: "all" });
+it("stores only whether Quick Chats show in the sidebar, on this device", () => {
+  expect(quickChatSidebarSettings.schema.parse({})).toEqual({ enabled: true });
+  expect(quickChatSidebarSettings.schema.parse({ enabled: false, count: 4, sort: "title", window: "7d" })).toEqual({ enabled: false });
   expect(quickChatSidebarSettings.scope).toBe("device");
-  expect(quickChatSidebarSettings.schema.safeParse({ count: 0 }).success).toBe(false);
-  expect(quickChatSidebarSettings.schema.safeParse({ count: -1 }).success).toBe(false);
-  expect(quickChatSidebarSettings.schema.safeParse({ count: 1.5 }).success).toBe(false);
-  expect(quickChatSidebarSettings.schema.safeParse({ count: 21 }).success).toBe(false);
-  expect(quickChatSidebarSettings.schema.parse({ count: 20 }).count).toBe(20);
 });
 
 it("finds project workspaces independently of generated worktree names", () => {
@@ -86,7 +82,7 @@ it("filters archive/provider/title and sorts dates without invalid timestamp ins
 });
 
 it("keeps device preferences separate and restores only remembered models", () => {
-  expect(quickChatPreferences.schema.parse({})).toEqual({ rememberModel: true, lastModel: "", width: "comfortable", density: "comfortable", showDescriptions: true });
+  expect(quickChatPreferences.schema.parse({ width: "comfortable" })).toEqual({ rememberModel: true, lastModel: "" });
   expect(restoredQuickChatModel(null, { rememberModel: true, lastModel: "claude/example" })).toBe("claude/example");
   expect(restoredQuickChatModel("codex/manual", { rememberModel: true, lastModel: "claude/example" })).toBe("codex/manual");
   expect(restoredQuickChatModel(null, { rememberModel: false, lastModel: "claude/example" })).toBe("");

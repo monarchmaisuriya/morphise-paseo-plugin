@@ -6,13 +6,11 @@ import { type PrSnapshot } from "../../shared/auto-fix/types";
 const snap = (patch: Partial<PrSnapshot> = {}): PrSnapshot => ({ state: "OPEN", isDraft: false, headSha: "sha", mergeable: "MERGEABLE", mergeStateStatus: "CLEAN", reviewDecision: null, checks: [], reviews: [], threads: [], issueComments: [], fetchedAt: "now", ...patch });
 const context = { selfLogin: "owner", settings: DEFAULT_SETTINGS, handledKeys: [], baseRef: "main" };
 
-it("defaults are opt-in and bounded settings reject zero, negatives and over-limit values", () => {
+it("defaults are opt-in, and what Auto-fix watches and asks is fixed whatever was saved", () => {
   expect(DEFAULT_SETTINGS.autoEnableOnPrDetected).toBe(false); expect(DEFAULT_SETTINGS.triggers.issueComments).toBe(false);
-  expect(AutofixSettingsSchema.safeParse({ pollIntervalSeconds: 0 }).success).toBe(false);
-  expect(AutofixSettingsSchema.safeParse({ pollIntervalSeconds: 3601 }).success).toBe(false);
-  expect(AutofixSettingsSchema.safeParse({ maxAttemptsPerSignature: -1 }).success).toBe(false);
-  expect(AutofixSettingsSchema.safeParse({ maxAttemptsPerSignature: 11 }).success).toBe(false);
-  expect(AutofixSettingsSchema.safeParse({ customInstructions: "x".repeat(8001) }).success).toBe(false);
+  expect(AutofixSettingsSchema.parse({ pollIntervalSeconds: 15, maxAttemptsPerSignature: 10, customInstructions: "x" })).toEqual(DEFAULT_SETTINGS);
+  expect([DEFAULT_SETTINGS.pollIntervalSeconds, DEFAULT_SETTINGS.maxAttemptsPerSignature, DEFAULT_SETTINGS.customInstructions]).toEqual([60, 3, ""]);
+  expect(AutofixSettingsSchema.safeParse({ autoEnableOnPrDetected: "yes" }).success).toBe(false);
 });
 it("explicit PR binding rejects non-GitHub URLs, CLI flags and caller-selected folders", () => {
   expect(enableRpc.input.safeParse({ agentId: "owner", prUrl: "--help" }).success).toBe(false);

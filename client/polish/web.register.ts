@@ -1,7 +1,7 @@
 import { Platform } from "react-native";
 import { renderDiagram } from "../../shared/polish/diagram";
 import { getIconSet } from "../../shared/polish/icons";
-import { POLISH_DEFAULTS, type Prefs } from "../../shared/polish/prefs";
+import { FIXED_LOOK, type Prefs } from "../../shared/polish/prefs";
 import { selectedSidebarColor } from "../../shared/polish/sidebar-color";
 import type { PolishPart } from "./context";
 import { currentPrefs, subscribePrefs } from "./prefs";
@@ -42,8 +42,8 @@ declare const document: WebDocument;
 // The image stack attributes are read by the image stacks part (client/polish/media).
 export function rootChoices(p: Prefs): Record<string, string> {
   const design = p.nativeStyle === "design";
-  // Restyle-only options write nothing at their default, so the restyle keeps 0.16's look (OPTION_VARIABLES in web/restyle-css.ts).
-  const restyled = (key: keyof Prefs & keyof typeof POLISH_DEFAULTS) => (design && p[key] !== POLISH_DEFAULTS[key] ? String(p[key]) : "a");
+  // Restyle-only options write nothing at their unchanged value, so the restyle keeps 0.16's look (OPTION_VARIABLES in web/restyle-css.ts).
+  const restyled = (key: keyof Prefs & keyof typeof FIXED_LOOK) => (design && p[key] !== FIXED_LOOK[key] ? String(p[key]) : "a");
   return {
     width: restyled("replyWidth"),
     "float-radius": restyled("floatingRadius"),

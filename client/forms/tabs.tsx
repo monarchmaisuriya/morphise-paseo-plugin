@@ -1,55 +1,33 @@
 import { useRpc, useSettings } from "@getpaseo/plugin/client";
 import { useQuery } from "@tanstack/react-query";
 import { toolPolicyLines, toolPolicyRead } from "../../shared/tool-policy";
-import { BottomSectionSettings } from "../sidebar-section-settings";
-import { CURSOR_DARK } from "../../shared/cursor-theme";
 import { statsSettings } from "../../shared/stats";
 import { activitySettings } from "../../shared/activity";
 import { groupOrderSettings } from "../../shared/project-groups";
 import { showEnabled, showSettings } from "../../shared/show";
-import { SettingsAction, SettingsCard, SettingsRow } from "@getpaseo/plugin/client/ui";
+import { SettingsCard, SettingsRow } from "@getpaseo/plugin/client/ui";
 import { SettingsSection } from "../settings-section";
-import { type ReactNode, useMemo, useState } from "react";
-import { Pressable, Text, View } from "react-native";
-import type { AgentTimelineItem, ToolCallItem } from "../polish/agent-types";
-import { PrefsOverride } from "../polish/prefs";
-import { RowSetupOverride } from "../polish/rows/look";
-import { noticeData, toolData } from "../polish/rows/model";
-import { NoticeItem } from "../polish/rows/notice-row";
-import { NOTICE_ROW_KIND, STEPS_ROW_KIND, THOUGHT_ROW_KIND, TODO_ROW_KIND, TOOL_ROW_KIND } from "../polish/rows/register";
-import { MergedSteps } from "../polish/rows/steps-row";
-import { ThoughtItem } from "../polish/rows/thought-row";
-import { TodoItem } from "../polish/rows/todo-row";
-import { ToolItem } from "../polish/rows/tool-row";
-import { polishPrefs } from "../../shared/polish/prefs";
+import { type ReactNode, useState } from "react";
+import { Text, View } from "react-native";
 import type { Action } from "../../shared/actions";
 import { Icon, IconButton, tokens } from "../ui/kit";
 import { statusColor } from "../ui/hues";
 import { STATUS_TITLES } from "../../shared/arrange";
-import { DEFAULT_CHAT_ROWS, DEFAULT_REMINDER_ROWS, rowShows } from "../../shared/row-meta";
 import { VIEW_SECTIONS } from "./view-sections";
-import { useDeviceChoice, useDeviceValue, workbenchSettings } from "../device-choices";
-import type { ViewLayout } from "../../shared/agents-board";
-import { DEFAULT_DONE_SECONDS, type StepsSettings, stepsOptions } from "../../shared/steps";
-import type { Layout, Prompt } from "../../shared/document";
-import { type ChatSettings, type ChatWebSettings, chatLook, withLineLimit, recapOn, TURN_RECAP_KIND, chatView, FOLD_KINDS, type FoldKind, TOOL_KIND_TITLES, TOOL_KINDS, type ToolKind } from "../../shared/chat-view";
-import { EMPTY_PROFILE, type Profile, TIMELINE_ITEM_TYPES } from "../../shared/profile";
-import { presetTitle } from "../../shared/reminders";
+import { stepsOptions } from "../../shared/steps";
+import { useDeviceValue } from "../device-choices";
+import type { Prompt } from "../../shared/document";
+import { type ChatSettings, recapOn } from "../../shared/chat-view";
+import type { Profile } from "../../shared/profile";
 import { useValue } from "../profile-store";
 import { viewPresence } from "../view-presence";
 import { showMorphiseSidebar, sidebarViewControl, useMorphiseSidebarActive } from "../sidebar-view-choice";
 import { viewStateSettings } from "../../shared/view-state";
-import { SidebarFocusSettings } from "./sidebar-focus";
-import { ActionFields, ChipRow, type Form, ICON_HINT, ListEditor, multiline, NumberField, SelectField, StoredSettingStatus, SwitchField, TextField } from "./fields";
+import { bottomSectionSettings } from "../../shared/sidebar-sections";
+import { ActionFields, type Form, ICON_HINT, ListEditor, multiline, SelectField, StoredSettingStatus, SwitchField, TextField } from "./fields";
 import { parseMetadataText, uniqueId } from "./form-values";
-import { contrast, PRESETS as POLISH_PRESETS } from "../../shared/polish/theme";
-import { PolishLookSettings, PolishRowSettings, polishEditor, UpdateSection } from "./polish-tabs";
-import { PreviewWidth, StepsCardPreview } from "./previews";
-import { runSplits } from "../polish/rows/steps";
-import { RecapRow } from "../chat-rows";
+import { UpdateSection } from "./polish-tabs";
 import { fontSize, radius } from "../../shared/design/tokens";
-import { ColorSetting } from "./color-field";
-import { colorValue } from "../../shared/color-value";
 import { SidebarPreview } from "./previews/settings-preview";
 
 type ViewConfig = Profile["sidebar"]["view"];
@@ -60,58 +38,6 @@ type Control = Profile["composer"]["controls"][number];
 type SlashCommand = Profile["slashCommands"][number];
 type CommandItem = Profile["commandCenter"][number];
 type Preset = Profile["newWorkspace"]["presets"][number];
-type Theme = NonNullable<Profile["theme"]>;
-
-const copy = <Value,>(value: Value): Value => JSON.parse(JSON.stringify(value)) as Value;
-
-// ---------- Layouts ----------
-
-export function LayoutsTab(form: Form): ReactNode {
-  const { document } = form;
-  return (
-    <>
-      <SettingsSection title="Active layout" info="The layout every connected app shows. Switch here or from the Command Center.">
-        <SettingsCard>
-          <SelectField
-            label="Active layout"
-            value={document.activeLayout}
-            options={document.layouts.map((layout) => ({ value: layout.id, label: layout.name }))}
-            onChange={(id) => form.updateDocument((next) => void (next.activeLayout = id))}
-          />
-        </SettingsCard>
-        {form.documentError("activeLayout") ? <Text style={{ color: form.theme.colors.statusDanger, fontSize: fontSize.sm }}>{form.documentError("activeLayout")}</Text> : null}
-      </SettingsSection>
-      <ListEditor<Layout>
-        form={form}
-        title="Layouts"
-        itemName="layout"
-        info="Each layout is a whole set of customisations. Prompts are shared by every layout."
-        items={document.layouts}
-        path="layouts"
-        inDocument
-        onChange={(layouts) => form.updateDocument((next) => void (next.layouts = layouts))}
-        itemLabel={(layout) => (layout.id === document.activeLayout ? `${layout.name} (active)` : layout.name)}
-        create={() => ({ id: uniqueId("layout", document.layouts.map((layout) => layout.id)), name: "New layout", profile: copy(EMPTY_PROFILE) })}
-        renderItem={(layout, index, update) => (
-          <>
-            <TextField form={form} label="Name" value={layout.name} onChange={(name) => update((item) => void (item.name = name))} error={form.documentError(`layouts.${index}.name`)} />
-            <TextField form={form} label="Id" hint="Lowercase letters, digits and hyphens." value={layout.id} onChange={(id) => update((item) => void (item.id = id))} error={form.documentError(`layouts.${index}.id`)} />
-            <SettingsAction
-              label="Copy this layout"
-              hint="Adds a copy you can change without touching this one."
-              actionLabel="Duplicate"
-              onPress={() =>
-                form.updateDocument((next) =>
-                  void next.layouts.push({ ...copy(layout), id: uniqueId(`${layout.id}-copy`, next.layouts.map((item) => item.id)), name: `${layout.name} copy` }),
-                )
-              }
-            />
-          </>
-        )}
-      />
-    </>
-  );
-}
 
 // ---------- Sidebar ----------
 
@@ -157,17 +83,6 @@ function viewFields(form: Form): { [Key in keyof ViewConfig]-?: ReactNode } {
       if (JSON.stringify(value) === JSON.stringify(fallback)) delete profile.sidebar.view[key];
       else profile.sidebar.view[key] = value;
     });
-  const steps = stepsOptions(view.steps);
-  const setSteps = <Key extends keyof StepsSettings>(key: Key, value: StepsSettings[Key], fallback: StepsSettings[Key]) =>
-    form.updateProfile((profile) => {
-      const next: StepsSettings = { ...(profile.sidebar.view.steps ?? {}) };
-      if (value === fallback) delete next[key];
-      else next[key] = value;
-      if (Object.keys(next).length) profile.sidebar.view.steps = next;
-      else delete profile.sidebar.view.steps;
-    });
-  const shows = rowShows(view);
-  const counts = (values: readonly number[], current: number) => [...new Set([...values, current])].sort((left, right) => left - right).map((count) => ({ value: String(count), label: String(count) }));
   return {
     enabled: (
       <SwitchField
@@ -231,159 +146,6 @@ function viewFields(form: Form): { [Key in keyof ViewConfig]-?: ReactNode } {
       />
     ),
     statusOrder: <StatusOrder form={form} />,
-    pinnedFirst: <SwitchField label="Pinned workspaces first" value={view.pinnedFirst} onChange={(value) => set("pinnedFirst", value)} />,
-    counts: <SwitchField label="Show counts in group headers" value={view.counts} onChange={(value) => set("counts", value)} />,
-    rowLimit: (
-      <>
-        <SwitchField
-          label="Show a few per group, then Show more"
-          hint="Workspaces that need permission or failed always show."
-          value={view.rowLimit.enabled}
-          onChange={(value) => form.updateProfile((profile) => void (profile.sidebar.view.rowLimit.enabled = value))}
-        />
-        {view.rowLimit.enabled ? (
-          <NumberField
-            form={form}
-            label="Rows per group"
-            value={view.rowLimit.rows}
-            onChange={(rows) => form.updateProfile((profile) => void (profile.sidebar.view.rowLimit.rows = rows))}
-            error={form.profileError("sidebar.view.rowLimit.rows")}
-            hint="3 to 100"
-          />
-        ) : null}
-      </>
-    ),
-    density: (
-      <SelectField
-        label="Row height"
-        value={view.density}
-        options={[
-          { value: "compact", label: "Compact" },
-          { value: "comfortable", label: "Comfortable" },
-          { value: "spacious", label: "Spacious" },
-        ]}
-        onChange={(value) => set("density", value)}
-      />
-    ),
-    details: detailFields(form),
-    rowActions: (
-      <SwitchField label="Pin button on rows" value={view.rowActions.includes("pin")} onChange={(value) => set("rowActions", value ? ["pin"] : [])} />
-    ),
-    filterBar: (
-      <SwitchField label="Search, filters and Next button" value={view.filterBar} onChange={(value) => set("filterBar", value)} />
-    ),
-    showAgents: <SwitchField label="Show chats under workspaces" value={view.showAgents} onChange={(value) => set("showAgents", value)} />,
-    agentsFor: view.showAgents ? (
-      <SelectField
-        label="Under which workspaces"
-        value={view.agentsFor ?? "active"}
-        options={[
-          { value: "active", label: "Only the open workspace" },
-          { value: "all", label: "Every workspace" },
-        ]}
-        onChange={(value) => set("agentsFor", value)}
-      />
-    ) : null,
-    rowStyle: (
-      <SelectField
-        label="Rows"
-        value={view.rowStyle ?? "two-line"}
-        options={[
-          { value: "two-line", label: "Two lines: title, then status and details" },
-          { value: "one-line", label: "One line" },
-        ]}
-        onChange={(value) => setOptional("rowStyle", value, "two-line")}
-      />
-    ),
-    titleSource: (
-      <SelectField
-        label="Name each workspace by"
-        value={view.titleSource ?? "title"}
-        options={[
-          { value: "title", label: "Its title" },
-          { value: "branch", label: "Its branch" },
-        ]}
-        onChange={(value) => setOptional("titleSource", value, "title")}
-      />
-    ),
-    show: (
-      <>
-        {(
-          [
-            ["host", "Show the host"],
-            ["pullRequest", "Show the pull request"],
-            ["checks", "Show pull request checks"],
-            ["services", "Show running services"],
-            ["labels", "Show labels"],
-            ["lastActivity", "Show time since last activity"],
-          ] as const
-        ).map(([key, label]) => (
-          <SwitchField
-            key={key}
-            label={label}
-            value={shows[key]}
-            onChange={(value) =>
-              form.updateProfile((profile) => {
-                profile.sidebar.view.show = { ...(profile.sidebar.view.show ?? {}), [key]: value };
-              })
-            }
-          />
-        ))}
-      </>
-    ),
-    singleChat: view.showAgents ? (
-      <SelectField
-        label="A workspace's only chat"
-        value={view.singleChat ?? "show"}
-        options={[
-          { value: "show", label: "Listed under it" },
-          { value: "hide", label: "Not listed: the workspace row stands for it" },
-        ]}
-        onChange={(value) => setOptional("singleChat", value, "show")}
-      />
-    ) : null,
-    chatRows: view.showAgents ? (
-      <SelectField label="Chats per workspace, then Show more" value={String(view.chatRows ?? DEFAULT_CHAT_ROWS)} options={counts([3, 5, 10, 20], view.chatRows ?? DEFAULT_CHAT_ROWS)} onChange={(value) => setOptional("chatRows", Number(value), DEFAULT_CHAT_ROWS)} />
-    ) : null,
-    showSubAgents: view.showAgents ? (
-      <SelectField
-        label="Sub-agents under their chat"
-        value={view.showSubAgents === false ? "hidden" : view.showSubAgents === "open" ? "open" : "all"}
-        options={[
-          { value: "all", label: "All of them" },
-          { value: "open", label: "Only the open one" },
-          { value: "hidden", label: "Hidden" },
-        ]}
-        onChange={(value) => setOptional("showSubAgents", value === "hidden" ? false : value === "open" ? "open" : true, true)}
-      />
-    ) : null,
-    singleSubAgent: view.showAgents && view.showSubAgents !== false ? (
-      <SelectField
-        label="A chat's only sub-agent"
-        value={view.singleSubAgent ?? "show"}
-        options={[
-          { value: "show", label: "Listed under it" },
-          { value: "hide", label: "Not listed: the chat row stands for it" },
-        ]}
-        onChange={(value) => setOptional("singleSubAgent", value, "show")}
-      />
-    ) : null,
-    reminderCollapse: (
-      <SelectField
-        label="Reminders section"
-        hint="Always open keeps due reminders in view; the section cannot be folded."
-        value={view.reminderCollapse ?? "collapsible"}
-        options={[
-          { value: "collapsible", label: "Folds on a click" },
-          { value: "open", label: "Always open" },
-        ]}
-        onChange={(value) => setOptional("reminderCollapse", value, "collapsible")}
-      />
-    ),
-    reminderRows: <SelectField label="Due reminders listed, then Show more" value={String(view.reminderRows ?? DEFAULT_REMINDER_ROWS)} options={counts([3, 5, 10, 20], view.reminderRows ?? DEFAULT_REMINDER_ROWS)} onChange={(value) => setOptional("reminderRows", Number(value), DEFAULT_REMINDER_ROWS)} />,
-    subAgentRows: view.showAgents && view.showSubAgents !== false && view.showSubAgents !== "open" ? (
-      <SelectField label="Sub-agents per chat, then Show more" value={String(view.subAgentRows ?? DEFAULT_CHAT_ROWS)} options={counts([3, 5, 10, 20], view.subAgentRows ?? DEFAULT_CHAT_ROWS)} onChange={(value) => setOptional("subAgentRows", Number(value), DEFAULT_CHAT_ROWS)} />
-    ) : null,
     autoArchive: (
       <SelectField
         label="Archive workspaces marked done"
@@ -393,104 +155,27 @@ function viewFields(form: Form): { [Key in keyof ViewConfig]-?: ReactNode } {
         onChange={(value) => setOptional("autoArchive", value === "off" ? undefined : { days: Number(value) }, undefined)}
       />
     ),
-    stepsCard: <SwitchField label="Show the steps card" hint={steps.position === "footer" ? "A chat's plan at the end of the chat: one line that unfolds to every task, then its follow-up task. The sidebar shows none." : steps.position === "chat" ? "A chat's plan (its to-do list) as a card in the chat. The sidebar shows none." : "A chat's plan (its to-do list) as a card in the sidebar."} value={view.stepsCard !== false} onChange={(value) => setOptional("stepsCard", value, true)} />,
+    stepsCard: <SwitchField label="Show the steps card" hint="A chat's plan as a card, folded to the current step, for as long as the chat has a plan." value={view.stepsCard !== false} onChange={(value) => setOptional("stepsCard", value, true)} />,
     steps:
       view.stepsCard !== false ? (
-        <>
-          <SelectField
-            label="When"
-            value={steps.show}
-            options={[
-              { value: "unfinished", label: "While the plan has steps left" },
-              { value: "always", label: "Whenever the chat has a plan, finished or not" },
-            ]}
-            onChange={(value) => setSteps("show", value, "unfinished")}
-          />
-          {steps.show === "unfinished" ? (
-            <SelectField
-              label="After the last step"
-              value={String(steps.doneSeconds)}
-              options={[0, 3, 8, 15, 30, 60].map((seconds) => ({ value: String(seconds), label: seconds === 0 ? "Hide at once" : `Say "All done" for ${seconds} seconds` }))}
-              onChange={(value) => setSteps("doneSeconds", Number(value), DEFAULT_DONE_SECONDS)}
-            />
-          ) : null}
-          {steps.position === "top" || steps.position === "bottom" ? <SelectField
-            label="Whose plan"
-            value={steps.scope}
-            options={[
-              { value: "open", label: "The open chat" },
-              { value: "workspace", label: "Each chat in the open workspace (up to 3)" },
-            ]}
-            onChange={(value) => setSteps("scope", value, "open")}
-          /> : null}
-          <SelectField
-            label="Where"
-            value={steps.position}
-            options={[
-              { value: "footer", label: "At the end of the chat (Paseo 0.20.3 or later)" },
-              { value: "chat", label: "In the chat, where the agent posts its plan" },
-              { value: "bottom", label: "Bottom of the sidebar" },
-              { value: "top", label: "Top of the sidebar" },
-            ]}
-            onChange={(value) => setSteps("position", value, "footer")}
-          />
-          {steps.position !== "footer" ? <SelectField
-            label="Steps listed"
-            value={steps.maxSteps === null ? "all" : String(steps.maxSteps)}
-            options={[{ value: "all", label: "All" }, ...[3, 5, 8, 12].map((count) => ({ value: String(count), label: `${count}, around the current one` }))]}
-            onChange={(value) => setSteps("maxSteps", value === "all" ? undefined : Number(value), undefined)}
-          /> : null}
-          {steps.position !== "footer" ? <SwitchField label="Hide finished steps" value={steps.hideCompleted} onChange={(value) => setSteps("hideCompleted", value, false)} /> : null}
-          <SwitchField label="Start folded" hint="Only the current step shows until the card is opened." value={steps.startFolded} onChange={(value) => setSteps("startFolded", value, false)} />
-          {steps.position !== "footer" ? <SwitchField label="Progress bar" value={steps.progress} onChange={(value) => setSteps("progress", value, true)} /> : null}
-        </>
+        <SelectField
+          label="Where"
+          value={stepsOptions(view.steps).position}
+          options={[
+            { value: "footer", label: "At the end of the chat (Paseo 0.20.3 or later)" },
+            { value: "chat", label: "In the chat, where the agent posts its plan" },
+            { value: "bottom", label: "Bottom of the sidebar" },
+            { value: "top", label: "Top of the sidebar" },
+          ]}
+          onChange={(position) => setOptional("steps", position === "footer" ? undefined : { position }, undefined)}
+        />
       ) : null,
   };
-}
-
-function detailFields(form: Form): ReactNode {
-  type Details = ViewConfig["details"];
-  const details = form.profile.sidebar.view.details;
-  const labels: { [Key in keyof Details]: string } = {
-    branch: "Show the branch",
-    diff: "Show added and removed lines",
-    timeInStatus: "Show time in current status",
-    project: "Show the project",
-  };
-  return (Object.keys(labels) as (keyof Details)[]).map((key) => (
-    <SwitchField key={key} label={labels[key]} value={details[key]} onChange={(value) => form.updateProfile((profile) => void (profile.sidebar.view.details[key] = value))} />
-  ));
 }
 
 function reminderFields(form: Form): { [Key in keyof Profile["reminders"]]: ReactNode } {
   const reminders = form.profile.reminders;
   return {
-    presets: (
-      <ListEditor<number>
-        form={form}
-        title="Remind me choices"
-        itemName="Remind me choice"
-        info="Offered by the Remind me button and the Command Center. 1 minute to 7 days."
-        items={reminders.presets}
-        path="reminders.presets"
-        onChange={(presets) => form.updateProfile((profile) => void (profile.reminders.presets = presets))}
-        itemLabel={(minutes) => (Number.isFinite(minutes) && minutes > 0 ? presetTitle(minutes) : "Invalid time")}
-        create={() => [45, 90, 120, 240, 480, 1440].find((minutes) => !reminders.presets.includes(minutes)) ?? 10}
-        renderItem={(minutes, index, update) => (
-          <NumberField
-            form={form}
-            label="Minutes"
-            value={minutes}
-            onChange={(value) =>
-              form.updateProfile((profile) => {
-                profile.reminders.presets[index] = value;
-              })
-            }
-            error={form.profileError(`reminders.presets.${index}`) ?? form.profileError("reminders.presets")}
-          />
-        )}
-      />
-    ),
     sound: <SwitchField label="Play a chime when a reminder is due" value={reminders.sound} onChange={(value) => form.updateProfile((profile) => void (profile.reminders.sound = value))} />,
     desktopNotification: (
       <SwitchField
@@ -541,331 +226,38 @@ function ViewCallout({ form }: { form: Form }) {
 
 // ---------- Chat ----------
 
-const ROW_TYPE_TITLES: Record<(typeof TIMELINE_ITEM_TYPES)[number], string> = {
-  user_message: "Prompts",
-  assistant_message: "Replies",
-  reasoning: "Thinking",
-  tool_call: "Tool calls",
-  todo: "Plans",
-  notification: "Notices",
-  error: "Errors",
-  compaction: "Compaction",
-};
-
-
-// Sample rows drawn by the real renderers with the current (unsaved) choices.
-const PREVIEW_TIME = new Date("2026-11-12T10:42:00");
-const PREVIEW_DIFF = "@@ -12,4 +12,5 @@\n export function total(items) {\n-  return items.reduce((sum, item) => sum + item.price, 0);\n+  const prices = items.map((item) => item.price ?? 0);\n+  return prices.reduce((sum, price) => sum + price, 0);\n }";
-const previewCall = (callId: string, name: string, detail: ToolCallItem["detail"], status: "running" | "completed" | "failed" = "completed", error: unknown = null) => ({ type: "tool_call", callId, name, detail, status, error }) as ToolCallItem;
-const PREVIEW_THOUGHT: AgentTimelineItem = { type: "reasoning", text: "The total breaks when an item has no price.\n\nDefault the price to zero before summing." };
-// A sample turn recap: 38 minutes, one file changed, 25 calls.
-const PREVIEW_RECAP = {
-  seconds: 2314,
-  files: [
-    { path: "src/middleware/requireAuth.ts", added: 40, removed: 0 },
-    { path: "src/cart/total.ts", added: 2, removed: 1 },
-  ],
-  failed: [{ command: 'npm test -- --grep "total"', exitCode: 1 }],
-  calls: 25,
-  outcome: "completed" as const,
-  error: "",
-  details: { model: "claude-opus-5-5", thinking: "high", usage: { input: 12400, cached: 9100, output: 3200, cost: 0.42 } },
-};
-
-const PREVIEW_CALLS = [
-  previewCall("search", "Grep", { type: "search", query: "item.price", numMatches: 4, numFiles: 2, filePaths: ["src/cart/total.ts", "src/cart/total.test.ts"] }),
-  previewCall("edit", "Edit", { type: "edit", filePath: "src/cart/total.ts", unifiedDiff: PREVIEW_DIFF }),
-  previewCall("test", "Bash", { type: "shell", command: 'npm test -- --grep "total"', output: "FAIL src/cart/total.test.ts\n  total() > ignores items without a price\n    expected 30, got NaN", exitCode: 1 }, "failed", { message: "Exit code 1" }),
-  previewCall("mcp", "mcp__codebase__search_code", { type: "unknown", input: { query: "price ?? 0" }, output: { matches: 1 } }),
-];
-const PREVIEW_RUNNING = previewCall("status", "Bash", { type: "shell", command: "git status --short" }, "running");
-const PREVIEW_TODO = { items: [{ text: "Find the bug", status: "completed" as const }, { text: "Default missing prices to zero", status: "in_progress" as const }, { text: "Run the tests", status: "pending" as const }], active: "Default missing prices to zero" };
-function ChatPreview({ form, look, chat, compact }: { form: Form; look: ReturnType<typeof chatLook>; chat: ChatSettings; compact: boolean }) {
-  const t = tokens(form.theme, compact);
-  const view = chatView(chat, form.profile.timeline.hide, false);
-  const prefs = polishPrefs(chat);
-  // Made once per look, so a sample row keeps being open or folded while the form re-renders.
-  const lookKey = JSON.stringify([look, view.toolCalls]);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const setup = useMemo(() => ({ look: { ...look, style: view.toolCalls === "compact" ? ("compact" as const) : ("cards" as const) }, actions: null }), [lookKey]);
-  const props = { agentId: "preview", timestamp: PREVIEW_TIME, theme: form.theme, host: { id: "preview", label: "Preview" }, layout: { compact, platform: "web" as const } };
-  const plugin = <Data,>(kind: string, data: Data) => ({ type: "plugin" as const, kind, version: 1, data });
-  const tools = view.toolCalls !== "paseo";
-  const thinking = view.reasoning === "fold" || view.reasoning === "expand";
-  // Paseo's 16pt gap under each plugin row, which the rows take back, is added here so the
-  // preview spaces rows as the chat does.
-  const gap = { paddingBottom: 16 };
-  // Four steps: merged with "at least 2 or 3 steps", separate rows with "at least 5".
-  const runSteps = [PREVIEW_THOUGHT, ...PREVIEW_CALLS.slice(0, 3)];
-  const merged = tools && view.merge && !runSplits(runSteps.length, prefs.mergeMin);
-  return (
-    <PrefsOverride.Provider value={prefs}>
-      <RowSetupOverride.Provider value={setup}>
-        <View style={{ padding: 16 }}>
-          {!view.draw ? <Text style={t.text.small}>Morphise draws no chat rows; every row stays as Paseo draws it.</Text> : null}
-          {view.draw && !tools && !thinking && !view.notices ? <Text style={t.text.small}>Every row shows as Paseo draws it. Choose lines or cards for tool calls, a thinking row, or notice rows below.</Text> : null}
-          {merged ? (
-            <View style={gap}>
-              <MergedSteps {...props} item={plugin(STEPS_ROW_KIND, {})} steps={runSteps.map((item) => ({ item, phase: "complete" as const }))} ms={41000} growing={false} defaultOpen />
-            </View>
-          ) : null}
-          {thinking && !merged ? (
-            <View style={gap}>
-              <ThoughtItem {...props} item={plugin(THOUGHT_ROW_KIND, { text: PREVIEW_THOUGHT.type === "reasoning" ? PREVIEW_THOUGHT.text : "", phase: "complete" as const })} />
-            </View>
-          ) : null}
-          {tools && !merged
-            ? PREVIEW_CALLS.map((call) => (
-                <View key={call.callId} style={gap}>
-                  <ToolItem {...props} item={plugin(TOOL_ROW_KIND, toolData(call))} />
-                </View>
-              ))
-            : null}
-          {tools ? (
-            <>
-              <View style={gap}>
-                <TodoItem {...props} item={plugin(TODO_ROW_KIND, PREVIEW_TODO)} />
-              </View>
-              <View style={gap}>
-                <ToolItem {...props} item={plugin(TOOL_ROW_KIND, toolData(PREVIEW_RUNNING))} />
-              </View>
-            </>
-          ) : null}
-          {view.notices ? (
-            <View style={gap}>
-              <NoticeItem {...props} item={plugin(NOTICE_ROW_KIND, noticeData({ type: "compaction", status: "completed", trigger: "auto", preTokens: 152000 }))} />
-            </View>
-          ) : null}
-          {recapOn(chat) ? (
-            <View style={gap}>
-              <RecapRow {...props} item={plugin(TURN_RECAP_KIND, PREVIEW_RECAP)} />
-            </View>
-          ) : null}
-        </View>
-      </RowSetupOverride.Provider>
-    </PrefsOverride.Provider>
-  );
-}
-
-// How chat rows are drawn. Every choice here uses Paseo's timeline API, so it works on phones too
-// and survives Paseo updates; Paseo's own rows stay the default. Prompts and replies are never
-// redrawn, so Paseo's Fork and Copy on them always stay.
+// Whether Morphise draws chat rows, and the chat features that are not about drawing them. How the rows look and fold is
+// fixed. Every choice here uses Paseo's timeline API, so it works on phones too; prompts and replies are never redrawn,
+// so Paseo's Fork and Copy on them always stay.
 export function ChatTab(form: Form): ReactNode {
   const chat = form.profile.chat ?? {};
-  const look = chatLook(chat);
-  const polish = polishEditor(form);
-  const timeline = form.profile.timeline;
-  // Written only when it differs from the default, so older versions can still read an unchanged
-  // profile. Every change reads the profile being changed, so quick changes all count.
-  const change = (apply: (next: ChatSettings) => void) =>
+  // Written only when it differs from the default, so older versions can still read an unchanged profile.
+  const setChat = <Key extends keyof ChatSettings>(key: Key, value: ChatSettings[Key] | undefined) =>
     form.updateProfile((profile) => {
       const next: ChatSettings = { ...(profile.chat ?? {}) };
-      apply(next);
-      for (const key of Object.keys(next) as (keyof ChatSettings)[]) {
-        const value = next[key];
-        if (value === undefined || (Array.isArray(value) && value.length === 0) || (typeof value === "object" && !Array.isArray(value) && value !== null && Object.keys(value).length === 0)) delete next[key];
-      }
+      if (value === undefined) delete next[key];
+      else next[key] = value;
       if (Object.keys(next).length) profile.chat = next;
       else delete profile.chat;
     });
-  const setChat = <Key extends keyof ChatSettings>(key: Key, value: ChatSettings[Key] | undefined) => change((next) => { next[key] = value; if (["toolCalls", "reasoning", "fold", "foldByKind", "hideFinished", "notices"].includes(key) && next.polish) { next.polish = { ...next.polish }; delete next.polish.timelineMode; } });
-  const setLineLimit = (key: "outputLines" | "codeLines", value: number) =>
-    change((next) => {
-      const limits = withLineLimit(next, key, value);
-      next.outputLines = limits.outputLines;
-      next.codeLines = limits.codeLines;
-    });
-  const setWeb = <Key extends keyof ChatWebSettings>(key: Key, value: ChatWebSettings[Key] | undefined) =>
-    change((next) => {
-      const web: ChatWebSettings = { ...(next.web ?? {}) };
-      if (value === undefined) delete web[key];
-      else web[key] = value;
-      next.web = web;
-    });
-  const toggleHidden = (kind: ToolKind) =>
-    change((next) => {
-      const current = new Set(next.hideFinished ?? []);
-      if (current.has(kind)) current.delete(kind);
-      else current.add(kind);
-      next.hideFinished = TOOL_KINDS.filter((item) => current.has(item));
-    });
-  // One kind's fold rule: tapping the chip it has turns it back to the general rule.
-  const toggleFold = (kind: FoldKind, rule: "always" | "never") =>
-    change((next) => {
-      const byKind = { ...(next.foldByKind ?? {}) };
-      if (byKind[kind] === rule) delete byKind[kind];
-      else byKind[kind] = rule;
-      next.foldByKind = byKind;
-    });
   const on = chat.enabled !== false;
-  const tools = on && (chat.toolCalls ?? "paseo") !== "paseo";
-  const thinking = on && (chat.reasoning === "fold" || chat.reasoning === "expand");
-  const drawn = tools || thinking || (on && chat.notices === true);
-  const hiddenKinds = new Set(chat.hideFinished ?? []);
-  const web = chat.web ?? {};
-  const kindTitle = (kind: FoldKind) => (kind === "thinking" ? "Thinking" : TOOL_KIND_TITLES[kind]);
-  const lineChoices = (values: number[]) => [...values.map((lines) => ({ value: String(lines), label: `${lines} lines` })), { value: "0", label: "All of it" }];
   return (
     <>
-      <SettingsSection title="Preview" info="Sample rows drawn with the choices below. Prompts and replies always stay Paseo's own, with Fork and Copy.">
+      <SettingsSection title="Chat rows" info="Morphise draws tool calls as compact rows, thinking as a folded row, steps between replies merged into one row, and notices as rows. Prompts and replies are never redrawn.">
         <SettingsCard>
-          <PreviewWidth theme={form.theme} compact={form.compact}>{(compact) => <ChatPreview form={form} look={look} chat={chat} compact={compact} />}</PreviewWidth>
-        </SettingsCard>
-      </SettingsSection>
-      <SettingsSection title="Chat rows" info="Morphise draws tool calls, thinking and notices only where you choose below. Prompts and replies are never redrawn.">
-        <SettingsCard>
-          <SelectField label="Conversation detail" value={chat.polish?.timelineMode ?? "custom"} options={[{ value: "custom", label: "Custom (your granular choices)" }, { value: "simple", label: "Simple: results and active work" }, { value: "standard", label: "Standard: compact, folded steps" }, { value: "detailed", label: "Detailed: every step expanded" }]} onChange={(value) => polish.set("timelineMode", value === "custom" ? undefined : value)} hint="Presets leave all granular settings stored. Choose Custom to restore them. Prompts and replies stay native; hidden row types still apply." />
-          <SwitchField label="Let Morphise draw chat rows" hint="When this is off, every row stays as Paseo draws it; hidden rows still apply." value={on} onChange={(value) => setChat("enabled", value ? undefined : false)} />
+          <SwitchField label="Let Morphise draw chat rows" hint="When this is off, every row stays as Paseo draws it." value={on} onChange={(value) => setChat("enabled", value ? undefined : false)} />
         </SettingsCard>
       </SettingsSection>
       {on ? (
-        <>
-          <SettingsSection title="Tool calls" info="Commands, file reads and edits, searches, web fetches, plans and MCP tools. Sub-agent tasks keep Paseo's rows, which open the sub-agent's chat.">
-            <SettingsCard>
-              <SelectField
-                label="Show them as"
-                value={chat.toolCalls ?? "paseo"}
-                options={[
-                  { value: "paseo", label: "Paseo's own rows" },
-                  { value: "compact", label: "Morphise's rows, compact" },
-                  { value: "cards", label: "Morphise's rows, roomy" },
-                ]}
-                onChange={(value) => setChat("toolCalls", value === "paseo" ? undefined : value)}
-              />
-              {tools ? (
-                <>
-                  <SelectField label="Each row starts with" value={look.labels} options={[{ value: "both", label: "An icon and a label (Ran, Read, Edited)" }, { value: "icon", label: "An icon" }, { value: "label", label: "A label" }]} onChange={(value) => setChat("labels", value === "both" ? undefined : value)} />
-                  <SelectField label="File paths" value={look.paths} options={[{ value: "relative", label: "From the workspace folder" }, { value: "absolute", label: "In full" }]} onChange={(value) => setChat("paths", value === "relative" ? undefined : value)} />
-                  <SwitchField label="Colour commands" hint="The program, flags and quoted text in different colours." value={look.commandColors} onChange={(value) => setChat("commandColors", value ? undefined : false)} />
-                  <SwitchField label="Show pictures the agent reads" hint="Read on this host's daemon, up to 3 MB." value={look.images} onChange={(value) => setChat("images", value ? undefined : false)} />
-                </>
-              ) : null}
-              <ChipRow form={form} label="Hide when finished" hint="Running and failed calls always show." chips={TOOL_KINDS.map((kind) => ({ key: kind, label: TOOL_KIND_TITLES[kind], on: hiddenKinds.has(kind), toggle: () => toggleHidden(kind) }))} />
-            </SettingsCard>
-          </SettingsSection>
-          {drawn ? (
-            <SettingsSection title="Folding" info="Which rows show their details. A failed call always opens, and your own click on a row wins.">
-              <SettingsCard>
-                <SelectField
-                  label="Rows in general"
-                  value={look.fold}
-                  options={[
-                    { value: "finished", label: "Open while working, folded when done" },
-                    { value: "always", label: "Always folded" },
-                    { value: "never", label: "Always open" },
-                  ]}
-                  onChange={(value) => setChat("fold", value === "finished" ? undefined : value)}
-                />
-                <ChipRow form={form} label="Always folded" chips={FOLD_KINDS.map((kind) => ({ key: kind, label: kindTitle(kind), on: look.foldByKind[kind] === "always", toggle: () => toggleFold(kind, "always") }))} />
-                <ChipRow form={form} label="Always open" chips={FOLD_KINDS.map((kind) => ({ key: kind, label: kindTitle(kind), on: look.foldByKind[kind] === "never", toggle: () => toggleFold(kind, "never") }))} />
-                <SelectField label="Keep short details open" value={String(look.foldMinLines)} options={[{ value: "0", label: "No" }, ...[3, 5, 10].map((lines) => ({ value: String(lines), label: `Up to ${lines} lines` }))]} onChange={(value) => setChat("foldMinLines", value === "0" ? undefined : Number(value))} />
-              </SettingsCard>
-            </SettingsSection>
-          ) : null}
-          {tools ? <PolishRowSettings form={form} /> : null}
-          {tools ? (
-            <SettingsSection title="Long output" info="Long text shows its first and last lines, with Show all for the rest.">
-              <SettingsCard>
-                <SelectField label="Terminal output" value={String(look.outputLines ?? 0)} options={lineChoices([6, 12, 20, 40])} onChange={(value) => setLineLimit("outputLines", Number(value))} />
-                <SelectField label="Code and diffs" value={String(look.codeLines ?? 0)} options={lineChoices([15, 30, 60, 120])} onChange={(value) => setLineLimit("codeLines", Number(value))} />
-                <SwitchField label="Wrap long lines" hint="Long lines wrap. When this is off, they scroll sideways." value={look.wrap} onChange={(value) => setChat("wrap", value ? undefined : false)} />
-              </SettingsCard>
-            </SettingsSection>
-          ) : null}
-          <SettingsSection title="Thinking" info="The model's reasoning between steps, when it shows it.">
-            <SettingsCard>
-              <SelectField
-                label="Show thinking"
-                value={chat.reasoning ?? "show"}
-                options={[
-                  { value: "show", label: "As Paseo shows it" },
-                  { value: "fold", label: "As a row: open while thinking, folded when done" },
-                  { value: "expand", label: "As a row, always open" },
-                  { value: "hide", label: "Hidden" },
-                ]}
-                onChange={(value) => setChat("reasoning", value === "show" ? undefined : value)}
-              />
-            </SettingsCard>
-          </SettingsSection>
-          <SettingsSection title="Notices" info="Errors, Paseo's notices and context compaction.">
-            <SettingsCard>
-              <SwitchField label="Draw them as rows" hint="Errors open with Copy; notices and compaction stay one line." value={chat.notices === true} onChange={(value) => setChat("notices", value ? true : undefined)} />
-            </SettingsCard>
-          </SettingsSection>
-          {drawn ? (
-            <SettingsSection title="Look" info="For the rows Morphise draws.">
-              <SettingsCard>
-                <SelectField label="Text size" value={look.textSize} options={[{ value: "small", label: "Small" }, { value: "medium", label: "Medium" }, { value: "large", label: "Large" }]} onChange={(value) => setChat("textSize", value === "medium" ? undefined : value)} />
-                <SelectField label="Exact text size" hint="Over Text size, for rows, thoughts, checklists and notices." value={String(look.textPx ?? "")} options={[{ value: "", label: "Follow Text size" }, ...Array.from({ length: 12 }, (_, index) => ({ value: String(index + 9), label: `${index + 9} px` }))]} onChange={(value) => polish.set("textPx", value ? Number(value) : undefined)} />
-                <SelectField label="Code size" value={look.codeSize} options={[{ value: "small", label: "Small" }, { value: "medium", label: "Medium" }, { value: "large", label: "Large" }]} onChange={(value) => setChat("codeSize", value === (chat.textSize ?? "medium") ? undefined : value)} />
-                <SelectField label="Exact code size" hint="Over Code size, for code, diffs, output and paths." value={String(look.codePx ?? "")} options={[{ value: "", label: "Follow Code size" }, ...Array.from({ length: 13 }, (_, index) => ({ value: String(index + 10), label: `${index + 10} px` }))]} onChange={(value) => polish.set("codePx", value ? Number(value) : undefined)} />
-                <SelectField label="Spacing" value={look.density} options={[{ value: "compact", label: "Tight" }, { value: "normal", label: "Normal" }, { value: "spacious", label: "Roomy" }]} onChange={(value) => setChat("density", value === "normal" ? undefined : value)} />
-                <SelectField label="Strength until hovered" value={look.strength} options={[{ value: "full", label: "Full" }, { value: "soft", label: "Soft" }, { value: "faded", label: "Faded" }, { value: "dim", label: "Dim" }]} onChange={(value) => setChat("strength", value === "full" ? undefined : value)} />
-                <SelectField
-                  label="Accent"
-                  value={chat.accent && !chat.accent.startsWith("#") ? chat.accent : chat.accent ? "custom" : "theme"}
-                  options={[{ value: "theme", label: "Theme" }, { value: "jade", label: "Jade" }, { value: "violet", label: "Violet" }, { value: "amber", label: "Amber" }, { value: "rose", label: "Rose" }, { value: "zinc", label: "Zinc" }, { value: "midnight", label: "Midnight" }, { value: "claude", label: "Claude" }, { value: "ghostty", label: "Ghostty" }, { value: "black", label: "Black" }, { value: "custom", label: "Custom colour" }]}
-                  onChange={(value) => setChat("accent", value === "theme" ? undefined : value === "custom" ? "#6366f1" : value)}
-                />
-                {chat.accent?.startsWith("#") ? <ColorSetting form={form} label="Custom accent" value={chat.accent} error={form.profileError("chat.accent")} resetLabel="Follow theme" onChange={(value) => setChat("accent", value.trim() || undefined)} /> : null}
-                <SwitchField label="Show the time" value={look.timestamps} onChange={(value) => setChat("timestamps", value ? true : undefined)} />
-              </SettingsCard>
-            </SettingsSection>
-          ) : null}
-          <SettingsSection title="Turn recap" info="After a turn that changed files or had a command fail, one row that sums it up: the files changed (+ and − lines) and the commands that failed. It opens to an Edited row per file and a Ran row per failed command. Turns that changed nothing get none; Paseo already shows how long each turn took.">
-            <SettingsCard>
-              <SwitchField label="Add a recap after each turn" hint="Written into the chat by this host's daemon, so every app sees it." value={recapOn(chat)} onChange={(value) => setChat("recap", value ? undefined : false)} />
-            </SettingsCard>
-          </SettingsSection>
-          <SettingsSection title="Phones" info="On iOS and Android.">
-            <SettingsCard>
-              <SelectField
-                label="Chat rows on phones"
-                value={chat.phones ?? "same"}
-                options={[
-                  { value: "same", label: "The same as here" },
-                  { value: "paseo", label: "Paseo's own rows" },
-                ]}
-                onChange={(value) => setChat("phones", value === "same" ? undefined : value)}
-              />
-            </SettingsCard>
-          </SettingsSection>
-        </>
+        <SettingsSection title="Turn recap" info="After a turn that changed files or had a command fail, one row that sums it up: the files changed (+ and − lines) and the commands that failed. It opens to an Edited row per file and a Ran row per failed command. Turns that changed nothing get none; Paseo already shows how long each turn took.">
+          <SettingsCard>
+            <SwitchField label="Add a recap after each turn" hint="Written into the chat by this host's daemon, so every app sees it." value={recapOn(chat)} onChange={(value) => setChat("recap", value ? undefined : false)} />
+          </SettingsCard>
+        </SettingsSection>
       ) : null}
       {/* Not about drawing rows, so they stay when Morphise's chat rows are off. */}
       <ShowInPaseoSetting theme={form.theme} />
       <SessionStatsSetting />
-      <SettingsSection title="Hidden rows" info="Whole kinds of rows hidden in every chat.">
-        <SettingsCard>
-          <ChipRow
-            form={form}
-            label="Hide"
-            hint={timeline.hide.some((type) => type === "user_message" || type === "assistant_message") ? "Hidden prompts and replies take their Fork and Copy with them." : undefined}
-            chips={TIMELINE_ITEM_TYPES.map((type) => ({
-              key: type,
-              label: ROW_TYPE_TITLES[type],
-              on: timeline.hide.includes(type),
-              toggle: () =>
-                form.updateProfile((profile) => {
-                  profile.timeline.hide = profile.timeline.hide.includes(type) ? profile.timeline.hide.filter((item) => item !== type) : [...profile.timeline.hide, type];
-                }),
-            }))}
-          />
-        </SettingsCard>
-      </SettingsSection>
-      <SettingsSection title="Experimental (web)" info="Styles Paseo's own prompts and replies on the web and desktop apps, without redrawing them. They rely on Paseo's page structure and may stop working after a Paseo update.">
-        <SettingsCard>
-          <SelectField label="Reply text size" value={String(web.replySize ?? 100)} options={[90, 100, 110, 120, 135, 150].map((size) => ({ value: String(size), label: size === 100 ? "As Paseo shows it" : `${size}%` }))} onChange={(value) => setWeb("replySize", value === "100" ? undefined : Number(value))} />
-          <SelectField label="Reply line spacing" value={String(web.replyLineHeight ?? 100)} options={[100, 115, 130, 150, 175].map((size) => ({ value: String(size), label: size === 100 ? "As Paseo shows it" : `${size}%` }))} onChange={(value) => setWeb("replyLineHeight", value === "100" ? undefined : Number(value))} />
-          <ColorSetting form={form} label="Bold text colour" resetLabel="Follow Paseo" value={web.boldColor ?? ""} error={form.profileError("chat.web.boldColor")} onChange={(value) => setWeb("boldColor", value.trim() || undefined)} />
-          <SelectField label="Links" value={web.linkStyle ?? "paseo"} options={[{ value: "paseo", label: "As Paseo shows them" }, { value: "dashed", label: "Dashed underline" }]} onChange={(value) => setWeb("linkStyle", value === "paseo" ? undefined : value)} />
-          <SelectField label="Long prompts" value={String(web.clampPrompts ?? 0)} options={[{ value: "0", label: "In full" }, ...[4, 6, 10].map((lines) => ({ value: String(lines), label: `First ${lines} lines, the rest on hover` }))]} onChange={(value) => setWeb("clampPrompts", value === "0" ? undefined : Number(value))} />
-          <SelectField label="Reading style" hint="Paseo still draws replies, with their Fork and Copy; only spacing and fonts change." value={polish.prefs.markdownStyle} options={[{ value: "paseo", label: "As Paseo shows them" }, { value: "document", label: "Document (roomy)" }, { value: "compact", label: "Compact" }, { value: "terminal", label: "Terminal (code font)" }]} onChange={(value) => polish.set("markdownStyle", value)} />
-          <TextField form={form} label="Chat font" hint="For prompts and replies: any font installed on this computer, by its name." placeholder="As Paseo shows it" value={web.uiFont ?? ""} error={form.profileError("chat.web.uiFont")} onChange={(value) => setWeb("uiFont", value.trim() || undefined)} />
-          {web.uiFont ? null : <SwitchField label="Use the system font" hint="The computer's own interface font, when no chat font is named." value={polish.prefs.uiFont === "system"} onChange={(value) => polish.set("uiFont", value ? "system" : undefined)} />}
-          <TextField form={form} label="Chat code font" placeholder="As Paseo shows it" value={web.codeFont ?? ""} error={form.profileError("chat.web.codeFont")} onChange={(value) => setWeb("codeFont", value.trim() || undefined)} />
-        </SettingsCard>
-      </SettingsSection>
     </>
   );
 }
@@ -878,16 +270,8 @@ export function GeneralTab(form: Form): ReactNode {
   return (
     <>
       <UpdateSection form={form} />
-      <WorkbenchLayouts />
       <ActivityTabSetting />
-      {form.profile.sidebar.view.stepsCard !== false ? (
-        <SettingsSection title="Steps card preview" info="The steps card with a sample plan, where and how the choices below show it.">
-          <SettingsCard>
-            <PreviewWidth theme={form.theme} compact={form.compact}>{(compact) => <StepsCardPreview theme={form.theme} steps={form.profile.sidebar.view.steps} compact={compact} />}</PreviewWidth>
-          </SettingsCard>
-        </SettingsSection>
-      ) : null}
-      <SettingsSection title="Steps card" info="A chat's plan as a card, in the chat or the sidebar, that shows while it works and settles when it is done. While it is on, Claude agents start with Claude Code's task-list tools, and each new Claude chat is asked to keep its task list with them, so it publishes a plan.">
+      <SettingsSection title="Steps card" info="A chat's plan as a card at the end of the chat, folded to the current step, for as long as the chat has a plan. While it is on, Claude agents start with Claude Code's task-list tools, and each new Claude chat is asked to keep its task list with them, so it publishes a plan.">
         <SettingsCard>{VIEW_SECTIONS.steps.map((key) => view[key])}</SettingsCard>
       </SettingsSection>
       <CreditsSection form={form} />
@@ -1038,140 +422,33 @@ function ShowInPaseoSetting({ theme }: { theme: Form["theme"] }) {
   );
 }
 
-// The sidebar's look, kept on this device (the same values the sidebar reads): text size, spacing, indent, branch lines,
-// bold group names, folder icons and background workspaces. The sidebar's Display menu keeps only grouping and sorting.
-function SidebarLookSetting() {
-  const stored = useSettings(viewStateSettings);
-  const [textSize, setTextSize, , textSizeFailed] = useDeviceValue(stored, "textSize", null);
-  const [groupSpacing, setGroupSpacing, , groupSpacingFailed] = useDeviceValue(stored, "groupSpacing", "medium");
-  const [indent, setIndent, , indentFailed] = useDeviceValue(stored, "indent", "normal");
-  const [branchLines, setBranchLines, , branchLinesFailed] = useDeviceValue(stored, "branchLines", true);
-  const [branchCorners, setBranchCorners, , branchCornersFailed] = useDeviceValue(stored, "branchCorners", "rounded");
-  const [showBackground, setShowBackground, , showBackgroundFailed] = useDeviceValue(stored, "showBackground", false);
-  const [boldGroupNames, setBoldGroupNames, , boldGroupNamesFailed] = useDeviceValue(stored, "boldGroupNames", false);
-  const [showProjectIcons, setShowProjectIcons, , showProjectIconsFailed] = useDeviceValue(stored, "showProjectIcons", true);
-  const [showGitHubAvatars, setShowGitHubAvatars, , showGitHubAvatarsFailed] = useDeviceValue(stored, "showGitHubAvatars", false);
-  const [muteInactive, setMuteInactive, , muteInactiveFailed] = useDeviceValue(stored, "muteInactive", false);
-  const [mutedRowOpacity, setMutedRowOpacity, , mutedRowOpacityFailed] = useDeviceValue(stored, "mutedRowOpacity", 75);
-  const [recentOnly, setRecentOnly, , recentOnlyFailed] = useDeviceValue(stored, "recentActivityOnly", false);
-  const [recentHours, setRecentHours, , recentHoursFailed] = useDeviceValue(stored, "recentActivityHours", 24);
-  if (stored.status !== "ready") return <StoredSettingStatus title="Look on this device" label="Sidebar look on this device" stored={stored} />;
+// The sidebar's design on this device: Status sections (Awaiting, Ongoing, Completed), or Classic groups with the status
+// toolbar above them.
+function SidebarDesignSetting() {
+  const stored = useSettings(bottomSectionSettings);
+  const [design, setDesign, , failed] = useDeviceValue(stored, "design", "status");
+  if (stored.status !== "ready") return <StoredSettingStatus title="Sidebar design" label="Sidebar design on this device" stored={stored} />;
   return (
-    <SettingsSection title="Look on this device" info="Kept on this device only, so each app can have its own.">
+    <SettingsSection title="Sidebar design" info="Saved on this device. Status groups work by attention, activity and completion; Classic keeps your grouping under a status toolbar.">
       <SettingsCard>
-        <SelectField<"auto" | "11" | "12" | "13" | "14" | "15">
-          label="Text size"
-          hint="Auto follows the row height."
-          value={textSize === null ? "auto" : (String(textSize) as "11" | "12" | "13" | "14" | "15")}
-          options={[{ value: "auto", label: "Auto" }, ...(["11", "12", "13", "14", "15"] as const).map((value) => ({ value, label: `${value} px` }))]}
-          onChange={(value) => setTextSize(value === "auto" ? null : Number(value))}
-          error={textSizeFailed}
-        />
-        <SelectField
-          label="Space between groups"
-          value={groupSpacing}
-          options={[
-            { value: "none", label: "None" },
-            { value: "small", label: "Small" },
-            { value: "medium", label: "Medium" },
-            { value: "large", label: "Large" },
-            { value: "xlarge", label: "Extra large" },
-          ]}
-          onChange={setGroupSpacing}
-          error={groupSpacingFailed}
-        />
-        <SelectField
-          label="Indent"
-          value={indent}
-          options={[
-            { value: "narrow", label: "Narrow" },
-            { value: "normal", label: "Normal" },
-            { value: "wide", label: "Wide" },
-          ]}
-          onChange={setIndent}
-          error={indentFailed}
-        />
-        <SwitchField label="Branch lines" hint="The lines that hang chats and sub-agents off their workspace." value={branchLines} onChange={setBranchLines} error={branchLinesFailed} />
-        {branchLines ? (
-          <SelectField
-            label="Line corners"
-            value={branchCorners}
-            options={[
-              { value: "rounded", label: "Rounded" },
-              { value: "square", label: "Square" },
-            ]}
-            onChange={setBranchCorners}
-            error={branchCornersFailed}
-          />
-        ) : null}
-        <SwitchField label="Bold group names" value={boldGroupNames} onChange={setBoldGroupNames} error={boldGroupNamesFailed} />
-        <SwitchField label="Folder icons" hint="Project icons beside each project's name. Off shows the project's initial." value={showProjectIcons} onChange={setShowProjectIcons} error={showProjectIconsFailed} />
-        {showProjectIcons ? (
-          <SwitchField label="GitHub avatars" hint="For projects without a folder icon, show the GitHub owner's public avatar. The daemon asks github.com for each owner once a week." value={showGitHubAvatars} onChange={setShowGitHubAvatars} error={showGitHubAvatarsFailed} />
-        ) : null}
-        <SwitchField label="Mute inactive rows" hint="Only the workspace or chat selected on screen stays emphasized. Background running and unread rows are muted too. Hover or keyboard focus temporarily restores them." value={muteInactive} onChange={setMuteInactive} error={muteInactiveFailed} />
-        <SelectField label="Muted row opacity" hint="Shared by workspace and Quick Chat rows on this device. Default: 75%. Web inactive rows are also monochrome." value={String(mutedRowOpacity)} options={[25, 50, 60, 70, 75, 80, 90, 100].map((value) => ({ value: String(value), label: `${value}%${value === 75 ? " (default)" : ""}` }))} onChange={(value) => setMutedRowOpacity(Number(value))} error={mutedRowOpacityFailed} />
-        <SwitchField label="Show recent activity first" hint="Fold older chats/workspaces under each group's Show more. Running, waiting, failed, pinned and currently open rows remain visible. Nothing is archived or deleted." value={recentOnly} onChange={setRecentOnly} error={recentOnlyFailed} />
-        {recentOnly ? <SelectField label="Recent activity window" value={String(recentHours)} options={[6, 12, 24, 48, 72, 168].map((hours) => ({ value: String(hours), label: hours === 168 ? "7 days" : `${hours} hours${hours === 24 ? " (default)" : ""}` }))} onChange={(value) => setRecentHours(Number(value) as 6 | 12 | 24 | 48 | 72 | 168)} error={recentHoursFailed} hint="Uses recorded activity, updates and workspace use. Show more reveals all older entries in that group." /> : null}
-        <SwitchField label="Show background workspaces" hint="Workspaces an agent runs without a tab, as Paseo's Show background." value={showBackground} onChange={setShowBackground} error={showBackgroundFailed} />
+        <SelectField label="Design" value={design} options={[{ value: "status", label: "Status" }, { value: "classic", label: "Classic" }]} onChange={setDesign} error={failed} />
       </SettingsCard>
     </SettingsSection>
   );
 }
 
-// How the Workbench's Agents and Tasks views lay out, on this device (the Workbench's device record).
-function WorkbenchLayouts() {
-  const stored = useSettings(workbenchSettings);
-  const [agents, setAgents, , agentsFailed] = useDeviceChoice(stored, "agentsLayout");
-  const [tasks, setTasks, , tasksFailed] = useDeviceChoice(stored, "tasksLayout");
-  const [nav, setNav, , navFailed] = useDeviceChoice(stored, "workbenchNav");
-  const [openOn, setOpenOn, , openOnFailed] = useDeviceChoice(stored, "openOn");
-  const [dueOpensOn, setDueOpensOn, , dueOpensOnFailed] = useDeviceChoice(stored, "dueOpensOn");
-  const options: { value: ViewLayout; label: string }[] = [
-    { value: "list", label: "List, grouped by status" },
-    { value: "board", label: "Board, in columns" },
-  ];
-  if (stored.status !== "ready") return <StoredSettingStatus title="Workbench" label="Workbench on this device" stored={stored} />;
+// Muting inactive rows and showing background workspaces, kept on this device (the values the sidebar reads). The sidebar's
+// other looks are fixed.
+function SidebarLookSetting() {
+  const stored = useSettings(viewStateSettings);
+  const [muteInactive, setMuteInactive, , muteInactiveFailed] = useDeviceValue(stored, "muteInactive", true);
+  const [showBackground, setShowBackground, , showBackgroundFailed] = useDeviceValue(stored, "showBackground", false);
+  if (stored.status !== "ready") return <StoredSettingStatus title="On this device" label="Sidebar on this device" stored={stored} />;
   return (
-    <SettingsSection title="Workbench" info="Workbench navigation and the Agents and Tasks layouts on this device.">
+    <SettingsSection title="On this device" info="Kept on this device only, so each app can have its own.">
       <SettingsCard>
-        <SelectField<"tabs" | "rail">
-          label="Views"
-          hint="Phones and narrow windows always use tabs."
-          value={nav}
-          options={[
-            { value: "tabs", label: "Tabs along the top" },
-            { value: "rail", label: "A list at the side" },
-          ]}
-          onChange={setNav}
-          error={navFailed}
-        />
-        <SelectField<"last" | "needs">
-          label="Open the Workbench on"
-          hint="Links to a view still open that view."
-          value={openOn}
-          options={[
-            { value: "last", label: "The view used last" },
-            { value: "needs", label: "What needs you: Agents while one waits, otherwise open Tasks when due" },
-          ]}
-          onChange={setOpenOn}
-          error={openOnFailed}
-        />
-        {openOn === "needs" ? (
-          <SelectField<"board" | "today">
-            label="When something is due, open Tasks on"
-            hint="Opens the standalone Tasks screen when a card or reminder is due and no agent waits on you."
-            value={dueOpensOn}
-            options={[
-              { value: "board", label: "Open tasks, no filter" },
-              { value: "today", label: "Today" },
-            ]}
-            onChange={setDueOpensOn}
-            error={dueOpensOnFailed}
-          />
-        ) : null}
-        <SelectField<ViewLayout> label="Agents" value={agents} options={options} onChange={setAgents} error={agentsFailed} />
-        <SelectField<ViewLayout> label="Tasks" value={tasks} options={options} onChange={setTasks} error={tasksFailed} />
+        <SwitchField label="Mute inactive rows" hint="Only the workspace or chat selected on screen stays emphasized. Background running and unread rows are muted too. Hover or keyboard focus temporarily restores them." value={muteInactive} onChange={setMuteInactive} error={muteInactiveFailed} />
+        <SwitchField label="Show background workspaces" hint="Workspaces an agent runs without a tab, as Paseo's Show background." value={showBackground} onChange={setShowBackground} error={showBackgroundFailed} />
       </SettingsCard>
     </SettingsSection>
   );
@@ -1190,183 +467,18 @@ export function SidebarTab(form: Form): ReactNode {
           {VIEW_SECTIONS.general.map((key) => view[key])}
         </SettingsCard>
       </SettingsSection>
-      <SettingsSection title="Rows" info="What each workspace row in the Morphise sidebar view shows.">
-        <SettingsCard>{VIEW_SECTIONS.rows.map((key) => view[key])}</SettingsCard>
-      </SettingsSection>
+      <SidebarDesignSetting />
       <SidebarLookSetting />
-      <BottomSectionSettings t={tokens(form.theme, form.compact)} />
-      <SidebarFocusSettings />
       <GroupOrderSetting />
-      <SettingsSection title="Chats" info="Chats listed under their workspace, and sub-agents under their chat. Turn chats off to list workspaces only.">
-        <SettingsCard>{VIEW_SECTIONS.chats.map((key) => view[key])}</SettingsCard>
-      </SettingsSection>
       <SettingsSection title="Auto-archive" info="Archives a workspace once it has been marked done for the time below; pinned ones stay. Any open Paseo app with Morphise does it.">
         <SettingsCard>{VIEW_SECTIONS.archive.map((key) => view[key])}</SettingsCard>
       </SettingsSection>
-      <SettingsSection title="Reminders" info="Reminders set with Remind me: how many due ones the sidebar lists, and how you hear that one is due.">
+      <SettingsSection title="Reminders" info="Reminders set with Remind me: how you hear that one is due.">
         <SettingsCard>
-          {VIEW_SECTIONS.reminders.map((key) => view[key])}
           {reminders.sound}
           {reminders.desktopNotification}
         </SettingsCard>
       </SettingsSection>
-      {reminders.presets}
-    </>
-  );
-}
-
-// ---------- Look ----------
-
-const DEFAULT_THEME: Theme = {
-  name: "My theme",
-  appearance: "dark",
-  colors: {
-    background: "#16161e",
-    foreground: "#d5d6e0",
-    raised: "#20202b",
-    control: "#2a2a38",
-    border: "#33334a",
-    accent: "#8f8cf2",
-    mutedForeground: "#8b8ca3",
-    ring: "#55557a",
-  },
-};
-
-// Ready-made palettes to start a theme from; every colour can then be changed.
-const THEME_PRESETS: Record<string, Theme> = {
-  midnight: { name: "Midnight", appearance: "dark", colors: { background: "#0f1420", foreground: "#d8dee9", raised: "#161d2c", control: "#1f2838", border: "#2a3447", accent: "#5b9cf5", mutedForeground: "#8a95a8", ring: "#3c5a8a" } },
-  forest: { name: "Forest", appearance: "dark", colors: { background: "#121814", foreground: "#d6e2d6", raised: "#18211b", control: "#212c24", border: "#2c3a30", accent: "#5fbf8a", mutedForeground: "#8ea493", ring: "#3f6b50" } },
-  dusk: { name: "Dusk", appearance: "dark", colors: { background: "#17141f", foreground: "#e2dcef", raised: "#1f1b2a", control: "#2a2438", border: "#362f48", accent: "#b48cf2", mutedForeground: "#978fab", ring: "#5a4a82" } },
-  paper: { name: "Paper", appearance: "light", colors: { background: "#faf8f3", foreground: "#2b2a27", raised: "#ffffff", control: "#efece4", border: "#e0dbcf", accent: "#c0622f", mutedForeground: "#7a766c", ring: "#d9a07f" } },
-  // IDE presets. Paseo paints its whole window (chat and sidebar) with `background`, so it takes the colour of the IDE's
-  // panels, where its chat lives (sidebar, chat view, title bar), not the editor's; cards and hovered rows take the IDE's
-  // widget or hover colour. Accents use the IDE's lighter link blue where its button blue under page-coloured text is below 4.5:1.
-  // VS Code "2026 Dark" (theme-defaults/themes/2026-dark.json, VS Code 1.146): sideBar/panel/titleBar.background,
-  // foreground, editorWidget/menu.background, textCodeBlock/checkbox.background, panel.border, panelTitle.activeBorder,
-  // descriptionForeground, editorLineNumber.foreground.
-  "vscode-dark-2026": { name: "VS Code Dark 2026", appearance: "dark", colors: { background: "#191a1b", foreground: "#bfbfbf", raised: "#202122", control: "#242526", border: "#2a2b2c", accent: "#3994bc", mutedForeground: "#8c8c8c", ring: "#858889" } },
-  // JetBrains New UI "Dark" (intellij-community, platform-resources/src/themes/expUI/expUI_dark.theme.json): *.background
-  // (tool windows) Gray2, *.foreground Gray12, *.hoverBackground and ComboBox.nonEditableBackground Gray3, Menu/ToolBar
-  // separatorColor Gray4, Link.activeForeground Blue9 (Blue6 #3574F0 is 3.2:1 here), List.Tag.foreground Gray8 (its
-  // *.infoForeground Gray7 is 2.9:1), *.infoForeground Gray7 for faint text.
-  "jetbrains-dark": { name: "JetBrains Dark", appearance: "dark", colors: { background: "#2b2d30", foreground: "#dfe1e5", raised: "#393b40", control: "#393b40", border: "#43454a", accent: "#6b9bfa", mutedForeground: "#868a91", ring: "#6f737a" } },
-  "cursor-dark": CURSOR_DARK,
-  // Morphise's four (credits in NOTICE.md), with their sidebar colours.
-  ...Object.fromEntries(POLISH_PRESETS.map((preset) => [`polish-${preset.id}`, { name: preset.id === "dusk" ? "Dusk" : preset.name === "One Dark Darker Mariana" ? "Mariana" : preset.name, appearance: preset.appearance, colors: { ...preset.colors }, ...(preset.sidebar ? { sidebar: preset.sidebar } : {}) }])),
-};
-
-// Primary and secondary normal-size text use the same 4.5:1 minimum.
-function contrastWarnings(colors: Theme["colors"]): string[] {
-  const checks: [string, string | undefined, string | undefined, number][] = [
-    ["Text on the background", colors.foreground, colors.background, 4.5],
-    ["Text on raised surfaces", colors.foreground, colors.raised, 4.5],
-    ["Muted text on the background", colors.mutedForeground, colors.background, 4.5],
-    ["Muted text on raised surfaces", colors.mutedForeground, colors.raised, 4.5],
-    ["Text on controls", colors.foreground, colors.control, 4.5],
-  ];
-  return checks.flatMap(([what, text, back, needed]) => {
-    if (!text || !back) return [];
-    const front = colorValue(text), behind = colorValue(back);
-    if (!front || !behind) return [];
-    if (front.alpha !== 255 || behind.alpha !== 255) return [`${what}: contrast not checked for transparent colors.`];
-    const expand = (value: string) => value.length === 4 ? `#${[...value.slice(1)].map((digit) => digit + digit).join("")}` : value.slice(0, 7);
-    const ratio = contrast(expand(text), expand(back));
-    return ratio < needed ? [`${what}: ${ratio.toFixed(1)}:1, below ${needed}:1`] : [];
-  });
-}
-
-function colorFields(form: Form, theme: Theme): ReactNode {
-  type Colors = Theme["colors"];
-  const labels: { [Key in keyof Colors]-?: string } = {
-    background: "Background",
-    foreground: "Text",
-    raised: "Raised surfaces",
-    control: "Controls",
-    border: "Borders",
-    accent: "Accent (optional)",
-    mutedForeground: "Muted text",
-    ring: "Focus ring",
-  };
-  return (Object.keys(labels) as (keyof Colors)[]).map((key) => (
-    <ColorSetting
-      key={key}
-      form={form}
-      label={labels[key]}
-      lengths={[3, 6, 8]}
-      resetLabel={key === "accent" ? "Follow theme" : undefined}
-      value={theme.colors[key] ?? ""}
-      onChange={(text) =>
-        form.updateProfile((profile) => {
-          if (!profile.theme) return;
-          if (key === "accent" && text.trim() === "") delete profile.theme.colors.accent;
-          else profile.theme.colors[key] = text.trim();
-        })
-      }
-      error={form.profileError(`theme.colors.${key}`)}
-    />
-  ));
-}
-
-export function LookTab(form: Form): ReactNode {
-  const { theme, style } = form.profile;
-  return (
-    <>
-      <SettingsSection title="Theme" info="Adds a theme under Paseo's Settings, Appearance.">
-        <SettingsCard>
-          <SwitchField label="Add a custom theme" value={theme !== null} onChange={(value) => form.updateProfile((profile) => void (profile.theme = value ? copy(DEFAULT_THEME) : null))} />
-          {theme ? (
-            <>
-              <SelectField
-                label="Start from"
-                value={Object.keys(THEME_PRESETS).find((key) => JSON.stringify(THEME_PRESETS[key].colors) === JSON.stringify(theme.colors)) ?? "custom"}
-                options={[{ value: "custom", label: "Your colours" }, ...Object.entries(THEME_PRESETS).map(([value, preset]) => ({ value, label: `${preset.name} (${preset.appearance})` }))]}
-                onChange={(value) => {
-                  const preset = THEME_PRESETS[value];
-                  if (preset) form.replaceInProfile((profile) => void (profile.theme = { ...copy(preset), name: profile.theme?.name && profile.theme.name !== DEFAULT_THEME.name ? profile.theme.name : preset.name }));
-                }}
-              />
-              <TextField form={form} label="Name" value={theme.name} onChange={(name) => form.updateProfile((profile) => void (profile.theme && (profile.theme.name = name)))} error={form.profileError("theme.name")} />
-              <SelectField
-                label="Light or dark"
-                value={theme.appearance}
-                options={[
-                  { value: "dark", label: "Dark" },
-                  { value: "light", label: "Light" },
-                ]}
-                onChange={(value) => form.updateProfile((profile) => void (profile.theme && (profile.theme.appearance = value)))}
-              />
-              {colorFields(form, theme)}
-              <ColorSetting form={form} label="Sidebar (optional)" hint="Applies on desktop and web while this Morphise theme is selected in Paseo Appearance. Independent of Restyle Paseo." lengths={[3, 6, 8]} resetLabel="Follow Paseo" value={theme.sidebar ?? ""} onChange={(text) => form.updateProfile((profile) => void (profile.theme && (text.trim() ? (profile.theme.sidebar = text.trim()) : delete profile.theme.sidebar)))} error={form.profileError("theme.sidebar")} />
-              {contrastWarnings(theme.colors).map((warning) => (
-                <Text key={warning} style={{ paddingHorizontal: 16, paddingBottom: 8, fontSize: fontSize.sm, color: form.theme.colors.statusWarning }}>
-                  {warning}
-                </Text>
-              ))}
-            </>
-          ) : null}
-        </SettingsCard>
-      </SettingsSection>
-      <PolishLookSettings form={form} />
-      <SettingsSection title="Style layer" info="Unsupported: desktop and browser only, and a Paseo update can rename what it hides.">
-        <SettingsCard>
-          <SwitchField label="Use the style layer" value={style.enabled} onChange={(value) => form.updateProfile((profile) => void (profile.style.enabled = value))} />
-          {multiline(form, "Extra CSS", style.css, (css) => form.updateProfile((profile) => void (profile.style.css = css)), form.profileError("style.css"), 120)}
-        </SettingsCard>
-      </SettingsSection>
-      <ListEditor<string>
-        form={form}
-        title="Hidden parts"
-        itemName="hidden part"
-        info="Paseo test ids to hide, such as sidebar-help."
-        items={style.hideTestIds}
-        path="style.hideTestIds"
-        onChange={(ids) => form.updateProfile((profile) => void (profile.style.hideTestIds = ids))}
-        itemLabel={(id) => id || "(empty)"}
-        create={() => ""}
-        renderItem={(id, index, update) => (
-          <TextField form={form} label="Test id" value={id} onChange={(text) => form.updateProfile((profile) => void (profile.style.hideTestIds[index] = text.trim()))} error={form.profileError(`style.hideTestIds.${index}`)} />
-        )}
-      />
     </>
   );
 }

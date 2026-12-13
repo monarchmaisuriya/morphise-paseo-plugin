@@ -3,7 +3,7 @@ import { documentSchema } from "../shared/document";
 import { EMPTY_PROFILE, profileSchema } from "../shared/profile";
 import { createProfileStore, profileOf } from "./profile-store";
 
-const saved = profileSchema.parse({ timeline: { hide: ["reasoning"] } });
+const saved = profileSchema.parse({ sidebar: { view: { groupBy: "status" } } });
 const document = documentSchema.parse({ layouts: [{ id: "default", name: "Default", profile: saved }] });
 
 describe("profile store", () => {
@@ -32,7 +32,7 @@ describe("profile store", () => {
 
   it("applies the active layout's profile and follows a switch to another layout", () => {
     const store = createProfileStore();
-    const focus = profileSchema.parse({ timeline: { hide: ["todo"] } });
+    const focus = profileSchema.parse({ sidebar: { view: { groupBy: "label" } } });
     const twoLayouts = documentSchema.parse({
       activeLayout: "default",
       layouts: [

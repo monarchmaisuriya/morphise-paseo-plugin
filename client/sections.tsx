@@ -2,12 +2,12 @@ import type { PluginButton, PluginClientContext } from "@getpaseo/plugin/client"
 import { SidebarRow, useToast } from "@getpaseo/plugin/client/ui";
 import type { Prompt } from "../shared/document";
 import { type Profile, RESERVED_SLASH_COMMANDS } from "../shared/profile";
-import { buildChatWebCss, buildStyleSheet } from "../shared/style-sheet";
+import { QUOTE_CORNERS } from "../shared/style-sheet";
 import { createComposerControl, createPresetField } from "./composer-surfaces";
 import type { Directory } from "./directory";
 import type { Section } from "./reconciler";
 import { type ActionDeps, type ActionTarget, runAction } from "./run-action";
-import { presetTitle, reminderAt } from "../shared/reminders";
+import { presetTitle, reminderAt, REMINDER_PRESETS } from "../shared/reminders";
 import { createWorkspaceTasksPanel } from "./board/board";
 import {
   createChatPopover,
@@ -38,9 +38,9 @@ import { Platform } from "react-native";
 import { POLISH_DEFAULTS, type PolishSettings, type Prefs, polishPrefs } from "../shared/polish/prefs";
 import { setPrefs } from "./polish/prefs";
 import { setCurrentTheme } from "./polish/theme-registry";
+import { MORPHISE_THEME, THEME_ID } from "../shared/polish/theme";
 import { addStatsHeaderButton, createStatsPanel, STATS_PANEL_ID, statsReader } from "./stats/session-stats";
 import { startStatsStrip } from "./stats/strip";
-import { detailWorkspaces, timelineModeButton } from "./timeline-mode-button";
 import { SIDEBAR_VIEW_ID, sidebarToggleItem, sidebarViewOf } from "./sidebar-view-choice";
 
 
@@ -48,8 +48,6 @@ export interface Applied {
   profile: Profile;
   // The session stats settings (Settings, Chat, Stats), from their own document.
   stats: { enabled: boolean; desktopStrip: boolean };
-  // Every layout's id and name, and which one applies.
-  layouts: { active: string; list: readonly { id: string; name: string }[] };
   // Shared by every layout.
   prompts: readonly Prompt[];
   directory: Directory;
@@ -101,13 +99,10 @@ function createRows(rows: readonly Row[], deps: ActionDeps) {
 const json = (value: unknown) => JSON.stringify(value);
 
 // Morphise's chat Command Center switches: [id, title, icon, chat.polish key, value to set].
-// `rows`: Morphise draws tool calls (merging steps does nothing otherwise).
-function polishToggles(prefs: Prefs, rows: boolean): [string, string, string, keyof PolishSettings, PolishSettings[keyof PolishSettings]][] {
+function polishToggles(prefs: Prefs): [string, string, string, keyof PolishSettings, PolishSettings[keyof PolishSettings]][] {
   return [
-    ...(rows ? [["merge", prefs.merge === "on" ? "Chat: show each step on its own row" : "Chat: merge steps between replies into one row", "Layers", "merge", prefs.merge !== "on"] as [string, string, string, keyof PolishSettings, PolishSettings[keyof PolishSettings]]] : []),
     ["selection", prefs.selection === "on" ? "Chat: hide the bar over selected text" : "Chat: show the bar over selected text", "TextSelect", "selection", prefs.selection !== "on"],
     ["restyle", prefs.nativeStyle === "design" ? "Chat: leave Paseo's items as Paseo draws them" : "Chat: restyle Paseo's items", "Paintbrush", "restyle", prefs.nativeStyle !== "design"],
-    ["diagrams", prefs.diagrams === "pele" ? "Chat: draw diagrams with Paseo's mermaid" : "Chat: draw diagrams with Pele", "Workflow", "diagrams", prefs.diagrams === "pele" ? "mermaid" : "pele"],
     ["html", prefs.html === "on" ? "Chat: stop giving new agents HTML pages" : "Chat: give new agents HTML pages", "AppWindow", "html", prefs.html !== "on"],
   ];
 }
@@ -148,28 +143,18 @@ export function createRowActions(client: PluginClientContext, tasks: Pick<Surfac
   };
 }
 
-export function createSections(client: PluginClientContext, deps: ActionDeps, tasks: SurfaceDeps, switchLayout: (id: string) => Promise<void>): Section<Applied>[] {
+export function createSections(client: PluginClientContext, deps: ActionDeps, tasks: SurfaceDeps): Section<Applied>[] {
   const rowActions = createRowActions(client, tasks);
   // A workspace's header button opens the reminder picker for its open chat.
   const ChatPopover = createChatPopover(tasks);
   const remindButton: PluginButton = { title: "Remind me", icon: "AlarmClock", behavior: { kind: "popover", Content: ChatPopover } };
   return [
     {
-      name: "header.conversation-detail",
-      key: ({ profile, directory }) => json([profile.chat?.polish?.timelineMode, profile.chat?.enabled, detailWorkspaces(directory)]),
-      register({ profile, directory }, track) {
-        for (const workspaceId of detailWorkspaces(directory)) {
-          const registration = client.addHeaderButton({ id: "morphise-conversation-detail", workspaceId, button: timelineModeButton(profile.chat, tasks.updateChat) });
-          track(() => registration.remove());
-        }
-      },
-    },
-    {
       name: "theme",
-      key: ({ profile }) => json(profile.theme),
-      register({ profile: { theme } }, track) {
+      key: () => "always",
+      register(_input, track) {
         // Paseo takes a theme's name, appearance and colours; the sidebar colour is Morphise's own.
-        if (theme) track(client.addTheme({ id: "profile-theme", name: theme.name, appearance: theme.appearance, colors: theme.colors }));
+        track(client.addTheme({ id: THEME_ID, name: MORPHISE_THEME.name, appearance: MORPHISE_THEME.appearance, colors: MORPHISE_THEME.colors }));
       },
     },
     {
@@ -211,25 +196,24 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
       // The ported chat code reads its preferences and theme from these stores (one owner:
       // the profile); each part follows them through subscribePrefs / subscribeTheme.
       name: "chat.polish",
-      key: ({ profile }) => json([profile.chat ?? null, profile.theme]),
+      key: ({ profile }) => json(profile.chat ?? null),
       register({ profile }) {
         const prefs = polishPrefs(profile.chat);
         setPrefs(prefs);
-        setCurrentTheme(profile.theme, prefs.syntax);
+        setCurrentTheme(MORPHISE_THEME, prefs.syntax);
       },
     },
     {
-      // Every chat row Morphise hides or redraws, from one owner: the Chat settings (hidden row
-      // types, Morphise's rows for tool calls, thoughts, merged steps, plans, todo updates and
-      // notices) and the steps card "In the chat". One transformer per row type, so two rules
-      // never compete for the same row. Prompts and replies are never redrawn, so Paseo's Fork
+      // Every chat row Morphise redraws, from one owner: Morphise's rows for tool calls, thoughts, merged steps, plans,
+      // todo updates and notices (on unless chat rows are off), and the steps card's progress rows. One transformer per
+      // row type, so two rules never compete for the same row. Prompts and replies are never redrawn, so Paseo's Fork
       // and Copy on them always stay.
       name: "chat.timeline",
-      key: ({ profile }) => json([profile.chat, profile.timeline.hide, profile.sidebar.view.stepsCard, profile.sidebar.view.steps]),
+      key: ({ profile }) => json([profile.chat, profile.sidebar.view.stepsCard, profile.sidebar.view.steps]),
       register({ profile }, track) {
         const steps = stepsOptions(profile.sidebar.view.steps);
         const stepsInChat = profile.sidebar.view.stepsCard !== false && stepsRowsInChat(stepsPlace(steps.position, !!client.addChatFooterItem));
-        track(registerChatRows(client, rowActions, { chat: profile.chat, hidden: profile.timeline.hide, stepsInChat }));
+        track(registerChatRows(client, rowActions, { chat: profile.chat, hidden: [], stepsInChat }));
       },
     },
     {
@@ -242,11 +226,11 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
       },
     },
     {
-      // Settings, Chat, "Experimental (web)": Paseo's own prompts and replies styled, not redrawn.
+      // Paseo's own quotes in prompts and replies, with rounded corners (not redrawn).
       name: "chat.web",
-      key: ({ profile }) => json(profile.chat?.enabled === false ? null : [profile.chat?.web ?? null, profile.chat?.polish?.uiFont ?? null, profile.chat?.polish?.markdownStyle ?? null]),
+      key: ({ profile }) => json(profile.chat?.enabled === false),
       register({ profile }, track) {
-        if (profile.chat?.enabled !== false) track(applyStyleSheet(buildChatWebCss(profile.chat?.web, polishPrefs(profile.chat))));
+        if (profile.chat?.enabled !== false) track(applyStyleSheet(QUOTE_CORNERS));
       },
     },
     {
@@ -254,17 +238,10 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
       key: ({ profile }) => json(profile.chat ?? null),
       register({ profile }, track) {
         const chat = profile.chat ?? {};
-        const style = chat.toolCalls ?? "paseo";
-        const next = style === "paseo" ? "compact" : style === "compact" ? "cards" : "paseo";
-        const nextTitle = { paseo: "Paseo's own rows", compact: "lines", cards: "cards" }[next];
-        const folded = chat.reasoning === "fold" || chat.reasoning === "expand";
         const items = [
-          ...(["custom", "simple", "standard", "detailed"] as const).map((mode) => ({ id: `morphise-conversation-${mode}`, title: `Morphise conversation detail: ${mode}`, icon: "ListCollapse", keywords: ["conversation", "detail", "steps", mode], run: () => tasks.updateChat((value) => setPolish(value, "timelineMode", mode === "custom" ? undefined : mode)) })),
-          { id: "morphise-chat-tools", title: `Chat: show tool calls as ${nextTitle}`, icon: "Rows3", keywords: ["chat", "tool", "calls", "cards", "lines", "compact"], run: () => tasks.updateChat((value) => void (value.toolCalls = next === "paseo" ? undefined : next)) },
-          { id: "morphise-chat-thinking", title: folded ? "Chat: show thinking as Paseo does" : "Chat: fold thinking into a row", icon: "Brain", keywords: ["chat", "thinking", "reasoning", "fold"], run: () => tasks.updateChat((value) => void (value.reasoning = folded ? undefined : "fold")) },
           { id: "morphise-chat-switch", title: chat.enabled === false ? "Chat: let Morphise draw chat rows" : "Chat: show every row as Paseo draws it", icon: "MessageSquare", keywords: ["chat", "rows", "off", "on", "paseo"], run: () => tasks.updateChat((value) => void (value.enabled = chat.enabled === false ? undefined : false)) },
           // Morphise's chat switches, each naming what selecting it does.
-          ...polishToggles(polishPrefs(chat), style !== "paseo").map(([id, title, icon, key, value]) => ({ id: `morphise-polish-${id}`, title, icon, keywords: ["chat", "polish", "toggle"], run: () => tasks.updateChat((next) => setPolish(next, key, value)) })),
+          ...polishToggles(polishPrefs(chat)).map(([id, title, icon, key, value]) => ({ id: `morphise-polish-${id}`, title, icon, keywords: ["chat", "polish", "toggle"], run: () => tasks.updateChat((next) => setPolish(next, key, value)) })),
         ];
         for (const item of items) track(client.addCommandCenterItem({ id: item.id, title: item.title, icon: item.icon, keywords: item.keywords, context: "global", onSelect: item.run }));
         // Web only: Paseo's page holds the prompts, so these move through it.
@@ -351,25 +328,6 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
       },
     },
     {
-      name: "layouts.commands",
-      key: ({ layouts }) => json(layouts),
-      register({ layouts }, track) {
-        if (layouts.list.length < 2) return;
-        for (const layout of layouts.list) {
-          track(
-            client.addCommandCenterItem({
-              id: `morphise-layout-${layout.id}`,
-              title: `Morphise layout: ${layout.name}${layout.id === layouts.active ? " (active)" : ""}`,
-              icon: "Layers",
-              keywords: ["layout", "morphise", "switch"],
-              context: "global",
-              onSelect: () => switchLayout(layout.id),
-            }),
-          );
-        }
-      },
-    },
-    {
       name: "notes",
       key: () => "always",
       register(_input, track) {
@@ -398,8 +356,8 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
     },
     {
       name: "reminders.commands",
-      key: ({ profile }) => json(profile.reminders.presets),
-      register({ profile }, track) {
+      key: () => "always",
+      register(_input, track) {
         track(
           client.addSlashCommand({
             name: RESERVED_SLASH_COMMANDS.remind,
@@ -463,7 +421,7 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
             onSubmit: ({ agent, workspace, args }) => runTaskCommand(tasks, agent.id, workspace.id, args),
           }),
         );
-        for (const minutes of profile.reminders.presets) {
+        for (const minutes of REMINDER_PRESETS) {
           track(
             client.addCommandCenterItem({
               id: `morphise-remind-${minutes}`,
@@ -589,13 +547,6 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
       register({ profile }, track) {
         const presets = profile.newWorkspace.presets;
         if (presets.length) track(client.addNewWorkspaceItem({ id: "presets", Component: createPresetField(presets) }));
-      },
-    },
-    {
-      name: "style",
-      key: ({ profile }) => json(profile.style),
-      register({ profile }, track) {
-        track(applyStyleSheet(buildStyleSheet(profile.style)));
       },
     },
   ];

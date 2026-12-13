@@ -1,79 +1,76 @@
 import { describe, expect, it } from "vitest";
 import { polishPrefs } from "./polish/prefs";
-import { accentColor, breaksSteps, turnRecap, chatLook, withLineLimit, chatView, diffCounts, diffLines, foldLines, isTurnTrigger, lastTurnMarkdown, mcpName, relativePath, rowFate, rowStartsOpen, shellProgram, skippedStep, startsOpen, summarizeToolCall, thinkingStartsOpen, thoughtFirstLine, transformedTypes, wordDiff } from "./chat-view";
+import { breaksSteps, turnRecap, chatLook, chatView, type ChatView, diffCounts, diffLines, foldLines, isTurnTrigger, lastTurnMarkdown, mcpName, relativePath, rowFate, rowStartsOpen, shellProgram, skippedStep, startsOpen, summarizeToolCall, thinkingStartsOpen, thoughtFirstLine, transformedTypes, wordDiff } from "./chat-view";
 
 // Shaped like Paseo's timeline items (protocol AgentTimelineItem, ToolCallTimelineItem).
 const call = (detail: Record<string, unknown>, status = "completed", extra: Record<string, unknown> = {}) => ({ type: "tool_call", callId: "c1", name: "Bash", detail, status, error: null, ...extra });
+// A view with some rules changed, so each row rule is tested on its own; the chat settings resolve to `drawn` or `paseo`.
+const drawn = chatView(undefined, [], false);
+const paseo = chatView({ enabled: false }, [], false);
+const view = (base: ChatView, change: Partial<ChatView> = {}): ChatView => ({ ...base, ...change });
 
 describe("chat view rules", () => {
-  it("observes pages and replies by default so final answers can own published pages", () => {
-    const view = chatView(undefined, [], false);
-    expect(transformedTypes(view)).toEqual(["tool_call", "assistant_message"]);
-    expect(transformedTypes(chatView({ polish: { html: false } }, [], false))).toEqual([]);
-    expect(rowFate("tool_call", call({ type: "shell", command: "ls" }), view)).toEqual({ kind: "keep" });
-    expect(rowFate("reasoning", { type: "reasoning", text: "hmm" }, view)).toEqual({ kind: "keep" });
+  it("draws compact tool rows, folded thoughts, merged steps, notices, pictures and pages unless chat rows are off", () => {
+    expect([drawn.draw, drawn.toolCalls, drawn.merge, drawn.reasoning, drawn.notices, drawn.images, drawn.pages, [...drawn.hideFinished]]).toEqual([true, "compact", true, "fold", true, true, true, []]);
+    expect([paseo.draw, paseo.toolCalls, paseo.merge, paseo.reasoning, paseo.notices, paseo.images, paseo.pages]).toEqual([false, "paseo", false, "show", false, false, false]);
+    expect(chatView({ polish: { html: false } }, [], false)).toEqual(drawn);
+    expect(transformedTypes(paseo)).toEqual([]);
+    expect(rowFate("tool_call", call({ type: "shell", command: "ls" }), paseo)).toEqual({ kind: "keep" });
+    expect(rowFate("reasoning", { type: "reasoning", text: "hmm" }, paseo)).toEqual({ kind: "keep" });
   });
 
-  it("hides whole row types the user hid, before any other rule", () => {
-    const view = chatView({ toolCalls: "compact" }, ["tool_call"], true);
-    expect(rowFate("tool_call", call({ type: "shell", command: "ls" }), view)).toEqual({ kind: "hide" });
-    expect(transformedTypes(view).sort()).toEqual(["assistant_message", "reasoning", "todo", "tool_call"]);
+  it("hides whole row types given, before any other rule", () => {
+    const hidden = chatView(undefined, ["tool_call"], true);
+    expect(rowFate("tool_call", call({ type: "shell", command: "ls" }), hidden)).toEqual({ kind: "hide" });
+    expect(transformedTypes(hidden).sort()).toEqual(["assistant_message", "compaction", "error", "notification", "reasoning", "todo", "tool_call"]);
     expect(rowFate("user_message", { type: "user_message", text: "hi" }, chatView(undefined, ["user_message"], false))).toEqual({ kind: "hide" });
   });
 
-  it("hides finished calls of chosen kinds, never running or failed ones, and leaves them out of merged runs", () => {
-    const view = chatView({ hideFinished: ["read", "edit"] }, [], false);
-    expect(rowFate("tool_call", call({ type: "read", filePath: "a.ts" }), view)).toEqual({ kind: "hide" });
-    expect(rowFate("tool_call", call({ type: "write", filePath: "b.ts" }), view)).toEqual({ kind: "hide" });
-    expect(rowFate("tool_call", call({ type: "read", filePath: "a.ts" }, "running"), view)).toEqual({ kind: "keep" });
-    expect(rowFate("tool_call", call({ type: "read", filePath: "a.ts" }, "failed", { error: "no such file" }), view)).toEqual({ kind: "keep" });
-    expect(rowFate("tool_call", call({ type: "shell", command: "ls" }), view)).toEqual({ kind: "keep" });
-    const merged = chatView({ toolCalls: "cards", hideFinished: ["read"] }, [], false);
+  it("hides finished calls of the kinds a view hides, never running or failed ones, and leaves them out of merged runs", () => {
+    const hiding = view(paseo, { hideFinished: new Set(["read", "edit"]) });
+    expect(rowFate("tool_call", call({ type: "read", filePath: "a.ts" }), hiding)).toEqual({ kind: "hide" });
+    expect(rowFate("tool_call", call({ type: "write", filePath: "b.ts" }), hiding)).toEqual({ kind: "hide" });
+    expect(rowFate("tool_call", call({ type: "read", filePath: "a.ts" }, "running"), hiding)).toEqual({ kind: "keep" });
+    expect(rowFate("tool_call", call({ type: "read", filePath: "a.ts" }, "failed", { error: "no such file" }), hiding)).toEqual({ kind: "keep" });
+    expect(rowFate("tool_call", call({ type: "shell", command: "ls" }), hiding)).toEqual({ kind: "keep" });
+    const merged = view(drawn, { hideFinished: new Set(["read"]) });
     expect(skippedStep(call({ type: "read", filePath: "a.ts" }), merged)).toBe(true);
     expect(skippedStep(call({ type: "read", filePath: "a.ts" }, "running"), merged)).toBe(false);
   });
 
-  it("draws calls as Morphise's rows, merged between replies unless merging is off; compact means tighter rows", () => {
-    const view = chatView({ toolCalls: "compact" }, [], false);
-    expect(view.toolCalls).toBe("compact");
-    expect(view.merge).toBe(true);
-    expect(rowFate("tool_call", call({ type: "shell", command: "npm test" }, "failed", { error: { message: "exit 1" } }), view)).toEqual({ kind: "step", alone: "tool" });
-    expect(chatView({ toolCalls: "cards", polish: { merge: false } }, [], false).merge).toBe(false);
-    // Paseo's own tool rows: nothing to merge either.
-    expect(chatView({ polish: { merge: true } }, [], false).merge).toBe(false);
+  it("draws calls as Morphise's rows, merged between replies", () => {
+    expect(rowFate("tool_call", call({ type: "shell", command: "npm test" }, "failed", { error: { message: "exit 1" } }), drawn)).toEqual({ kind: "step", alone: "tool" });
   });
 
   it("draws plans as a card and keeps the pending approval out; sub-agent calls stay Paseo's (they link to the chat)", () => {
-    const view = chatView({ toolCalls: "compact", hideFinished: ["other"] }, [], false);
-    expect(rowFate("tool_call", call({ type: "plan", text: "1. Do it" }, "running"), view)).toEqual({ kind: "plan" });
-    expect(rowFate("tool_call", call({ type: "unknown", input: {}, output: {} }, "running", { name: "ExitPlanMode" }), view)).toEqual({ kind: "hide" });
-    expect(rowFate("tool_call", call({ type: "sub_agent", description: "Explore" }, "running"), view)).toEqual({ kind: "keep" });
-    expect(rowFate("tool_call", call({ type: "unknown", input: { q: 1 }, output: {} }, "running"), view)).toEqual({ kind: "step", alone: "tool" });
-    // Hiding finished "other" tools is the user's choice.
-    expect(rowFate("tool_call", call({ type: "worktree_setup", log: "" }), view)).toEqual({ kind: "hide" });
+    const hiding = view(drawn, { hideFinished: new Set(["other"]) });
+    expect(rowFate("tool_call", call({ type: "plan", text: "1. Do it" }, "running"), hiding)).toEqual({ kind: "plan" });
+    expect(rowFate("tool_call", call({ type: "unknown", input: {}, output: {} }, "running", { name: "ExitPlanMode" }), hiding)).toEqual({ kind: "hide" });
+    expect(rowFate("tool_call", call({ type: "sub_agent", description: "Explore" }, "running"), hiding)).toEqual({ kind: "keep" });
+    expect(rowFate("tool_call", call({ type: "unknown", input: { q: 1 }, output: {} }, "running"), hiding)).toEqual({ kind: "step", alone: "tool" });
+    expect(rowFate("tool_call", call({ type: "worktree_setup", log: "" }), hiding)).toEqual({ kind: "hide" });
   });
 
   it("reads another agent's notice as a row only with Morphise's tool rows; it is never a step", () => {
     const notice = call({ type: "plain_text", text: "Agent a (A) finished." }, "completed", { name: "agent_message" });
     expect(isTurnTrigger(notice)).toBe(true);
     expect(isTurnTrigger(call({ type: "plain_text", text: "x" }, "completed", { agentMessage: {} }))).toBe(true);
-    expect(rowFate("tool_call", notice, chatView({ toolCalls: "cards" }, [], false))).toEqual({ kind: "agent-event" });
-    expect(rowFate("tool_call", notice, chatView(undefined, [], false))).toEqual({ kind: "keep" });
+    expect(rowFate("tool_call", notice, drawn)).toEqual({ kind: "agent-event" });
+    expect(rowFate("tool_call", notice, paseo)).toEqual({ kind: "keep" });
   });
 
-  it("shows thinking as Paseo does, as a folded or open row, or hides it; inside merged steps it joins the run", () => {
+  it("shows thinking as a folded row, or as Paseo does while chat rows are off; inside merged steps it joins the run", () => {
     const thought = { type: "reasoning", text: "because" };
-    expect(rowFate("reasoning", thought, chatView({ reasoning: "fold" }, [], false))).toEqual({ kind: "step", alone: "thought" });
-    expect(rowFate("reasoning", thought, chatView({ reasoning: "expand" }, [], false))).toEqual({ kind: "step", alone: "thought" });
-    expect(rowFate("reasoning", thought, chatView({ reasoning: "hide", toolCalls: "cards" }, [], false))).toEqual({ kind: "hide" });
-    expect(rowFate("reasoning", thought, chatView({ toolCalls: "cards" }, [], false))).toEqual({ kind: "step", alone: "keep" });
-    expect(skippedStep(thought, chatView({ reasoning: "hide", toolCalls: "cards" }, [], false))).toBe(true);
-    const look = chatLook({ reasoning: "fold" });
+    expect(rowFate("reasoning", thought, drawn)).toEqual({ kind: "step", alone: "thought" });
+    expect(rowFate("reasoning", thought, view(drawn, { reasoning: "hide" }))).toEqual({ kind: "hide" });
+    expect(rowFate("reasoning", thought, view(drawn, { reasoning: "show" }))).toEqual({ kind: "step", alone: "keep" });
+    expect(skippedStep(thought, view(drawn, { reasoning: "hide" }))).toBe(true);
+    const look = chatLook();
     expect(thinkingStartsOpen(look, true, false)).toBe(true);
     expect(thinkingStartsOpen(look, false, true)).toBe(false);
-    expect(thinkingStartsOpen(chatLook({ reasoning: "expand" }), false, false)).toBe(true);
-    expect(thinkingStartsOpen(chatLook({ reasoning: "fold", foldByKind: { thinking: "never" } }), false, false)).toBe(true);
-    expect(thinkingStartsOpen(chatLook(undefined), false, true)).toBe(true);
+    expect(thinkingStartsOpen({ ...look, reasoning: "expand" }, false, false)).toBe(true);
+    expect(thinkingStartsOpen({ ...look, foldByKind: { thinking: "never" } }, false, false)).toBe(true);
+    expect(thinkingStartsOpen({ ...look, reasoning: "show" }, false, true)).toBe(true);
   });
 
   it("a folded thought's first line is plain words: no Markdown marks, no code fence, one line", () => {
@@ -87,29 +84,22 @@ describe("chat view rules", () => {
   });
 
   it("never redraws prompts; replies only fold into merged steps or show their images", () => {
-    expect(rowFate("user_message", { type: "user_message", text: "hi" }, chatView({ toolCalls: "cards" }, [], false))).toEqual({ kind: "keep" });
-    expect(rowFate("assistant_message", { type: "assistant_message", text: "ok" }, chatView({ toolCalls: "cards" }, [], false))).toEqual({ kind: "step", alone: "keep" });
-    expect(transformedTypes(chatView(undefined, [], false))).toContain("assistant_message");
-    expect(transformedTypes(chatView({ polish: { images: "small", html: false } }, [], false))).toEqual(["assistant_message"]);
+    expect(rowFate("user_message", { type: "user_message", text: "hi" }, drawn)).toEqual({ kind: "keep" });
+    expect(rowFate("assistant_message", { type: "assistant_message", text: "ok" }, drawn)).toEqual({ kind: "step", alone: "keep" });
+    expect(transformedTypes(view(paseo, { draw: true, images: true }))).toEqual(["assistant_message"]);
   });
 
   it("draws plans as the card in the chat, keeping an emptied plan as Paseo draws it, and lets each update end a run then", () => {
-    const view = chatView({ toolCalls: "cards" }, [], true);
+    const inChat = chatView(undefined, [], true);
     const todo = { type: "todo", items: [{ text: "a", completed: false }] };
-    expect(rowFate("todo", todo, view)).toEqual({ kind: "steps", data: { steps: [{ text: "a", status: "pending" }] } });
-    expect(rowFate("todo", { type: "todo", items: [] }, view)).toEqual({ kind: "keep" });
+    expect(rowFate("todo", todo, inChat)).toEqual({ kind: "steps", data: { steps: [{ text: "a", status: "pending" }] } });
+    expect(rowFate("todo", { type: "todo", items: [] }, inChat)).toEqual({ kind: "keep" });
     // Drawn as its own row where it happened, between the steps before and after it; not passed over.
-    expect(skippedStep(todo, view)).toBe(false);
-    expect(breaksSteps(todo, view)).toBe(true);
-    expect(breaksSteps(todo, chatView({ toolCalls: "cards" }, [], false))).toBe(false);
-    expect(rowFate("todo", todo, chatView({ toolCalls: "cards" }, [], false))).toEqual({ kind: "todo" });
-    expect(rowFate("todo", todo, chatView(undefined, [], false))).toEqual({ kind: "keep" });
-  });
-
-  it("draws pages agents make only while HTML pages are on", () => {
-    expect(chatView({ polish: { html: true } }, [], false).pages).toBe(true);
-    expect(transformedTypes(chatView({ polish: { html: true } }, [], false))).toEqual(["tool_call", "assistant_message"]);
-    expect(chatView({ enabled: false, polish: { html: true } }, [], false).pages).toBe(false);
+    expect(skippedStep(todo, inChat)).toBe(false);
+    expect(breaksSteps(todo, inChat)).toBe(true);
+    expect(breaksSteps(todo, drawn)).toBe(false);
+    expect(rowFate("todo", todo, drawn)).toEqual({ kind: "todo" });
+    expect(rowFate("todo", todo, paseo)).toEqual({ kind: "keep" });
   });
 
   it("summarises only tool calls", () => {
@@ -156,33 +146,13 @@ describe("tool cards", () => {
     expect(foldLines(body, null).head).toHaveLength(30);
   });
 
-  it("draws cards or lines as chosen, and leaves the chat to Paseo on phones when asked", () => {
-    expect(rowFate("tool_call", call({ type: "read", filePath: "a" }), chatView({ toolCalls: "cards" }, [], false))).toEqual({ kind: "step", alone: "tool" });
-    const phone = chatView({ toolCalls: "cards", reasoning: "fold", phones: "paseo", hideFinished: ["read"] }, [], false, true);
-    expect([phone.draw, phone.toolCalls, phone.merge, phone.reasoning]).toEqual([false, "paseo", false, "show"]);
-    expect(rowFate("tool_call", call({ type: "read", filePath: "a" }), phone)).toEqual({ kind: "hide" });
-    // "The same as here" draws on phones too.
-    expect(chatView({ toolCalls: "cards" }, [], false, true).draw).toBe(true);
+  it("draws the same rows on phones", () => {
+    expect(chatView(undefined, [], false, true)).toEqual(drawn);
   });
 
-  it("fills unset look options with defaults; 0 output lines means show all", () => {
-    expect(chatLook(undefined)).toMatchObject({ fold: "finished", outputLines: 12, codeLines: 30, textSize: "medium", codeSize: "medium", density: "normal", timestamps: false, wrap: true, labels: "both", paths: "relative", accent: null, reasoning: "show" });
-    expect(chatLook({ outputLines: 0 }).outputLines).toBeNull();
-  });
-
-  it("stores a line limit only when it differs from what the setting falls back to, including the code limit inherited from 'show all' output", () => {
-    expect(withLineLimit({}, "codeLines", 30)).toEqual({});
-    expect(withLineLimit({}, "outputLines", 12)).toEqual({});
-    expect(withLineLimit({ outputLines: 0 }, "codeLines", 0)).toEqual({ outputLines: 0 });
-    const chosen = withLineLimit({ outputLines: 0 }, "codeLines", 30);
-    expect(chosen).toEqual({ outputLines: 0, codeLines: 30 });
-    expect(chatLook(chosen).codeLines).toBe(30);
-  });
-
-  it("keeps the code limit as shown when terminal output changes what it falls back to", () => {
-    const next = withLineLimit({ outputLines: 0 }, "outputLines", 12);
-    expect(chatLook(next).outputLines).toBe(12);
-    expect(chatLook(next).codeLines).toBeNull();
+  it("gives Morphise's rows one fixed look", () => {
+    expect(chatLook(undefined)).toEqual({ fold: "finished", foldByKind: {}, foldMinLines: 0, outputLines: 12, codeLines: 30, wrap: true, labels: "both", paths: "relative", commandColors: true, strength: "full", accent: null, textSize: "medium", codeSize: "medium", textPx: null, codePx: null, density: "normal", timestamps: true, images: true, reasoning: "fold" });
+    expect(chatLook({ enabled: false, recap: false })).toEqual(chatLook(undefined));
   });
 });
 
@@ -220,7 +190,7 @@ describe("0.15 chat rules", () => {
     expect(summarizeToolCall({ type: "tool_call", callId: "c", name: "CodexMcpElicitation", mcp: { server: "linear", tool: "list_issues" }, detail: { type: "unknown", input: {}, output: "ok" }, status: "completed", error: null })).toMatchObject({ subject: "linear" });
     const summary = summarizeToolCall({ type: "tool_call", callId: "c", name: "mcp__x__read_file", detail: { type: "unknown", input: { path: "a" }, output: "ok" }, status: "completed", error: null });
     expect(summary).toMatchObject({ detail: "unknown", subject: "x", body: 'Input\n{\n  "path": "a"\n}\n\nResult\nok' });
-    expect(rowFate("tool_call", { type: "tool_call", callId: "c", name: "mcp__x__y", detail: { type: "unknown", input: {}, output: {} }, status: "completed", error: null }, chatView({ toolCalls: "compact" }, [], false))).toEqual({ kind: "step", alone: "tool" });
+    expect(rowFate("tool_call", { type: "tool_call", callId: "c", name: "mcp__x__y", detail: { type: "unknown", input: {}, output: {} }, status: "completed", error: null }, drawn)).toEqual({ kind: "step", alone: "tool" });
   });
 
   it("summarises shell output and failed edits", () => {
@@ -229,20 +199,18 @@ describe("0.15 chat rules", () => {
     expect(summarizeToolCall(call({ type: "edit", filePath: "x", unifiedDiff: "@@ -1 +1 @@\n-a\n+b" }, "failed"))?.facts[0]).toBe("Not applied");
   });
 
-  it("turns everything off with the master switch, but still hides what was hidden", () => {
-    const view = chatView({ enabled: false, toolCalls: "cards", reasoning: "fold", notices: true, hideFinished: ["read"], polish: { images: "large" } }, ["error"], false);
-    expect([view.draw, view.toolCalls, view.merge, view.reasoning, view.notices, view.images]).toEqual([false, "paseo", false, "show", false, false]);
-    expect(rowFate("error", { type: "error", message: "x" }, view)).toEqual({ kind: "hide" });
-    expect(rowFate("tool_call", call({ type: "read", filePath: "a" }), view)).toEqual({ kind: "hide" });
-    expect(rowFate("assistant_message", { type: "assistant_message", text: "ok" }, view)).toEqual({ kind: "keep" });
-    expect(transformedTypes(view).sort()).toEqual(["error", "tool_call"]);
+  it("turns everything off with the master switch, but still hides whole row types", () => {
+    const off = chatView({ enabled: false }, ["error"], false);
+    expect(rowFate("error", { type: "error", message: "x" }, off)).toEqual({ kind: "hide" });
+    expect(rowFate("tool_call", call({ type: "read", filePath: "a" }), off)).toEqual({ kind: "keep" });
+    expect(rowFate("assistant_message", { type: "assistant_message", text: "ok" }, off)).toEqual({ kind: "keep" });
+    expect(transformedTypes(off)).toEqual(["error"]);
   });
 
-  it("draws errors, notices and compaction as notice rows when asked", () => {
-    const view = chatView({ notices: true, polish: { html: false } }, [], false);
-    expect(transformedTypes(view).sort()).toEqual(["compaction", "error", "notification"]);
-    expect(rowFate("notification", { type: "notification", level: "warning", message: "Rate limited" }, view)).toEqual({ kind: "notice" });
-    expect(rowFate("compaction", { type: "compaction", status: "completed" }, chatView(undefined, [], false))).toEqual({ kind: "keep" });
+  it("draws errors, notices and compaction as notice rows", () => {
+    expect(transformedTypes(view(paseo, { notices: true })).sort()).toEqual(["compaction", "error", "notification"]);
+    expect(rowFate("notification", { type: "notification", level: "warning", message: "Rate limited" }, drawn)).toEqual({ kind: "notice" });
+    expect(rowFate("compaction", { type: "compaction", status: "completed" }, paseo)).toEqual({ kind: "keep" });
   });
 
   it("folds per kind, keeps short details open, and opens failures unless asked not to", () => {
@@ -254,7 +222,7 @@ describe("0.15 chat rules", () => {
     // Failed calls follow the fold rules like any other when "failed calls start open" is off.
     expect(rowStartsOpen(look, "read", "failed", 50, false)).toBe(false);
     expect(rowStartsOpen({ ...look, fold: "never" }, "shell", "failed", 50, false)).toBe(true);
-    expect(polishPrefs({ polish: { failedOpen: false } }).failedOpen).toBe(false);
+    expect(polishPrefs(undefined).failedOpen).toBe(true);
   });
 
   it("finds the program a command runs", () => {
@@ -274,20 +242,10 @@ describe("0.15 chat rules", () => {
     expect(diff.after.filter((part) => part.changed).map((part) => part.text)).toEqual(["prices"]);
   });
 
-  it("reads accent names and colours", () => {
-    expect(accentColor("jade")).toBe("#3fb68b");
-    expect(accentColor("#123abc")).toBe("#123abc");
-    expect(accentColor("theme")).toBeNull();
-    expect(accentColor("nope")).toBeNull();
-  });
-
   it("hands Morphise's rows the options they share with Morphise's", () => {
-    const prefs = polishPrefs({ wrap: false, commandColors: false, labels: "label", strength: "dim", density: "compact", phones: "paseo", reasoning: "expand", polish: { rowIcons: { thought: "hide" } } });
-    expect([prefs.diffWrap, prefs.commandColors, prefs.steps, prefs.density, prefs.phoneChat, prefs.reasoning]).toEqual(["off", "expanded", "dim", "compact", "off", "expanded"]);
-    // "A label": no icons on any row.
-    expect(prefs.rowIcons).toEqual({ steps: "hide", tool: "hide", thought: "hide" });
-    expect(polishPrefs({ polish: { rowIcons: { thought: "hide" } } }).rowIcons).toEqual({ steps: "show", tool: "show", thought: "hide" });
-    expect(polishPrefs(undefined).commandColors).toBe("always");
+    const prefs = polishPrefs(undefined);
+    expect([prefs.diffWrap, prefs.commandColors, prefs.steps, prefs.density, prefs.phoneChat, prefs.reasoning]).toEqual(["on", "always", "full", "normal", "on", "collapsed"]);
+    expect(prefs.rowIcons).toEqual({ steps: "show", tool: "show", thought: "show" });
   });
 });
 
@@ -333,14 +291,6 @@ describe("turnRecap", () => {
   });
 });
 
-describe("0.14 output setting", () => {
-  it("keeps showing all code when 0.14 showed all output", () => {
-    expect(chatLook({ outputLines: 0 }).codeLines).toBeNull();
-    expect(chatLook({ outputLines: 5 }).codeLines).toBe(30);
-    expect(chatLook({ outputLines: 0, codeLines: 8 }).codeLines).toBe(8);
-  });
-});
-
 describe("file paths", () => {
   it("keeps the whole path of a file tool while the subject is cut", () => {
     const long = `/${"a".repeat(400)}.ts`;
@@ -352,15 +302,13 @@ describe("file paths", () => {
 
 describe("plans and pages", () => {
   it("keeps a finished plan when finished Other calls are hidden", () => {
-    const view = chatView({ toolCalls: "cards", hideFinished: ["other"] }, [], false);
-    expect(rowFate("tool_call", { type: "tool_call", name: "plan_approval", status: "completed", detail: { type: "plan", text: "1. Do it" } }, view)).toEqual({ kind: "plan" });
+    const hiding = view(drawn, { hideFinished: new Set(["other"]) });
+    expect(rowFate("tool_call", { type: "tool_call", name: "plan_approval", status: "completed", detail: { type: "plan", text: "1. Do it" } }, hiding)).toEqual({ kind: "plan" });
   });
 
-  it("draws pages by default, and keeps drawing them after HTML pages is turned off while Morphise draws tool rows", () => {
-    expect(chatView({ toolCalls: "cards", polish: { html: false } }, [], false).pages).toBe(true);
+  it("draws pages while Morphise draws chat rows, whatever HTML pages says (it only gives new agents the tool)", () => {
+    expect(chatView({ polish: { html: false } }, [], false).pages).toBe(true);
     expect(chatView({}, [], false).pages).toBe(true);
-    expect(chatView({ polish: { html: false } }, [], false).pages).toBe(false);
-    expect(chatView({ polish: { html: true } }, [], false).pages).toBe(true);
-    expect(chatView({ enabled: false, toolCalls: "cards" }, [], false).pages).toBe(false);
+    expect(chatView({ enabled: false, polish: { html: true } }, [], false).pages).toBe(false);
   });
 });

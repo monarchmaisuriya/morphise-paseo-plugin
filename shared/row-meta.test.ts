@@ -5,22 +5,15 @@ import { chatTree, effectiveIndicator, listedChatKeys, listsChats, owningRowKey,
 const view = (patch: Record<string, unknown> = {}) => profileSchema.parse({ sidebar: { view: patch } }).sidebar.view;
 
 describe("rowShows", () => {
-  it("follows Paseo's defaults when nothing is chosen", () => {
-    expect(rowShows(view())).toEqual({ branch: false, project: false, diff: false, host: true, pullRequest: true, checks: true, services: true, labels: true, lastActivity: true });
-  });
-
-  it("keeps the user's choices", () => {
-    const shows = rowShows(view({ details: { branch: true, diff: true }, show: { host: false, lastActivity: false } }));
-    expect(shows).toMatchObject({ branch: true, diff: true, host: false, lastActivity: false, pullRequest: true });
+  it("shows the branch, project, time in status and every Paseo detail but added and removed lines", () => {
+    expect(rowShows(view())).toEqual({ branch: true, project: true, diff: false, host: true, pullRequest: true, checks: true, services: true, labels: true, lastActivity: true });
   });
 });
 
 describe("rowTitle", () => {
-  it("names the row by title, else name, or by branch when chosen", () => {
+  it("names the row by title, else name", () => {
     expect(rowTitle(view(), { name: "api1", title: "Fix login", branch: "fix/login" })).toBe("Fix login");
     expect(rowTitle(view(), { name: "api1", title: null, branch: "fix/login" })).toBe("api1");
-    expect(rowTitle(view({ titleSource: "branch" }), { name: "api1", title: "Fix login", branch: "fix/login" })).toBe("fix/login");
-    expect(rowTitle(view({ titleSource: "branch" }), { name: "api1", title: "Fix login", branch: null })).toBe("Fix login");
   });
 });
 

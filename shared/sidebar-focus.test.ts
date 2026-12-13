@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { viewStateSettings } from "./view-state";
-import { focusSelection, focusSelections, focusStatuses, focusTabsSchema, toggleFocus, sidebarTime, sidebarTimestamp, sidebarSummary, semanticLine } from "./sidebar-focus";
+import { FOCUS_TAB_SETUP, focusSelection, focusSelections, focusStatuses, toggleFocus, sidebarTime, sidebarTimestamp, sidebarSummary, semanticLine } from "./sidebar-focus";
 
 it("retains the actual timestamp source for details when state time is invalid", () => {
   const now = new Date("2026-11-25T12:00:00Z");
@@ -11,16 +11,12 @@ it("retains the actual timestamp source for details when state time is invalid",
 });
 import { performance } from "node:perf_hooks";
 
-it("replaces legacy status filters with default and configurable focus tabs", () => {
+it("replaces legacy status filters with the fixed focus tabs: All, Active (running), Asking (waiting on you, failed, unread)", () => {
   const state = viewStateSettings.schema.parse({ statusFilter: ["done"], hideDone: true });
   expect(focusStatuses(state)).toEqual([]);
-  expect(focusStatuses({ ...state, focusTab: "active" })).toEqual(["running", "waiting"]);
-  expect(focusStatuses({ ...state, focusTab: "asking" })).toEqual(["needs_input", "failed"]);
-});
-
-it("combines selected focus groups without duplicating overlapping states", () => {
-  const state = viewStateSettings.schema.parse({ focusSelected: ["active", "asking"], focusTabs: { active: { states: ["running", "failed"] } } });
-  expect(focusStatuses(state)).toEqual(["running", "failed", "needs_input"]);
+  expect(focusStatuses({ ...state, focusTab: "active" })).toEqual(["running"]);
+  expect(focusStatuses({ ...state, focusTab: "asking" })).toEqual(["needs_input", "failed", "attention"]);
+  expect([FOCUS_TAB_SETUP.all.label, FOCUS_TAB_SETUP.active.label, FOCUS_TAB_SETUP.asking.label]).toEqual(["All", "Active", "Asking"]);
 });
 
 it("toggles groups independently and resets All after the last group is cleared", () => {
@@ -35,19 +31,10 @@ it("toggles groups independently and resets All after the last group is cleared"
   expect(toggleFocus(both, "all")).toEqual({ focusTab: "all", focusSelected: [] });
 });
 
-it("retains an explicit All choice and filters hidden selected groups", () => {
+it("retains an explicit All choice and combines selected groups without repeating a state", () => {
   const state = viewStateSettings.schema.parse({ focusTab: "active", focusSelected: [] });
   expect(focusStatuses(state)).toEqual([]);
-  expect(focusSelections({ ...state, focusSelected: ["active", "asking"], focusTabs: { ...state.focusTabs, active: { ...state.focusTabs.active, enabled: false } } })).toEqual(["asking"]);
-  expect(focusStatuses({ ...state, focusSelected: ["active", "asking"], focusTabsEnabled: false })).toEqual([]);
-});
-
-it("restores multi-selection after a settings round trip with customized labels", () => {
-  const state = viewStateSettings.schema.parse({ focusSelected: ["asking", "active"], focusTabs: { active: { label: "Working" } } });
-  const restored = viewStateSettings.schema.parse(JSON.parse(JSON.stringify(state)));
-  expect(focusSelections(restored)).toEqual(["active", "asking"]);
-  expect(focusStatuses(restored)).toEqual(["running", "waiting", "needs_input", "failed"]);
-  expect(restored.focusTabs.active.label).toBe("Working");
+  expect(focusStatuses({ ...state, focusSelected: ["active", "asking"] })).toEqual(["running", "needs_input", "failed", "attention"]);
 });
 
 it("rejects invalid or duplicate selected groups while retaining older records", () => {
@@ -55,7 +42,7 @@ it("rejects invalid or duplicate selected groups while retaining older records",
   expect(viewStateSettings.schema.safeParse({ focusSelected: ["all"] }).success).toBe(false);
   expect(viewStateSettings.schema.safeParse({ focusSelected: ["unknown"] }).success).toBe(false);
   expect(viewStateSettings.schema.parse({ focusTab: "asking" }).focusSelected).toBeUndefined();
-  expect(focusStatuses(viewStateSettings.schema.parse({ focusTab: "asking" }))).toEqual(["needs_input", "failed"]);
+  expect(focusStatuses(viewStateSettings.schema.parse({ focusTab: "asking" }))).toEqual(["needs_input", "failed", "attention"]);
 });
 
 it("skips unusable enriched activity before a valid prompt without borrowing creation after a recorded prompt", () => {
@@ -64,25 +51,8 @@ it("skips unusable enriched activity before a valid prompt without borrowing cre
   expect(sidebarTime("running", null, ["2026-11-25T12:00:00Z", "2026-11-24T10:00:00Z"], now, true)).toBe("2h");
 });
 
-it("falls back to a visible tab or unfiltered All when tabs are hidden", () => {
-  const state = viewStateSettings.schema.parse({ focusTab: "active", focusTabs: { active: { enabled: false } } });
-  expect(focusSelection(state)).toBe("all");
-  expect(focusStatuses({ ...state, focusTabsEnabled: false })).toEqual([]);
-});
-
-it("uses customized membership and shows All when every tab is hidden", () => {
-  const custom = viewStateSettings.schema.parse({ focusTab: "active", focusTabs: { active: { label: "Recent results", states: ["attention", "running"] } } });
-  expect(focusStatuses(custom)).toEqual(["attention", "running"]);
-  const hidden = viewStateSettings.schema.parse({ focusTab: "asking", focusTabs: { all: { enabled: false }, active: { enabled: false }, asking: { enabled: false } } });
-  expect(focusSelection(hidden)).toBe("all");
-  expect(focusStatuses(hidden)).toEqual([]);
-});
-
-it("rejects blank or overlong labels, duplicate states and empty memberships", () => {
-  expect(viewStateSettings.schema.safeParse({ focusTabs: { active: { label: " " } } }).success).toBe(false);
-  expect(viewStateSettings.schema.safeParse({ focusTabs: { asking: { label: "1234567890123456789012345" } } }).success).toBe(false);
-  expect(viewStateSettings.schema.safeParse({ focusTabs: { active: { states: [] } } }).success).toBe(false);
-  expect(viewStateSettings.schema.safeParse({ focusTabs: { asking: { states: ["failed", "failed"] } } }).success).toBe(false);
+it("reads a device record that still holds the earlier tab options, ignoring them", () => {
+  expect(viewStateSettings.schema.safeParse({ focusTabs: { active: { label: " " } }, focusTabsEnabled: false }).success).toBe(true);
 });
 
 it("counts states without merging unread results into requests for input", () => {
@@ -112,10 +82,4 @@ it("labels genuine status time separately from activity and refuses invalid or f
   expect(sidebarTime("done", null, "invalid", now, false)).toBeNull();
   expect(sidebarTime("done", null, "2026-11-25T10:00:00Z", now, false)).toBeNull();
   expect(sidebarTime("running", "invalid", "2026-11-24T10:00:00Z", now, true)).toBe("2h");
-});
-
-it("accepts a tab holding all six states and counts Waiting as active by default", () => {
-  const tabs = focusTabsSchema.parse({ all: { states: ["needs_input", "failed", "running", "waiting", "attention", "done"] } });
-  expect(tabs.all.states).toHaveLength(6);
-  expect(focusTabsSchema.parse({}).active.states).toEqual(["running", "waiting"]);
 });

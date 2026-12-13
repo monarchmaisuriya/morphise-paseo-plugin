@@ -43,61 +43,34 @@ export const CARD_PRESETS: Readonly<Record<DensityPreset, { fields: CardFieldSwi
 };
 
 const flag = (fallback: boolean) => z.boolean().catch(fallback);
+
 const STANDARD_CARD: CardSettings = { ...CARD_PRESETS.standard.fields, labelLimit: CARD_PRESETS.standard.labelLimit };
 const BOARD_DEFAULTS = { doneWindow: "7d", laneWidth: "default", showSubtasks: true, showArchived: true, showEmptyGroups: true } as const;
 
-// Every field falls back to its default on its own, so one unusable value never invalidates the record.
-// Keys this version does not know are kept (loose), so saving the record here keeps a newer version's.
-export const agentsBoardSchema = z.looseObject({
+// The one stored choice. Card and lane options saved by earlier versions are dropped when read.
+export const agentsBoardSchema = z.object({
   // Off, the Workbench lists Agents only while an agent waits on the user; nothing subscribes to agents until it opens.
   enabled: flag(true),
-  // The preset the card switches were last set from; "custom" after a hand edit.
-  density: z.enum(DENSITIES).catch("standard"),
-  card: z
-    .object({
-      ...(Object.fromEntries(CARD_FIELDS.map((field) => [field, flag(STANDARD_CARD[field])])) as Record<CardField, z.ZodCatch<z.ZodBoolean>>),
-      labelLimit: z.enum(LABEL_LIMITS).catch(STANDARD_CARD.labelLimit),
-    })
-    .loose()
-    .catch({ ...STANDARD_CARD }),
-  board: z
-    .object({
-      doneWindow: z.enum(DONE_WINDOWS).catch(BOARD_DEFAULTS.doneWindow),
-      laneWidth: z.enum(LANE_WIDTHS).catch(BOARD_DEFAULTS.laneWidth),
-      showSubtasks: flag(BOARD_DEFAULTS.showSubtasks),
-      showArchived: flag(BOARD_DEFAULTS.showArchived),
-      showEmptyGroups: flag(BOARD_DEFAULTS.showEmptyGroups),
-    })
-    .loose()
-    .catch({ ...BOARD_DEFAULTS }),
-  phone: z.looseObject({ minimalCards: flag(false) }).catch({ minimalCards: false }),
 });
 
-export type AgentsBoardSettings = z.output<typeof agentsBoardSchema>;
+// What cards show and which agents the lanes hold are fixed: the Standard card with the folder, two labels, Done and Archived
+// from the last 7 days, sub-agents, the Archived lane and empty groups shown, and the Minimal card on phones.
+const BOARD_LOOK = {
+  density: "standard" as Density,
+  card: { ...STANDARD_CARD, folder: true } as CardSettings,
+  board: { ...BOARD_DEFAULTS } as { doneWindow: DoneWindow; laneWidth: LaneWidth; showSubtasks: boolean; showArchived: boolean; showEmptyGroups: boolean },
+  phone: { minimalCards: true },
+};
 
-export const DEFAULT_AGENTS_BOARD: AgentsBoardSettings = agentsBoardSchema.parse({});
+// The stored switch with the fixed look; what every reader of the board gets.
+export type AgentsBoardSettings = z.output<typeof agentsBoardSchema> & typeof BOARD_LOOK;
+export function agentsBoard(stored: z.output<typeof agentsBoardSchema>): AgentsBoardSettings {
+  return { ...stored, ...BOARD_LOOK, card: { ...BOARD_LOOK.card }, board: { ...BOARD_LOOK.board }, phone: { ...BOARD_LOOK.phone } };
+}
+
+export const DEFAULT_AGENTS_BOARD: AgentsBoardSettings = agentsBoard(agentsBoardSchema.parse({}));
 
 export const agentsBoardSettings = defineSettings({ id: "agents-board", scope: "host", version: 1, schema: agentsBoardSchema });
-
-export function applyDensity(settings: AgentsBoardSettings, density: DensityPreset): AgentsBoardSettings {
-  const preset = CARD_PRESETS[density];
-  return { ...settings, density, card: { ...preset.fields, labelLimit: preset.labelLimit } };
-}
-
-// The preset the switches match exactly, else "custom". The label limit only counts while labels show.
-export function densityOf(card: CardSettings): Density {
-  for (const density of DENSITY_PRESETS) {
-    const preset = CARD_PRESETS[density];
-    const sameFields = CARD_FIELDS.every((field) => preset.fields[field] === card[field]);
-    if (sameFields && (!card.labels || preset.labelLimit === card.labelLimit)) return density;
-  }
-  return "custom";
-}
-
-export function setCardSetting<Key extends keyof CardSettings>(settings: AgentsBoardSettings, key: Key, value: CardSettings[Key]): AgentsBoardSettings {
-  const card = { ...settings.card, [key]: value };
-  return { ...settings, card, density: densityOf(card) };
-}
 
 // The card a client draws: the minimal preset on a phone when that switch is on.
 export function effectiveCard(settings: AgentsBoardSettings, compact: boolean): CardSettings {

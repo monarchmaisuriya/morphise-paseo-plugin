@@ -9,20 +9,15 @@ export const DEFAULT_TITLE_PROMPT =
 
 export const MAX_TITLE = 60;
 
-// Shared by every device on the host. Each field falls back on its own, so one bad value never
-// empties the rest. An empty provider or model uses the chat's own.
+// A title is written by the chat's own provider and model, with the provider's default thinking, from the built-in
+// instructions. Nothing is stored any more; older saved choices are ignored.
 export const titleSettings = defineSettings({
   id: "agent-titles",
   scope: "host",
   version: 1,
-  schema: z.object({
-    provider: z.string().max(80).catch(""),
-    model: z.string().max(120).catch(""),
-    thinking: z.string().max(80).optional(),
-    prompt: z.string().trim().min(1).max(8000).catch(DEFAULT_TITLE_PROMPT),
-  }),
+  schema: z.object({}).transform((): { provider: string; model: string; thinking?: string; prompt: string } => ({ provider: "", model: "", prompt: DEFAULT_TITLE_PROMPT })),
 });
-export type TitleSettings = z.infer<typeof titleSettings.schema>;
+export type TitleSettings = z.output<typeof titleSettings.schema>;
 
 // A title takes longer than one RPC may wait, so it runs as a job the app polls.
 export const titleJobSchema = z.discriminatedUnion("state", [

@@ -16,9 +16,8 @@ describe("image-only reply rows", () => {
     expect(imagesOf("   ")).toBeUndefined();
   });
 
-  it("are off while Images is Paseo's own (the default)", () => {
-    expect(imageRowData("![a](/tmp/a.png)")).toBeUndefined();
-    setPrefs(polishPrefs({ polish: { images: "large" } }));
+  it("draw image-only replies as thumbnails", () => {
+    setPrefs(polishPrefs(undefined));
     expect(imageRowData("![a](/tmp/a.png)")).toEqual({ images: [{ alt: "a", url: "/tmp/a.png" }] });
   });
 });

@@ -14,6 +14,9 @@ const MINUTE = 60_000;
 
 export const MAX_NOTE_LENGTH = 200;
 
+// The choices the Remind me button and the Command Center offer, in minutes.
+export const REMINDER_PRESETS: readonly number[] = [15, 30, 60, 180];
+
 export const reminderSchema = z
   .strictObject({
     at: z.iso.datetime(),
