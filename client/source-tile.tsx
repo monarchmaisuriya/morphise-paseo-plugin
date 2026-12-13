@@ -53,7 +53,8 @@ const tileRing = (colors: Tokens["c"]) => (Platform.OS === "web" ? `var(--colors
 /**
  * A row's source tile: its source icon on a soft square, and, for a workspace row, its status dot on the tile's lower-right
  * corner (the same dot, colours and pulse as everywhere else). A chat row inside a workspace also shows its provider on the
- * lower-left corner, ringed the same way.
+ * lower-left corner, ringed the same way. The source icon takes its status dot's colour (white on the row you are in), so the
+ * whole tile reads as that status; without a status it stays muted.
  */
 export function SourceTile({ source, status, provider, colors, size = TILE_SIZE }: { source: ChatSource; status?: { indicator: Indicator; pullRequest: PullRequestState | null; reason?: string | null; enteredAt?: string | null; now?: number; active?: boolean } | null; provider?: { provider: string; hostId: string } | null; colors: Tokens["c"]; size?: number }) {
   const dot = status ? statusDot(status.indicator, status.pullRequest) : null;
@@ -61,7 +62,7 @@ export function SourceTile({ source, status, provider, colors, size = TILE_SIZE 
   const tooltip = useTooltip(explanation, colors);
   const dotSize = size < TILE_SIZE ? 6 : 8, ring = 2, providerSize = 9;
   return <View ref={tooltip} testID={`morphise-source-tile-${source}`} accessibilityLabel={explanation} style={{ width: size, height: size, borderRadius: 6, backgroundColor: colors.surface2, alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-    <Icon name={CHAT_SOURCE_ICONS[source]} size={Math.round(size * 0.58)} color={colors.foregroundMuted} />
+    <Icon name={CHAT_SOURCE_ICONS[source]} size={Math.round(size * 0.58)} color={dot ? statusDotColor(colors, dot.dot, status?.active) : colors.foregroundMuted} />
     {dot ? <View {...({ dataSet: { [STATUS_DOT_ATTRIBUTE]: dot.dot, [STATUS_PULSE_ATTRIBUTE]: dot.pulse ? "on" : "off" } } as object)} testID={`morphise-status-dot-${dot.dot}`} style={{ position: "absolute", right: -ring - 1, bottom: -ring - 1, width: dotSize + ring * 2, height: dotSize + ring * 2, borderRadius: (dotSize + ring * 2) / 2, borderWidth: ring, borderColor: tileRing(colors), backgroundColor: statusDotColor(colors, dot.dot, status?.active) }} /> : null}
     {provider ? <View testID={`morphise-source-provider-${provider.provider}`} accessibilityLabel={`Provider: ${provider.provider}`} style={{ position: "absolute", left: -ring - 1, bottom: -ring - 1, width: providerSize + ring * 2, height: providerSize + ring * 2, borderRadius: (providerSize + ring * 2) / 2, backgroundColor: tileRing(colors), alignItems: "center", justifyContent: "center" }}>
       <ProviderIcon provider={provider.provider} hostId={provider.hostId} size={providerSize} color={providerIconColor(provider.provider, colors.foregroundMuted)} />
