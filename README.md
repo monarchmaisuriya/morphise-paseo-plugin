@@ -173,7 +173,7 @@ This token form is intended for personal/self-managed use. Atlassian recommends 
 
 ## Quick Chat
 
-When Morphise's sidebar view is selected, **Quick Chats** appears in a collapsible bottom section below the workspace list and lists marked top-level Quick Chats across connected hosts. Its Bots-style heading has a positive count badge, Plus to open the model/start screen and Arrow up-right to open all Quick Chats. Rows share workspace hover/focus actions and state indicators, provider artwork, latest reply preview and available recorded workspace runtime. The action menu provides Open chat, Open workspace, Copy chat title and same-host Continue in project. No chat is automatically created. The existing rail shortcut remains. Open **Settings > Plugins > Morphise > Quick Chat > Sidebar** to show/hide the section, sort by most recent activity, oldest activity or title, and filter last activity to All time (default), 24 hours, 48 hours, 7 days or 30 days. Save sidebar preferences applies these device-only choices independently of remembered models and other appearance settings. On a phone-sized (compact) layout the sidebar leaves out the Quick Chats and Bots sections, so the chat list has the screen; both stay on their own pages, and the wide layout shows them as before. Its **+** starts a new Quick Chat with your saved model and opens it; the arrow opens the Quick Chat page.
+When Morphise's sidebar view is selected, **Quick Chats** appears in a collapsible bottom section below the workspace list and lists marked top-level Quick Chats across connected hosts. Its Bots-style heading has a positive count badge, Plus to open the model/start screen and Arrow up-right to open all Quick Chats. Rows look like workspace rows: a source tile (Slack, Jira, a plain chat and so on) with the status spinner on its corner and the provider icon under it, plus the same hover/focus actions, latest reply preview and available recorded workspace runtime. The action menu provides Open chat, Open workspace, Copy chat title and same-host Continue in project. No chat is automatically created. The existing rail shortcut remains. Open **Settings > Plugins > Morphise > Quick Chat > Sidebar** to show/hide the section, sort by most recent activity, oldest activity or title, and filter last activity to All time (default), 24 hours, 48 hours, 7 days or 30 days. Save sidebar preferences applies these device-only choices independently of remembered models and other appearance settings. On a phone-sized (compact) layout the sidebar leaves out the Quick Chats and Bots sections, so the chat list has the screen; both stay on their own pages, and the wide layout shows them as before. Its **+** starts a new Quick Chat with your saved model and opens it; the arrow opens the Quick Chat page.
 
 All matching chats are available immediately in the same vertically scrollable viewport, without Show more/Show less. The viewport shows five rows before scrolling; it is not configurable. Shared bottom sections allow five standard rows, with outer scrolling when several are open. The entire section is capped at 50% of the sidebar height and shrinks on short windows. If that budget cannot fit the controls and one usable row, a compact height notice replaces the list; extremely short sidebars omit the section. The existing Quick Chat shortcut remains available; the heading folds the section. The list is most recent first and covers all time (fixed). Nothing is archived or deleted. The list uses live host snapshots and native host-qualified navigation, without new polling or prompts. Requested reply previews read at most 100 tail entries per visible row, with at most 12 nearby row subscriptions and cleanup on scroll/filter/collapse/unmount; off-screen rows do not read transcripts. Internal-agent visibility follows the host's public snapshot filtering; Morphise additionally requires its exact ownership marker and a top-level parent. Browser scrolling/layout is tested; physical native-device behavior is not yet verified.
 
@@ -210,13 +210,13 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 Requires Paseo 0.21.1 or later.
 
 ```bash
-paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.176.1
+paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.176.2
 ```
 
 To update from an earlier version, keeping your settings:
 
 ```bash
-paseo plugin update morphise --ref v0.176.1
+paseo plugin update morphise --ref v0.176.2
 ```
 
 ## Credits and licences
