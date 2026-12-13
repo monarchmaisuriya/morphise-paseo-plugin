@@ -54,8 +54,7 @@ const tileRing = (colors: Tokens["c"]) => (Platform.OS === "web" ? `var(--colors
  * A row's source tile: its source icon on a soft square, and, for a workspace row, its status dot on the tile's lower-right
  * corner (the same dot, colours and pulse as everywhere else). A chat row inside a workspace also shows its provider on the
  * lower-left corner, ringed the same way. The source icon is monochrome, in the
- * theme's main text colour; only the dot carries the status colour. The provider keeps its brand colour only on the row you
- * are in; elsewhere it is monochrome.
+ * theme's main text colour; only the dot and the provider carry colour. The sidebar's mute setting fades a whole inactive row.
  */
 export function SourceTile({ source, status, provider, colors, size = TILE_SIZE }: { source: ChatSource; status?: { indicator: Indicator; pullRequest: PullRequestState | null; reason?: string | null; enteredAt?: string | null; now?: number; active?: boolean } | null; provider?: { provider: string; hostId: string } | null; colors: Tokens["c"]; size?: number }) {
   const dot = status ? statusDot(status.indicator, status.pullRequest) : null;
@@ -66,7 +65,7 @@ export function SourceTile({ source, status, provider, colors, size = TILE_SIZE 
     <Icon name={CHAT_SOURCE_ICONS[source]} size={Math.round(size * 0.58)} color={colors.foreground} />
     {dot ? <View {...({ dataSet: { [STATUS_DOT_ATTRIBUTE]: dot.dot, [STATUS_PULSE_ATTRIBUTE]: dot.pulse ? "on" : "off" } } as object)} testID={`morphise-status-dot-${dot.dot}`} style={{ position: "absolute", right: -ring - 1, bottom: -ring - 1, width: dotSize + ring * 2, height: dotSize + ring * 2, borderRadius: (dotSize + ring * 2) / 2, borderWidth: ring, borderColor: tileRing(colors), backgroundColor: statusDotColor(colors, dot.dot, status?.active) }} /> : null}
     {provider ? <View testID={`morphise-source-provider-${provider.provider}`} accessibilityLabel={`Provider: ${provider.provider}`} style={{ position: "absolute", left: -ring - 1, bottom: -ring - 1, width: providerSize + ring * 2, height: providerSize + ring * 2, borderRadius: (providerSize + ring * 2) / 2, backgroundColor: tileRing(colors), alignItems: "center", justifyContent: "center" }}>
-      <ProviderIcon provider={provider.provider} hostId={provider.hostId} size={providerSize} color={status?.active ? providerIconColor(provider.provider, colors.foregroundMuted) : colors.foregroundMuted} />
+      <ProviderIcon provider={provider.provider} hostId={provider.hostId} size={providerSize} color={providerIconColor(provider.provider, colors.foregroundMuted)} />
     </View> : null}
   </View>;
 }

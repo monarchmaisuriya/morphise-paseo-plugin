@@ -19,7 +19,6 @@ createRoot(document.getElementById('root')).render(<View style={{gap:8,padding:8
 <Row id="a3" title="Stage Klaviyo to Brevo branches" ownBranch status={{indicator:'needs_input',pullRequest:null}}/>
 <Row id="a4" title="Nightly triage" bot status={null}/>
 <View testID="chat-row"><SourceTile source="slack" size={18} status={{indicator:'running',pullRequest:null}} provider={{provider:'codex',hostId:'h'}} colors={colors}/></View>
-<View testID="chat-row-active"><SourceTile source="slack" size={18} status={{indicator:'done',pullRequest:null,active:true}} provider={{provider:'codex',hostId:'h'}} colors={colors}/></View>
 </View>);`;
     const result = await build({ stdin: { contents: entry, loader: "tsx", resolveDir: root }, bundle: true, write: false, platform: "browser", format: "iife", define: { "process.env.NODE_ENV": '"development"', __DEV__: "true" }, plugins: [{ name: "runtime", setup(b) {
       b.onResolve({ filter: /^(react|react-dom)(\/.*)?$/ }, (args) => ({ path: require.resolve(args.path, { paths: [runtime] }) }));
@@ -40,7 +39,6 @@ assert.ok(g.every(r=>r.iconColor==='rgb(238, 238, 238)'),'the source icon is mon
 const c=await p.evaluate(()=>{const row=document.querySelector('[data-testid="chat-row"]'),t=row.querySelector('[data-testid^="morphise-source-tile-"]').getBoundingClientRect(),pv=row.querySelector('[data-testid="morphise-source-provider-codex"]').getBoundingClientRect(),d=row.querySelector('[data-status-dot]').getBoundingClientRect();return{tile:Math.round(t.width),provider:[Math.round(t.left-pv.left),Math.round(pv.bottom-t.bottom)],dot:[Math.round(d.right-t.right),Math.round(d.bottom-t.bottom)],state:row.querySelector('[data-status-dot]').getAttribute('data-status-dot')}});
 assert.equal(c.tile,18,'a chat row\u2019s tile is 18px');assert.equal(c.state,'running','the chat\u2019s own status dot');
 assert.ok(c.provider.every(v=>v>=1&&v<=4)&&c.dot.every(v=>v>=1&&v<=4),'provider on the lower-left corner, status on the lower-right '+JSON.stringify(c));
-const pc=await p.evaluate(()=>['chat-row','chat-row-active'].map(id=>getComputedStyle(document.querySelector('[data-testid="'+id+'"] [data-provider]')).backgroundColor));assert.equal(pc[0],'rgb(136, 136, 136)','an inactive row\u2019s provider is monochrome');assert.notEqual(pc[1],'rgb(136, 136, 136)','the active row\u2019s provider keeps its brand colour');
 assert.deepEqual(errors,[]);console.log('PASS source tile')}finally{await browser.close();server.close()}})().catch(e=>{console.error(e);process.exitCode=1});`;
     await writeFile(join(temp, "run.cjs"), runner);
     const { stdout } = await promisify(execFile)(process.execPath, [join(temp, "run.cjs"), join(temp, "app.js")], { timeout: 45000, env: process.env });

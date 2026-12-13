@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.171.6 - 2026-12-13
+
+- **Mute inactive rows** now covers everything in a row: the source tile, its status dot and the provider icons fade and go monochrome with the row's text, and come back on hover or focus. With the setting off, every row keeps its colours.
+- Provider icons keep their brand colours again on every row; the muting setting alone decides when a row goes monochrome (the 0.171.4 always-grey change is undone).
+
 ## 0.171.5 - 2026-12-13
 
 - The source icon on a sidebar tile is now monochrome white; it no longer takes its status colour (the 0.171.3 change is undone). Only the status dot carries the status colour.
