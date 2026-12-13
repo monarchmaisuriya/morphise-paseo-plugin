@@ -36,6 +36,7 @@ window.result = { painted, cleared: read() };`;
   expect(painted[0]).toMatchObject({ id: "workspace-tab-agent_a1", path: claudeColor, dot: "rgb(63, 185, 80)" });
   expect(painted[1].path).toBe(grey);
   expect(painted[2].path).toBe(grey);
-  expect(painted[3]).toMatchObject({ id: "workspace-tab-agent_a3", path: rgb(providerIconColor("codex", "")) });
+  // Codex's logo is monochrome: it takes the theme's text colour (white here, with no theme variable set), not a tint.
+  expect(painted[3]).toMatchObject({ id: "workspace-tab-agent_a3", path: "rgb(255, 255, 255)" });
   expect(cleared.map((tab: { path: string }) => tab.path)).toEqual([grey, grey, grey, grey]);
 });

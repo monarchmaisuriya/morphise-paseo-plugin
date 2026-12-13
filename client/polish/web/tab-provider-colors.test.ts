@@ -49,7 +49,7 @@ describe("provider colours on workspace tabs", () => {
     paintTabs(root, (id) => providers.get(id));
     expect(claude.glyph.style.getPropertyValue("fill")).toBe(providerIconColor("claude", ""));
     expect(claude.glyph.style.getPropertyValue("color")).toBe(providerIconColor("claude", ""));
-    expect(codex.glyph.style.getPropertyValue("fill")).toBe(providerIconColor("codex", ""));
+    expect(codex.glyph.style.getPropertyValue("fill")).toBe("var(--colors-foreground, #fff)");
     expect(claude.glyph.hasAttribute(TAB_MARK)).toBe(true);
     expect(custom.glyph.style.getPropertyValue("fill")).toBe("");
     expect(unseen.glyph.style.getPropertyValue("color")).toBe("");
@@ -64,7 +64,7 @@ describe("provider colours on workspace tabs", () => {
     paintTabs(root, providerOf);
     providers.set("a1", "opencode");
     paintTabs(root, providerOf);
-    expect(one.glyph.style.getPropertyValue("fill")).toBe(providerIconColor("opencode", ""));
+    expect(one.glyph.style.getPropertyValue("fill")).toBe("var(--colors-foreground, #fff)");
     providers.delete("a1");
     paintTabs(root, providerOf);
     expect(one.glyph.style.getPropertyValue("fill")).toBe("");

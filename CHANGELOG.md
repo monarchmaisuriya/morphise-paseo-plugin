@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.173.2 - 2026-12-13
+
+- Codex and OpenCode icons are white (the theme's text colour) everywhere: agent tabs, chat tiles, under workspace tiles and in Quick Chats. Their logos are monochrome, so the teal and blue tints from 0.173.1 are gone; other providers keep their brand colours.
+
 ## 0.173.1 - 2026-12-13
 
 - A new chat's tab shows the blue running dot while Paseo creates its agent, in place of Paseo's own ring; every tab Paseo gives a status now gets Morphise's dot, not only agent tabs.
