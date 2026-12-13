@@ -56,14 +56,13 @@ export function statusColor(colors: StatusColors, status: Status): string {
   return colors.foregroundMuted;
 }
 
-/** The colour of each status dot (shared/status-dot.ts): the theme's own status colours, Paseo's running blue, and the
- * purple the sidebar's merged pull requests already use. */
-export function statusDotColor(colors: StatusColors, dot: "waiting_on_you" | "running" | "failed" | "done_pr_open" | "done_unread"): string {
+/** The colour of each status spinner (shared/status-dot.ts): the theme's own status colours and Paseo's running blue; a
+ * finished chat not yet looked at is green. */
+export function statusDotColor(colors: StatusColors, dot: "waiting_on_you" | "running" | "failed" | "done_unread"): string {
   if (dot === "waiting_on_you") return colors.statusWarning;
   if (dot === "running") return isDarkSurface(colors.surface0) ? RUNNING_ON_DARK : RUNNING_ON_LIGHT;
   if (dot === "failed") return colors.statusDanger;
-  if (dot === "done_pr_open") return colors.statusSuccess;
-  return colors.foreground;
+  return colors.statusSuccess;
 }
 
 // Letter tiles for projects, as Paseo's own sidebar draws them; picked by the project's name.

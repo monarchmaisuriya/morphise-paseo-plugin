@@ -110,7 +110,6 @@ import { statusLayoutGroups, statusLayoutKey, statusSectionDetail } from "../sha
 import { SidebarSectionHeader } from "./sidebar-section-header";
 import { externalSidebarSections } from "./sidebar-section-registry";
 import { noteShownWorkspace, openLink, setOwnLinkHost } from "./open-link";
-import { noteShownPullRequest } from "./shown-workspace";
 
 const MutedContent = createContext<number | null>(null);
 function mutedStyle(opacity: number | null) {
@@ -426,11 +425,9 @@ export function RowShell({ selected, checked, child, grandchild, twoLine, action
 // The height of the line the status mark sits on (a two-line row's title line).
 const STATUS_LINE = 20;
 // One visual owner for main rows and their smaller, less opaque nested rows.
-export function StatusMark({ indicator, branch = false, shared, reason, enteredAt, workspace }: { indicator: Indicator; branch?: boolean; shared: Shared; reason?: string | null; enteredAt?: string | null; workspace?: { hostId: string; id: string } | null }) {
-  return <MutedMark><SidebarStatusMark indicator={indicator} pullRequest={workspace ? pullRequestState(shared.infoOf(workspace)) : null} nested={branch} colors={shared.props.theme.colors} now={+shared.now} reason={reason} enteredAt={enteredAt} /></MutedMark>;
+export function StatusMark({ indicator, branch = false, shared, reason, enteredAt }: { indicator: Indicator; branch?: boolean; shared: Shared; reason?: string | null; enteredAt?: string | null }) {
+  return <MutedMark><SidebarStatusMark indicator={indicator} nested={branch} colors={shared.props.theme.colors} now={+shared.now} reason={reason} enteredAt={enteredAt} /></MutedMark>;
 }
-// The pull request state of a workspace, as its status dot reads it (null with none, or while its info loads).
-const pullRequestState = (info: HostWorkspace) => (info && info !== "loading" ? info.pullRequest?.state ?? null : null);
 
 // Pulsing placeholder rows until the first workspace list arrives.
 function LoadingRows({ shared }: { shared: Shared }) {
@@ -571,7 +568,7 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
         showActions={linksTasks(shared, reference.hostId) && shared.chatReminders.has(reference.id)}
         main={
           <>
-            {sub ? <StatusMark indicator={indicator} branch shared={shared} reason={attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title} workspace={chat.workspaceId ? { hostId: reference.hostId, id: chat.workspaceId } : null} /> : <View style={{ width: CHAT_TILE_SIZE, height: 20, alignItems: "center", justifyContent: "center", flexShrink: 0 }}><MutedMark><SourceTile source={source} status={{ indicator, pullRequest: chat.workspaceId ? pullRequestState(shared.infoOf({ hostId: reference.hostId, id: chat.workspaceId })) : null, reason: attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title, now: +now }} provider={{ provider: chat.provider, hostId: reference.hostId }} colors={props.theme.colors} size={CHAT_TILE_SIZE} /></MutedMark></View>}
+            {sub ? <StatusMark indicator={indicator} branch shared={shared} reason={attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title} /> : <View style={{ width: CHAT_TILE_SIZE, height: 20, alignItems: "center", justifyContent: "center", flexShrink: 0 }}><MutedMark><SourceTile source={source} status={{ indicator, reason: attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title, now: +now }} provider={{ provider: chat.provider, hostId: reference.hostId }} colors={props.theme.colors} size={CHAT_TILE_SIZE} /></MutedMark></View>}
             <Text style={[styles.childLabel, onActivePath ? { color: props.theme.colors.foreground } : null, indicator === "attention" ? { fontWeight: "600", color: props.theme.colors.foreground } : null]} numberOfLines={1}>
               {chat.name}
             </Text>
@@ -1205,7 +1202,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
       <Icon name={picked ? "SquareCheck" : "Square"} size={14} color={picked ? c.accent : c.foregroundMuted} />
     </View>
   ) : (
-    <MutedMark><SourceTile source={source} status={{ indicator, pullRequest: pullRequestState(found), reason: applies ? "User-marked workspace state" : reason, enteredAt: applies ? null : workspace.since, now: +shared.now }} colors={c} /></MutedMark>
+    <MutedMark><SourceTile source={source} status={{ indicator, reason: applies ? "User-marked workspace state" : reason, enteredAt: applies ? null : workspace.since, now: +shared.now }} colors={c} /></MutedMark>
   );
   const runtimeTotal = shared.runtime.status === "ready" && shared.runtime.hostId === reference.hostId ? shared.runtime.workspaces.get(reference.id)?.total : 0;
   const runtime = <RuntimeStrip value={shared.runtime} hostId={reference.hostId} workspaceId={reference.id} t={workspaceText ? { ...t, text: { ...t.text, meta: { ...t.text.meta, color: workspaceText } } } : t} />;
@@ -1468,7 +1465,7 @@ function ChatRow({ reference, shared }: { reference: AgentRef; shared: Shared })
         showActions={linksTasks(shared, reference.hostId) && shared.chatReminders.has(reference.id)}
         main={
           <>
-            <StatusMark indicator={indicator} shared={shared} reason={attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title} workspace={chat.workspaceId ? { hostId: reference.hostId, id: chat.workspaceId } : null} />
+            <StatusMark indicator={indicator} shared={shared} reason={attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title} />
             <Text style={[styles.label, indicator === "attention" ? { fontWeight: "600" } : null]} numberOfLines={1}>
               {chat.name}
             </Text>
@@ -2380,8 +2377,6 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     const ready = useValue(deps.workspacesReady);
     const taskHost = useValue(deps.taskHost);
     useEffect(() => noteShownWorkspace(props.active.workspace), [props.active.workspace?.key]);
-    const openPullRequest = openInfo && openInfo !== "loading" ? openInfo.pullRequest?.state ?? null : null;
-    useEffect(() => noteShownPullRequest(openPullRequest), [openPullRequest]);
     useEffect(() => setOwnLinkHost(() => taskHost), [taskHost]);
     const runtime = useSidebarRuntime(taskHost, now);
     const sections = statusGrouping ? statusLayoutGroups(source.sections, statusOrder) : source.sections;

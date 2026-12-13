@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.176.0 - 2026-12-13
+
+- **Status spinners:** every status dot (sidebar rows, chat rows, sub-agents, Quick Chats, agent tabs) is now a mini spinner: a faint ring with one bright quarter turning. Running is blue and turns fast; waiting on you (yellow), failed (red) and a finished chat not yet opened (green) turn slowly. Reduced motion stops them.
+- **No pull request state:** a finished chat with an open or draft pull request no longer shows a mark once opened; the row's pull request badge already shows it.
+
 ## 0.175.0 - 2026-12-13
 
 Settings are down to the choices that turn something on or off or decide what you see; every option that only tuned how a feature looks or behaves is gone, fixed at the setup Morphise is tuned for. No feature is removed.

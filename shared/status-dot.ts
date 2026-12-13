@@ -1,42 +1,34 @@
 import type { Indicator } from "./profile";
 
-// One pulsing dot per chat or workspace, everywhere a status shows (sidebar rows, agent tabs):
-// waiting on you amber, running blue, failed red, and a finished chat with an open (or draft) pull request green, or white while
-// not yet looked at. A merged pull request is not a dot state: the row's pull request badge already shows it. A finished chat
-// already seen with no open pull request has nothing to report and shows no dot. Unread chats pulse; seen ones hold still.
-export const STATUS_DOTS = ["waiting_on_you", "running", "failed", "done_pr_open", "done_unread"] as const;
+// One mini spinner per chat or workspace, everywhere a status shows (sidebar rows, agent tabs): working blue and turning fast;
+// waiting on you yellow, failed red, and a finished chat not yet looked at green, all turning slowly. A finished chat already
+// seen has nothing to report and shows no spinner, whatever its pull request (the row's pull request badge shows that).
+export const STATUS_DOTS = ["waiting_on_you", "running", "failed", "done_unread"] as const;
 export type StatusDot = (typeof STATUS_DOTS)[number];
 
 export const STATUS_DOT_LABELS: Record<StatusDot, string> = {
   waiting_on_you: "Waiting on you",
   running: "Running",
   failed: "Failed",
-  done_pr_open: "Done, PR open",
   done_unread: "Done, unread",
 };
 
 export type PullRequestState = "open" | "draft" | "merged" | "closed";
 
-/** The dot for a Paseo status and the chat's pull request (null with none), and whether it pulses; null when there is
- * nothing to report (finished, seen, and no open pull request). */
-export function statusDot(indicator: Indicator, pullRequest: PullRequestState | null): { dot: StatusDot; pulse: boolean } | null {
-  if (indicator === "needs_input") return { dot: "waiting_on_you", pulse: true };
-  if (indicator === "running" || indicator === "waiting") return { dot: "running", pulse: true };
-  if (indicator === "failed") return { dot: "failed", pulse: true };
+/** How fast a status spinner turns: fast while working, slow for everything else. */
+export type StatusSpin = "fast" | "slow";
+
+/** The spinner for a Paseo status; null when there is nothing to report (finished and seen). */
+export function statusDot(indicator: Indicator): { dot: StatusDot; spin: StatusSpin } | null {
+  if (indicator === "needs_input") return { dot: "waiting_on_you", spin: "slow" };
+  if (indicator === "running" || indicator === "waiting") return { dot: "running", spin: "fast" };
+  if (indicator === "failed") return { dot: "failed", spin: "slow" };
   // "attention" is a finished turn not yet looked at.
-  const unread = indicator === "attention";
-  const dot: StatusDot | null = pullRequest === "open" || pullRequest === "draft" ? "done_pr_open" : unread ? "done_unread" : null;
-  return dot ? { dot, pulse: unread } : null;
+  return indicator === "attention" ? { dot: "done_unread", spin: "slow" } : null;
 }
 
-/** How long one pulse takes: urgent states quicker. */
-export const STATUS_DOT_PULSE_MS: Record<StatusDot, number> = {
-  waiting_on_you: 1200,
-  running: 1200,
-  failed: 1200,
-  done_pr_open: 2400,
-  done_unread: 2400,
-};
+/** How long one turn takes. */
+export const STATUS_SPIN_MS: Record<StatusSpin, number> = { fast: 700, slow: 2400 };
 
 // How many of a workspace's latest chats show their provider under its source tile.
 export const PROVIDER_STACK_CHATS = 3;
