@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.171.7 - 2026-12-13
+
+- **Mute inactive rows** now also fades the pull request checks dot after a row's PR number (green passed, amber running, red failed); it was the one part of a muted row that kept its colour.
+
 ## 0.171.6 - 2026-12-13
 
 - **Mute inactive rows** now covers everything in a row: the source tile, its status dot and the provider icons fade and go monochrome with the row's text, and come back on hover or focus. With the setting off, every row keeps its colours.
