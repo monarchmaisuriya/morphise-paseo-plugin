@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.174.5 - 2026-12-13
+
+- A workspace's hover card drops the "Click Info for agents, usage and workspace details" line and shows more at a glance: project, branch (with uncommitted changes, commits to push or pull, and changed lines), pull request and checks, chats, sub-agents and how many are running, services, labels, last prompt and creation time, and folder. Each line shows only when it has something to say.
+
 ## 0.174.4 - 2026-12-13
 
 - The workspace hover card shows a reminder as one short line with its date and time ("Reminder: Mon 15 Dec, 09:00", plus how long ago once due), instead of the task title and note, so the card's other lines stay in view.
