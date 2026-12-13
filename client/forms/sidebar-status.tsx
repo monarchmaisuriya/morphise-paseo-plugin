@@ -14,7 +14,6 @@ const HINTS: Record<(typeof STATUS_DOTS)[number], string> = {
   running: "Working, or waiting on its own background work.",
   failed: "The agent stopped with an error.",
   done_pr_open: "Finished; its branch has an open or draft pull request.",
-  done_pr_merged: "Finished; its pull request is merged.",
   done_unread: "Finished with no pull request, not yet opened. Once opened the dot goes away.",
 };
 
@@ -26,7 +25,7 @@ export function SidebarStatusSettings({ form }: { form: Form; value?: SidebarSta
     <SettingsCard>
       {STATUS_DOTS.map((dot) => <View key={dot} testID={`morphise-status-legend-${dot}`} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 8 }}>
         <View style={{ width: 16, alignItems: "center" }}>
-          <View {...({ dataSet: { [STATUS_DOT_ATTRIBUTE]: dot, [STATUS_PULSE_ATTRIBUTE]: dot === "done_pr_merged" || dot === "done_pr_open" ? "off" : "on" } } as object)} style={{ width: STATUS_DOT_SIZE, height: STATUS_DOT_SIZE, borderRadius: STATUS_DOT_SIZE / 2, backgroundColor: statusDotColor(t.c, dot) }} />
+          <View {...({ dataSet: { [STATUS_DOT_ATTRIBUTE]: dot, [STATUS_PULSE_ATTRIBUTE]: dot === "done_pr_open" ? "off" : "on" } } as object)} style={{ width: STATUS_DOT_SIZE, height: STATUS_DOT_SIZE, borderRadius: STATUS_DOT_SIZE / 2, backgroundColor: statusDotColor(t.c, dot) }} />
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={t.text.label}>{STATUS_DOT_LABELS[dot]}</Text>

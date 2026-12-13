@@ -56,12 +56,11 @@ export function statusColor(colors: StatusColors, status: Status): string {
 
 /** The colour of each status dot (shared/status-dot.ts): the theme's own status colours, Paseo's running blue, and the
  * purple the sidebar's merged pull requests already use. */
-export function statusDotColor(colors: StatusColors, dot: "waiting_on_you" | "running" | "failed" | "done_pr_open" | "done_pr_merged" | "done_unread"): string {
+export function statusDotColor(colors: StatusColors, dot: "waiting_on_you" | "running" | "failed" | "done_pr_open" | "done_unread"): string {
   if (dot === "waiting_on_you") return colors.statusWarning;
   if (dot === "running") return isDarkSurface(colors.surface0) ? RUNNING_ON_DARK : RUNNING_ON_LIGHT;
   if (dot === "failed") return colors.statusDanger;
   if (dot === "done_pr_open") return colors.statusSuccess;
-  if (dot === "done_pr_merged") return PURPLE;
   return colors.foreground;
 }
 

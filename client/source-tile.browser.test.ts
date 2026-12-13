@@ -15,7 +15,7 @@ const colors={surface0:'#141414',surface1:'#222',surface2:'#333333',foreground:'
 function Row({id,title,bot=false,ownBranch=false,status}){const source=useChatSource({key:'h:'+id,id},{title,bot,ownBranch});return <View testID={'row-'+id}><SourceTile source={source} status={status} colors={colors}/></View>;}
 createRoot(document.getElementById('root')).render(<View style={{gap:8,padding:8}}>
 <Row id="a1" title="Scan Jira PO-753 and write RCA" status={{indicator:'running',pullRequest:null}}/>
-<Row id="a2" title="Explain simply how the recovery will work" status={{indicator:'done',pullRequest:'merged'}}/>
+<Row id="a2" title="Explain simply how the recovery will work" status={{indicator:'done',pullRequest:'open'}}/>
 <Row id="a3" title="Stage Klaviyo to Brevo branches" ownBranch status={{indicator:'needs_input',pullRequest:null}}/>
 <Row id="a4" title="Nightly triage" bot status={null}/>
 <View testID="chat-row"><SourceTile source="slack" size={18} status={{indicator:'running',pullRequest:null}} provider={{provider:'codex',hostId:'h'}} colors={colors}/></View>
@@ -32,7 +32,7 @@ createRoot(document.getElementById('root')).render(<View style={{gap:8,padding:8
 const g=await p.evaluate(()=>['a1','a2','a3','a4'].map(id=>{const row=document.querySelector('[data-testid="row-'+id+'"]');const tile=row.querySelector('[data-testid^="morphise-source-tile-"]'),dot=row.querySelector('[data-status-dot]');const t=tile.getBoundingClientRect(),d=dot&&dot.getBoundingClientRect();return{icon:row.querySelector('[data-icon]').getAttribute('data-icon'),tile:Math.round(t.width),dot:dot?dot.getAttribute('data-status-dot'):null,corner:d?[Math.round(d.right-t.right),Math.round(d.bottom-t.bottom)]:null,dotSize:d?Math.round(d.width):null,iconColor:getComputedStyle(row.querySelector('[data-icon]')).backgroundColor,dotColor:dot?getComputedStyle(dot).backgroundColor:null}}));
 assert.deepEqual(g.map(r=>r.icon),['Ticket','MessageSquareShare','GitBranch','Bot'],'Jira from the title, Slack from the first message, a branch task, a bot run '+JSON.stringify(g));
 assert.deepEqual(await p.evaluate(()=>window.asked.sort()),['a2','a3'],'only chats whose title names no source ask for their first message (not Jira by title, not a bot run)');
-assert.deepEqual(g.map(r=>r.dot),['running','done_pr_merged','waiting_on_you',null],'the status dot sits on the tile, none without a status');
+assert.deepEqual(g.map(r=>r.dot),['running','done_pr_open','waiting_on_you',null],'the status dot sits on the tile, none without a status');
 assert.ok(g.slice(0,3).every(r=>r.corner[0]>=1&&r.corner[0]<=4&&r.corner[1]>=1&&r.corner[1]<=4),'the dot overlaps the tile\\u2019s lower-right corner '+JSON.stringify(g.map(r=>r.corner)));
 assert.ok(g.every(r=>r.tile===24),'tiles are 24px');assert.deepEqual(g.slice(0,3).map(r=>r.dotSize),[10,10,10],'a 6px dot with its 2px ring');
 assert.ok(g.every(r=>r.iconColor==='rgb(238, 238, 238)'),'the source icon is monochrome white whatever the status '+JSON.stringify(g.map(r=>r.iconColor)));
