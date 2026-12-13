@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.173.1 - 2026-12-13
+
+- A new chat's tab shows the blue running dot while Paseo creates its agent, in place of Paseo's own ring; every tab Paseo gives a status now gets Morphise's dot, not only agent tabs.
+- Provider icon colours are richer, so Codex, OpenCode, Copilot, OMP, Antigravity, Kiro and MiniMax read as their own hue instead of near-white on the dark sidebar and tabs. Claude and Pi are unchanged.
+
 ## 0.173.0 - 2026-12-13
 
 - The status dot no longer shows a merged pull request (purple). A finished chat with a merged pull request shows no dot once opened, or the white unread dot before; the pull request badge on the row still shows the merge. Settings → Status dots lists the five dot states: waiting on you, running, failed, PR open and unread.

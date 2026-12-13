@@ -7,13 +7,15 @@ import { watchDom, type WebDocument } from "./dom";
 
 declare const document: WebDocument;
 
-// Paseo 0.21.1's agent tab, read from the live desktop window: the tab button (workspace-tab-agent_<id>) holds a handle
+// Paseo 0.21.1's workspace tab, read from the live desktop window: the tab button (workspace-tab-<identity>: agent_<id>, a
+// draft's draft_<id> while it creates its agent, and the rest; workspace-desktop-tabs-row.tsx) holds a handle
 // marked with its status (data-status-bucket: running, waiting, needs_input, failed, attention, done or none), whose first
 // child is the icon slot (workspace-desktop-tabs-row.tsx tabIcon), holding Paseo's StatusIcon box: the provider icon, then
 // its status ring, dot or alert laid over the icon's corner (status-icon.tsx), all present only while the tab has that status.
 // Morphise hides those overlays and draws its status dot on the provider icon's corner instead, in the same colours and pulse as
 // the sidebar's (status-dots.ts). A finished tab takes its colour from the shown workspace's pull request.
-const TAB = '[data-testid^="workspace-tab-agent_"]';
+// Every tab kind shares the handle, so any tab Paseo gives a status (an agent, or a draft creating its agent) gets the dot.
+const TAB = '[data-testid^="workspace-tab-"]';
 const HANDLE = `${TAB} > [data-status-bucket]`;
 const BUCKETS: readonly Indicator[] = ["needs_input", "failed", "running", "waiting", "attention", "done"];
 const DOT = "data-morphise-tab-dot", PULSE = "data-morphise-tab-pulse";
