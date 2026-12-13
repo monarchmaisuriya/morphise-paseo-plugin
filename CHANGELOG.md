@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.171.0 - 2026-12-13
+
+- Workspace rows show one very small provider icon per chat for their latest three chats, most recent first, instead of one per provider.
+- Chat rows under a workspace show their own status dot on the source tile's lower-right corner and their provider on its lower-left, as workspace rows do.
+- Agent tabs draw the status dot on the provider icon's lower-right corner, ringed in the tab's own colour, instead of between the icon and the title.
+
 ## 0.170.1 - 2026-12-13
 
 - The chats card is gone: workspaces list their chats as before 0.170.0 (under the open workspace, or all, as Settings chooses). Instead, very small icons under each workspace's source tile show the providers its chats use, side by side and most recently used first (four, then a count).

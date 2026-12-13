@@ -214,13 +214,13 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 Requires Paseo 0.21.1 or later.
 
 ```bash
-paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.170.1
+paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.171.0
 ```
 
 To update from an earlier version, keeping your settings:
 
 ```bash
-paseo plugin update morphise --ref v0.170.1
+paseo plugin update morphise --ref v0.171.0
 ```
 
 ## Credits and licences
@@ -288,7 +288,7 @@ Every chat and workspace status is one dot, the same in the sidebar and on agent
 
 Each workspace row leads with a **source tile**: where its latest chat came from (Slack, Jira, Notion, a pull request review, a branch or repo task, a plain chat, or a Botwise bot run), with its status dot on the tile's corner. The source is read from the chat's title, then from the links in its first message (read once from the provider's own log, never from Paseo's timeline); Botwise marks its chats exactly. A project's main checkout shows a small home after its name.
 
-Under a workspace row's source tile, very small icons show the providers its chats use, side by side and most recently used first (four, then a count). One-line rows show the tile alone.
+Under a workspace row's source tile, very small icons show the providers of its latest three chats, one per chat, most recent first. One-line rows show the tile alone. Each chat listed under a workspace shows its own status dot on its tile's lower-right corner and its provider on the lower-left. On agent tabs, the status dot sits on the provider icon's lower-right corner.
 
 ### Workspace checkpoints
 

@@ -11,18 +11,19 @@ declare const document: WebDocument;
 // marked with its status (data-status-bucket: running, waiting, needs_input, failed, attention, done or none), whose first
 // child is the icon slot (workspace-desktop-tabs-row.tsx tabIcon), holding Paseo's StatusIcon box: the provider icon, then
 // its status ring, dot or alert laid over the icon's corner (status-icon.tsx), all present only while the tab has that status.
-// Morphise hides those overlays and draws its status dot after the provider icon instead, in the same colours and pulse as
+// Morphise hides those overlays and draws its status dot on the provider icon's corner instead, in the same colours and pulse as
 // the sidebar's (status-dots.ts). A finished tab takes its colour from the shown workspace's pull request.
 const TAB = '[data-testid^="workspace-tab-agent_"]';
 const HANDLE = `${TAB} > [data-status-bucket]`;
 const BUCKETS: readonly Indicator[] = ["needs_input", "failed", "running", "waiting", "attention", "done"];
 const DOT = "data-morphise-tab-dot", PULSE = "data-morphise-tab-pulse";
-// The dot sits 2px after the provider icon; the icon box takes room for it, so the label keeps Paseo's gap after the dot.
-const DOT_SIZE = 6, DOT_GAP = 2, DOT_ROOM = DOT_GAP + DOT_SIZE;
+// The dot sits on the provider icon's lower-right corner, as the sidebar's dot sits on its source tile: a 6px dot ringed in the
+// tab's own colour, so it reads as cut out of the icon.
+const DOT_SIZE = 6, DOT_RING = 2, DOT_OUT = 3;
 
 export const TAB_STATUS_CSS = `${HANDLE}[${DOT}] > :first-child > :first-child > :not(:first-child) { display: none !important; }
-${HANDLE}[${DOT}] > :first-child { overflow: visible !important; margin-right: ${DOT_ROOM}px !important; }
-${HANDLE}[${DOT}] > :first-child::after { content: ""; position: absolute; right: -${DOT_GAP + DOT_SIZE}px; top: 50%; width: ${DOT_SIZE}px; height: ${DOT_SIZE}px; margin-top: -${DOT_SIZE / 2}px; border-radius: 50%; background: var(--morphise-tab-dot-color); pointer-events: none; }
+${HANDLE}[${DOT}] > :first-child { overflow: visible !important; position: relative !important; }
+${HANDLE}[${DOT}] > :first-child::after { content: ""; position: absolute; right: -${DOT_OUT}px; bottom: -${DOT_OUT}px; width: ${DOT_SIZE}px; height: ${DOT_SIZE}px; box-sizing: content-box; border: ${DOT_RING}px solid var(--morphise-tab-dot-ring, var(--colors-surface-sidebar, #141414)); border-radius: 50%; background: var(--morphise-tab-dot-color); pointer-events: none; z-index: 1; }
 ${HANDLE}[${PULSE}="on"] > :first-child::after { animation: morphise-status-pulse var(--morphise-tab-dot-pulse, 1200ms) ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { ${HANDLE} > :first-child::after { animation: none !important; } }`;
 
@@ -41,7 +42,7 @@ const PULSE_MS: Record<(typeof STATUS_DOTS)[number], number> = { waiting_on_you:
 interface Handle { getAttribute(name: string): string | null; setAttribute(name: string, value: string): void; removeAttribute(name: string): void; style: { setProperty(name: string, value: string): void; removeProperty(name: string): void } }
 
 /** Marks every agent tab's handle with its status dot. */
-export function markTabs(root: { querySelectorAll(selector: string): ArrayLike<Handle> }, pullRequest: Parameters<typeof statusDot>[1]) {
+export function markTabs(root: { querySelectorAll(selector: string): ArrayLike<Handle> }, pullRequest: Parameters<typeof statusDot>[1], tabColor: (handle: Handle) => string | null = () => null) {
   for (const handle of Array.from(root.querySelectorAll(HANDLE))) {
     const bucket = handle.getAttribute("data-status-bucket") as Indicator | "none" | null;
     if (!bucket || !BUCKETS.includes(bucket as Indicator)) { unmark(handle); continue; }
@@ -50,6 +51,9 @@ export function markTabs(root: { querySelectorAll(selector: string): ArrayLike<H
     if (handle.getAttribute(PULSE) !== (pulse ? "on" : "off")) handle.setAttribute(PULSE, pulse ? "on" : "off");
     handle.style.setProperty("--morphise-tab-dot-color", COLOR[dot]);
     handle.style.setProperty("--morphise-tab-dot-pulse", `${PULSE_MS[dot]}ms`);
+    // The ring takes the tab's own fill (selected, hovered or plain), so the dot reads as cut out of the icon on every tab.
+    const ring = tabColor(handle);
+    if (ring) handle.style.setProperty("--morphise-tab-dot-ring", ring); else handle.style.removeProperty("--morphise-tab-dot-ring");
   }
 }
 
@@ -58,16 +62,39 @@ const unmark = (handle: Handle) => {
   handle.removeAttribute(PULSE);
   handle.style.removeProperty("--morphise-tab-dot-color");
   handle.style.removeProperty("--morphise-tab-dot-pulse");
+  handle.style.removeProperty("--morphise-tab-dot-ring");
 };
 
 export function installTabStatusDots(): () => void {
   if (Platform.OS !== "web" || typeof document === "undefined") return () => {};
   const clear = applyStyleSheet(TAB_STATUS_CSS);
-  const sync = () => markTabs(document as never, readShownPullRequest());
+  // The first painted fill from the tab button down to the handle's parent; transparent ones are skipped.
+  const view = globalThis as unknown as { getComputedStyle(element: unknown): { backgroundColor: string } };
+  const tabColor = (handle: Handle) => {
+    for (let box = (handle as unknown as { parentElement: unknown }).parentElement, steps = 0; box && steps < 4; box = (box as { parentElement: unknown }).parentElement, steps++) {
+      const fill = view.getComputedStyle(box).backgroundColor;
+      if (fill && fill !== "transparent" && !/rgba\([^)]*,\s*0\)$/.test(fill)) return fill;
+    }
+    return null;
+  };
+  const sync = () => markTabs(document as never, readShownPullRequest(), tabColor);
   sync();
   const stopShown = watchShownWorkspace(sync);
+  // Hovering a tab changes its fill without changing the page; re-read on pointer moves over tabs, once per frame.
+  const events = globalThis as unknown as { addEventListener(type: string, listener: (event: { target: unknown }) => void, capture: boolean): void; removeEventListener(type: string, listener: (event: { target: unknown }) => void, capture: boolean): void; requestAnimationFrame(callback: () => void): number };
+  let queued = false;
+  const onPointer = (event: { target: unknown }) => {
+    const target = event.target as { closest?(selector: string): unknown } | null;
+    if (queued || !target?.closest?.(TAB)) return;
+    queued = true;
+    events.requestAnimationFrame(() => { queued = false; sync(); });
+  };
+  events.addEventListener("pointerover", onPointer, true);
+  events.addEventListener("pointerout", onPointer, true);
   return watchDom({ settled: sync }, () => {
     stopShown();
+    events.removeEventListener("pointerover", onPointer, true);
+    events.removeEventListener("pointerout", onPointer, true);
     for (const handle of Array.from((document as never as { querySelectorAll(s: string): ArrayLike<Handle> }).querySelectorAll(`[${DOT}]`))) unmark(handle);
     clear();
   });

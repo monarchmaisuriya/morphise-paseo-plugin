@@ -37,3 +37,6 @@ export const STATUS_DOT_PULSE_MS: Record<StatusDot, number> = {
   done_pr_merged: 2400,
   done_nothing: 2400,
 };
+
+// How many of a workspace's latest chats show their provider under its source tile.
+export const PROVIDER_STACK_CHATS = 3;
