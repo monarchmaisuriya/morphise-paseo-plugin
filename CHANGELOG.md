@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.171.5 - 2026-12-13
+
+- The source icon on a sidebar tile is now monochrome white; it no longer takes its status colour (the 0.171.3 change is undone). Only the status dot carries the status colour.
+- Status dots are smaller: 6px on workspace tiles and in standalone marks (was 8px), 5px on chat tiles (was 6px).
+
 ## 0.171.4 - 2026-12-13
 
 - Inactive sidebar rows are monochrome apart from their status: provider icons under a workspace's tile and on chat tiles keep their brand colours only on the open workspace and chat. The status dot and source icon keep their status colour everywhere.
