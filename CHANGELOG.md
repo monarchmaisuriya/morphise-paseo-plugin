@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.173.0 - 2026-12-13
+
+- The status dot no longer shows a merged pull request (purple). A finished chat with a merged pull request shows no dot once opened, or the white unread dot before; the pull request badge on the row still shows the merge. Settings → Status dots lists the five dot states: waiting on you, running, failed, PR open and unread.
+
 ## 0.172.0 - 2026-12-13
 
 - No dot unless there is a status: a finished chat you have already opened, with no open or merged pull request, now shows no dot in the sidebar or on its agent tab (it used to show grey, or white on the chat you were in). The **Done, nothing to ship** state is gone from the Status dots legend.
