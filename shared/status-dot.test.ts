@@ -15,5 +15,9 @@ it("colours a finished chat by its pull request, and pulses it only until it is 
   expect(statusDot("attention", "closed")).toEqual({ dot: "done_unread", pulse: true });
   expect(statusDot("attention", null)).toEqual({ dot: "done_unread", pulse: true });
   expect(statusDot("attention", "merged")).toEqual({ dot: "done_pr_merged", pulse: true });
-  expect(statusDot("done", null)).toEqual({ dot: "done_nothing", pulse: false });
+});
+
+it("shows no dot when there is nothing to report: finished, seen, with no open or merged pull request", () => {
+  expect(statusDot("done", null)).toBeNull();
+  expect(statusDot("done", "closed")).toBeNull();
 });

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.172.0 - 2026-12-13
+
+- No dot unless there is a status: a finished chat you have already opened, with no open or merged pull request, now shows no dot in the sidebar or on its agent tab (it used to show grey, or white on the chat you were in). The **Done, nothing to ship** state is gone from the Status dots legend.
+
 ## 0.171.7 - 2026-12-13
 
 - **Mute inactive rows** now also fades the pull request checks dot after a row's PR number (green passed, amber running, red failed); it was the one part of a muted row that kept its colour.
