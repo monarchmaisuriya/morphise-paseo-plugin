@@ -25,7 +25,7 @@ describe("Paseo page restyle", () => {
   it("writes only the fixed choices that differ from Paseo's look: the loader, small thumbnails and the table style", () => {
     for (const choices of [rootChoices(polishPrefs(undefined)), rootChoices(polishPrefs({ polish: { restyle: true } }))]) {
       const written = Object.fromEntries(Object.entries(choices).filter(([, value]) => value !== "a"));
-      expect(written).toEqual({ images: "small", stacks: written.stacks, stackopen: "hover", steps: "full", loader: "dotring", table: "d" });
+      expect(written).toEqual({ images: "small", stacks: written.stacks, stackopen: "hover", steps: "full", loader: "arc", table: "d" });
       expect([choices.width, choices["float-radius"], choices["float-gap"], choices["loader-color"], choices.thumbs, choices.window]).toEqual(["a", "a", "a", "a", "a", "a"]);
       expect(optionVariables(choices)).toEqual({});
     }

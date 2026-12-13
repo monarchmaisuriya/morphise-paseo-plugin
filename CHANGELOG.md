@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.174.6 - 2026-12-13
+
+- New loader, Arc: a faint full ring with one bright quarter turning round it. It replaces the dot ring wherever the dot ring was chosen (the working indicator and composer track pills), and is in the loader gallery.
+
+## 0.174.5 - 2026-12-13
+
+- A workspace's hover card drops the "Click Info for agents, usage and workspace details" line and shows more at a glance: project, branch (with uncommitted changes, commits to push or pull, and changed lines), pull request and checks, chats, sub-agents and how many are running, services, labels, last prompt and creation time, and folder. Each line shows only when it has something to say.
+
+## 0.174.4 - 2026-12-13
+
+- The workspace hover card shows a reminder as one short line with its date and time ("Reminder: Mon 15 Dec, 09:00", plus how long ago once due), instead of the task title and note, so the card's other lines stay in view.
+
+## 0.174.3 - 2026-12-13
+
+- A row's reminder moves from the source tile's corner to a small alarm just before the time on the first line, muted, or orange once due. Its time, task and note show in the workspace row's hover card; the alarm itself has no hover. On a muted row a due reminder keeps its colour, and one not yet due fades with the row.
+
+## 0.174.2 - 2026-12-13
+
+- Reminders move off the workspace row's last line onto the source tile: a small alarm on its top-right corner, muted, or amber once due. Hovering it shows when it is due, the task and its note. Chat rows get the same badge. On a muted row a due reminder keeps its colour.
+
 ## 0.174.1 - 2026-12-13
 
 - The busy ring in a composer track pill (background tasks, sub-agents, heartbeats) now shows the same loader as the working indicator, drawn in the muted text colour so the pill stays monochrome.

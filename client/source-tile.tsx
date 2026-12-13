@@ -47,6 +47,7 @@ export function useChatSource(agent: { key: string; id: string } | null, input: 
 }
 
 export const TILE_SIZE = 24;
+
 const DOT_OVERLAP = 2;
 // The ring around the corner dot: the sidebar's colour, so the dot reads as cut out of the tile's corner.
 const tileRing = (colors: Tokens["c"]) => (Platform.OS === "web" ? `var(--colors-surface-sidebar, ${colors.surface0})` : colors.surface0);

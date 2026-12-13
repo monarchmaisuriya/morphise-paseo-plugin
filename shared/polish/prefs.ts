@@ -17,7 +17,7 @@ export const HIDEABLE = ["read", "search", "fetch", "task", "todo"] as const;
 export type Hideable = (typeof HIDEABLE)[number];
 export const RICH_TEXT = ["quote", "table", "code", "inline", "heading", "list", "callout", "rule"] as const;
 export type RichText = (typeof RICH_TEXT)[number];
-export const LOADERS = ["dots", "sparkle", "spokes", "dotring", "orb", "matrix", "snake", "ring", "dualring", "bars", "pulse", "bounce", "centerring"] as const;
+export const LOADERS = ["dots", "sparkle", "spokes", "dotring", "orb", "matrix", "snake", "ring", "dualring", "bars", "pulse", "bounce", "centerring", "arc"] as const;
 export type Loader = (typeof LOADERS)[number];
 export const ICON_SETS = ["untitled", "hugeicons"] as const;
 export type IconSet = "lucide" | (typeof ICON_SETS)[number];
@@ -181,7 +181,7 @@ export function polishPrefs(chat: ChatSettings | undefined): Prefs {
     merge: "on",
     phoneChat: "on",
     iconSet: "lucide",
-    loader: "dotring",
+    loader: "arc",
     loaderSize: "s",
     loaderSpeed: "normal",
     loaderDirection: "normal",

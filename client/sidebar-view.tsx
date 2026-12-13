@@ -76,7 +76,7 @@ const SIDEBAR_FOOT_STRIP = 8;
 import { followUpTask, snoozeTime, workspaceTask } from "../shared/task-ops";
 import { type ApplyTaskOperations, type TaskStore, tasksOf } from "./task-store";
 import { Button, Dropdown, Field, Icon as KitIcon, IconButton, MenuItem, PopoverHost, Tag, type Tokens, useTokens } from "./ui/kit";
-import { isDarkSurface, PURPLE, statusColor, tileColor, withAlpha } from "./ui/hues";
+import { isDarkSurface, PURPLE, REMINDER_DUE, statusColor, tileColor, withAlpha } from "./ui/hues";
 import { usePulse } from "./ui/pulse";
 import { SidebarStatusMark } from "./sidebar-status-mark";
 import { SourceTile, TILE_SIZE, useChatSource } from "./source-tile";
@@ -310,11 +310,11 @@ interface Shared {
   runtime: SidebarRuntime;
   projectSummaries?: ReadonlyMap<string, ReturnType<typeof sidebarSummary>>;
   // The soonest reminder on any chat of each workspace.
-  workspaceReminders: ReadonlyMap<string, Reminder>;
+  workspaceReminders: ReadonlyMap<string, TitledReminder>;
   // Focus-tab states also filter chats listed under a workspace.
   statuses: readonly Indicator[];
   // Each chat's own reminder (on its follow-up task), for the alarm button on chat rows.
-  chatReminders: ReadonlyMap<string, Reminder>;
+  chatReminders: ReadonlyMap<string, TitledReminder>;
   picker: PickerDeps;
   // Clears a task's reminder, or asks again in some minutes.
   done(taskId: string): void;
@@ -477,6 +477,50 @@ function unlinkedHint(shared: Shared): string {
   return shared.taskHost === null ? "Unavailable" : "Other host";
 }
 
+// When a reminder is due, as a date and time ("Mon 15 Dec, 09:00"), and how long ago once it has passed.
+function reminderWhen(reminder: Reminder, now: Date): string {
+  const at = new Date(reminder.at);
+  const when = at.toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  return isDue(reminder, now) ? `${when} (${formatDue(reminder, now)})` : when;
+}
+
+// The row's hover card, below its state and runtime: where the workspace is and what it holds, each line only when it has
+// something to say. The Info button opens the full details.
+function HoverFacts({ workspace, info, chats, subAgents, running, now, shared }: { workspace: { project: string; branch: string | null; directory: string; diff: { additions: number; deletions: number } | null; labels: readonly string[]; createdAt: string | null; lastPrompt: string | null }; info: HostWorkspace | null; chats: number; subAgents: number; running: number; now: Date; shared: Shared }) {
+  const { t } = shared;
+  const ready = info && info !== "loading" ? info : null;
+  const pr = ready?.pullRequest ?? null;
+  const sync = ready ? [ready.ahead ? `${ready.ahead} to push` : "", ready.behind ? `${ready.behind} to pull` : ""].filter(Boolean).join(", ") : "";
+  const diff = workspace.diff && workspace.diff.additions + workspace.diff.deletions > 0 ? `+${workspace.diff.additions} −${workspace.diff.deletions}` : "";
+  const ago = (at: string | null) => (at ? formatElapsed(at, now) : null);
+  const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
+  const lines: [string, string][] = [];
+  lines.push(["Project", workspace.project]);
+  if (workspace.branch) lines.push(["Branch", [workspace.branch, ready?.dirty ? "uncommitted changes" : "", sync, diff].filter(Boolean).join(" · ")]);
+  if (pr) lines.push(["Pull request", `${pr.number ? `#${pr.number} ` : ""}${pr.state}${pr.checks !== "none" ? ` · ${CHECKS_TEXT[pr.checks]}` : ""}`]);
+  if (chats) lines.push(["Chats", [plural(chats, "chat"), subAgents ? plural(subAgents, "sub-agent") : "", running ? `${running} running` : ""].filter(Boolean).join(" · ")]);
+  if (ready?.services.length) lines.push(["Services", ready.services.map((service) => `${service.name}${service.port ? `:${service.port}` : ""}`).join(", ")]);
+  if (workspace.labels.length) lines.push(["Labels", workspace.labels.join(", ")]);
+  const prompted = ago(workspace.lastPrompt), created = ago(workspace.createdAt);
+  if (prompted || created) lines.push(["Activity", [prompted ? `last prompt ${prompted === "now" ? "just now" : `${prompted} ago`}` : "", created ? `created ${created === "now" ? "just now" : `${created} ago`}` : ""].filter(Boolean).join(" · ")]);
+  lines.push(["Folder", workspace.directory]);
+  return <View testID="workspace-hover-facts" style={{ gap: 4, paddingTop: 4 }}>
+    {lines.map(([label, value]) => <DetailFact key={label} t={t} label={label} value={value} />)}
+  </View>;
+}
+
+// A reminder with its task's title.
+type TitledReminder = Reminder & { title: string };
+
+// A row's reminder before its time on the first line: a small alarm, orange once due. Its details are in the row's hover card;
+// the alarm itself has no hover. On a muted row a due reminder keeps its colour.
+function ReminderMark({ reminder, now, shared }: { reminder: TitledReminder | null; now: Date; shared: Shared }) {
+  if (!reminder) return null;
+  const due = isDue(reminder, now), c = shared.props.theme.colors;
+  const mark = <View testID="morphise-reminder-mark" accessibilityLabel={due ? "Reminder due" : "Reminder set"} style={{ flexShrink: 0, justifyContent: "center" }}><Icon name="AlarmClock" size={11} color={due ? REMINDER_DUE : c.foregroundMuted} /></View>;
+  return due ? <Unmuted>{mark}</Unmuted> : <MutedMark>{mark}</MutedMark>;
+}
+
 function RemindButton({ chat, label, onPress, shared }: { chat: AgentRef; label: string; onPress(): void; shared: Shared }) {
   const { t, now } = shared;
   if (!linksTasks(shared, chat.hostId)) return <IconButton t={t} size="sm" icon="AlarmClock" label={shared.taskHost === null ? "Reminders are not available yet" : `Reminders are for this host's chats only; ${label} is on another host`} disabled onPress={onPress} />;
@@ -509,6 +553,7 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
   if (!chat) return null;
   const indicator = withPermission(chat.indicator, attention, reference.id);
   const elapsed = shared.shows.lastActivity ? sidebarTime(indicator, null, chat.last, now, false) : null;
+  const chatReminder = !sub && linksTasks(shared, reference.hostId) ? shared.chatReminders.get(reference.id) ?? null : null;
   // With muting on, nested chats follow the same rule as the rows above them: only the open chat and the chat holding the open
   // sub-agent stay at full colour; every other listed chat is muted (faded, and monochrome on web) until hovered or focused.
   const onActivePath = styles.muteInactive && (props.active.agent?.key === reference.key || (!sub && subs.some((child) => child.key === props.active.agent?.key)));
@@ -539,7 +584,7 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
             ) : null}
           </>
         }
-        trailing={elapsed ? <Text style={[styles.time, onActivePath ? { color: props.theme.colors.foreground, opacity: 1 } : null]}>{elapsed}</Text> : null}
+        trailing={elapsed || chatReminder ? <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><ReminderMark reminder={chatReminder} now={now} shared={shared} />{elapsed ? <Text style={[styles.time, onActivePath ? { color: props.theme.colors.foreground, opacity: 1 } : null]}>{elapsed}</Text> : null}</View> : null}
         actions={<RemindButton chat={reference}label={chat.name} onPress={remind.toggle} shared={shared} />}
         shared={shared}
       />
@@ -1183,10 +1228,11 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
           {draftMark}
           {pinIcon}
           </View>
+          <ReminderMark reminder={reminder} now={now} shared={shared} />
           {elapsed ? <Text testID={`workspace-age-${reference.key}`} style={[styles.time, { marginLeft: 0, flexShrink: 0 }]}>{elapsed}</Text> : null}
         </View>
         {lead || runtimeTotal ? <View style={[styles.subLine, { gap: 8 }]}><View testID={`workspace-preview-content-${reference.key}`} style={{ flex: 1, minWidth: 0 }}>{lead}</View><View style={{ flexShrink: 0 }}>{runtime}</View></View> : null}
-        {details.length || reminder ? <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8, paddingTop: lead ? 1 : 0 }}><View testID={`workspace-metadata-${reference.key}`} style={{ flex: 1, minWidth: 0, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 4 }}>{details.map((detail, index) => <View key={index} style={{ maxWidth: "100%", minWidth: 0, flexShrink: 1, minHeight: 16, justifyContent: "center" }}>{detail}</View>)}</View>{reminder ? <View testID={`workspace-reminder-${reference.key}`} style={{ minHeight: 16, flexShrink: 0 }}><Unmuted><Meta icon="AlarmClock" color={isDue(reminder, now) ? c.statusWarning : undefined} text={formatDue(reminder, now)} shared={rowShared} /></Unmuted></View> : null}</View> : null}
+        {details.length ? <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8, paddingTop: lead ? 1 : 0 }}><View testID={`workspace-metadata-${reference.key}`} style={{ flex: 1, minWidth: 0, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 4 }}>{details.map((detail, index) => <View key={index} style={{ maxWidth: "100%", minWidth: 0, flexShrink: 1, minHeight: 16, justifyContent: "center" }}>{detail}</View>)}</View></View> : null}
       </View>
     </>
   ) : (
@@ -1234,7 +1280,6 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
           showActions={confirmArchive || menu !== null}
           main={main}
           trailing={null}
-          keepTrailing={!!reminder}
           actions={selecting ? undefined : (
             <View testID={`workspace-actions-${reference.key}`} style={{ flexDirection: "row" }}>
               <IconButton t={t} size="sm" icon="Ellipsis" label={`Actions for ${workspace.name}`} onPress={() => setMenu(menu ? null : "actions")} />
@@ -1243,11 +1288,12 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
           shared={rowShared}
         />
       )}
-      <Dropdown t={t} open={(detailsOpen || card) && menu === null && renaming === null} onClose={() => { setCard(false); setDetailsOpen(false); }} anchor={rowRef} passive={!detailsOpen} width={360} maxHeight={detailsOpen ? 520 : 180} header={<View testID="workspace-details-header" style={{ padding: 10, gap: 6, borderBottomWidth: 1, borderColor: c.border }}><View style={{ flexDirection: "row", gap: 6, alignItems: "flex-start" }}><Text selectable style={[t.text.heading, { flex: 1 }]}>{workspace.title}</Text>{detailsOpen ? <><IconButton t={t} size="sm" icon="RefreshCw" label="Refresh checkpoint details" disabled={reference.hostId !== shared.taskHost} onPress={() => refreshCheckpoint((value) => value + 1)} /><IconButton t={t} size="sm" icon="X" label="Close workspace details" onPress={() => { setDetailsOpen(false); setCard(false); }} /></> : null}</View><Text style={t.text.meta}>Current state: {STATUS_TITLES[indicator]}</Text></View>}>
+      <Dropdown t={t} open={(detailsOpen || card) && menu === null && renaming === null} onClose={() => { setCard(false); setDetailsOpen(false); }} anchor={rowRef} passive={!detailsOpen} width={360} maxHeight={detailsOpen ? 520 : 360} header={<View testID="workspace-details-header" style={{ padding: 10, gap: 6, borderBottomWidth: 1, borderColor: c.border }}><View style={{ flexDirection: "row", gap: 6, alignItems: "flex-start" }}><Text selectable style={[t.text.heading, { flex: 1 }]}>{workspace.title}</Text>{detailsOpen ? <><IconButton t={t} size="sm" icon="RefreshCw" label="Refresh checkpoint details" disabled={reference.hostId !== shared.taskHost} onPress={() => refreshCheckpoint((value) => value + 1)} /><IconButton t={t} size="sm" icon="X" label="Close workspace details" onPress={() => { setDetailsOpen(false); setCard(false); }} /></> : null}</View><Text style={t.text.meta}>Current state: {STATUS_TITLES[indicator]}</Text></View>}>
         {!detailsOpen ? <View testID="workspace-hover-summary" style={{ padding: 10, gap: 6 }}>
+          {reminder ? <Text testID="workspace-hover-reminder" style={t.text.meta} numberOfLines={1}>Reminder: {reminderWhen(reminder, now)}</Text> : null}
           {timestamp ? <Text style={t.text.meta}>{timestamp.label}: {timestamp.elapsed === "now" ? "just now" : `${timestamp.elapsed} ago`}</Text> : null}
           <RuntimeStrip value={shared.runtime} hostId={reference.hostId} workspaceId={reference.id} t={t} presentation="summary" />
-          <Text style={t.text.meta}>Click Info for agents, usage and workspace details.</Text>
+          <HoverFacts workspace={workspace} info={info} chats={rootAgents.length} subAgents={childAgents.length} running={running.length} now={now} shared={shared} />
         </View> : <>
         <View style={{ padding: 10, gap: 6 }}>
           {timestamp ? <><DetailFact t={t} label={timestamp.label} value={timestamp.elapsed === "now" ? "just now" : `${timestamp.elapsed} ago`} /><DetailFact t={t} label="At" value={new Date(timestamp.at).toLocaleString()} /></> : <Text style={t.text.meta}>Activity timestamp unavailable</Text>}
@@ -2345,19 +2391,19 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     const dueChatIds = new Set(dueEntries.flatMap((entry) => (entry.agentId ? [entry.agentId] : [])));
     // Task links name the task host's chats only.
     const dueChats = new Map(useAgents({ where: (agent) => agent.hostId === taskHost && dueChatIds.has(agent.id) }).map((ref) => [ref.id, ref]));
-    const workspaceReminders = new Map<string, Reminder>();
+    const workspaceReminders = new Map<string, TitledReminder>();
     const document = tasksOf(useValue(deps.tasks));
     for (const entry of reminders) {
       const workspaceId = document.tasks.find((task) => task.id === entry.taskId)?.links.workspaceId;
       const current = workspaceId ? workspaceReminders.get(workspaceId) : undefined;
-      if (workspaceId && (!current || entry.reminder.at < current.at)) workspaceReminders.set(workspaceId, entry.reminder);
+      if (workspaceId && (!current || entry.reminder.at < current.at)) workspaceReminders.set(workspaceId, { ...entry.reminder, title: entry.title });
     }
 
     // The same task the pill, picker and /remind act on.
-    const chatReminders = new Map<string, Reminder>();
+    const chatReminders = new Map<string, TitledReminder>();
     for (const agentId of new Set(reminders.flatMap((entry) => (entry.agentId ? [entry.agentId] : [])))) {
-      const reminder = followUpTask(document, agentId)?.reminder;
-      if (reminder) chatReminders.set(agentId, reminder);
+      const task = followUpTask(document, agentId);
+      if (task?.reminder) chatReminders.set(agentId, { ...task.reminder, title: task.title });
     }
     const done = (taskId: string) => void deps.apply({ kind: "setReminder", id: taskId, reminder: null }).catch(report(toast, "mark the reminder done"));
     const later = (taskId: string, minutes: number) => {

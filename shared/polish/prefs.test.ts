@@ -14,7 +14,7 @@ describe("pagesOn", () => {
 describe("chat preferences from Morphise's profile", () => {
   it("draws one fixed look whatever the profile holds", () => {
     const prefs = polishPrefs(undefined);
-    expect(prefs).toMatchObject({ sidebarRail: true, sidebarRailWidth: 44, sidebarRailFill: "bordered", sidebarNavigationLayout: "tiles", sidebarNavigationTileHeight: 42, headerDivider: false, headerButtonsTop: 6, loader: "dotring", windowStyle: "paseo", diagrams: "mermaid", images: "small", iconSet: "lucide", merge: "on", failedOpen: true, syntax: "one-dark-darker-mariana", runAutoSend: true });
+    expect(prefs).toMatchObject({ sidebarRail: true, sidebarRailWidth: 44, sidebarRailFill: "bordered", sidebarNavigationLayout: "tiles", sidebarNavigationTileHeight: 42, headerDivider: false, headerButtonsTop: 6, loader: "arc", windowStyle: "paseo", diagrams: "mermaid", images: "small", iconSet: "lucide", merge: "on", failedOpen: true, syntax: "one-dark-darker-mariana", runAutoSend: true });
     expect(prefs.selectionActions).toEqual(["quote", "reply", "side", "copy", "bookmark"]);
     expect(prefs.richText).toEqual({ quote: "a", table: "d", code: "a", inline: "a", heading: "a", list: "a", callout: "a", rule: "a" });
     expect([prefs.textPx, prefs.codePx]).toEqual([null, null]);

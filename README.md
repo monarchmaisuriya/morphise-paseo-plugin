@@ -210,13 +210,13 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 Requires Paseo 0.21.1 or later.
 
 ```bash
-paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.174.1
+paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.174.6
 ```
 
 To update from an earlier version, keeping your settings:
 
 ```bash
-paseo plugin update morphise --ref v0.174.1
+paseo plugin update morphise --ref v0.174.6
 ```
 
 ## Credits and licences
@@ -278,7 +278,7 @@ The rail applies only to the docked desktop and web sidebar at least 240px wide.
 
 ### Status dots, source tiles and provider icons
 
-Every chat and workspace status is one dot, the same in the sidebar and on agent tabs: **Waiting on you** amber, **Running** blue, **Failed** red, **Done, PR open** green (open or draft pull request) and **Done, unread** white (finished, not yet opened). Anything else, including a merged pull request (the row's pull request badge already shows it), shows no dot. A row's source icon is monochrome white; only the dot carries the status colour. With **Mute inactive rows** on, an inactive row fades and goes monochrome as a whole: text, source tile, status dot, provider icons and the pull request checks dot. Live, failed and unread dots pulse; a finished chat you have opened holds still, and reduced motion stops every pulse. Settings → Look → **Status dots** shows the legend. On an agent tab the dot sits on the provider icon's lower-right corner, in place of Paseo's ring over it.
+Every chat and workspace status is one dot, the same in the sidebar and on agent tabs: **Waiting on you** amber, **Running** blue, **Failed** red, **Done, PR open** green (open or draft pull request) and **Done, unread** white (finished, not yet opened). Anything else, including a merged pull request (the row's pull request badge already shows it), shows no dot. A row's source icon is monochrome white; only the dot carries the status colour. With **Mute inactive rows** on, an inactive row fades and goes monochrome as a whole: text, source tile, status dot, provider icons and the pull request checks dot. Live, failed and unread dots pulse; a finished chat you have opened holds still, and reduced motion stops every pulse. On an agent tab the dot sits on the provider icon's lower-right corner, in place of Paseo's ring over it.
 
 Each workspace row leads with a **source tile**: where its latest chat came from (Slack, Jira, Notion, a pull request review, a branch or repo task, a plain chat, or a Botwise bot run), with its status dot on the tile's corner. The source is read from the chat's title, then from the links in its first message (read once from the provider's own log, never from Paseo's timeline); Botwise marks its chats exactly. A project's main checkout shows a small home after its name.
 
@@ -396,7 +396,7 @@ Recorded activity now preserves seconds below one hour (`9m54s /24h`) rather tha
 
 ### Hover summary versus full Info
 
-Hover popovers are intentionally short: workspace title/state, sourced age, compact recorded activity and a hint to click Info. They never mount token stats, agent/model lists, checkpoints or detailed calculation help. Clicking Info opens the full fixed-header view. Agents/models are always visible there, without a Show/Hide toggle. Counts, provider/model/state, lifetime token input/output/cache/turns, activity scope/coverage/window, host/path/Git and checkpoint facts use consistent wrapping label/value rows. No information is removed from full Info; the activity calculation explanation remains expandable. Tokens are still one-shot/latest-chat/host-and-setting-gated.
+Hover popovers stay short: the workspace title and state, its reminder, sourced age and compact recorded activity, then its project, branch (with uncommitted changes, commits to push or pull and changed lines), pull request and checks, chats and sub-agents, services, labels, last prompt and creation time, and folder, each only when it applies. They never mount token stats, agent/model lists, checkpoints or detailed calculation help. Clicking Info opens the full fixed-header view. Agents/models are always visible there, without a Show/Hide toggle. Counts, provider/model/state, lifetime token input/output/cache/turns, activity scope/coverage/window, host/path/Git and checkpoint facts use consistent wrapping label/value rows. No information is removed from full Info; the activity calculation explanation remains expandable. Tokens are still one-shot/latest-chat/host-and-setting-gated.
 
 Compact row runtime uses `~9m / 24h` again: no seconds, no trailing asterisk. Detailed Info retains the existing detailed-duration precision. The tilde indicates incomplete coverage, not an estimate of unobserved work.
 
@@ -444,15 +444,15 @@ The Morphise theme's sidebar colour (#0E0E0E) applies on desktop/web while that 
 
 ### Recent sidebar activity
 
-Workspace rows keep their title, message preview and metadata on separate lines when present. Enabled branch, divergence, diff, service, label and reminder details remain visible in wrapping metadata groups. Counters stay on one baseline; activity time and recorded runtime share a trailing column. More information can make a row taller rather than squeezing or removing details.
+Workspace rows keep their title, message preview and metadata on separate lines when present. Enabled branch, divergence, diff, service and label details remain visible in wrapping metadata groups. Counters stay on one baseline; activity time and recorded runtime share a trailing column. More information can make a row taller rather than squeezing or removing details.
 
-In multi-line workspace rows, the reminder sits at the right edge of the Git metadata line, below recorded runtime. Code-block Copy and Run keep separate hit regions even after copying or when translated; Run confirmation uses a separate line so Copy remains accessible.
+A reminder shows as a small alarm just before a workspace or chat row's time on its first line: muted, orange once due. Its date and time are in the row's hover card. On a muted row a due reminder keeps its colour. Code-block Copy and Run keep separate hit regions even after copying or when translated; Run confirmation uses a separate line so Copy remains accessible.
 
 Each workspace line allocates its own trailing space: the title reserves only its age label, the message preview reserves its runtime, and the Git metadata reserves its reminder. An 8 px gap separates content from each trailing label; a wider runtime no longer reduces the title's available width.
 
 Git metadata keeps the branch and explicit “to push” / “to pull” counts in one group, shrinking the branch first instead of orphaning a count on another line. Long metadata has wrapping hover tooltips and full values in keyboard-opened details; the workspace accessible name includes branch, sync, labels and services. Multi-line rows use one compact trailing action menu, revealed on hover/keyboard focus and always visible on touch instead of reserving an empty two-button column. Details, Pin and two-step Archive remain in the menu; hover/focus does not reflow following rows. No empty preview line is reserved when neither preview nor recorded runtime exists.
 
-Settings → Morphise → Sidebar → Look on this device → **Show recent activity first** is off by default. Turn it on and choose 6, 12, 24 (default), 48 or 72 hours, or 7 days. Chats use their recorded activity/update timestamps. Workspaces also consider creation, last prompt, status change and observed activity/use, plus activity in their agents. A missing/invalid timestamp is not treated as recent.
+The sidebar lists recent activity first, over the last 7 days (fixed). Chats use their recorded activity/update timestamps. Workspaces also consider creation, last prompt, status change and observed activity/use, plus activity in their agents. A missing/invalid timestamp is not treated as recent.
 
 Older entries fold under each group's **Show more**, which reveals the full group. **Show less** folds them again. Counts still include older entries; nothing is archived or deleted. Running/initialising entries, protected waiting/failed rows, pinned workspaces and the currently open row stay visible. Existing row limits still cap other recent rows. A group with only old entries retains its heading and Show more. The window is reevaluated with the sidebar's minute clock and live snapshots. This is a device preference in Morphise's replacement sidebar; it does not alter Paseo's native sidebar or another device.
 

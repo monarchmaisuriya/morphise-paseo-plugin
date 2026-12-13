@@ -23,6 +23,8 @@ export function withAlpha(color: string, alpha: number): string | null {
 // Paseo themes have no blue or purple, so these two hues are fixed; both read on light and dark.
 export const BLUE = "#4c8dff";
 export const PURPLE = "#a371f7";
+// A due reminder: orange, apart from the amber of "waiting on you".
+export const REMINDER_DUE = "#e8873a";
 // Priority marks: High a slightly darker yellow, Medium a light yellow, each in a shade that keeps 3:1 contrast against
 // the theme's background (light yellow on a white page would not).
 export const PRIORITY_YELLOWS = { dark: { high: "#d9a62a", medium: "#f0d77a" }, light: { high: "#a87a0c", medium: "#c9a227" } } as const;

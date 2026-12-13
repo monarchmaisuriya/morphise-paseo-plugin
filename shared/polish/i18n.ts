@@ -156,6 +156,7 @@ const en = {
   "prefs.loader.pulse": "Pulse",
   "prefs.loader.bounce": "Bounce",
   "prefs.loader.centerring": "Center dot ring",
+  "prefs.loader.arc": "Arc",
   "prefs.rich.quote": "Blockquote",
   "prefs.rich.table": "Table",
   "prefs.rich.code": "Code block",
