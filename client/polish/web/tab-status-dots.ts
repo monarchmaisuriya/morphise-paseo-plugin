@@ -9,7 +9,8 @@ declare const document: WebDocument;
 
 // Paseo 0.21.1's agent tab, read from the live desktop window: the tab button (workspace-tab-agent_<id>) holds a handle
 // marked with its status (data-status-bucket: running, waiting, needs_input, failed, attention, done or none), whose first
-// child is the icon box: the provider icon, then Paseo's status ring, dot or alert laid over its corner (status-icon.tsx).
+// child is the icon slot (workspace-desktop-tabs-row.tsx tabIcon), holding Paseo's StatusIcon box: the provider icon, then
+// its status ring, dot or alert laid over the icon's corner (status-icon.tsx), all present only while the tab has that status.
 // Morphise hides those overlays and draws its status dot after the provider icon instead, in the same colours and pulse as
 // the sidebar's (status-dots.ts). A finished tab takes its colour from the shown workspace's pull request.
 const TAB = '[data-testid^="workspace-tab-agent_"]';
@@ -19,7 +20,7 @@ const DOT = "data-morphise-tab-dot", PULSE = "data-morphise-tab-pulse";
 // The dot sits 2px after the provider icon; the icon box takes room for it, so the label keeps Paseo's gap after the dot.
 const DOT_SIZE = 6, DOT_GAP = 2, DOT_ROOM = DOT_GAP + DOT_SIZE;
 
-export const TAB_STATUS_CSS = `${HANDLE}[${DOT}] > :first-child > :not(:first-child) { display: none !important; }
+export const TAB_STATUS_CSS = `${HANDLE}[${DOT}] > :first-child > :first-child > :not(:first-child) { display: none !important; }
 ${HANDLE}[${DOT}] > :first-child { overflow: visible !important; margin-right: ${DOT_ROOM}px !important; }
 ${HANDLE}[${DOT}] > :first-child::after { content: ""; position: absolute; right: -${DOT_GAP + DOT_SIZE}px; top: 50%; width: ${DOT_SIZE}px; height: ${DOT_SIZE}px; margin-top: -${DOT_SIZE / 2}px; border-radius: 50%; background: var(--morphise-tab-dot-color); pointer-events: none; }
 ${HANDLE}[${PULSE}="on"] > :first-child::after { animation: morphise-status-pulse var(--morphise-tab-dot-pulse, 1200ms) ease-in-out infinite; }

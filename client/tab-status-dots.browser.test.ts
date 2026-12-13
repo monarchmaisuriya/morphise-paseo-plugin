@@ -6,9 +6,9 @@ import { promisify } from "node:util";
 import { build } from "esbuild";
 import { expect, it } from "vitest";
 
-// Shaped on Paseo 0.21.1's live agent tab: the button, a handle with data-status-bucket, an icon box holding the provider
-// icon and Paseo's status ring laid over its corner, then the label.
-const tab = (id: string, bucket: string) => `<div role="button" data-testid="workspace-tab-agent_${id}" style="display:flex;position:relative;height:28px"><div data-status-bucket="${bucket}" style="display:flex;position:relative;align-items:center;gap:4px"><div id="icon-${id}" style="position:relative;width:14px;height:14px"><svg width="14" height="14"><rect width="14" height="14"/></svg><div id="ring-${id}" style="position:absolute;right:-2px;bottom:-2px;width:8px;height:8px;background:#5caaf6"></div></div><div>tab ${id}</div></div></div>`;
+// Shaped on Paseo 0.21.1's live agent tab: the button, a handle with data-status-bucket, the icon slot holding Paseo's
+// StatusIcon box (the provider icon, then its status ring over the icon's corner), then the label.
+const tab = (id: string, bucket: string) => `<div role="button" data-testid="workspace-tab-agent_${id}" style="display:flex;position:relative;height:28px"><div data-status-bucket="${bucket}" style="display:flex;position:relative;align-items:center;gap:4px"><div id="icon-${id}" style="position:relative;width:14px;height:14px"><div style="position:relative;width:14px;height:14px"><svg width="14" height="14"><rect width="14" height="14"/></svg><div id="ring-${id}" style="position:absolute;right:-2px;bottom:-2px;width:8px;height:8px;background:#5caaf6"></div></div></div><div>tab ${id}</div></div></div>`;
 const page = `<!doctype html><style>:root{--colors-status-success:rgb(48, 164, 108);--colors-status-warning:rgb(224, 176, 64);--colors-status-danger:rgb(229, 72, 77);--colors-foreground-muted:rgb(136, 136, 136);--colors-status-dot-running:rgb(92, 170, 246)}body{margin:0;background:#141414}</style><div id="root">${tab("run", "running")}${tab("ask", "needs_input")}${tab("fail", "failed")}${tab("new", "attention")}${tab("seen", "done")}${tab("plain", "none")}</div><script src="/app.js"></script>`;
 
 it.skipIf(!process.env.MORPHISE_UI_RUNTIME || !process.env.PLAYWRIGHT_MODULE)("draws each agent tab's status as a dot after its provider icon, coloured by status and pull request, pulsing while live or unread", { timeout: 60000 }, async () => {
