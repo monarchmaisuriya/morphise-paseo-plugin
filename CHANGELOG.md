@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.174.0 - 2026-12-13
+
+- New defaults, so a fresh install or a reset starts like the setup Morphise is tuned for: the Morphise sidebar view, Mute inactive rows, turn recaps, Quick Chat, agent tree notifications and asking agents to check UI changes in the browser are on unless turned off. Saved choices are unchanged.
+- The profile settings document moves to version 4. Upgrading drops options Settings no longer offers (none yet; later releases remove them one tab at a time, each fixed at the current setup's value).
+
 ## 0.173.3 - 2026-12-13
 
 - The status dot on a sidebar source tile now sits inside the tile and slightly overlaps the source icon's lower-right corner (by 2px, ringed in the tile's colour), like the agent tab's dot but less; it used to hang off the tile's outer corner.

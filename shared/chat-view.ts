@@ -699,6 +699,11 @@ export function wordDiff(before: string, after: string): { before: { text: strin
 // The plugin row kind the daemon appends after a turn, and its renderer draws.
 export const TURN_RECAP_KIND = "turn-recap";
 
+/** Turn recaps are on unless the chat setting turns them off. */
+export function recapOn(chat: { recap?: boolean } | undefined): boolean {
+  return chat?.recap !== false;
+}
+
 export interface TurnRecap {
   // Names the turn's prompt (its place and time in the chat), so each turn's recap row has its own
   // id: a row id used again would replace an earlier row and stretch it over later replies.

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { ChatSettings } from "../chat-view";
-import { effectiveTimeline } from "../chat-view";
+import { effectiveTimeline, recapOn } from "../chat-view";
 import { sidebarStatusSchema, sidebarIndicatorLayoutSchema, type SidebarIndicatorLayout, type SidebarStatusSettings } from "./sidebar-status";
 
 // Morphise's chat preferences (ported code, credits in NOTICE.md), kept in Morphise's
@@ -284,7 +284,7 @@ export function polishPrefs(chat: ChatSettings | undefined): Prefs {
     loaderCustomColor: polish.loaderCustomColor ?? "",
     nativeStyle: polish.restyle === true ? "design" : "paseo",
     windowStyle: polish.window ?? "paseo",
-    recap: chat?.recap === true ? "on" : "off",
+    recap: recapOn(chat) ? "on" : "off",
     diagrams: polish.diagrams ?? "mermaid",
     html: pagesOn(polish) ? "on" : "off",
     images: polish.images ?? "native",

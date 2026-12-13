@@ -154,7 +154,7 @@ const statusOrderSchema = z
 
 const viewSchema = z
   .strictObject({
-    enabled: z.boolean().default(false),
+    enabled: z.boolean().default(true),
     // What the view lists: workspaces, or every chat on its own row.
     list: z.enum(["workspaces", "chats"]).default("workspaces"),
     // "activity" groups by when a workspace was last used: Today, Yesterday, This week, Earlier.

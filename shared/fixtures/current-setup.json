@@ -1,0 +1,368 @@
+{
+ "host": {
+  "profile": {
+   "activeLayout": "default",
+   "layouts": [
+    {
+     "id": "default",
+     "name": "Default",
+     "profile": {
+      "theme": {
+       "name": "Morphise",
+       "appearance": "dark",
+       "colors": {
+        "background": "#141414",
+        "foreground": "#FFFFFF",
+        "raised": "#212121",
+        "control": "#1b1b1b",
+        "border": "#202020",
+        "accent": "#51CD99",
+        "mutedForeground": "#a1a1a1",
+        "ring": "#a1a1a1"
+       },
+       "sidebar": "#0E0E0E"
+      },
+      "sidebar": {
+       "headerRows": [],
+       "footerRows": [],
+       "view": {
+        "enabled": true,
+        "list": "workspaces",
+        "groupBy": "project",
+        "orderBy": "activity",
+        "thenBy": "activity",
+        "statusOrder": [
+         "needs_input",
+         "failed",
+         "running",
+         "waiting",
+         "attention",
+         "done"
+        ],
+        "pinnedFirst": true,
+        "counts": true,
+        "rowLimit": {
+         "enabled": true,
+         "rows": 5
+        },
+        "density": "spacious",
+        "details": {
+         "branch": true,
+         "diff": false,
+         "timeInStatus": true,
+         "project": true
+        },
+        "rowActions": [
+         "pin"
+        ],
+        "filterBar": true,
+        "showAgents": true,
+        "rowStyle": "two-line",
+        "reminderCollapse": "open",
+        "showSubAgents": true,
+        "steps": {
+         "show": "always",
+         "startFolded": true
+        },
+        "subAgentRows": 3,
+        "singleChat": "hide",
+        "singleSubAgent": "hide"
+       }
+      },
+      "header": {
+       "buttons": []
+      },
+      "composer": {
+       "pills": [],
+       "controls": []
+      },
+      "slashCommands": [],
+      "commandCenter": [],
+      "newWorkspace": {
+       "presets": []
+      },
+      "timeline": {
+       "hide": []
+      },
+      "chat": {
+       "toolCalls": "cards",
+       "hideFinished": [
+        "shell",
+        "read",
+        "edit",
+        "search",
+        "fetch",
+        "sub_agent",
+        "other"
+       ],
+       "timestamps": true,
+       "notices": true,
+       "recap": true,
+       "polish": {
+        "sidebarIndicatorLayout": {
+         "size": 12
+        },
+        "sidebarRail": true,
+        "sidebarRailWidth": 44,
+        "sidebarRailFill": "bordered",
+        "sidebarRailIconSize": 14,
+        "sidebarRailIconWeight": 1.5,
+        "headerDivider": false,
+        "headerHidden": [
+         "editor",
+         "git",
+         "plugin:Remind me",
+         "explorer"
+        ],
+        "headerButtonsTop": 6,
+        "sidebarNavigationAlignment": "center",
+        "sidebarNavigationFill": "filled",
+        "sidebarToolbarFill": "filled",
+        "sidebarNavigationLayout": "tiles",
+        "sidebarNavigationTileHeight": 42,
+        "images": "small",
+        "timelineMode": "standard",
+        "loader": "dotring",
+        "richText": {
+         "table": "d"
+        },
+        "runAutoSend": true
+       }
+      },
+      "style": {
+       "enabled": false,
+       "hideTestIds": [],
+       "css": ""
+      },
+      "reminders": {
+       "presets": [
+        15,
+        30,
+        60,
+        180
+       ],
+       "sound": true,
+       "desktopNotification": true
+      }
+     }
+    }
+   ],
+   "prompts": []
+  },
+  "agents-board": {
+   "enabled": true,
+   "density": "standard",
+   "card": {
+    "provider": true,
+    "model": true,
+    "thinking": true,
+    "project": true,
+    "projectIcon": true,
+    "workspace": true,
+    "branch": true,
+    "gitStatus": false,
+    "folder": true,
+    "path": false,
+    "labels": true,
+    "pullRequest": false,
+    "timer": true,
+    "context": true,
+    "plan": true,
+    "subtasks": true,
+    "labelLimit": "2"
+   },
+   "board": {
+    "doneWindow": "7d",
+    "laneWidth": "default",
+    "showSubtasks": true,
+    "showArchived": true,
+    "showEmptyGroups": true
+   },
+   "phone": {
+    "minimalCards": true
+   }
+  },
+  "quick-chat": {
+   "enabled": true
+  },
+  "agent-tree-notifications": {
+   "enabled": true
+  },
+  "workspace-browser-agents": {
+   "askAgentsToCheck": true
+  },
+  "project-group-order": {
+   "lastUsedFirst": true,
+   "projectsLastUsedFirst": true
+  }
+ },
+ "device": {
+  "view-state": {
+   "collapsed": [],
+   "statusFilter": [],
+   "focusTabsEnabled": true,
+   "focusTabCounts": true,
+   "focusTab": "all",
+   "focusSelected": [],
+   "focusTabs": {
+    "all": {
+     "enabled": true,
+     "label": "All",
+     "states": [
+      "needs_input",
+      "failed",
+      "running",
+      "attention",
+      "done"
+     ]
+    },
+    "active": {
+     "enabled": true,
+     "label": "Active",
+     "states": [
+      "running"
+     ]
+    },
+    "asking": {
+     "enabled": true,
+     "label": "Asking",
+     "states": [
+      "needs_input",
+      "failed",
+      "attention"
+     ]
+    }
+   },
+   "projectFilter": [],
+   "hideDone": false,
+   "changedOnly": false,
+   "pinnedOnly": false,
+   "showBackground": false,
+   "recentActivityOnly": true,
+   "recentActivityHours": 168,
+   "textSize": null,
+   "groupSpacing": "medium",
+   "indent": "normal",
+   "boldGroupNames": true,
+   "showProjectIcons": true,
+   "showGitHubAvatars": true,
+   "muteInactive": true,
+   "mutedRowOpacity": 60,
+   "branchLines": false,
+   "branchCorners": "square",
+   "branchMark": "dot",
+   "viewShown": true
+  },
+  "status-bar": {
+   "enabled": true,
+   "height": 24,
+   "textSize": 11,
+   "iconSize": 12,
+   "gap": 8,
+   "padding": 8,
+   "display": "both",
+   "separator": "none",
+   "border": true,
+   "background": "sidebar",
+   "muted": false,
+   "precision": 0,
+   "refreshSeconds": 60,
+   "unavailable": "hide",
+   "items": [
+    {
+     "id": "usage",
+     "visible": true,
+     "group": "left",
+     "action": "details"
+    },
+    {
+     "id": "running",
+     "visible": true,
+     "group": "left",
+     "action": "details"
+    },
+    {
+     "id": "waiting",
+     "visible": true,
+     "group": "left",
+     "action": "details"
+    },
+    {
+     "id": "workspaces",
+     "visible": true,
+     "group": "right",
+     "action": "details"
+    },
+    {
+     "id": "connection",
+     "visible": true,
+     "group": "right",
+     "action": "details"
+    },
+    {
+     "id": "memory",
+     "visible": false,
+     "group": "right",
+     "action": "details"
+    },
+    {
+     "id": "cliUpdates",
+     "visible": false,
+     "group": "right",
+     "action": "details"
+    },
+    {
+     "id": "doneToday",
+     "visible": true,
+     "group": "left",
+     "action": "details"
+    },
+    {
+     "id": "tokensToday",
+     "visible": true,
+     "group": "left",
+     "action": "details"
+    }
+   ]
+  },
+  "sidebar-bottom-sections": {
+   "order": [
+    "bots",
+    "quick-chats",
+    "reminders",
+    "steps"
+   ],
+   "design": "status",
+   "panelOrder": null,
+   "statusOrder": [
+    "awaiting",
+    "ongoing",
+    "completed"
+   ],
+   "scrollbar": null,
+   "stickyHeaders": true
+  },
+  "workbench": {
+   "railFolded": true,
+   "boardTab": "agents",
+   "agentsLayout": "list",
+   "tasksLayout": "list",
+   "workbenchNav": "tabs",
+   "openOn": "last",
+   "dueOpensOn": "board"
+  },
+  "quick-chat-preferences": {
+   "rememberModel": true,
+   "width": "wide",
+   "density": "comfortable",
+   "showDescriptions": true
+  },
+  "inbox": {
+   "group": "reason",
+   "cleared": [],
+   "cardWorkspace": true,
+   "cardPreview": true,
+   "searchConversations": false
+  }
+ }
+}

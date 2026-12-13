@@ -37,7 +37,7 @@ export const viewStateSettings = defineSettings({
     // Public GitHub owner avatars for projects with no folder icon. Off by default: on, the daemon asks github.com.
     showGitHubAvatars: z.boolean().default(false),
     // Done workspaces that are not open draw their title in the muted colour, so active ones stand out.
-    muteInactive: z.boolean().default(false),
+    muteInactive: z.boolean().default(true),
     mutedRowOpacity: z.int().min(25).max(100).default(75),
     // The lines that hang chats and sub-agents off their workspace, and whether the last one's corner is rounded or square.
     branchLines: z.boolean().default(true),

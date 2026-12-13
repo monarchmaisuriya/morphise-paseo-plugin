@@ -93,8 +93,8 @@ it("keeps device preferences separate and restores only remembered models", () =
   expect(() => quickChatPreferences.schema.parse({ lastModel: "x".repeat(301) })).toThrow();
 });
 
-it("defaults off and confines workspace operation identifiers", () => {
-  expect(quickChatSettings.schema.parse({})).toEqual({ enabled: false });
+it("defaults on and confines workspace operation identifiers", () => {
+  expect(quickChatSettings.schema.parse({})).toEqual({ enabled: true });
   expect(quickChatStart.input.parse({ operationId: "t-abc123-xyz", provider: "fake/test" }).operationId).toBe("t-abc123-xyz");
   expect(() => quickChatStart.input.parse({ operationId: "../../bad" })).toThrow();
 });

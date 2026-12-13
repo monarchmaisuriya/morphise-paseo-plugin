@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeProfile, documentSchema, EMPTY_DOCUMENT, migrateDocument } from "./document";
+import { activeProfile, documentSchema, EMPTY_DOCUMENT, migrateDocument, REMOVED_PROFILE_OPTIONS } from "./document";
 import { EMPTY_PROFILE, profileSchema } from "./profile";
 import { STARTER_DOCUMENT } from "./starter-profile";
 
@@ -156,6 +156,28 @@ describe("migrateDocument", () => {
     const action = { kind: "open-editor" };
     const result = documentSchema.safeParse(migrateDocument({ ...savedByVersionOne, slashCommands: [{ name: "task", description: "Mine", argumentHint: "", action }] }, 1));
     expect(result.success ? result.data.layouts[0].profile.slashCommands.map((item) => item.name) : null).toEqual(["task-custom"]);
+  });
+
+  it("reads a version 3 document as version 4, keeping every setting the schema still has", () => {
+    const saved = { activeLayout: "default", layouts: [{ id: "default", name: "Default", profile: { sidebar: { view: { enabled: true, density: "spacious" } }, chat: { timestamps: true } } }], prompts: [] };
+    const migrated = documentSchema.parse(migrateDocument(saved, 3));
+    expect(migrated.layouts[0]!.profile.sidebar.view).toMatchObject({ enabled: true, density: "spacious" });
+    expect(migrated.layouts[0]!.profile.chat?.timestamps).toBe(true);
+  });
+
+  it("drops, from every layout's profile, each option Settings no longer offers", () => {
+    const profile: Record<string, unknown> = {};
+    for (const path of REMOVED_PROFILE_OPTIONS) {
+      const keys = path.split(".");
+      let node = profile;
+      for (const key of keys.slice(0, -1)) node = (node[key] ??= {}) as Record<string, unknown>;
+      node[keys.at(-1)!] = "saved before the option was removed";
+    }
+    const migrated = migrateDocument({ activeLayout: "default", layouts: [{ id: "default", name: "Default", profile }], prompts: [] }, 3) as { layouts: { profile: Record<string, unknown> }[] };
+    for (const path of REMOVED_PROFILE_OPTIONS) {
+      const value = path.split(".").reduce<unknown>((node, key) => (node as Record<string, unknown> | undefined)?.[key], migrated.layouts[0]!.profile);
+      expect(value, path).toBeUndefined();
+    }
   });
 
   it("refuses a version it does not know, so the setting shows as invalid instead of guessing", () => {

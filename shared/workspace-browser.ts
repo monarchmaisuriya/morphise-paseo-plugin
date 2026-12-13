@@ -30,6 +30,6 @@ export function rememberPage(pages: readonly RecentPage[], page: RecentPage): Re
 }
 
 /** Whether new agents are asked to check interface changes in the workspace browser. Off by default. */
-export const browserCheckSettings = defineSettings({ id: "workspace-browser-agents", scope: "host", version: 1, schema: z.object({ askAgentsToCheck: z.boolean().default(false) }) });
+export const browserCheckSettings = defineSettings({ id: "workspace-browser-agents", scope: "host", version: 1, schema: z.object({ askAgentsToCheck: z.boolean().default(true) }) });
 
 export const BROWSER_CHECK_PROMPT = "When you change a user interface and Paseo's browser tools are available, open the page in the workspace browser and check the change before saying it is done. Say what you checked.";
