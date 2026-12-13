@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.171.3 - 2026-12-13
+
+- A sidebar row's source icon now takes its status dot's colour (amber, blue, red, green, purple, white or grey), so the whole tile reads as that status. Tiles without a status keep the muted icon.
+
 ## 0.171.2 - 2026-12-13
 
 - The chat you are in shows its grey "nothing to ship" dot in white: on its row, on its workspace row and on its selected agent tab (Quick Chats and Bots rows too). Every other status colour is unchanged.
