@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.173.3 - 2026-12-13
+
+- The status dot on a sidebar source tile now sits inside the tile and slightly overlaps the source icon's lower-right corner (by 2px, ringed in the tile's colour), like the agent tab's dot but less; it used to hang off the tile's outer corner.
+
 ## 0.173.2 - 2026-12-13
 
 - Codex and OpenCode icons are white (the theme's text colour) everywhere: agent tabs, chat tiles, under workspace tiles and in Quick Chats. Their logos are monochrome, so the teal and blue tints from 0.173.1 are gone; other providers keep their brand colours.
