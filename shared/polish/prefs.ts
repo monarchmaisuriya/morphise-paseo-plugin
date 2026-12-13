@@ -17,7 +17,7 @@ export const HIDEABLE = ["read", "search", "fetch", "task", "todo"] as const;
 export type Hideable = (typeof HIDEABLE)[number];
 export const RICH_TEXT = ["quote", "table", "code", "inline", "heading", "list", "callout", "rule"] as const;
 export type RichText = (typeof RICH_TEXT)[number];
-export const LOADERS = ["dots", "sparkle", "spokes", "dotring", "orb", "matrix", "snake", "ring", "dualring", "bars", "pulse", "bounce", "centerring"] as const;
+export const LOADERS = ["dots", "sparkle", "spokes", "dotring", "orb", "matrix", "snake", "ring", "dualring", "bars", "pulse", "bounce", "centerring", "arc"] as const;
 export type Loader = (typeof LOADERS)[number];
 export const ICON_SETS = ["untitled", "hugeicons"] as const;
 export type IconSet = "lucide" | (typeof ICON_SETS)[number];
@@ -276,7 +276,8 @@ export function polishPrefs(chat: ChatSettings | undefined): Prefs {
     merge: polish.merge === false ? "off" : "on",
     phoneChat: chat?.phones === "paseo" ? "off" : "on",
     iconSet: polish.iconSet ?? "lucide",
-    loader: polish.loader ?? "dots",
+    // The dot ring's place is taken by the arc: a faint ring with one bright quarter turning round it.
+    loader: polish.loader === "dotring" ? "arc" : polish.loader ?? "dots",
     loaderSize: polish.loaderSize ?? "s",
     loaderSpeed: polish.loaderSpeed ?? "normal",
     loaderDirection: polish.loaderDirection ?? "normal",

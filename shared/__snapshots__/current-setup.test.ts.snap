@@ -173,7 +173,7 @@ exports[`draws the owner's current setup exactly as recorded 1`] = `
     "linkIconStyle": "site",
     "linkIcons": "on",
     "linkTarget": "paseo",
-    "loader": "dotring",
+    "loader": "arc",
     "loaderColor": "paseo",
     "loaderCustomColor": "",
     "loaderDirection": "normal",
