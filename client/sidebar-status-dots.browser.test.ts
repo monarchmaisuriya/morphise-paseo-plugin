@@ -24,7 +24,7 @@ const g=await p.evaluate(()=>Array.from({length:10},(_,i)=>{const d=document.que
 assert.deepEqual(g.map(r=>r[0]),['waiting_on_you','running','running','failed','done_pr_open','done_pr_merged','done_nothing','done_pr_open','done_unread','done_nothing']);
 assert.deepEqual(g.map(r=>r[1]),['rgb(224, 176, 64)','rgb(92, 170, 246)','rgb(92, 170, 246)','rgb(229, 72, 77)','rgb(48, 164, 108)','rgb(163, 113, 247)','rgb(136, 136, 136)','rgb(48, 164, 108)','rgb(238, 238, 238)','rgb(238, 238, 238)'],'an unread finished chat with nothing to ship is white, a seen one grey, and white again on the row you are in');
 assert.deepEqual(g.map(r=>r[2]),['morphise-status-pulse','morphise-status-pulse','morphise-status-pulse','morphise-status-pulse','morphise-status-pulse','none','none','none','morphise-status-pulse','none'],'live, failed and unread dots pulse; seen finished ones hold still');
-assert.ok(g.every(r=>r[3]===8),'every dot is 8px');
+assert.ok(g.every(r=>r[3]===6),'every dot is 6px');
 assert.equal(await p.locator('[data-testid="row-1"] [aria-label]').first().getAttribute('aria-label').then(v=>v.startsWith('Running.')),true,'the label names the dot state');
 await p.emulateMedia({reducedMotion:'reduce'});assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('[data-testid="row-1"] [data-status-dot]')).animationName),'none','reduced motion stills the pulse');
 assert.deepEqual(errors,[]);console.log('PASS sidebar dots')}finally{await browser.close();server.close()}})().catch(e=>{console.error(e);process.exitCode=1});`;

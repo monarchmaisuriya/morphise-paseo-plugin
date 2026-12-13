@@ -22,4 +22,4 @@ export function SidebarStatusMark({ indicator, pullRequest = null, colors, reaso
   </View>;
 }
 
-export const STATUS_DOT_SIZE = 8;
+export const STATUS_DOT_SIZE = 6;
