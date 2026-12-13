@@ -120,6 +120,12 @@ function Text(props: ComponentProps<typeof NativeText>) {
   const unread = props.accessibilityLabel === "New unread result" || props.children === "New";
   return <NativeText {...props} style={[props.style, unread ? undefined : mutedStyle(opacity)]}><MutedContent.Provider value={null}>{props.children}</MutedContent.Provider></NativeText>;
 }
+// A row's marks (status dot, source tile, provider icons) are drawn by their own components, outside the muted Text and Icon
+// wrappers; on a muted row they fade and go monochrome with the rest of it.
+function MutedMark({ children }: { children: ReactNode }) {
+  const opacity = useContext(MutedContent);
+  return opacity === null ? <>{children}</> : <View style={mutedStyle(opacity)}>{children}</View>;
+}
 // What still asks for the user's attention on a muted row (a reminder) keeps its full colour.
 function Unmuted({ children }: { children: ReactNode }) {
   return <MutedContent.Provider value={null}>{children}</MutedContent.Provider>;
@@ -420,7 +426,7 @@ export function RowShell({ selected, checked, child, grandchild, twoLine, action
 const STATUS_LINE = 20;
 // One visual owner for main rows and their smaller, less opaque nested rows.
 export function StatusMark({ indicator, branch = false, shared, reason, enteredAt, workspace, active }: { active?: boolean; indicator: Indicator; branch?: boolean; shared: Shared; reason?: string | null; enteredAt?: string | null; workspace?: { hostId: string; id: string } | null }) {
-  return <SidebarStatusMark indicator={indicator} pullRequest={workspace ? pullRequestState(shared.infoOf(workspace)) : null} nested={branch} colors={shared.props.theme.colors} now={+shared.now} reason={reason} enteredAt={enteredAt} active={active} />;
+  return <MutedMark><SidebarStatusMark indicator={indicator} pullRequest={workspace ? pullRequestState(shared.infoOf(workspace)) : null} nested={branch} colors={shared.props.theme.colors} now={+shared.now} reason={reason} enteredAt={enteredAt} active={active} /></MutedMark>;
 }
 // The pull request state of a workspace, as its status dot reads it (null with none, or while its info loads).
 const pullRequestState = (info: HostWorkspace) => (info && info !== "loading" ? info.pullRequest?.state ?? null : null);
@@ -519,7 +525,7 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
         showActions={linksTasks(shared, reference.hostId) && shared.chatReminders.has(reference.id)}
         main={
           <>
-            {sub ? <StatusMark indicator={indicator} branch active={props.active.agent?.key === reference.key} shared={shared} reason={attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title} workspace={chat.workspaceId ? { hostId: reference.hostId, id: chat.workspaceId } : null} /> : <View style={{ width: CHAT_TILE_SIZE, height: 20, alignItems: "center", justifyContent: "center", flexShrink: 0 }}><SourceTile source={source} status={{ indicator, pullRequest: chat.workspaceId ? pullRequestState(shared.infoOf({ hostId: reference.hostId, id: chat.workspaceId })) : null, reason: attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title, now: +now, active: props.active.agent?.key === reference.key }} provider={{ provider: chat.provider, hostId: reference.hostId }} colors={props.theme.colors} size={CHAT_TILE_SIZE} /></View>}
+            {sub ? <StatusMark indicator={indicator} branch active={props.active.agent?.key === reference.key} shared={shared} reason={attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title} workspace={chat.workspaceId ? { hostId: reference.hostId, id: chat.workspaceId } : null} /> : <View style={{ width: CHAT_TILE_SIZE, height: 20, alignItems: "center", justifyContent: "center", flexShrink: 0 }}><MutedMark><SourceTile source={source} status={{ indicator, pullRequest: chat.workspaceId ? pullRequestState(shared.infoOf({ hostId: reference.hostId, id: chat.workspaceId })) : null, reason: attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title, now: +now, active: props.active.agent?.key === reference.key }} provider={{ provider: chat.provider, hostId: reference.hostId }} colors={props.theme.colors} size={CHAT_TILE_SIZE} /></MutedMark></View>}
             <Text style={[styles.childLabel, onActivePath ? { color: props.theme.colors.foreground } : null, indicator === "attention" ? { fontWeight: "600", color: props.theme.colors.foreground } : null]} numberOfLines={1}>
               {chat.name}
             </Text>
@@ -1155,13 +1161,13 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
       <Icon name={picked ? "SquareCheck" : "Square"} size={14} color={picked ? c.accent : c.foregroundMuted} />
     </View>
   ) : (
-    <SourceTile source={source} status={{ indicator, pullRequest: pullRequestState(found), reason: applies ? "User-marked workspace state" : reason, enteredAt: applies ? null : workspace.since, now: +shared.now, active: isOpen }} colors={c} />
+    <MutedMark><SourceTile source={source} status={{ indicator, pullRequest: pullRequestState(found), reason: applies ? "User-marked workspace state" : reason, enteredAt: applies ? null : workspace.since, now: +shared.now, active: isOpen }} colors={c} /></MutedMark>
   );
   const runtimeTotal = shared.runtime.status === "ready" && shared.runtime.hostId === reference.hostId ? shared.runtime.workspaces.get(reference.id)?.total : 0;
   const runtime = <RuntimeStrip value={shared.runtime} hostId={reference.hostId} workspaceId={reference.id} t={workspaceText ? { ...t, text: { ...t.text, meta: { ...t.text.meta, color: workspaceText } } } : t} />;
   // The source tile, then on a two-line row the workspace's providers below it: one small icon per provider its chats use,
   // overlapping, most recent first.
-  const mark0 = <View style={{ alignItems: "center", width: TILE_SIZE, gap: 3 }}>{stateMark}{twoLine && providers.length && !selecting ? <ProviderStack providers={providers} hostId={reference.hostId} colors={c} active={isOpen} testID={`workspace-providers-${reference.key}`} /> : null}</View>;
+  const mark0 = <View style={{ alignItems: "center", width: TILE_SIZE, gap: 3 }}>{stateMark}{twoLine && providers.length && !selecting ? <MutedMark><ProviderStack providers={providers} hostId={reference.hostId} colors={c} testID={`workspace-providers-${reference.key}`} /></MutedMark> : null}</View>;
   // The open workspace lists its chats, and each chat row carries its own mark; the workspace row marks drafts only while it is
   // not the open one, so a draft is never marked twice.
   const draftMark = isOpen ? null : <WorkspaceDraftMark agents={agents} workspaceKey={reference.key} color={c.foregroundMuted} />;
