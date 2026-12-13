@@ -129,8 +129,6 @@ Run controls appear on nonempty unlabeled and plain-text code blocks as well as 
 
 Under **Look → Loaders and working animation**, the working indicator now offers Ring, Dual ring, Bars, Pulse and Bounce alongside the existing styles. Customize speed, direction, ring stroke, size, theme tint or a hex color. White is available for dark backgrounds. The live preview reflects unsaved choices and reduced-motion preferences stop animation. **Reset loader** restores defaults. These footer-loader choices work on desktop/web independently of Restyle.
 
-Under **Sidebar status indicators**, **Working indicator colour → White** changes Starting/Working dot-and-ring marks without changing warning, failure or unread colors. Theme blue remains the default; use White on dark backgrounds.
-
 ## Tasks, GitHub and Jira
 
 Open **Tasks** from its own sidebar button or the Command Center. It is separate from Workbench, which keeps Activity, Calendar, Agents and Bookmarks. Existing Workbench Tasks, Today and Archived links still open the corresponding list in Tasks; reminder links retain their one-use editor behaviour. Workspace Tasks panels are unchanged.
@@ -216,13 +214,13 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 Requires Paseo 0.21.1 or later.
 
 ```bash
-paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.169.2
+paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.170.0
 ```
 
 To update from an earlier version, keeping your settings:
 
 ```bash
-paseo plugin update morphise --ref v0.169.2
+paseo plugin update morphise --ref v0.170.0
 ```
 
 ## Credits and licences
@@ -284,17 +282,13 @@ Settings → Look → **Screen header** has two switches, both on by default. **
 
 The rail applies only to the docked desktop and web sidebar at least 240px wide. Phones, overlay sidebars and narrow sidebars keep Paseo's layout. Plugin blocks such as Botwise's Bots list contribute one existing icon button rather than disabling the rail; the full block returns when the rail is turned off. The rail restyles Paseo's own sidebar, so a future Paseo update can stop it applying; the sidebar then shows normally. Turning it off removes every change.
 
-### Sidebar status indicators
+### Status dots, source tiles and chats cards
 
-In Plugins → Morphise → Settings → Look → Sidebar status indicators, choose **Dot and ring** (default) or **Paseo default**. Both Paseo’s native sidebar and Morphise’s replacement sidebar use the same standalone shape, with no provider logo and no pulsing. Starting, Working, Needs input, Failed, Attention/unread and Idle/done each have a color override (`#RRGGBB`, blank follows the semantic theme default) and rotation speed: Stopped, Slow (3.2 seconds), Medium (1.6 seconds), Fast (0.8 seconds per revolution). Preview every state beside its controls. Reduced motion stops all plugin rotation.
+Every chat and workspace status is one dot, the same in the sidebar and on agent tabs: **Waiting on you** amber, **Running** blue, **Failed** red, and a finished chat by what it shipped: **Done, PR open** green (open or draft), **Done, PR merged** purple, **Done, nothing to ship** grey (no pull request, or a closed one). Live, failed and unread dots pulse; a finished chat you have opened holds still, and reduced motion stops every pulse. Settings → Look → **Status dots** shows the legend. On an agent tab the dot sits after the provider icon, in place of Paseo's ring over it.
 
-These are profile settings, independent of Restyle Paseo, on desktop/web only. Switching to Paseo default preserves custom choices; Reset sidebar indicators restores recommended values without changing other settings. Invalid partial color text stays local and does not replace saved preferences. Existing host indicators remain intact under the presentation override, so choosing Paseo default or unloading Morphise restores them; host-owned hidden animation clocks may continue. Unknown/absent host status slots are not invented or relabeled.
+Each workspace row leads with a **source tile**: where its latest chat came from (Slack, Jira, Notion, a pull request review, a branch or repo task, a plain chat, or a Botwise bot run), with its status dot on the tile's corner. The source is read from the chat's title, then from the links in its first message (read once from the provider's own log, never from Paseo's timeline); Botwise marks its chats exactly. A project's main checkout shows a small home after its name.
 
-Morphise’s main sidebar marks are 14px at full opacity; nested chat and subagent marks are 12px at full opacity, with identical state colors and rotation speeds. The old Chat row marks selector is removed; legacy saved values remain readable but no longer select dashed circles or separate dots. The replacement sidebar subscribes to the same profile preferences, including after profile hydration and when Settings is closed. On native phones the plugin retains a static dot fallback.
-
-#### Indicator size and alignment
-
-The same Look section includes **Main indicator size** (10–24px, default 14px) and **Indicator vertical alignment** (Top, Center or Bottom; default Center). Alignment uses the full row content, including two-line rows. Nested chats and subagents always derive exactly 80% of the main size and 80% of main opacity; there are no independent nested controls. At the default, nested size is 11.2px. Layout reset restores 14px/Center without changing colors or speeds. The full sidebar-indicator reset restores layout and state appearance together. Layout is saved separately so older readers preserve it without invalidating existing color/speed settings. Paseo default leaves native host appearance unchanged.
+Under each workspace with chats, a **chats card** folds them into one line: each chat's provider icon in a ring of its status colour (up to four, then a count) and a chevron. Click it to unfold the chat rows; each card keeps its own fold. With chats listed for the open workspace only, that workspace's card starts open.
 
 ### Workspace checkpoints
 

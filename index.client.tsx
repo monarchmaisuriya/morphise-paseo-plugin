@@ -9,6 +9,7 @@ import { registerWorkspaceBrowser, workspaceBrowserOpener } from "./client/works
 import { setLinkOpener } from "./client/open-link";
 import { registerAutoFixClient } from "./client/auto-fix.register";
 import { registerQuickChatClient } from "./client/quick-chat";
+import { setSourceClient } from "./client/source-tile";
 import { registerStatusBar } from "./client/status-bar";
 import { registerAddProject } from "./client/add-project.register";
 import { registerRailHeaderButtons } from "./client/rail-header-buttons";
@@ -84,6 +85,8 @@ export default function contribute(client: PluginClientContext) {
   const stopPaneSplits = registerPaneSplits(client);
   const stopWorkspaceBrowser = registerWorkspaceBrowser(client);
   setLinkOpener(workspaceBrowserOpener(client));
+  // Sidebar source tiles ask the daemon for a chat's first message when its title names no source.
+  setSourceClient(client);
   const stopAutoFix = registerAutoFixClient(client);
   const stopQuickChat = registerQuickChatClient(client);
   const stopStatusBar = registerStatusBar(client);
@@ -506,6 +509,7 @@ export default function contribute(client: PluginClientContext) {
     stopAutoFix();
     stopSettingsTabs();
     sidebarViewControl.set(null);
+    setSourceClient(null);
     stopBranches();
     stopPaneSplits();
     stopWorkspaceBrowser();

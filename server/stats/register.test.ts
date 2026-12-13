@@ -101,12 +101,12 @@ describe("conversation search", () => {
 });
 
 describe("registerStats", () => {
-  it("registers the stats document, its watch and both RPCs, and clears the reader on cleanup", () => {
+  it("registers the stats document, its watch and its three RPCs, and clears the reader on cleanup", () => {
     const handle = vi.fn();
     const registerSettings = vi.fn();
     const cleanup = registerStats({ handle, registerSettings } as unknown as PluginServerContext);
     expect(registerSettings).toHaveBeenCalledWith(statsSettings);
-    expect(handle.mock.calls.map(([contract]) => contract.name)).toEqual(["stats.watch", statsRead.name, conversationSearch.name]);
+    expect(handle.mock.calls.map(([contract]) => contract.name)).toEqual(["stats.watch", statsRead.name, conversationSearch.name, "morphise.chat.first-message"]);
     expect(typeof cleanup).toBe("function");
     cleanup();
   });

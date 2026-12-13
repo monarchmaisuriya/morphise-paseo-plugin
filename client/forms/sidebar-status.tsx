@@ -1,42 +1,38 @@
-import { SettingsAction, SettingsCard } from "@getpaseo/plugin/client/ui";
+import { SettingsCard } from "@getpaseo/plugin/client/ui";
 import { SettingsSection } from "../settings-section";
-import { useEffect } from "react";
-import { Platform, Text, View } from "react-native";
-import { SIDEBAR_DEFAULT_SPEEDS, SIDEBAR_SPEEDS, SIDEBAR_STATES, SIDEBAR_STATE_LABELS, sidebarIndicatorLayout, sidebarStatusOptions, type SidebarIndicatorLayout, type SidebarStatusSettings, type SidebarStatusState, type SidebarStatusSpeed } from "../../shared/polish/sidebar-status";
-import { sidebarStatusCss } from "../polish/web/sidebar-status";
-import { applyStyleSheet } from "../web";
+import { Text, View } from "react-native";
+import type { SidebarIndicatorLayout, SidebarStatusSettings } from "../../shared/polish/sidebar-status";
+import { STATUS_DOTS, STATUS_DOT_LABELS } from "../../shared/status-dot";
 import { tokens } from "../ui/kit";
-import { SelectField, type Form } from "./fields";
+import { statusDotColor } from "../ui/hues";
+import { STATUS_DOT_ATTRIBUTE, STATUS_PULSE_ATTRIBUTE } from "../polish/web/status-dots";
+import { STATUS_DOT_SIZE } from "../sidebar-status-mark";
+import type { Form } from "./fields";
 
-export function SidebarStatusSettings({ form, value, onChange, layoutValue, onLayoutChange }: { form: Form; value?: SidebarStatusSettings; onChange(value?: SidebarStatusSettings): void; layoutValue?: SidebarIndicatorLayout; onLayoutChange(value?: SidebarIndicatorLayout): void }) {
-  const options = sidebarStatusOptions(value);
-  const layout = sidebarIndicatorLayout(layoutValue);
+const HINTS: Record<(typeof STATUS_DOTS)[number], string> = {
+  waiting_on_you: "A permission or question waits for you.",
+  running: "Working, or waiting on its own background work.",
+  failed: "The agent stopped with an error.",
+  done_pr_open: "Finished; its branch has an open or draft pull request.",
+  done_pr_merged: "Finished; its pull request is merged.",
+  done_nothing: "Finished with no pull request, or a closed one.",
+};
+
+// The status dots, shown as a legend: one pulsing dot per state, the same in the sidebar and on agent tabs. The earlier ring
+// style, ring colours and rotation speeds no longer apply; their saved values are kept but unused.
+export function SidebarStatusSettings({ form }: { form: Form; value?: SidebarStatusSettings; onChange(value?: SidebarStatusSettings): void; layoutValue?: SidebarIndicatorLayout; onLayoutChange(value?: SidebarIndicatorLayout): void }) {
   const t = tokens(form.theme, form.compact);
-  useEffect(() => Platform.OS === "web" ? applyStyleSheet(sidebarStatusCss(value, "preview", layoutValue)) : undefined, [value, layoutValue]);
-  const save = (next: SidebarStatusSettings) => {
-    if (next.style === "ring") delete next.style;
-    if (!next.states) delete next.states;
-    onChange(Object.keys(next).length ? next : undefined);
-  };
-  const stateChange = (state: SidebarStatusState, patch: { color?: string; speed?: SidebarStatusSpeed }) => {
-    const entry = { ...value?.states?.[state], ...patch };
-    if (!entry.color) delete entry.color;
-    if (entry.speed === SIDEBAR_DEFAULT_SPEEDS[state]) delete entry.speed;
-    const states = { ...value?.states, [state]: entry };
-    if (!Object.keys(entry).length) delete states[state];
-    save({ ...value, states: Object.keys(states).length ? states : undefined });
-  };
-  return <SettingsSection title="Sidebar status indicators" info="Paseo-sized indicators with theme-owned colors: blue working, amber needs input, red failed and green unread. Done is a dot only. Rotation only, never pulsing; reduced motion stops rotation.">
+  return <SettingsSection title="Status dots" info="One dot per chat and workspace, in the sidebar and on agent tabs. Live, failed and unread states pulse; a finished chat you have opened holds still. Reduced motion stops the pulse.">
     <SettingsCard>
-      <SelectField label="Sidebar indicator style" value={options.style} options={[{ value: "ring", label: "Dot and ring" }, { value: "paseo", label: "Paseo default" }]} onChange={(style) => save({ ...value, style })} />
-      {options.style === "ring" ? <SelectField label="Working indicator colour" value={value?.workingColor ?? "theme"} options={[{ value: "theme", label: "Theme blue" }, { value: "white", label: "White" }]} onChange={(workingColor) => save({ ...value, workingColor: workingColor === "theme" ? undefined : workingColor })} hint="Starting and Working only. White is intended for dark backgrounds." /> : null}
-      {options.style === "paseo" ? <Text style={[t.text.meta, { padding: 12 }]}>Paseo draws its original indicators. Rotation choices are kept for when you choose Dot and ring again. Legacy size/color values no longer override Paseo geometry and theme.</Text> : SIDEBAR_STATES.map((state) => <View key={state} style={{ paddingVertical: 8 }}>
-        <View style={{ paddingHorizontal: 12, flexDirection: "row", gap: 10, alignItems: "center" }}><Text testID={`morphise-status-preview-${state}`} accessibilityLabel={`${SIDEBAR_STATE_LABELS[state]} indicator preview`} style={{ width: Math.max(24, layout.size), height: 44 }} /><View style={{ gap: 2 }}><Text style={t.text.heading}>{SIDEBAR_STATE_LABELS[state]}</Text><Text style={t.text.meta}>Paseo geometry: 6px dot · 12px ring · 1.5px stroke</Text></View></View>
-        <View style={{ paddingLeft: 28, flexDirection: "row", gap: 10, alignItems: "center" }}><Text testID={`morphise-status-nested-preview-${state}`} accessibilityLabel={`${SIDEBAR_STATE_LABELS[state]} nested indicator preview`} style={{ width: Math.max(24, layout.size), height: 32, opacity: 0.8 }} /><Text style={t.text.meta}>Nested: same geometry, quieter opacity</Text></View>
-        {state !== "done" ? <SelectField label={`${SIDEBAR_STATE_LABELS[state]} rotation`} value={options.states[state].speed} options={(Object.keys(SIDEBAR_SPEEDS) as SidebarStatusSpeed[]).map((speed) => ({ value: speed, label: speed === "stopped" ? "Stopped" : `${speed[0]!.toUpperCase()}${speed.slice(1)} (${(speed === "fast" ? 900 : SIDEBAR_SPEEDS[speed]) / 1000} s / revolution)` }))} onChange={(speed) => stateChange(state, { speed })} /> : null}
-
+      {STATUS_DOTS.map((dot) => <View key={dot} testID={`morphise-status-legend-${dot}`} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 8 }}>
+        <View style={{ width: 16, alignItems: "center" }}>
+          <View {...({ dataSet: { [STATUS_DOT_ATTRIBUTE]: dot, [STATUS_PULSE_ATTRIBUTE]: dot === "done_pr_merged" || dot === "done_nothing" || dot === "done_pr_open" ? "off" : "on" } } as object)} style={{ width: STATUS_DOT_SIZE, height: STATUS_DOT_SIZE, borderRadius: STATUS_DOT_SIZE / 2, backgroundColor: statusDotColor(t.c, dot) }} />
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={t.text.label}>{STATUS_DOT_LABELS[dot]}</Text>
+          <Text style={t.text.meta}>{HINTS[dot]}</Text>
+        </View>
       </View>)}
-      <SettingsAction label="Recommended sidebar indicators" actionLabel="Reset sidebar indicators" hint="Restore theme colors and recommended rotation. Geometry follows Paseo; Done is a dot only. Other settings are kept." onPress={() => { onChange(undefined); onLayoutChange(undefined); }} />
     </SettingsCard>
   </SettingsSection>;
 }

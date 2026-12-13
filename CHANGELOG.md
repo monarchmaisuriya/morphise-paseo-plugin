@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.170.0 - 2026-12-13
+
+- **Status dots.** Every status is one dot, in the sidebar and on agent tabs: waiting on you amber, running blue, failed red, and a finished chat green with an open or draft pull request, purple with a merged one, grey with none (or a closed one). Live, failed and unread dots pulse; a finished chat already opened holds still; reduced motion stops the pulse. On agent tabs the dot sits after the provider icon instead of Paseo's ring over it. Settings → Look → Status dots replaces the ring style, ring colour and rotation choices (saved values are kept, unused).
+- **Source tiles.** Workspace rows lead with a tile for where their latest chat came from: Slack, Jira, Notion, a pull request review, a branch or repo task, a plain chat, or a Botwise bot run, with the status dot on the tile's corner. Chats under a workspace show a smaller tile. The source is read from the chat's title, then from its first message's links (the daemon reads it once from the provider log), and Botwise marks its own chats. The provider icon under the tile is gone: the chats card shows each chat's provider.
+- **Chats cards.** Each workspace with chats folds them into a card: each chat's provider icon ringed in its status colour (four, then a count) and a chevron; click to unfold the chat rows. Every workspace gets one, folded unless opened; with chats listed for the open workspace only, its card starts open.
+- A project's main checkout shows a small home after its name, instead of a lock.
+
 ## 0.169.2 - 2026-12-12
 
 - Branch and Uncommitted changes now really show for the chat on screen. The sidebar view hands the status bar Paseo's own reference to the shown workspace; 0.169.1 built one from the task host, which reported nothing when the workspace was not on that host.
