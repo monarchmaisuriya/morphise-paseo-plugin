@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.176.2 - 2026-12-13
+
+- **Quick Chat rows:** each row now leads with the same source tile as a workspace row (its source icon, with the status spinner on the tile's corner) and the provider icon under it, in the workspace rows' style. A finished Quick Chat you have opened shows no spinner.
+
 ## 0.176.1 - 2026-12-13
 
 - **Status spinners:** the blue working spinner turns at the same speed as the arc loader on the composer's background-task pill (one turn every 0.9 s, was 0.7 s). Both read one shared constant, so they stay in step.
