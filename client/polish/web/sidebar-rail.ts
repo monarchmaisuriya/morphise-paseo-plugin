@@ -75,6 +75,10 @@ export function subscribeSidebarRail(listener: () => void) {
 }
 
 const W = "var(--morphise-rail-width, 52px)";
+// The space between two rail buttons, in the header and the footer alike: wider when the buttons are drawn as cards.
+export function railGap(fill: string): number {
+  return fill === "filled" || fill === "bordered" ? 8 : 4;
+}
 const ROW_FILL = "var(--colors-surface-sidebar-hover, var(--colors-surface2))";
 
 // The nav scroll is pulled out of the flow into a column on the left; the view slot, callout and footer rows shift right
@@ -93,7 +97,7 @@ export const SIDEBAR_RAIL_CSS = `
 [${RAIL}="box"]::before { content: ""; position: absolute; left: calc(${W} - 1px); top: var(--morphise-rail-top, 0px); bottom: 0; width: 1px; background: var(--colors-border); pointer-events: none; z-index: 1; }
 [${RAIL}="box"] > [${RAIL}="separator"] { display: none !important; }
 [${RAIL}="box"] > [${RAIL}="content"] { flex: 1 1 auto !important; min-height: 0 !important; }
-[${RAIL}="nav"] [${RAIL}="group"] { display: flex !important; flex-direction: column !important; align-items: center !important; gap: 4px !important; padding: 0 !important; }
+[${RAIL}="nav"] [${RAIL}="group"] { display: flex !important; flex-direction: column !important; align-items: center !important; gap: var(--morphise-rail-gap) !important; padding: 0 !important; }
 [${RAIL}="nav"] :is([${RAIL}="frame"], [${RAIL}="wrap"]) { width: 40px !important; min-width: 0 !important; max-width: 40px !important; padding: 0 !important; margin: 0 !important; position: relative; background-color: transparent !important; }
 [${RAIL}="nav"] [${RAIL}="frame"] > * { width: 40px !important; min-width: 0 !important; }
 [${RAIL}="nav"] [${RAIL}="wrap"] { display: flex !important; justify-content: center !important; align-items: center !important; }
@@ -126,7 +130,8 @@ export const SIDEBAR_RAIL_CSS = `
    list starts at the buttons' right edge (8px in from the column's right side), and the gaps window-button, button-card and
    card-sidebar edge are all 8px. */
 [${RAIL}="box"][${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"]):not([${STYLE}="container"]) > :is([${RAIL}="content"], [${RAIL}="after"]) { margin-left: calc(${W} - 8px) !important; max-width: calc(100% - ${W} + 8px) !important; }
-[${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"]) [${RAIL}="group"] { gap: 8px !important; }
+[${RAIL}="box"] { --morphise-rail-gap: ${railGap("empty")}px; }
+[${RAIL}="box"][${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"]) { --morphise-rail-gap: ${railGap("filled")}px; }
 [${RAIL}="box"][${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"]) [${RAIL}="footer"] { row-gap: 8px; }
 [${FILL}="bordered"] { --morphise-rail-button-bg: transparent; }
 /* Filled container: a panel 8px in from the window edge and 4px from the list, with the workspace toolbar's 6px corner
@@ -395,8 +400,8 @@ export function installSidebarRail() {
         const schedulesSlot = schedules ? childOf(line, schedules) : null;
         if (schedulesSlot && !placedButtons.has(schedulesSlot)) put(nextAttributes, schedulesSlot, HIDE, "");
         // Positions come from the icon line's height once it is a column, measured after the tags apply (below).
-        // The footer buttons stack at the bottom section cards' pitch (36px cards 4px apart), so each card meets a button.
-        const step = 40;
+        // The footer buttons stack 36px apart plus the same gap as the header's buttons, so the rail's top and foot match.
+        const step = 36 + railGap(prefs.sidebarRailFill);
         put(nextStyles, box, "--morphise-rail-step", `${step}px`);
         put(nextStyles, box, "--morphise-rail-items", String(moved.length));
         moved.forEach((item, index) => put(nextStyles, item, "--morphise-rail-slot", String(moved.length - 1 - index)));
