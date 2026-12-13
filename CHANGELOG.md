@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.171.2 - 2026-12-13
+
+- The chat you are in shows its grey "nothing to ship" dot in white: on its row, on its workspace row and on its selected agent tab (Quick Chats and Bots rows too). Every other status colour is unchanged.
+
 ## 0.171.1 - 2026-12-13
 
 - A finished chat you have not opened yet, with no pull request, now shows a white dot (Paseo's main text colour) instead of the same grey as a seen one. It turns grey once opened. Unread chats with a pull request keep green or purple. The Status dots legend in Settings lists the new **Done, unread** state.
