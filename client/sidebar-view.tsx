@@ -1161,7 +1161,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   const runtime = <RuntimeStrip value={shared.runtime} hostId={reference.hostId} workspaceId={reference.id} t={workspaceText ? { ...t, text: { ...t.text, meta: { ...t.text.meta, color: workspaceText } } } : t} />;
   // The source tile, then on a two-line row the workspace's providers below it: one small icon per provider its chats use,
   // overlapping, most recent first.
-  const mark0 = <View style={{ alignItems: "center", width: TILE_SIZE, gap: 3 }}>{stateMark}{twoLine && providers.length && !selecting ? <ProviderStack providers={providers} hostId={reference.hostId} colors={c} testID={`workspace-providers-${reference.key}`} /> : null}</View>;
+  const mark0 = <View style={{ alignItems: "center", width: TILE_SIZE, gap: 3 }}>{stateMark}{twoLine && providers.length && !selecting ? <ProviderStack providers={providers} hostId={reference.hostId} colors={c} active={isOpen} testID={`workspace-providers-${reference.key}`} /> : null}</View>;
   // The open workspace lists its chats, and each chat row carries its own mark; the workspace row marks drafts only while it is
   // not the open one, so a draft is never marked twice.
   const draftMark = isOpen ? null : <WorkspaceDraftMark agents={agents} workspaceKey={reference.key} color={c.foregroundMuted} />;

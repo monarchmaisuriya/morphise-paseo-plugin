@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.171.4 - 2026-12-13
+
+- Inactive sidebar rows are monochrome apart from their status: provider icons under a workspace's tile and on chat tiles keep their brand colours only on the open workspace and chat. The status dot and source icon keep their status colour everywhere.
+
 ## 0.171.3 - 2026-12-13
 
 - A sidebar row's source icon now takes its status dot's colour (amber, blue, red, green, purple, white or grey), so the whole tile reads as that status. Tiles without a status keep the muted icon.
