@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.174.1 - 2026-12-13
+
+- The busy ring in a composer track pill (background tasks, sub-agents, heartbeats) now shows the same loader as the working indicator, drawn in the muted text colour so the pill stays monochrome.
+- The sidebar rail's footer buttons sit as far apart as its header buttons (8px between bordered or filled buttons, 4px otherwise); they were 4px apart below 8px-spaced header buttons.
+
 ## 0.174.0 - 2026-12-13
 
 - New defaults, so a fresh install or a reset starts like the setup Morphise is tuned for: the Morphise sidebar view, Mute inactive rows, turn recaps, Quick Chat, agent tree notifications and asking agents to check UI changes in the browser are on unless turned off. Saved choices are unchanged.

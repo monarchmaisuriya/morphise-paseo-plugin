@@ -5,13 +5,17 @@ import { LOADER_CSS } from "./restyle-css";
 
 declare const document: WebDocument;
 const BOX = '[data-testid="turn-working-indicator"] > div > div:first-child > div > div';
+// A busy mark in the composer's track pills (background work, sub-agents, heartbeats: Paseo's composer/tracks.tsx draws
+// StatusRing or StatusWaitingRing in a ringMark box). It takes the working indicator's loader, drawn in the muted text colour.
+const TRACK_RING = '[data-testid$="-segment-0"] > div:first-child:has(> :is([data-testid="status-ring"], [data-testid="status-waiting-ring"]))';
 
 export function installLoaders() {
   const boxes = new Set<DomElement>();
   const clearStyle = applyStyleSheet(LOADER_CSS);
   const tag = (roots: DomElement[]) => {
-    for (const box of within(roots, BOX)) {
-      if (box.getAttribute("data-cp-part") !== "loader") box.setAttribute("data-cp-part", "loader");
+    for (const box of [...within(roots, BOX), ...within(roots, TRACK_RING)]) {
+      const part = box.matches(TRACK_RING) ? "track-loader" : "loader";
+      if (box.getAttribute("data-cp-part") !== part) box.setAttribute("data-cp-part", part);
       boxes.add(box);
       if (box.querySelector(":scope > [data-cp-loader]")) continue;
       const overlay = document.createElement("span");
