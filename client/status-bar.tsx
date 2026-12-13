@@ -2,11 +2,11 @@ import type { PluginClientContext, PluginSidebarItemProps, PluginSurfaceProps } 
 import { useHosts, useSettings, useWorkspace, type WorkspaceRef } from "@getpaseo/plugin/client";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Modal, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
-import { STATUS_DEFAULTS, STATUS_LABELS, changesText, compactTokens, localDay, moveStatusItem, statusBarSettings, type StatusBarSettings, type StatusItem } from "../shared/status-bar";
+import { STATUS_LABELS, STATUS_LOOK, changesText, compactTokens, localDay, statusBarSettings, type StatusBarSettings, type StatusItem } from "../shared/status-bar";
 import { activityTokens } from "../shared/activity";
 import { type ListeningPort, portAddress, portsList, portsStop } from "../shared/listening-ports";
 import { statusBarUsage } from "../shared/status-bar-usage";
-import { Button, Icon, PopoverHost, Select, useTokens } from "./ui/kit";
+import { Button, Icon, PopoverHost, useTokens } from "./ui/kit";
 import { applyStyleSheet, isWindowVisible, mountStatusBar, useTooltip, watchPageVisibility } from "./web";
 import { openSettingsPage, provideSettingsPage } from "./settings-navigation";
 import { readShownWorkspace, watchShownWorkspace } from "./shown-workspace";
@@ -250,7 +250,7 @@ function PaneEdge({ colors }: { colors: PluginSurfaceProps["theme"]["colors"] })
 export function StatusBarItem(props: PluginSidebarItemProps & { client: PluginClientContext }) {
   const stored = useSettings(statusBarSettings);
   const hostedByView = useSyncExternalStore(subscribeViewHosts, viewHosting, () => false);
-  return stored.status === "ready" && stored.values.enabled && !hostedByView ? <ActiveStatusBar {...props} values={stored.values} /> : null;
+  return stored.status === "ready" && stored.values.enabled && !hostedByView ? <ActiveStatusBar {...props} values={{ ...stored.values, ...STATUS_LOOK }} /> : null;
 }
 
 /** The status bar inside Morphise's sidebar view, so it shows whatever Settings > Sidebar > Footer holds. */
@@ -262,42 +262,24 @@ export function StatusBarHost({ theme, layout }: Pick<PluginSidebarItemProps, "t
   useEffect(() => { changeViewHosts(1); setClaimed(true); return () => changeViewHosts(-1); }, []);
   const host = hosts.find((value) => value.status === "online") ?? hosts[0];
   if (!claimed || !statusClient || !host || stored.status !== "ready" || !stored.values.enabled) return null;
-  return <ActiveStatusBar client={statusClient} values={stored.values} theme={theme} layout={layout} host={{ id: host.serverId, label: host.label }} currentScreen={null} openScreen={() => {}} openPopover={() => {}} />;
+  return <ActiveStatusBar client={statusClient} values={{ ...stored.values, ...STATUS_LOOK }} theme={theme} layout={layout} host={{ id: host.serverId, label: host.label }} currentScreen={null} openScreen={() => {}} openPopover={() => {}} />;
 }
 
 export function StatusBarSettingsScreen(props: PluginSurfaceProps & { client: PluginClientContext }) {
   return <PopoverHost><StatusBarPreferences {...props} /></PopoverHost>;
 }
 
-function StatusBarPreferences({ client, theme, layout }: PluginSurfaceProps & { client: PluginClientContext }) {
+// The bar's look and items are fixed; this device only turns it on or off.
+function StatusBarPreferences({ theme, layout }: PluginSurfaceProps & { client: PluginClientContext }) {
   const stored = useSettings(statusBarSettings), t = useTokens(theme, layout.compact);
-  const values = stored.status === "ready" ? stored.values : STATUS_DEFAULTS;
   const [error, setError] = useState<string | null>(null), [busy, setBusy] = useState(false);
   const pending = useRef(false);
-  const save = async (patch: Partial<StatusBarSettings>) => { if (stored.status !== "ready" || pending.current) return; pending.current = true; setBusy(true); setError(null); try { if (!await stored.save({ ...stored.values, ...patch }, stored.revision)) setError("Could not save status bar preferences. Reload settings and try again."); } finally { pending.current = false; setBusy(false); } };
+  const enabled = stored.status === "ready" ? stored.values.enabled : true;
+  const save = async (next: boolean) => { if (stored.status !== "ready" || pending.current) return; pending.current = true; setBusy(true); setError(null); try { if (!await stored.save({ ...stored.values, enabled: next }, stored.revision)) setError("Could not save the status bar setting. Reload settings and try again."); } finally { pending.current = false; setBusy(false); } };
   const disabled = busy || stored.status !== "ready" || stored.saving;
-  const choose = <K extends keyof StatusBarSettings>(key: K, label: string, options: { value: string; label: string }[], parse: (value: string) => StatusBarSettings[K]) => <View style={{ gap: 6 }}><Text style={t.text.label}>{label}</Text><Select t={t} label={label} value={String(values[key])} options={options} onChange={(value) => { if (!disabled) void save({ [key]: parse(value) }); }} /></View>;
-  const numbers = (values: number[]) => values.map((value) => ({ value: String(value), label: String(value) }));
-  const words = (values: string[]) => values.map((value) => ({ value, label: value }));
-  return <View style={{ width: "100%", gap: 16 }}><Text style={t.text.meta}>This device only. A thin bar along the bottom on desktop and web; a sidebar footer elsewhere.</Text><Button t={t} label={values.enabled ? "Status bar: on" : "Status bar: off"} disabled={disabled} onPress={() => void save({ enabled: !values.enabled })} />
-    <View accessibilityLabel="Status bar appearance preview" style={{ borderWidth: values.border ? 1 : 0, borderColor: t.c.border, backgroundColor: barBackground(t.c), paddingHorizontal: values.padding, minHeight: values.height, flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: values.gap }}>{values.items.filter((item) => item.visible).map((item) => <View key={item.id} style={{ flexDirection: "row", gap: 4, alignItems: "center", paddingVertical: 4 }}>{values.display !== "labels" ? <Icon name={item.id === "connection" ? "Wifi" : "Activity"} size={values.iconSize} color={values.muted ? t.c.foregroundMuted : t.c.foreground} /> : null}{values.display !== "icons" ? <Text style={{ color: values.muted ? t.c.foregroundMuted : t.c.foreground, fontSize: values.textSize }}>{STATUS_LABELS[item.id]}{item.id === "usage" ? ` ${values.precision ? "42.5" : "43"}%` : ""}</Text> : null}{values.separator === "none" ? null : <Text style={{ color: t.c.foregroundMuted }}>{values.separator === "line" ? "|" : "·"}</Text>}</View>)}</View>
-    {stored.status !== "ready" ? <Text accessibilityRole="alert" style={t.text.danger}>{stored.status === "loading" ? "Loading status bar preferences…" : "Status bar preferences could not be loaded. Stored values have not been overwritten."}</Text> : null}
+  return <View style={{ width: "100%", gap: 16 }}><Text style={t.text.meta}>This device only. A thin bar along the bottom on desktop and web, with provider usage, focus mode, the branch, uncommitted changes and today's tokens at the left and agent ports and the connection at the right; a sidebar footer elsewhere.</Text><Button t={t} label={enabled ? "Status bar: on" : "Status bar: off"} disabled={disabled} onPress={() => void save(!enabled)} />
+    {stored.status !== "ready" ? <Text accessibilityRole="alert" style={t.text.danger}>{stored.status === "loading" ? "Loading the status bar setting…" : "The status bar setting could not be loaded. Stored values have not been overwritten."}</Text> : null}
     {error || stored.saveError ? <Text accessibilityRole="alert" style={t.text.danger}>{error ?? String(stored.saveError)}</Text> : null}
-    <Text style={t.text.heading}>Appearance</Text><View pointerEvents={disabled ? "none" : "auto"} style={{ gap: 14 }}>
-    {choose("height", "Height (px)", numbers([24, 28, 32]), (value) => Number(value) as StatusBarSettings["height"])}
-    {choose("textSize", "Text size (px)", numbers([11, 12, 13]), (value) => Number(value) as StatusBarSettings["textSize"])}
-    {choose("iconSize", "Icon size (px)", numbers([12, 14, 16]), (value) => Number(value) as StatusBarSettings["iconSize"])}
-    {choose("gap", "Item spacing (px)", numbers([4, 8, 12, 16]), (value) => Number(value) as StatusBarSettings["gap"])}
-    {choose("padding", "Edge padding (px)", numbers([4, 8, 12, 16]), (value) => Number(value) as StatusBarSettings["padding"])}
-    {choose("display", "Item display", words(["both", "icons", "labels"]), (value) => value as StatusBarSettings["display"])}
-    {choose("separator", "Separators", words(["none", "line", "dot"]), (value) => value as StatusBarSettings["separator"])}
-    {choose("precision", "Percentage decimal places", numbers([0, 1]), (value) => Number(value) as 0 | 1)}
-    {choose("refreshSeconds", "Usage refresh interval (seconds)", numbers([30, 60, 300]), (value) => Number(value) as StatusBarSettings["refreshSeconds"])}
-    {choose("unavailable", "Unavailable readings", words(["show", "hide"]), (value) => value as "show" | "hide")}
-    </View><View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}><Button t={t} disabled={disabled} label={`Top border: ${values.border ? "on" : "off"}`} onPress={() => void save({ border: !values.border })} /><Button t={t} disabled={disabled} label={`Muted text: ${values.muted ? "on" : "off"}`} onPress={() => void save({ muted: !values.muted })} /></View>
-    <Text style={t.text.heading}>Items and order</Text><Text style={t.text.meta}>Order applies within each group. Narrow windows put lower-priority items under More. Memory and CLI update counts have no supported data source and are off by default.</Text>
-    {values.items.map((item, index) => <View key={item.id} style={{ gap: 8, paddingVertical: 12, borderTopWidth: 1, borderTopColor: t.c.border }}><Text style={t.text.body}>{STATUS_LABELS[item.id]}</Text><View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}><Button t={t} size="sm" disabled={disabled} label={`${item.visible ? "Hide" : "Show"} ${STATUS_LABELS[item.id]}`} onPress={() => void save({ items: values.items.map((value) => value.id === item.id ? { ...value, visible: !value.visible } : value) })} /><Button t={t} size="sm" disabled={disabled || index === 0} label={`Move ${STATUS_LABELS[item.id]} up`} onPress={() => void save({ items: moveStatusItem(values.items, item.id, -1) })} /><Button t={t} size="sm" disabled={disabled || index === values.items.length - 1} label={`Move ${STATUS_LABELS[item.id]} down`} onPress={() => void save({ items: moveStatusItem(values.items, item.id, 1) })} /></View><Select t={t} label={`${STATUS_LABELS[item.id]} group`} value={item.group} options={words(["left", "centre", "right"])} onChange={(group) => { if (!disabled) void save({ items: values.items.map((value) => value.id === item.id ? { ...value, group: group as typeof item.group } : value) }); }} /><Select t={t} label={`${STATUS_LABELS[item.id]} click action`} value={item.action} options={words(["details", "settings", "none"])} onChange={(action) => { if (!disabled) void save({ items: values.items.map((value) => value.id === item.id ? { ...value, action: action as typeof item.action } : value) }); }} /></View>)}
-    <Button t={t} variant="ghost" disabled={disabled} label="Reset status bar preferences" onPress={() => void save(STATUS_DEFAULTS)} />
   </View>;
 }
 

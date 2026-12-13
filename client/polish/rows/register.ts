@@ -37,7 +37,7 @@ export const NOTICE_ROW_KIND = "polish-notice";
 
 export interface ChatRowsInput {
   chat: ChatSettings | undefined;
-  // Row types hidden in every chat (profile.timeline.hide).
+  // Row types hidden in every chat.
   hidden: readonly string[];
   // The steps card drawn in the chat in place of todo updates.
   stepsInChat: boolean;

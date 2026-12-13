@@ -96,10 +96,9 @@ describe("compareWorkspaces", () => {
     expect(sorted(tied, view({ orderBy: "status", thenBy: "name" }))).toEqual(["old", "new"]);
   });
 
-  it("puts pinned workspaces first when pinned-first is on, and ignores pins when it is off", () => {
+  it("puts pinned workspaces first", () => {
     const pinned = [...items, workspace({ id: "pinned", indicator: "done", pinnedAt: "2026-11-01T00:00:00Z" })];
-    expect(sorted(pinned, view({ orderBy: "status", pinnedFirst: true }))[0]).toBe("pinned");
-    expect(sorted(pinned, view({ orderBy: "status", pinnedFirst: false })).at(-1)).toBe("pinned");
+    expect(sorted(pinned, view({ orderBy: "status" }))[0]).toBe("pinned");
   });
 
   it("gives a stable order for workspaces that tie on everything", () => {
@@ -135,16 +134,16 @@ describe("more sorts", () => {
       workspace({ id: "b", createdAt: "2026-11-10T00:00:00Z", statusEnteredAt: "2026-11-11T08:00:00Z", diffStat: { additions: 50, deletions: 20 } }),
       workspace({ id: "c" }),
     ];
-    expect(sorted(items, view({ orderBy: "created", pinnedFirst: false }))).toEqual(["b", "a", "c"]);
-    expect(sorted(items, view({ orderBy: "statusChanged", pinnedFirst: false }))).toEqual(["a", "b", "c"]);
-    expect(sorted(items, view({ orderBy: "changes", pinnedFirst: false }))).toEqual(["b", "a", "c"]);
+    expect(sorted(items, view({ orderBy: "created" }))).toEqual(["b", "a", "c"]);
+    expect(sorted(items, view({ orderBy: "statusChanged" }))).toEqual(["a", "b", "c"]);
+    expect(sorted(items, view({ orderBy: "changes" }))).toEqual(["b", "a", "c"]);
   });
 });
 
 describe("ties", () => {
   it("breaks ties with the newest workspace first, as Paseo's own list does", () => {
     const items = [workspace({ id: "old", name: "a", createdAt: "2026-11-01T00:00:00Z" }), workspace({ id: "new", name: "b", createdAt: "2026-11-10T00:00:00Z" })];
-    expect(sorted(items, view({ orderBy: "activity", pinnedFirst: false }))).toEqual(["new", "old"]);
+    expect(sorted(items, view({ orderBy: "activity" }))).toEqual(["new", "old"]);
   });
 });
 
@@ -380,13 +379,12 @@ describe("orderProjectsByLastUsed", () => {
 
 describe("underOwnProject", () => {
   it("is true where rows sit under their project's heading: grouped by project or by your groups", () => {
-    expect(underOwnProject({ groupBy: "project", pinnedFirst: false }, false)).toBe(true);
-    expect(underOwnProject({ groupBy: "custom", pinnedFirst: false }, false)).toBe(true);
+    expect(underOwnProject({ groupBy: "project" }, false)).toBe(true);
+    expect(underOwnProject({ groupBy: "custom" }, false)).toBe(true);
   });
   it("is false for other groupings, and for a pinned row listed apart under Pinned", () => {
-    for (const groupBy of ["label", "status", "activity", "none"] as const) expect(underOwnProject({ groupBy, pinnedFirst: false }, false)).toBe(false);
-    expect(underOwnProject({ groupBy: "custom", pinnedFirst: true }, true)).toBe(false);
-    expect(underOwnProject({ groupBy: "project", pinnedFirst: true }, true)).toBe(false);
-    expect(underOwnProject({ groupBy: "custom", pinnedFirst: true }, false)).toBe(true);
+    for (const groupBy of ["label", "status", "activity", "none"] as const) expect(underOwnProject({ groupBy }, false)).toBe(false);
+    expect(underOwnProject({ groupBy: "custom" }, true)).toBe(false);
+    expect(underOwnProject({ groupBy: "project" }, true)).toBe(false);
   });
 });

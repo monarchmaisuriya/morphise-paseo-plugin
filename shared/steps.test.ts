@@ -54,9 +54,9 @@ describe("steps card options", () => {
     expect(cardMode(finished, false, "unfinished")).toBe("hidden");
   });
 
-  it("fills unset options with the defaults", () => {
-    expect(stepsOptions(undefined)).toEqual({ show: "unfinished", doneSeconds: 8, position: "footer", scope: "open", startFolded: false, hideCompleted: false, maxSteps: null, progress: true });
-    expect(stepsOptions({ doneSeconds: 0, position: "top" })).toMatchObject({ doneSeconds: 0, position: "top" });
+  it("shows the card where chosen (the end of the chat by default), whenever the chat has a plan, folded to the current step", () => {
+    expect(stepsOptions(undefined)).toEqual({ show: "always", doneSeconds: 8, position: "footer", scope: "open", startFolded: true, hideCompleted: false, maxSteps: null, progress: true });
+    expect(stepsOptions({ doneSeconds: 0, position: "top" })).toEqual({ ...stepsOptions(undefined), position: "top" });
   });
 
   it("draws the card at the end of the chat only where Paseo has a chat footer, else in the chat", () => {

@@ -1,5 +1,4 @@
 import { settingsRpc } from "@getpaseo/plugin";
-import { leaveTimelinePresetAfterEdit, type ChatSettings } from "./shared/chat-view";
 import { registerBranches } from "./client/branches/register";
 import { registerMcpManagerClient } from "./client/mcp-manager/register";
 import { registerSettingsTabs } from "./client/settings-pages";
@@ -19,20 +18,19 @@ import type { z } from "zod";
 import { type PluginClientContext, openExternalUrl } from "@getpaseo/plugin/client";
 import { createArchiveSweep } from "./client/auto-archive-sweep";
 import { type Directory, EMPTY_DIRECTORY, reduceAgents, reduceWorkspaces } from "./client/directory";
-import { createProfileEditor } from "./client/editor";
 import { connectStream } from "./client/profile-connection";
 import { changeSavedProfile } from "./client/profile-writer";
 import { onSaved, type ProjectGroups, projectGroupsSettings } from "./shared/project-groups";
 import { removeProject as removeProjectRpc } from "./shared/project-actions";
-import { createProfileStore, createValueStore, layoutsOf, profileOf, promptsOf } from "./client/profile-store";
-import { type Problem, createReconciler } from "./client/reconciler";
+import { createProfileStore, createValueStore, profileOf, promptsOf } from "./client/profile-store";
+import { createReconciler } from "./client/reconciler";
 import { createDraftStore } from "./client/draft";
 import { createFormScreen, createSeparateScreen } from "./client/forms/fields";
-import { ButtonsTab, ChatTab, CommandsTab, GeneralTab, LayoutsTab, LookTab, PromptsTab, SidebarTab } from "./client/forms/tabs";
+import { ButtonsTab, ChatTab, CommandsTab, GeneralTab, PromptsTab, SidebarTab } from "./client/forms/tabs";
 import { MessagesTab, PagesTab } from "./client/forms/polish-tabs";
 import { AgentsBoardTab } from "./client/forms/agents-tab";
 import { AGENTS_SETTINGS_TAB } from "./client/agents-board/board";
-import { type ActionDeps, EDITOR_SCREEN_ID, JSON_SCREEN_ID } from "./client/run-action";
+import { type ActionDeps, EDITOR_SCREEN_ID } from "./client/run-action";
 import { createRowActions, createSections } from "./client/sections";
 import { sidebarViewControl, sidebarViewOf } from "./client/sidebar-view-choice";
 import type { PolishContext } from "./client/polish/context";
@@ -58,7 +56,7 @@ import { WORKBENCH_SCREEN_ID } from "./client/workbench";
 import { TASKS_SCREEN_ID } from "./shared/task-navigation";
 import { ConnectionsSettings } from "./client/forms/connections";
 import { isWindowVisible, showNotification } from "./client/web";
-import { type ProfileDocument, profileSettings } from "./shared/document";
+import { profileSettings } from "./shared/document";
 import type { Profile } from "./shared/profile";
 import { remindersKeeper } from "./shared/reminder-contracts";
 import { startShow } from "./client/show";
@@ -94,7 +92,6 @@ export default function contribute(client: PluginClientContext) {
   const stopRailHeaderButtons = registerRailHeaderButtons(client);
   const stopRailFooterButtons = registerRailFooterButtons(client);
   const store = createProfileStore();
-  const problems = createValueStore<Problem[]>([]);
   // The session stats settings; on (and the strip off) until the daemon says otherwise.
   const statsStore = createValueStore<{ event: StatsEvent | null; connectionError: string | null }>({ event: null, connectionError: null });
   const statsOf = (event: StatsEvent | null) => (event?.status === "ready" ? event.document : { enabled: true, desktopStrip: false });
@@ -131,18 +128,6 @@ export default function contribute(client: PluginClientContext) {
     apply: applyBookmark,
   };
 
-  // Switching layout is one save of `activeLayout`, against the revision this app last received.
-  async function switchLayout(id: string) {
-    const lastReceived = {
-      read: async () => {
-        const event = store.get().event;
-        if (event?.status !== "ready") throw new Error("Morphise has not received its profile yet; try again in a moment");
-        return { status: "ready" as const, revision: event.revision, values: event.document };
-      },
-      write: (input: { revision: string; values: ProfileDocument }) => client.rpc(profileRpc.write, input),
-    };
-    await changeSavedProfile(lastReceived, (document) => (document.activeLayout === id ? null : { ...document, activeLayout: id }), 1);
-  }
   const savedProfile = {
     read: () => client.rpc(profileRpc.read, {}),
     write: (input: { revision: string; values: SavedValues }) => client.rpc(profileRpc.write, input),
@@ -161,9 +146,7 @@ export default function contribute(client: PluginClientContext) {
         if (layout.id !== document.activeLayout) return layout;
         const profile = { ...(layout.profile ?? {}) };
         const chat = { ...((profile.chat ?? {}) as Record<string, unknown>) };
-        const before = JSON.parse(JSON.stringify(chat)) as ChatSettings;
         change(chat);
-        leaveTimelinePresetAfterEdit(before, chat as ChatSettings);
         for (const key of Object.keys(chat)) if (chat[key] === undefined) delete chat[key];
         if (Object.keys(chat).length) profile.chat = chat;
         else delete profile.chat;
@@ -255,7 +238,7 @@ export default function contribute(client: PluginClientContext) {
       openTask: surfaces.openTask,
     }),
   );
-  const reconciler = createReconciler(createSections(client, deps, surfaces, switchLayout), (list) => problems.set(list));
+  const reconciler = createReconciler(createSections(client, deps, surfaces), () => {});
   // The ported chat parts (credits in NOTICE.md); each follows the profile's chat
   // settings through client/polish/prefs.ts, fed by the "chat.polish" section.
   const polish: PolishContext = {
@@ -272,7 +255,6 @@ export default function contribute(client: PluginClientContext) {
     reconciler.apply({
       profile: profileOf(store.get()),
       prompts: promptsOf(store.get()),
-      layouts: layoutsOf(store.get()),
       directory,
       stats: statsOf(statsStore.get().event),
     });
@@ -357,7 +339,6 @@ export default function contribute(client: PluginClientContext) {
 
   // Morphise's settings pages; `client/settings-pages.tsx` arranges them into tabs. The form pages edit one shared draft.
   const pages = [
-    { id: "layouts", Component: createFormScreen(drafts, LayoutsTab, { editsProfile: false }) },
     { id: "general", Component: createFormScreen(drafts, GeneralTab, { editsProfile: true }) },
     { id: "connections", Component: createSeparateScreen(ConnectionsSettings) },
     { id: EDITOR_SCREEN_ID, Component: createFormScreen(drafts, SidebarTab, { editsProfile: true }) },
@@ -365,14 +346,9 @@ export default function contribute(client: PluginClientContext) {
     { id: "chat", Component: createFormScreen(drafts, ChatTab, { editsProfile: true }) },
     { id: "messages", Component: createFormScreen(drafts, MessagesTab, { editsProfile: true }) },
     { id: "pages", Component: createFormScreen(drafts, PagesTab, { editsProfile: true }) },
-    { id: "look", Component: createFormScreen(drafts, LookTab, { editsProfile: true }) },
     { id: "buttons", Component: createFormScreen(drafts, ButtonsTab, { editsProfile: true }) },
     { id: "commands", Component: createFormScreen(drafts, CommandsTab, { editsProfile: true }) },
     { id: "prompts", Component: createFormScreen(drafts, PromptsTab, { editsProfile: false }) },
-    {
-      id: JSON_SCREEN_ID,
-      Component: createProfileEditor({ store, problems, drafts, reconnect: () => profile.reopen() }),
-    },
   ];
   for (const page of pages) releases.push(provideSettingsPage(page.id, page.Component));
 

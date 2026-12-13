@@ -118,8 +118,17 @@ export const themeSchema = z.object({
 });
 export type ThemeDraft = z.output<typeof themeSchema>;
 
-// Morphise contributes its profile's theme as "profile-theme" (client/sections.tsx).
+// Morphise contributes its theme as "profile-theme" (client/sections.tsx), the id earlier versions gave the profile's own
+// theme, so a choice of it in Paseo's Appearance still points at it.
 export const THEME_ID = "profile-theme";
+
+// Morphise's built-in theme, a dark one; its sidebar colour is painted by Morphise (shared/polish/sidebar-color.ts).
+export const MORPHISE_THEME = {
+  name: "Morphise",
+  appearance: "dark" as const,
+  colors: { background: "#141414", foreground: "#FFFFFF", raised: "#212121", control: "#1b1b1b", border: "#202020", accent: "#51CD99", mutedForeground: "#a1a1a1", ring: "#a1a1a1" },
+  sidebar: "#0E0E0E",
+};
 /** Paseo's catalog id for Morphise's theme: `<plugin id>/theme/<theme id>`. */
 export const THEME_CATALOG_ID = `morphise/theme/${THEME_ID}`;
 

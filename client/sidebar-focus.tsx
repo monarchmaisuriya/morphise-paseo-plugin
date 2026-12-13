@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { FOCUS_TABS, focusSelections, type FocusTab } from "../shared/sidebar-focus";
+import { FOCUS_TAB_SETUP, FOCUS_TABS, focusSelections, type FocusTab } from "../shared/sidebar-focus";
 import type { ViewState } from "../shared/view-state";
 import { Dropdown, Icon, type Tokens } from "./ui/kit";
 import { usePrefs } from "./polish/prefs";
@@ -9,19 +9,18 @@ export function SidebarFocusDropdown({ state, counts, selectedCount, select, t }
   const [open, setOpen] = useState(false);
   const anchor = useRef<View>(null);
   const filled = usePrefs().sidebarToolbarFill === "filled";
-  if (!state.focusTabsEnabled) return null;
   const selected = focusSelections(state);
-  const label = (key: FocusTab) => `${state.focusTabs[key].label}${state.focusTabCounts && counts[key] > 0 ? ` · ${counts[key]}` : ""}`;
-  const title = `${selected.map((key) => state.focusTabs[key].label).join(" + ")}${state.focusTabCounts && selectedCount > 0 ? ` · ${selectedCount}` : ""}`;
+  const label = (key: FocusTab) => `${FOCUS_TAB_SETUP[key].label}${counts[key] > 0 ? ` · ${counts[key]}` : ""}`;
+  const title = `${selected.map((key) => FOCUS_TAB_SETUP[key].label).join(" + ")}${selectedCount > 0 ? ` · ${selectedCount}` : ""}`;
   return <View style={{ flex: 1, minWidth: 0 }}>
     <Pressable ref={anchor} accessibilityRole="button" accessibilityLabel={`Sidebar status: ${title}`} aria-expanded={open} accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={{ height: t.control, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, paddingHorizontal: 10, borderRadius: t.radius.control, borderWidth: 1, borderColor: t.c.border, backgroundColor: filled ? open ? t.c.surface2 : t.c.surface1 : "transparent" }}>
       <Text numberOfLines={1} style={{ flexShrink: 1, color: t.c.foreground, fontSize: 12 }}>{title}</Text>
       <Icon name="ChevronDown" size={14} color={t.c.foregroundMuted} />
     </Pressable>
     <Dropdown t={t} open={open} onClose={() => setOpen(false)} anchor={anchor} width={240}>
-      {FOCUS_TABS.filter((key) => state.focusTabs[key].enabled).map((key, index) => <View key={key} style={{ paddingVertical: 2 }}>
-        {index === 1 && state.focusTabs.all.enabled ? <View style={{ height: 1, backgroundColor: t.c.border, marginHorizontal: 8, marginVertical: 4 }} /> : null}
-        <FocusOption t={t} tab={key} label={state.focusTabs[key].label} accessibilityLabel={label(key)} count={state.focusTabCounts ? counts[key] : null} checked={selected.includes(key)} onPress={() => { select(key); if (key === "all") setOpen(false); }} />
+      {FOCUS_TABS.map((key, index) => <View key={key} style={{ paddingVertical: 2 }}>
+        {index === 1 ? <View style={{ height: 1, backgroundColor: t.c.border, marginHorizontal: 8, marginVertical: 4 }} /> : null}
+        <FocusOption t={t} tab={key} label={FOCUS_TAB_SETUP[key].label} accessibilityLabel={label(key)} count={counts[key]} checked={selected.includes(key)} onPress={() => { select(key); if (key === "all") setOpen(false); }} />
       </View>)}
     </Dropdown>
   </View>;

@@ -8,7 +8,6 @@ import type { ZodType } from "zod";
 import type { Action } from "../../shared/actions";
 import { type ProfileDocument, profileSettings } from "../../shared/document";
 import type { Profile } from "../../shared/profile";
-import { leaveTimelinePresetAfterEdit } from "../../shared/chat-view";
 import type { DraftStore, Saved } from "../draft";
 import { useValue } from "../profile-store";
 import { useAutoSave } from "./autosave";
@@ -382,7 +381,7 @@ export function createFormScreen(
       return (
         <SettingsSection title="Stored profile is invalid">
           <Text style={styles.danger}>{settings.error}</Text>
-          <Text style={styles.muted}>The forms need a valid profile. Fix it in the Advanced tab, where the stored text can be edited.</Text>
+          <Text style={styles.muted}>The forms need a valid profile. Reset Morphise's settings in Paseo, or fix ~/.paseo/plugin-settings/morphise/profile.json.</Text>
         </SettingsSection>
       );
     }
@@ -399,7 +398,7 @@ export function createFormScreen(
       layoutIndex,
       profile: document.layouts[layoutIndex].profile,
       updateDocument: (change) => drafts.edit(saved, change),
-      updateProfile: (change) => drafts.edit(saved, (next) => { const profile = next.layouts[layoutIndex].profile; const before = JSON.parse(JSON.stringify(profile.chat ?? {})); change(profile); if (profile.chat) leaveTimelinePresetAfterEdit(before, profile.chat); }),
+      updateProfile: (change) => drafts.edit(saved, (next) => change(next.layouts[layoutIndex].profile)),
       replaceInProfile: (change) => drafts.edit(saved, (next) => change(next.layouts[layoutIndex].profile), { rewritesInputs: true }),
       profileError: (path) => issues.get(profilePrefix + path) ?? null,
       documentError: (path) => issues.get(path) ?? null,

@@ -1,5 +1,5 @@
 import type { PluginScreenProps, PluginSidebarItemProps } from "@getpaseo/plugin/client";
-import { openExternalUrl, useRpc, useSettings } from "@getpaseo/plugin/client";
+import { openExternalUrl, useRpc } from "@getpaseo/plugin/client";
 import { Modal, SidebarRow, useToast } from "@getpaseo/plugin/client/ui";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -10,7 +10,7 @@ import { TASKS_SCREEN_ID, tasksRoute } from "../shared/task-navigation";
 import { TasksBoard } from "./board/board";
 import { CardEditor } from "./board/card-editor";
 import { firstOpenColumn } from "../shared/task-ops";
-import { workbenchSettings, useDeviceChoice } from "./device-choices";
+import { WORKBENCH_NAVIGATION } from "./device-choices";
 import { useValue } from "./profile-store";
 import { useReminderClock } from "./reminder-clock";
 import { claimTaskLink, LINK_INSTANCE } from "./task-link";
@@ -189,8 +189,7 @@ export function createTasksScreen(deps: SurfaceDeps, fallback: string | null = n
     const [creating, setCreating] = useState<Source | "choose" | null>(null);
     const state = useValue(deps.tasks);
     const document = tasksOf(state);
-    const stored = useSettings(workbenchSettings);
-    const [dueStart] = useDeviceChoice(stored, "dueOpensOn");
+    const dueStart = WORKBENCH_NAVIGATION.dueOpensOn;
     const [taskLink, setTaskLink] = useState<{ params: typeof params; task: string | null }>(() => ({ params, task: claimTaskLink(params, LINK_INSTANCE, usedLinks) }));
     useEffect(() => { const timer = setTimeout(() => setQuery(text), 300); return () => clearTimeout(timer); }, [text]);
     useEffect(() => { if (taskLink.params === params) return; if (tasksRoute(params, fallback) || params.task) setSource("tasks"); setTaskLink({ params, task: claimTaskLink(params, LINK_INSTANCE, usedLinks) }); }, [params]);

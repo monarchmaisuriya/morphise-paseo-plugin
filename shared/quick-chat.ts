@@ -10,10 +10,9 @@ export const quickChatSettings = defineSettings({ id: "quick-chat", scope: "host
 export const quickChatPreferences = defineSettings({ id: "quick-chat-preferences", scope: "device", version: 1, schema: z.object({
   rememberModel: z.boolean().default(true),
   lastModel: z.string().max(300).default(""),
-  width: z.enum(["comfortable", "wide"]).default("comfortable"),
-  density: z.enum(["comfortable", "compact"]).default("comfortable"),
-  showDescriptions: z.boolean().default(true),
 }) });
+// The Quick Chat screen's look: wide content, comfortable rows, each conversation's description shown.
+export const QUICK_CHAT_LOOK = { width: "wide", density: "comfortable", showDescriptions: true } as const;
 export type QuickChatPreferences = z.output<typeof quickChatPreferences.schema>;
 export const QUICK_CHAT_PREFERENCES = quickChatPreferences.schema.parse({});
 export function restoredQuickChatModel(manual: string | null, preferences: Pick<QuickChatPreferences, "rememberModel" | "lastModel">): string {

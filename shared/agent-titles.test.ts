@@ -19,7 +19,7 @@ describe("agent titles", () => {
     expect(titleRequest("P", "hi", "")).not.toContain("Latest reply");
   });
 
-  it("falls back field by field to the defaults", () => {
-    expect(titleSettings.schema.parse({ provider: 5, model: "gpt-5", prompt: "" })).toEqual({ provider: "", model: "gpt-5", prompt: DEFAULT_TITLE_PROMPT });
+  it("uses the chat's own provider and model and the built-in instructions, whatever was saved", () => {
+    expect(titleSettings.schema.parse({ provider: "codex", model: "gpt-5", prompt: "Mine" })).toEqual({ provider: "", model: "", prompt: DEFAULT_TITLE_PROMPT });
   });
 });

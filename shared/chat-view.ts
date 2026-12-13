@@ -4,7 +4,7 @@
 // the default for everything.
 
 import { readSteps, type Step } from "./steps";
-import { pagesOn, type PolishSettings } from "./polish/prefs";
+import type { PolishSettings } from "./polish/prefs";
 
 export const TOOL_KINDS = ["shell", "read", "edit", "search", "fetch", "sub_agent", "other"] as const;
 export type ToolKind = (typeof TOOL_KINDS)[number];
@@ -26,53 +26,15 @@ export type Density = "compact" | "normal" | "spacious";
 
 export type Reasoning = "show" | "fold" | "expand" | "hide";
 export type Strength = "full" | "soft" | "faded" | "dim";
-// The last five follow Better Paseo's presets (see NOTICE.md).
-export const ACCENTS = { jade: "#3fb68b", violet: "#8b7cf6", amber: "#d9a23b", rose: "#e0607e", zinc: "#808080", midnight: "#4a6ba8", claude: "#d97757", ghostty: "#8caaee", black: "#000000" } as const;
 export type FoldKind = ToolKind | "thinking";
 export const FOLD_KINDS: readonly FoldKind[] = [...TOOL_KINDS, "thinking"];
 
 // The chat settings as saved (every key optional, so older versions still read the profile).
 export interface ChatSettings {
-  // Off: Morphise draws no chat rows (hiding rows still applies).
+  // Off: Morphise draws no chat rows.
   enabled?: boolean;
-  toolCalls?: ToolStyle;
-  hideFinished?: ToolKind[];
-  reasoning?: Reasoning;
-  fold?: FoldRule;
-  // The fold rule for one kind of row, over `fold`.
-  foldByKind?: Partial<Record<FoldKind, FoldRule>>;
-  // Rows whose details are at most this many lines stay open; 0 folds every row by its rule.
-  foldMinLines?: number;
-  outputLines?: number;
-  codeLines?: number;
-  wrap?: boolean;
-  labels?: "icon" | "label" | "both";
-  paths?: "relative" | "absolute";
-  commandColors?: boolean;
-  strength?: Strength;
-  accent?: string;
-  textSize?: TextSize;
-  codeSize?: TextSize;
-  density?: Density;
-  timestamps?: boolean;
-  notices?: boolean;
-  images?: boolean;
   recap?: boolean;
-  phones?: "same" | "paseo";
   polish?: PolishSettings;
-  web?: ChatWebSettings;
-}
-
-// Web and desktop only: styles Paseo's own prompts and replies through its page structure, without
-// redrawing them (so Fork and Copy stay). May break when Paseo changes its page.
-export interface ChatWebSettings {
-  replySize?: number;
-  replyLineHeight?: number;
-  boldColor?: string;
-  linkStyle?: "paseo" | "dashed";
-  clampPrompts?: number;
-  uiFont?: string;
-  codeFont?: string;
 }
 
 // How Morphise's own chat rows look and behave; read by the renderers.
@@ -101,72 +63,32 @@ export interface ChatLook {
   reasoning: Reasoning;
 }
 
-export const DEFAULT_OUTPUT_LINES = 12;
-export const DEFAULT_CODE_LINES = 30;
+// How Morphise's own rows look and behave: fixed, the same for every profile.
+const CHAT_LOOK: ChatLook = {
+  fold: "finished",
+  foldByKind: {},
+  foldMinLines: 0,
+  outputLines: 12,
+  codeLines: 30,
+  wrap: true,
+  labels: "both",
+  paths: "relative",
+  commandColors: true,
+  strength: "full",
+  accent: null,
+  textSize: "medium",
+  codeSize: "medium",
+  textPx: null,
+  codePx: null,
+  density: "normal",
+  timestamps: true,
+  images: true,
+  reasoning: "fold",
+};
 
-const lines = (value: number | undefined, fallback: number) => (value === 0 ? null : value ?? fallback);
-
-export function accentColor(value: string | undefined): string | null {
-  if (!value || value === "theme") return null;
-  if (value in ACCENTS) return ACCENTS[value as keyof typeof ACCENTS];
-  return /^#[0-9a-fA-F]{6}$/.test(value) ? value : null;
-}
-
-/** Presets affect rendering only; stored granular preferences remain the Custom configuration. */
-export function effectiveTimeline(saved: ChatSettings | undefined): ChatSettings | undefined {
-  const mode = saved?.polish?.timelineMode;
-  if (!mode || mode === "custom" || saved?.enabled === false) return saved;
-  if (mode === "simple") return { ...saved, toolCalls: "compact", reasoning: "hide", fold: "always", foldByKind: {}, hideFinished: ["read", "search", "fetch", "other"], notices: true, polish: { ...saved?.polish, merge: true } };
-  if (mode === "standard") return { ...saved, toolCalls: "compact", reasoning: "fold", fold: "finished", foldByKind: {}, hideFinished: [], notices: true, polish: { ...saved?.polish, merge: true } };
-  return { ...saved, toolCalls: "cards", reasoning: "expand", fold: "never", foldByKind: {}, hideFinished: [], notices: true, polish: { ...saved?.polish, merge: false } };
-}
-
-/** A direct edit to a preset-owned choice returns to Custom instead of silently editing hidden values. */
-export function leaveTimelinePresetAfterEdit(before: ChatSettings | undefined, after: ChatSettings): void {
-  const keys = ["toolCalls", "reasoning", "fold", "foldByKind", "hideFinished", "notices"] as const;
-  if (before?.polish?.timelineMode && before.polish.timelineMode !== "custom" && (keys.some((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key])) || before.polish.merge !== after.polish?.merge)) {
-    if (after.polish) { after.polish = { ...after.polish }; delete after.polish.timelineMode; }
-  }
-}
-
-export function chatLook(saved: ChatSettings | undefined): ChatLook {
-  saved = effectiveTimeline(saved);
-  return {
-    fold: saved?.fold ?? "finished",
-    foldByKind: saved?.foldByKind ?? {},
-    foldMinLines: saved?.foldMinLines ?? 0,
-    outputLines: lines(saved?.outputLines, DEFAULT_OUTPUT_LINES),
-    // 0.14 had one limit for all output; its "show all" (0) still applies to code until code gets its own.
-    codeLines: lines(saved?.codeLines ?? (saved?.outputLines === 0 ? 0 : undefined), DEFAULT_CODE_LINES),
-    wrap: saved?.wrap ?? true,
-    labels: saved?.labels ?? "both",
-    paths: saved?.paths ?? "relative",
-    commandColors: saved?.commandColors ?? true,
-    strength: saved?.strength ?? "full",
-    accent: accentColor(saved?.accent),
-    textSize: saved?.textSize ?? "medium",
-    codeSize: saved?.codeSize ?? saved?.textSize ?? "medium",
-    textPx: saved?.polish?.textPx ?? null,
-    codePx: saved?.polish?.codePx ?? null,
-    density: saved?.density ?? "normal",
-    timestamps: saved?.timestamps ?? false,
-    images: saved?.images ?? true,
-    reasoning: saved?.reasoning ?? "show",
-  };
-}
-
-// The settings after picking a line limit (0 shows all). A limit is stored only when it differs from what the setting falls back to
-// unset, so a code limit picked while output shows all is stored even at 30. Unset code lines fall back on the output limit, so a change
-// to that pins the code limit where it shows.
-export function withLineLimit(saved: ChatSettings | undefined, key: "outputLines" | "codeLines", value: number): ChatSettings {
-  const before = chatLook(saved);
-  const next: ChatSettings = { ...saved };
-  const fallback = chatLook({ ...saved, [key]: undefined })[key] ?? 0;
-  if (value === fallback) delete next[key];
-  else next[key] = value;
-  const other = key === "outputLines" ? "codeLines" : "outputLines";
-  if ((chatLook(next)[other] ?? 0) !== (before[other] ?? 0)) next[other] = before[other] ?? 0;
-  return next;
+// `saved` is kept for callers that still pass the chat settings; nothing in it changes the look.
+export function chatLook(_saved?: ChatSettings): ChatLook {
+  return { ...CHAT_LOOK, foldByKind: {} };
 }
 
 export interface ChatView {
@@ -188,26 +110,19 @@ export interface ChatView {
   stepsInChat: boolean;
 }
 
-// `onPhone`: this app runs on iOS or Android, where "phones: paseo" leaves the chat to Paseo
-// (hidden row types and the plan card still apply, as they are not about looks).
-export function chatView(saved: ChatSettings | undefined, hidden: readonly string[], stepsInChat: boolean, onPhone = false): ChatView {
-  saved = effectiveTimeline(saved);
-  // Off, or on a phone set to Paseo's rows: Morphise draws nothing, though hiding still applies.
-  const draw = !(saved?.enabled === false || (onPhone && saved?.phones === "paseo"));
-  const reasoning = saved?.reasoning ?? "show";
-  const toolCalls = draw ? saved?.toolCalls ?? "paseo" : "paseo";
+// Morphise draws its compact tool rows, folded thoughts, merged steps and notice rows unless its chat rows are off; then
+// every row stays Paseo's. `hidden` and `onPhone` are kept for callers; whole row types are no longer hidden.
+export function chatView(saved: ChatSettings | undefined, hidden: readonly string[], stepsInChat: boolean, _onPhone = false): ChatView {
+  const draw = saved?.enabled !== false;
   return {
     draw,
-    toolCalls,
-    merge: toolCalls !== "paseo" && saved?.polish?.merge !== false,
-    hideFinished: new Set(saved?.hideFinished ?? []),
-    reasoning: !draw && (reasoning === "fold" || reasoning === "expand") ? "show" : reasoning,
-    notices: draw && saved?.notices === true,
-    images: draw && (saved?.polish?.images ?? "native") !== "native",
-    // While Morphise draws tool rows, pages already in a chat keep drawing as pages after the option
-    // (which only gives new agents the tool) is turned off, instead of as a tool row of raw HTML.
-    // With Paseo's own rows and the option off, nothing is transformed.
-    pages: draw && (toolCalls !== "paseo" || pagesOn(saved?.polish)),
+    toolCalls: draw ? "compact" : "paseo",
+    merge: draw,
+    hideFinished: new Set(),
+    reasoning: draw ? "fold" : "show",
+    notices: draw,
+    images: draw,
+    pages: draw,
     hidden: new Set(hidden),
     stepsInChat,
   };

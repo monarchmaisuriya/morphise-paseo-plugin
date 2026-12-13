@@ -5,6 +5,7 @@ import { copyText, useToast } from "@getpaseo/plugin/client/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Platform, Pressable, ScrollView, Text, TextInput, type TextStyle, View } from "react-native";
 import {
+  agentsBoard,
   agentsBoardSettings,
   assignLanes,
   type BoardAgent,
@@ -205,7 +206,7 @@ export function AgentsBoardView({ client, workspaces, theme, compact, navigation
   const inbox = useSettings(inboxSettings);
   const clearedList = inbox.status === "ready" ? inbox.values.cleared : NOTHING_CLEARED;
   const cleared = useMemo(() => new Set(clearedList), [clearedList]);
-  const settings = stored.status === "ready" ? stored.values : DEFAULT_AGENTS_BOARD;
+  const settings = stored.status === "ready" ? agentsBoard(stored.values) : DEFAULT_AGENTS_BOARD;
   const card = effectiveCard(settings, compact);
   const list = useAgentEntries(client);
   const workspaceList = useValue(workspaces);

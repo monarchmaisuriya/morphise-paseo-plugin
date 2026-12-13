@@ -11,7 +11,7 @@ import { WorkCalendar } from "./work-calendar";
 import { inboxSettings } from "../shared/inbox";
 import { AgentsBoardView } from "./agents-board/board";
 import { TASKS_SCREEN_ID, tasksRoute, workbenchLast } from "../shared/task-navigation";
-import { useDeviceChoice, workbenchSettings } from "./device-choices";
+import { useDeviceChoice, WORKBENCH_NAVIGATION, workbenchSettings } from "./device-choices";
 import { Bookmarks, waitingItems } from "./inbox";
 import { useValue } from "./profile-store";
 import { useReminderClock } from "./reminder-clock";
@@ -161,9 +161,7 @@ export function createWorkbenchScreen(deps: SurfaceDeps, fallback: string | null
     useEffect(() => { if (asked) setView(asked); }, [asked, params]);
     const [width, setWidth] = useState(0);
     const railSettings = useSettings(workbenchSettings);
-    // Tabs along the top unless this device picked the side list (Settings, General), which needs a wide window.
-    const [nav] = useDeviceChoice(railSettings, "workbenchNav");
-    const rail = nav === "rail" && !layout.compact && width >= RAIL_FROM;
+    const rail = WORKBENCH_NAVIGATION.workbenchNav === "rail" && !layout.compact && width >= RAIL_FROM;
     const [folded, setFolded] = useDeviceChoice(railSettings, "railFolded");
     const toggleFolded = () => setFolded(!folded);
     const [lastBoard, saveLastBoard] = useDeviceChoice(railSettings, "boardTab");
@@ -172,8 +170,7 @@ export function createWorkbenchScreen(deps: SurfaceDeps, fallback: string | null
     const lastOpened: WorkbenchView = workbenchLast(lastBoard, activityShown, agentsShown);
     const countsReady = counts.waiting !== null && counts.tasksLoaded && railSettings.status !== "loading" && boardSettings.status !== "loading";
     const opening = useRef<WorkbenchView | null>(null);
-    const [openOn] = useDeviceChoice(railSettings, "openOn");
-    const [dueOpensOn] = useDeviceChoice(railSettings, "dueOpensOn");
+    const { openOn, dueOpensOn } = WORKBENCH_NAVIGATION;
     const openedForDue = useRef(false);
     if (opening.current === null && countsReady) {
       const waits = openOn === "needs" && (counts.waiting ?? 0) > 0;

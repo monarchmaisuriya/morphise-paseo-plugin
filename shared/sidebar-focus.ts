@@ -1,23 +1,23 @@
-import { z } from "zod";
 import { INDICATORS, type Indicator } from "./profile";
 import { formatElapsed } from "./time-text";
 
 export const FOCUS_TABS = ["all", "active", "asking"] as const;
 export type FocusTab = typeof FOCUS_TABS[number];
-const states = z.array(z.enum(INDICATORS)).min(1).max(INDICATORS.length).refine((values) => new Set(values).size === values.length, "Choose each state once");
-const tab = (label: string, defaults: Indicator[]) => z.object({ enabled: z.boolean().default(true), label: z.string().trim().min(1).max(24).default(label), states: states.default(defaults) }).prefault({});
-export const focusTabsSchema = z.object({ all: tab("All", [...INDICATORS]), active: tab("Active", ["running", "waiting"]), asking: tab("Asking", ["needs_input", "failed"]) }).prefault({});
-export type FocusTabs = z.infer<typeof focusTabsSchema>;
-interface FocusState { focusTabsEnabled: boolean; focusTab: FocusTab; focusSelected?: Exclude<FocusTab, "all">[]; focusTabs: FocusTabs; }
+// The sidebar's status tabs and what each holds are fixed: All, Active (running) and Asking (waiting on you, failed, unread).
+export const FOCUS_TAB_SETUP: Readonly<Record<FocusTab, { label: string; states: readonly Indicator[] }>> = {
+  all: { label: "All", states: ["needs_input", "failed", "running", "attention", "done"] },
+  active: { label: "Active", states: ["running"] },
+  asking: { label: "Asking", states: ["needs_input", "failed", "attention"] },
+};
+interface FocusState { focusTab: FocusTab; focusSelected?: Exclude<FocusTab, "all">[]; }
 export function focusSelection(state: FocusState): FocusTab {
   return focusSelections(state)[0] ?? "all";
 }
 export function focusSelections(state: FocusState): FocusTab[] {
-  if (!state.focusTabsEnabled) return ["all"];
   if (state.focusSelected?.length === 0) return ["all"];
   const selected: readonly FocusTab[] = state.focusSelected ?? [state.focusTab];
-  const enabled = FOCUS_TABS.filter((key) => selected.includes(key) && state.focusTabs[key].enabled);
-  return enabled.length ? enabled : [FOCUS_TABS.find((key) => state.focusTabs[key].enabled) ?? "all"];
+  const enabled = FOCUS_TABS.filter((key) => selected.includes(key));
+  return enabled.length ? enabled : ["all"];
 }
 export function toggleFocus(state: FocusState, tab: FocusTab): { focusTab: FocusTab; focusSelected: Exclude<FocusTab, "all">[] } {
   const selected = focusSelections(state).filter((key): key is Exclude<FocusTab, "all"> => key !== "all");
@@ -26,7 +26,7 @@ export function toggleFocus(state: FocusState, tab: FocusTab): { focusTab: Focus
 }
 export function focusStatuses(state: FocusState): Indicator[] {
   const selected = focusSelections(state);
-  return selected.includes("all") ? [] : [...new Set(selected.flatMap((key) => state.focusTabs[key].states))];
+  return selected.includes("all") ? [] : [...new Set(selected.flatMap((key) => FOCUS_TAB_SETUP[key].states))];
 }
 export function sidebarSummary(states: readonly Indicator[]) {
   return { total: states.length, running: states.filter((value) => value === "running").length, asking: states.filter((value) => value === "needs_input" || value === "failed").length, unread: states.filter((value) => value === "attention").length };

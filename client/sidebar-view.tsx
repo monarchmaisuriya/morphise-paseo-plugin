@@ -28,6 +28,7 @@ import { isMainCheckout, MAIN_CHECKOUT_LABEL } from "../shared/checkout-kind";
 import { Animated, Platform, Pressable, ScrollView, Text as NativeText, View } from "react-native";
 import {
   capRows,
+  ROW_LIMIT,
   compareWorkspaces,
   type Filter,
   groupKeys,
@@ -57,11 +58,11 @@ import { branchSegments, parentStem } from "../shared/tree-lines";
 import { INDICATORS, type Indicator, type Profile } from "../shared/profile";
 import { stepsOptions } from "../shared/steps";
 import { type AttentionList, waitingChildren, withPermission } from "./attention";
-import { type ChatListing, chatTree, DEFAULT_CHAT_ROWS, DEFAULT_REMINDER_ROWS, effectiveIndicator, listedSubAgents, listedTopChats, listsChats, MARK_KEY, markApplies, owningRowKey, type RowShows, rowShows, rowTitle } from "../shared/row-meta";
+import { type ChatListing, chatTree, DEFAULT_CHAT_ROWS, DEFAULT_REMINDER_ROWS, SUB_AGENT_ROWS, effectiveIndicator, listedSubAgents, listedTopChats, listsChats, MARK_KEY, markApplies, owningRowKey, type RowShows, rowShows, rowTitle } from "../shared/row-meta";
 import { newTaskId } from "./board/card-editor";
 import { isDue, type Reminder } from "../shared/reminders";
 import { formatDue, formatElapsed } from "../shared/time-text";
-import { sidebarLook, type ViewState, viewStateSettings } from "../shared/view-state";
+import { RECENT_ACTIVITY_HOURS, sidebarLook, type ViewState, viewStateSettings } from "../shared/view-state";
 import { recentActivity, recentRows } from "../shared/recent-activity";
 import { createValueStore, type ValueStore, useValue } from "./profile-store";
 import { refOn, registerShowNavigator } from "./show";
@@ -91,7 +92,7 @@ import { viewPresence } from "./view-presence";
 import { createHoverTracker, type HoverTracker, useHovered } from "./hover-tracker";
 import { afterPointerMoves, cannotHover, useFocusWithin, useTooltip } from "./web";
 import { radius, scaledFont } from "../shared/design/tokens";
-import { FOCUS_TABS, focusSelections, focusStatuses, toggleFocus, sidebarSummary, semanticLine, sidebarTime, sidebarTimestamp, type FocusTab } from "../shared/sidebar-focus";
+import { FOCUS_TAB_SETUP, FOCUS_TABS, focusSelections, focusStatuses, toggleFocus, sidebarSummary, semanticLine, sidebarTime, sidebarTimestamp, type FocusTab } from "../shared/sidebar-focus";
 import { checkpointRead, type Checkpoint } from "../shared/work-checkpoints";
 import { FocusOption, SidebarFocusDropdown } from "./sidebar-focus";
 import { usePrefs } from "./polish/prefs";
@@ -103,7 +104,7 @@ import { DetailFact } from "./detail-fact";
 import { FOLDED_CARD_GAP, QuickChatSidebarSection } from "./quick-chat-sidebar";
 import { installSidebarAccordionLayout, SidebarAccordion } from "./sidebar-accordion";
 import { useNavigationHistory } from "./nav-buttons";
-import { bottomSectionSettings, DEFAULT_BOTTOM_SECTIONS, sidebarBottomSpace, sidebarPanelOrder, WIDE_ONLY_BOTTOM_SECTIONS, STATUS_SECTIONS, STATUS_SECTION_TITLES, statusSectionSettings, type StatusSection } from "../shared/sidebar-sections";
+import { bottomSectionSettings, SIDEBAR_DESIGN, SIDEBAR_PANEL_ORDER, sidebarBottomSpace, sidebarPanelOrder, WIDE_ONLY_BOTTOM_SECTIONS, STATUS_SECTIONS, STATUS_SECTION_TITLES, statusSectionSettings, type StatusSection } from "../shared/sidebar-sections";
 import { useDeviceValue } from "./device-choices";
 import { statusLayoutGroups, statusLayoutKey, statusSectionDetail } from "../shared/sidebar-status-layout";
 import { SidebarSectionHeader } from "./sidebar-section-header";
@@ -621,11 +622,10 @@ function Branch({ x, to, middle, last, children, shared }: { x: number; to: numb
 // A chat's sub-agents, latest first: the first few (5 unless changed), then Show more, or only the
 // open one when the view shows just that. The open sub-agent stays listed past the limit.
 function SubAgents({ parent, subs, shared }: { parent: AgentRef; subs: readonly AgentRef[]; shared: Shared }) {
-  const { styles, config } = shared;
+  const { styles } = shared;
   const key = `subs:${parent.key}`;
-  const limit = config.subAgentRows ?? DEFAULT_CHAT_ROWS;
+  const limit = SUB_AGENT_ROWS;
   const expanded = shared.isExpanded(key);
-  const openOnly = config.showSubAgents === "open";
   const { rows, hidden } = listedSubAgents(parent.key, subs, shared.listing);
   if (rows.length === 0) return null;
   return (
@@ -635,7 +635,7 @@ function SubAgents({ parent, subs, shared }: { parent: AgentRef; subs: readonly 
         rows.map((agent) => [agent.key, false, <AgentRow reference={agent} sub shared={shared} />]),
         [
           hidden > 0 ? ["more", true, <MoreRow grandchild icon="ChevronDown" label="Show more" spoken={`Show ${hidden} more sub-agents`} count={hidden} onPress={() => shared.setExpanded(key, true)} shared={shared} />] : null,
-          !openOnly && expanded && subs.length > limit ? ["less", true, <MoreRow grandchild icon="ChevronUp" label="Show less" spoken="Show fewer sub-agents" onPress={() => shared.setExpanded(key, false)} shared={shared} />] : null,
+          expanded && subs.length > limit ? ["less", true, <MoreRow grandchild icon="ChevronUp" label="Show less" spoken="Show fewer sub-agents" onPress={() => shared.setExpanded(key, false)} shared={shared} />] : null,
         ],
         shared,
       )}
@@ -658,16 +658,16 @@ function hangOn(place: { x: number; to: number; middle: number }, rows: readonly
 // A workspace's chats, latest first: the first few (5 unless changed), then Show more. The chat
 // holding the open agent (`openKey`) stays listed past the limit.
 function WorkspaceChats({ workspaceKey, chats, subsOf, openKey, shared }: { workspaceKey: string; chats: readonly AgentRef[]; subsOf: ReadonlyMap<string, readonly AgentRef[]>; openKey: string | null; shared: Shared }) {
-  const { styles, config } = shared;
+  const { styles } = shared;
   const key = `chats:${workspaceKey}`;
-  const limit = config.chatRows ?? DEFAULT_CHAT_ROWS;
+  const limit = DEFAULT_CHAT_ROWS;
   const expanded = shared.isExpanded(key);
   const { rows, hidden } = listedTopChats(workspaceKey, chats, shared.listing, openKey);
   return (
     <View>
       {hangOn(
         styles.branch.chat,
-        rows.map((chat) => [chat.key, false, <AgentRow reference={chat} subs={shared.config.showSubAgents === false ? [] : subsOf.get(chat.id) ?? []} shared={shared} />]),
+        rows.map((chat) => [chat.key, false, <AgentRow reference={chat} subs={subsOf.get(chat.id) ?? []} shared={shared} />]),
         [
           hidden > 0 ? ["more", true, <MoreRow child icon="ChevronDown" label="Show more" spoken={`Show ${hidden} more chats`} count={hidden} onPress={() => shared.setExpanded(key, true)} shared={shared} />] : null,
           expanded && chats.length > limit ? ["less", true, <MoreRow child icon="ChevronUp" label="Show less" spoken="Show fewer chats" onPress={() => shared.setExpanded(key, false)} shared={shared} />] : null,
@@ -1055,7 +1055,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   const source = useChatSource(latestChat, { title: latestChat?.title || workspace?.title || null, bot: latestChat?.bot ?? false, ownBranch: !!workspace && !workspace.mainCheckout && !!workspace.branch });
   const matchingKeys = new Set(matching.map((agent) => agent.key));
   const chats = shared.statuses.length ? tree.top.filter((chat) => matchingKeys.has(chat.key)) : tree.top;
-  const preview = useSidebarMessage(config.rowStyle === "one-line" ? null : tree.top[0] ?? null);
+  const preview = useSidebarMessage(tree.top[0] ?? null);
   const observed = shared.attentionOf(reference.hostId);
   const reason = workspace?.indicator === "needs_input" ? [...observed.values()].find((item) => item.workspaceId === reference.id && item.reason === "permission")?.permission?.title ?? null
     : workspace?.indicator === "failed" ? [...observed.values()].find((item) => item.workspaceId === reference.id && item.reason === "failed")?.error ?? null : null;
@@ -1082,10 +1082,10 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   const markable = workspace.indicator !== "needs_input" && workspace.indicator !== "failed";
   const markedDone = applies && mark.kind === "done" && workspace.indicator !== "done";
   const markedUnread = applies && mark.kind === "unread" && workspace.indicator !== "attention";
-  const chatsShown = config.showAgents && ((config.agentsFor ?? "active") === "all" || isOpen) && listsChats(config.singleChat, chats, config.showSubAgents === false ? new Map() : tree.children, shared.listing);
+  const chatsShown = isOpen && listsChats("hide", chats, tree.children, shared.listing);
   // Exactly one row is highlighted: the open chat or sub-agent when it is listed here, else the
   // workspace. `openChat` is the listed chat that holds it, and stays listed past the limit.
-  const openChat = chatsShown ? owningRowKey({ top: chats, children: tree.children }, props.active.agent?.key ?? null, config.showSubAgents !== false) : null;
+  const openChat = chatsShown ? owningRowKey({ top: chats, children: tree.children }, props.active.agent?.key ?? null, true) : null;
   const selected = isOpen && openChat === null;
   const handle = () => paseo.workspaces.ref(reference);
   const closeMenu = () => {
@@ -1156,7 +1156,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
       </View>
     );
   // Running/asking states show genuine duration; settled rows label observed activity age.
-  const timestamp = sidebarTimestamp(applies ? null : workspace.since, [{ at: info?.lastActive ?? null, label: "Last activity" }, { at: workspace.lastPrompt, label: "Last prompt" }, { at: workspace.lastPrompt === null ? workspace.createdAt : null, label: "Workspace created" }], now, config.details.timeInStatus || indicator === "needs_input" || indicator === "running" || indicator === "waiting" || indicator === "failed");
+  const timestamp = sidebarTimestamp(applies ? null : workspace.since, [{ at: info?.lastActive ?? null, label: "Last activity" }, { at: workspace.lastPrompt, label: "Last prompt" }, { at: workspace.lastPrompt === null ? workspace.createdAt : null, label: "Workspace created" }], now, true);
   const elapsed = shows.lastActivity ? timestamp?.elapsed ?? null : null;
   const linked = linksTasks(shared, reference.hostId);
   const reminder = linked ? shared.workspaceReminders.get(reference.id) ?? null : null;
@@ -1166,14 +1166,14 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   const host = shared.hosts.find((item) => item.serverId === reference.hostId)?.label ?? null;
   const pr = shows.pullRequest ? info?.pullRequest ?? null : null;
   const changes = workspace.diff && workspace.diff.additions + workspace.diff.deletions > 0 ? workspace.diff : null;
-  const twoLine = config.rowStyle !== "one-line";
+  const twoLine = true;
   const meaning = semanticLine(indicator, reason, checkpoint?.fields ?? null);
   const line = twoLine && preview ? { text: preview.status === "loading" ? "Loading latest message…" : preview.status === "failed" ? "Message preview unavailable" : preview.text ?? "No recent message in this chat", tone: "muted" as const } : null;
 
   // Second-line details, in Paseo's Display order. A row inside its project group never repeats
   // the project's name; the host shows only when there is more than one.
   const details: ReactNode[] = [];
-  const branchShown = shows.branch && workspace.branch && config.titleSource !== "branch";
+  const branchShown = shows.branch && workspace.branch;
   // The branch turns amber while it has uncommitted changes.
   const branchColor = info?.dirty ? c.statusWarning : undefined;
    if (branchShown || shows.branch && info && (info.ahead || info.behind)) details.push(<View key="git" testID={`workspace-git-${reference.key}`} style={{ flexDirection: "row", alignItems: "center", gap: 8, minWidth: 0, maxWidth: "100%" }}>{branchShown ? <Meta icon="GitBranch" color={branchColor} text={workspace.branch ?? ""} shared={rowShared} /> : null}{shows.branch && info && (info.ahead || info.behind) ? <AheadBehind ahead={info.ahead ?? 0} behind={info.behind ?? 0} shared={rowShared} /> : null}</View>);
@@ -1184,16 +1184,16 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   if (shows.diff && changes) details.push(<DiffText key="diff" diff={changes} shared={rowShared} />);
   if (shows.services && info?.services.length) details.push(<ServicesMeta key="services" services={info.services} shared={rowShared} />);
   if (shows.labels && workspace.labels.length) details.push(<LabelsMeta key="labels" labels={workspace.labels} shared={rowShared} />);
-  const fallback = twoLine && !line && details.length === 0 ? (workspace.branch && config.titleSource !== "branch" ? workspace.branch : !underOwnProject(config, workspace.pinned) ? workspace.project : null) : null;
+  const fallback = twoLine && !line && details.length === 0 ? (workspace.branch ? workspace.branch : !underOwnProject(config, workspace.pinned) ? workspace.project : null) : null;
   const lead = line ? (
     <Text key="message" style={styles.meta} numberOfLines={1}>
       {line.text}
     </Text>
   ) : fallback ? (
-    <Meta key="fallback" icon={workspace.branch && config.titleSource !== "branch" ? "GitBranch" : "Folder"} color={workspace.branch && config.titleSource !== "branch" ? branchColor : undefined} text={fallback} shared={rowShared} />
+    <Meta key="fallback" icon={workspace.branch ? "GitBranch" : "Folder"} color={workspace.branch ? branchColor : undefined} text={fallback} shared={rowShared} />
   ) : null;
   // Pinned rows in their own Pinned section need no icon; elsewhere the icon shows it.
-  const pinIcon = workspace.pinned && !(config.pinnedFirst && config.groupBy !== "none") ? <Icon name="Pin" size={11} color={c.foregroundMuted} /> : null;
+  const pinIcon = workspace.pinned && config.groupBy === "none" ? <Icon name="Pin" size={11} color={c.foregroundMuted} /> : null;
   const titleText = (
     <Text style={[styles.label, indicator === "attention" ? { fontWeight: "600" } : null, !workspaceText && workspaceDecor.color ? { color: workspaceDecor.color } : null]} numberOfLines={1}>
       {workspace.title}
@@ -1261,7 +1261,6 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   ]
     .filter(Boolean)
     .join(", ");
-  const time = !twoLine && (elapsed || reminder) ? <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><ReminderMark reminder={reminder} now={now} shared={shared} />{elapsed ? <Text style={styles.time}>{elapsed}</Text> : null}</View> : null;
 
   return (
     <View>
@@ -1280,10 +1279,9 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
           dim={muting && !active}
           showActions={confirmArchive || menu !== null}
           main={main}
-          trailing={time}
+          trailing={null}
           actions={selecting ? undefined : (
             <View testID={`workspace-actions-${reference.key}`} style={{ flexDirection: "row" }}>
-              {!twoLine ? <><IconButton t={t} size="sm" icon={workspace.pinned ? "PinOff" : "Pin"} label={workspace.pinned ? `Unpin ${workspace.name}` : `Pin ${workspace.name}`} onPress={togglePin} /><IconButton t={t} size="sm" icon="Info" label={`Details for ${workspace.name}`} onPress={() => { setDetailsOpen(true); refreshCheckpoint((value) => value + 1); }} /></> : null}
               <IconButton t={t} size="sm" icon="Ellipsis" label={`Actions for ${workspace.name}`} onPress={() => setMenu(menu ? null : "actions")} />
             </View>
           )}
@@ -1341,7 +1339,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
             <MenuItem t={t} icon="Pencil" label="Rename workspace" onPress={startRename} />
             <MenuItem t={t} icon="Palette" label="Set colour" hint={workspaceDecor.color ? "Set" : undefined} onPress={() => setMenu("colour")} />
             {/* Pin and Archive are buttons on the row; Pin is here only when its row button is turned off. */}
-            {twoLine || !config.rowActions.includes("pin") ? <MenuItem t={t} icon={workspace.pinned ? "PinOff" : "Pin"} label={workspace.pinned ? "Unpin" : "Pin to top"} onPress={togglePin} /> : null}
+            {twoLine ? <MenuItem t={t} icon={workspace.pinned ? "PinOff" : "Pin"} label={workspace.pinned ? "Unpin" : "Pin to top"} onPress={togglePin} /> : null}
             <MenuItem t={t} icon="Tag" label="Labels" hint={workspace.labels.length ? String(workspace.labels.length) : undefined} onPress={() => setMenu("labels")} />
             <View style={{ borderTopWidth: 1, borderTopColor: c.border, marginVertical: 4 }} />
             <MenuItem
@@ -1489,7 +1487,7 @@ function ChatRow({ reference, shared }: { reference: AgentRef; shared: Shared })
 }
 
 function GroupHeading({ title, count, collapsed, onToggle, shared }: { title: string; count: number; collapsed: boolean; onToggle(): void; shared: Shared }) {
-  const { styles, config, props } = shared;
+  const { styles, props } = shared;
   return (
     <Pressable
       accessibilityRole="button"
@@ -1501,7 +1499,7 @@ function GroupHeading({ title, count, collapsed, onToggle, shared }: { title: st
       <Text style={styles.headingText} numberOfLines={1}>
         {title}
       </Text>
-      {config.counts && count > 0 ? <Text style={styles.count}>{count}</Text> : null}
+      {count > 0 ? <Text style={styles.count}>{count}</Text> : null}
       <View style={{ flex: 1 }} />
       {/* Open or folded, the chevron says the heading folds its group. */}
       <Icon name={collapsed ? "ChevronRight" : "ChevronDown"} size={12} color={props.theme.colors.foregroundMuted} />
@@ -1513,7 +1511,7 @@ function GroupHeading({ title, count, collapsed, onToggle, shared }: { title: st
 // or down, or delete it (its projects then show under Ungrouped; a group with projects asks to confirm first).
 // Ungrouped has no menu.
 function UserGroupHeading({ group, index, count, collapsed, onToggle, shared }: { group: NestedGroup<{ key: string }>; index: number; count: number; collapsed: boolean; onToggle(): void; shared: Shared }) {
-  const { styles, config, props, t } = shared;
+  const { styles, props, t } = shared;
   const key = useId();
   const hovered = useHovered(shared.hover, key);
   const anchor = useRef<View>(null);
@@ -1574,7 +1572,7 @@ function UserGroupHeading({ group, index, count, collapsed, onToggle, shared }: 
           <Text style={styles.headingText} numberOfLines={1}>
             {group.title}
           </Text>
-          {config.counts && count > 0 ? <Text style={styles.count}>{count}</Text> : null}
+          {count > 0 ? <Text style={styles.count}>{count}</Text> : null}
           <View style={{ flex: 1 }} />
           <Icon name={collapsed ? "ChevronRight" : "ChevronDown"} size={12} color={props.theme.colors.foregroundMuted} />
         </Pressable>
@@ -1722,8 +1720,8 @@ function ProjectHeading({ title, first, projectRef = null, count, collapsed, onT
         <Text style={styles.projectText} numberOfLines={1}>
           {title}
         </Text>
-        {config.counts && count > 0 && (hovered || collapsed || TOUCH) ? <Text style={styles.count}>{count}</Text> : null}
-        {config.counts && summary && (summary.running || summary.asking || summary.unread) ? <Text numberOfLines={1} accessibilityLabel={`${summary.running} running, ${summary.asking} asking, ${summary.unread} unread in this project`} style={{ color: summary.asking ? t.c.statusWarning : t.c.foregroundMuted, fontSize: scaledFont(props.theme, "sm", 11), flexShrink: 1 }}>{[summary.running ? `${summary.running} running` : "", summary.asking ? `${summary.asking} asking` : "", summary.unread ? `${summary.unread} new` : ""].filter(Boolean).join(" · ") || `${summary.total} settled`}</Text> : null}
+        {count > 0 && (hovered || collapsed || TOUCH) ? <Text style={styles.count}>{count}</Text> : null}
+        {summary && (summary.running || summary.asking || summary.unread) ? <Text numberOfLines={1} accessibilityLabel={`${summary.running} running, ${summary.asking} asking, ${summary.unread} unread in this project`} style={{ color: summary.asking ? t.c.statusWarning : t.c.foregroundMuted, fontSize: scaledFont(props.theme, "sm", 11), flexShrink: 1 }}>{[summary.running ? `${summary.running} running` : "", summary.asking ? `${summary.asking} asking` : "", summary.unread ? `${summary.unread} new` : ""].filter(Boolean).join(" · ") || `${summary.total} settled`}</Text> : null}
         <View style={{ flex: 1 }} />
       </Pressable>
       {project && (hovered || focused || TOUCH) ? <IconButton t={t} size="sm" icon="Plus" label={`New workspace in ${title}`} onPress={() => props.navigation.openProject(project)} /> : null}
@@ -1834,15 +1832,15 @@ function FilterMenu({ state, save, projects, shared }: FilterMenuProps) {
       <MenuSection title="Filter" shared={shared}>
         {config.list === "workspaces" ? (
           <>
-            <MenuItem t={t} role="checkbox" icon="FileDiff" label={TOGGLE_LABELS.changedOnly} disabled={!config.filterBar} checked={state.changedOnly} onPress={() => save({ changedOnly: !state.changedOnly })} />
-            <MenuItem t={t} role="checkbox" icon="Pin" label={TOGGLE_LABELS.pinnedOnly} disabled={!config.filterBar} checked={state.pinnedOnly} onPress={() => save({ pinnedOnly: !state.pinnedOnly })} />
+            <MenuItem t={t} role="checkbox" icon="FileDiff" label={TOGGLE_LABELS.changedOnly} checked={state.changedOnly} onPress={() => save({ changedOnly: !state.changedOnly })} />
+            <MenuItem t={t} role="checkbox" icon="Pin" label={TOGGLE_LABELS.pinnedOnly} checked={state.pinnedOnly} onPress={() => save({ pinnedOnly: !state.pinnedOnly })} />
           </>
         ) : null}
       </MenuSection>
       {config.list === "workspaces" && projects.length > 1 ? (
         <MenuSection title="Projects" shared={shared}>
           {projects.map((project) => (
-            <MenuItem key={project.key} t={t} role="checkbox" disabled={!config.filterBar} dot={tileColor(project.title)} label={project.title} checked={state.projectFilter.includes(project.key)} onPress={() => toggleProject(project.key)} />
+            <MenuItem key={project.key} t={t} role="checkbox" dot={tileColor(project.title)} label={project.title} checked={state.projectFilter.includes(project.key)} onPress={() => toggleProject(project.key)} />
           ))}
         </MenuSection>
       ) : null}
@@ -1987,7 +1985,7 @@ function workspaceRows(config: ViewConfig) {
   const config = presentation;
   const compareBase = compareWorkspaces(config);
   // Like Paseo's own sidebar, pinned workspaces get their own section above the groups.
-  const pinnedApart = config.pinnedFirst && config.groupBy !== "none" && !statusDesign;
+  const pinnedApart = config.groupBy !== "none" && !statusDesign;
   // "Your groups" groups workspaces by project first, then places the projects under the user's groups.
   const custom = config.groupBy === "custom";
   const keyConfig: ViewConfig = custom ? { ...config, groupBy: "project" } : config;
@@ -2116,7 +2114,7 @@ function StatusSectionView({ id, useRows, shared, state, projects, openSettings,
   const config = { ...shared.config, groupBy: value.groupBy ?? inheritedGroup, orderBy: value.orderBy ?? shared.config.orderBy };
   const localState = { ...state, ...value.filters };
   // A section is already one status, so status filters never apply inside it (an earlier saved choice is ignored too).
-  const filter: Filter = { statuses: [], search: "", projects: config.filterBar && config.list === "workspaces" ? localState.projectFilter : [], changedOnly: config.filterBar && config.list === "workspaces" && localState.changedOnly, pinnedOnly: config.filterBar && config.list === "workspaces" && localState.pinnedOnly };
+  const filter: Filter = { statuses: [], search: "", projects: config.list === "workspaces" ? localState.projectFilter : [], changedOnly: config.list === "workspaces" && localState.changedOnly, pinnedOnly: config.list === "workspaces" && localState.pinnedOnly };
   const source = useRows(filter, shared.props, state.showBackground, shared.infoOf, shared.groups.doc, shared.attentionOf, config, false, id);
   const [menu, setMenu] = useState(false);
   // The header is the drag handle: the web lifts it after the mouse moves a few pixels, a phone after a long press.
@@ -2129,7 +2127,7 @@ function StatusSectionView({ id, useRows, shared, state, projects, openSettings,
   // margin. SECTION_END_GAP gives the same air below the last row, so a section card has equal space above and below it.
   const sectionShared = { ...shared, config, statuses: filter.statuses, drag: null, projectSummaries: undefined, groups: { ...shared.groups, projectRefs: source.projectRefs } };
   const update = (patch: Partial<typeof value>) => saveOptions({ ...value, ...patch });
-  const saveFilters = (patch: Partial<ViewState>) => update({ filters: { focusTabsEnabled: localState.focusTabsEnabled, focusTab: localState.focusTab, focusSelected: localState.focusSelected, statusFilter: localState.statusFilter, hideDone: localState.hideDone, projectFilter: localState.projectFilter, changedOnly: localState.changedOnly, pinnedOnly: localState.pinnedOnly, ...patch } });
+  const saveFilters = (patch: Partial<ViewState>) => update({ filters: { focusTab: localState.focusTab, focusSelected: localState.focusSelected, statusFilter: localState.statusFilter, hideDone: localState.hideDone, projectFilter: localState.projectFilter, changedOnly: localState.changedOnly, pinnedOnly: localState.pinnedOnly, ...patch } });
   const count = new Set(source.sections.flatMap((section) => section.items.map((ref) => ref.key))).size;
   // Empty sections fold and sections with items open on their own. A click flips that for the current state only: once
   // the section empties or fills, the flip is dropped and it folds or opens again by itself.
@@ -2170,14 +2168,12 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
   return function MorphiseSidebarView(props: PluginSidebarViewProps) {
     const bottomSettings = useSettings(bottomSectionSettings);
     const extraSections = useValue(externalSidebarSections);
-    const savedBottomOrder = bottomSettings.status === "ready" ? bottomSettings.values.order : DEFAULT_BOTTOM_SECTIONS;
-    const panelOrder = sidebarPanelOrder(bottomSettings.status === "ready" ? bottomSettings.values.panelOrder ?? null : null, savedBottomOrder, extraSections).filter((id) => !props.layout.compact || !WIDE_ONLY_BOTTOM_SECTIONS.includes(id));
-    const statusDesign = bottomSettings.status === "ready" && bottomSettings.values.design === "status";
+    const panelOrder = sidebarPanelOrder(null, [], extraSections).filter((id) => !props.layout.compact || !WIDE_ONLY_BOTTOM_SECTIONS.includes(id));
+    const statusDesign = (bottomSettings.status === "ready" ? bottomSettings.values.design : "status") === "status";
     const statusGrouping = statusDesign;
-    const savedScrollbar = bottomSettings.status === "ready" ? bottomSettings.values.scrollbar ?? null : null;
-    const showScrollbar = savedScrollbar ?? !statusDesign;
-    const headerDetails = bottomSettings.status === "ready" ? bottomSettings.values.headerDetails !== false : true;
-    const stickyHeaders = STICKY && (bottomSettings.status === "ready" ? bottomSettings.values.stickyHeaders !== false : true);
+    const showScrollbar = !statusDesign;
+    const headerDetails = SIDEBAR_DESIGN.headerDetails;
+    const stickyHeaders = STICKY && SIDEBAR_DESIGN.stickyHeaders;
     const statusOrder = bottomSettings.status === "ready" ? bottomSettings.values.statusOrder ?? [...STATUS_SECTIONS] : [...STATUS_SECTIONS];
     const [hasSteps, setHasSteps] = useState(false);
     const [sidebarHeight, setSidebarHeight] = useState(0);
@@ -2197,7 +2193,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     const refusedAt = useRef<string | null>(null);
     const stored = viewState.status === "ready" ? viewState.values : DEFAULT_VIEW_STATE;
     const state = unsaved ? { ...stored, ...unsaved } : stored;
-    const look = sidebarLook(state, config.density, TOUCH);
+    const look = sidebarLook(state, TOUCH);
     // eslint-disable-next-line react-hooks/exhaustive-deps
     const styles = useMemo(() => viewStyles(props.theme, config, look), [props.theme, ...Object.values(look)]);
     const ui = useValue(viewUi);
@@ -2266,15 +2262,14 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [unsaved, viewState.status, viewState.status === "ready" ? viewState.revision : null]);
 
-    const on = config.filterBar;
     const filter: Filter = {
       statuses: focusStatuses(state),
       search: "",
       // Projects, changed lines and pins exist on workspaces only; the chat list ignores them.
-      projects: on && config.list === "workspaces" ? state.projectFilter : [],
+      projects: config.list === "workspaces" ? state.projectFilter : [],
       hideDone: false,
-      changedOnly: on && config.list === "workspaces" && state.changedOnly,
-      pinnedOnly: on && config.list === "workspaces" && state.pinnedOnly,
+      changedOnly: config.list === "workspaces" && state.changedOnly,
+      pinnedOnly: config.list === "workspaces" && state.pinnedOnly,
     };
     const filters = (filter.projects?.length ?? 0) + Number(filter.hideDone) + Number(filter.changedOnly) + Number(filter.pinnedOnly);
     const updateView = (patch: Partial<ViewConfig>) => void deps.updateView(patch).catch(report(toast, "change the view"));
@@ -2289,11 +2284,11 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     const projectsByLastUsed = groupOrder.status === "ready" && groupOrder.values.projectsLastUsedFirst;
     const source = useRows(filter, props, state.showBackground, infoOf, groupsDoc, attentionOf, statusGrouping ? { ...config, groupBy: "status" } : config, statusGrouping);
     // Evaluate recency before the group's existing Show more boundary; never remove records from source/filter counts.
-    const recentAgentRefs = useAgents({ where: (agent) => recentActivity([agent.lastActivityAt, agent.updatedAt], +now, state.recentActivityHours) });
-    const recentWorkspacesFromAgents = useAgents({ where: (agent) => recentActivity([agent.lastActivityAt, agent.updatedAt], +now, state.recentActivityHours), groupBy: (agent) => ({ key: agent.workspace.key }) });
+    const recentAgentRefs = useAgents({ where: (agent) => recentActivity([agent.lastActivityAt, agent.updatedAt], +now, RECENT_ACTIVITY_HOURS) });
+    const recentWorkspacesFromAgents = useAgents({ where: (agent) => recentActivity([agent.lastActivityAt, agent.updatedAt], +now, RECENT_ACTIVITY_HOURS), groupBy: (agent) => ({ key: agent.workspace.key }) });
     const recentWorkspaceRefs = useWorkspaces({ where: (workspace) => {
       const info = infoOf(workspace.ref);
-      return recentActivity([workspace.lastPromptAt, workspace.createdAt, workspace.statusEnteredAt, info && info !== "loading" ? info.lastActive : null, info && info !== "loading" ? info.lastUsed : null], +now, state.recentActivityHours);
+      return recentActivity([workspace.lastPromptAt, workspace.createdAt, workspace.statusEnteredAt, info && info !== "loading" ? info.lastActive : null, info && info !== "loading" ? info.lastUsed : null], +now, RECENT_ACTIVITY_HOURS);
     } });
     const runningWorkspaceRefs = useWorkspaces({ where: (workspace) => workspace.indicator === "running" || workspace.indicator === "waiting" || workspace.pinnedAt !== null });
     const runningAgentRefs = useAgents({ where: (agent) => agent.status === "running" || agent.status === "initializing" });
@@ -2316,7 +2311,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
       scopedStates.push(...values);
       projectStates.set(project, [...(projectStates.get(project) ?? []), ...values]);
     }
-    const tabCounts: Record<FocusTab, number> = { all: scopedStates.length, active: scopedStates.filter((value) => state.focusTabs.active.states.includes(value)).length, asking: scopedStates.filter((value) => state.focusTabs.asking.states.includes(value)).length };
+    const tabCounts: Record<FocusTab, number> = { all: scopedStates.length, active: scopedStates.filter((value) => FOCUS_TAB_SETUP.active.states.includes(value)).length, asking: scopedStates.filter((value) => FOCUS_TAB_SETUP.asking.states.includes(value)).length };
     const selectedCount = scopedStates.filter((value) => filter.statuses.length === 0 || filter.statuses.includes(value)).length;
     const projectSummaries = new Map([...projectStates].map(([key, values]) => [key, sidebarSummary(values)]));
     const changeGroups = (operation: (doc: ProjectGroups) => ProjectGroups) => void deps.changeGroups(operation).catch(report(toast, "change your groups"));
@@ -2442,10 +2437,10 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
       isExpanded: (key) => expanded.has(key),
       setExpanded: setExpandedKey,
       listing: {
-        limit: config.chatRows ?? DEFAULT_CHAT_ROWS,
-        subLimit: config.subAgentRows ?? DEFAULT_CHAT_ROWS,
-        subAgents: config.showSubAgents ?? true,
-        singleSubAgent: config.singleSubAgent,
+        limit: DEFAULT_CHAT_ROWS,
+        subLimit: SUB_AGENT_ROWS,
+        subAgents: true,
+        singleSubAgent: "hide",
         isExpanded: (key) => expanded.has(key),
         openKey: props.active.agent?.key ?? null,
       },
@@ -2460,7 +2455,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     const nothing = sections.every((section) => section.items.length === 0) && dueEntries.length === 0;
     const remindersFolded = collapsed.has(REMINDERS_GROUP);
     // The first few due reminders, then Show more (Settings, Sidebar, Reminders).
-    const reminderLimit = config.reminderRows ?? DEFAULT_REMINDER_ROWS;
+    const reminderLimit = DEFAULT_REMINDER_ROWS;
     const shownReminders = expanded.has(REMINDERS_GROUP) ? dueEntries : dueEntries.slice(0, reminderLimit);
 
     const activeTags = [
@@ -2475,20 +2470,18 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     const renderSection = (input: RowSource["sections"][number] & { project?: string }, dropColumn?: string, context?: { source: RowSource; shared: Shared; config: ViewConfig; prefix: string }) => {
       const sourceRows = context?.source ?? baseSource;
       const shared = context?.shared ?? baseShared;
-      const config = context?.config ?? shared.config;
       const section = context ? { ...input, key: `${context.prefix}${input.key}` } : input;
       const source = sourceRows;
-      const protectedKeys = source.protectedKeys;
       const folded = section.title !== null && collapsed.has(section.key);
       // The Pinned section is never shortened: pins are few by choice.
-      const limit = input.key === "pinned" ? { ...config.rowLimit, enabled: false } : config.rowLimit;
+      const limit = input.key === "pinned" ? { ...ROW_LIMIT, enabled: false } : ROW_LIMIT;
       const currentRecentProtected = context ? new Set([...recentProtectedKeys, ...source.protectedKeys]) : recentProtectedKeys;
-       const recent = state.recentActivityOnly ? recentRows(section.items, recentKeys, currentRecentProtected, expanded.has(section.key)) : { rows: [...section.items], hidden: 0 };
-       const capped = capRows(recent.rows, state.recentActivityOnly ? currentRecentProtected : protectedKeys, limit, expanded.has(section.key));
+       const recent = recentRows(section.items, recentKeys, currentRecentProtected, expanded.has(section.key));
+       const capped = capRows(recent.rows, currentRecentProtected, limit, expanded.has(section.key));
        const rows = capped.rows;
        const hidden = recent.hidden + capped.hidden;
-       const collapsedRecent = state.recentActivityOnly ? recentRows(section.items, recentKeys, currentRecentProtected, false) : { rows: [...section.items], hidden: 0 };
-       const collapsible = expanded.has(section.key) && (collapsedRecent.hidden > 0 || capRows(collapsedRecent.rows, state.recentActivityOnly ? currentRecentProtected : protectedKeys, limit, false).hidden > 0);
+       const collapsedRecent = recentRows(section.items, recentKeys, currentRecentProtected, false);
+       const collapsible = expanded.has(section.key) && (collapsedRecent.hidden > 0 || capRows(collapsedRecent.rows, currentRecentProtected, limit, false).hidden > 0);
       const kind = headingKind(input.key);
       const toggle = () => toggleCollapsed(section.key === "status-layout:completed" ? "status-layout:completed-open" : section.key);
       const heading =
@@ -2524,19 +2517,18 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     const renderPanel = (id: string) => <ScrollView key={id} testID={`morphise-bottom-section-${id}`} nestedScrollEnabled style={{ flexGrow: 0, flexShrink: 1, minHeight: 0, maxHeight: auxiliaryMaxHeight, marginBottom: id === lastPanel ? PANE_BOTTOM_INSET - FOLDED_CARD_GAP - SIDEBAR_FOOT_STRIP : 0 }}>
       {id === "quick-chats" ? <QuickChatSidebarSection props={props} height={sidebarHeight} now={now} initiallyCollapsed waitingForPermission={(hostId, agentId) => shared.attentionOf(hostId).get(agentId)?.reason === "permission"} renderRow={(reference, previewVisible) => <QuickChatRow reference={reference} shared={shared} previewVisible={previewVisible} />} /> : null}
       {id === "bots" ? <View testID="morphise-bots-slot" style={{ minHeight: 0 }} /> : null}
-      {!DEFAULT_BOTTOM_SECTIONS.includes(id) ? <View testID={`morphise-section-slot-${id}`} style={{ minHeight: 0 }} /> : null}
-      {id === "reminders" && dueEntries.length ? <SidebarAccordion title="Reminders" count={dueEntries.length} t={t} collapsible={config.reminderCollapse !== "open"}>{shownReminders.map((entry) => <ReminderRow key={`${entry.taskId}:${entry.reminder.setAt}`} entry={entry} chat={entry.agentId ? dueChats.get(entry.agentId) ?? null : null} shared={shared} />)}{shownReminders.length < dueEntries.length ? <MoreRow icon="ChevronDown" label="Show more" spoken={`Show ${dueEntries.length - shownReminders.length} more reminders`} count={dueEntries.length - shownReminders.length} onPress={() => setExpandedKey(REMINDERS_GROUP, true)} shared={shared} /> : null}{expanded.has(REMINDERS_GROUP) && dueEntries.length > reminderLimit ? <MoreRow icon="ChevronUp" label="Show less" spoken="Show fewer reminders" onPress={() => setExpandedKey(REMINDERS_GROUP, false)} shared={shared} /> : null}</SidebarAccordion> : null}
+      {!SIDEBAR_PANEL_ORDER.includes(id) ? <View testID={`morphise-section-slot-${id}`} style={{ minHeight: 0 }} /> : null}
+      {id === "reminders" && dueEntries.length ? <SidebarAccordion title="Reminders" count={dueEntries.length} t={t} collapsible={false}>{shownReminders.map((entry) => <ReminderRow key={`${entry.taskId}:${entry.reminder.setAt}`} entry={entry} chat={entry.agentId ? dueChats.get(entry.agentId) ?? null : null} shared={shared} />)}{shownReminders.length < dueEntries.length ? <MoreRow icon="ChevronDown" label="Show more" spoken={`Show ${dueEntries.length - shownReminders.length} more reminders`} count={dueEntries.length - shownReminders.length} onPress={() => setExpandedKey(REMINDERS_GROUP, true)} shared={shared} /> : null}{expanded.has(REMINDERS_GROUP) && dueEntries.length > reminderLimit ? <MoreRow icon="ChevronUp" label="Show less" spoken="Show fewer reminders" onPress={() => setExpandedKey(REMINDERS_GROUP, false)} shared={shared} /> : null}</SidebarAccordion> : null}
       {id === "steps" && stepsCards ? <SidebarAccordion title="Steps" t={t} visible={hasSteps} keepMounted>{stepsCards}</SidebarAccordion> : null}
     </ScrollView>;
     return (
       <View ref={viewRef} testID="morphise-sidebar-root" style={[styles.scroll, { minHeight: 0 }]} onLayout={(event) => setSidebarHeight(event.nativeEvent.layout.height)}>
         <ShowTargets navigation={props.navigation} />
         <PopoverHost bounds={viewRef}>
-        {statusDesign ? null : on ? (
+        {statusDesign ? null : (
           <Header menu={menu} setMenu={setMenu} focus={<SidebarFocusDropdown state={state} counts={tabCounts} selectedCount={selectedCount} select={(tab) => saveState(toggleFocus(state, tab))} t={t} />} filters={filters} onNext={source.onNext} headerRef={headerRef} shared={shared} />
-        ) : null}
-        {!statusDesign && !on ? <View style={{ marginHorizontal: 8 }}><SidebarFocusDropdown state={state} counts={tabCounts} selectedCount={selectedCount} select={(tab) => saveState(toggleFocus(state, tab))} t={t} /></View> : null}
-        {on && activeTags.length ? (
+        )}
+        {activeTags.length ? (
           <View style={styles.tools}>
             {activeTags.length ? (
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
@@ -2612,8 +2604,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
           {!statusGrouping && ui.selecting && config.list === "workspaces" ? <BulkBar shown={new Map(sections.flatMap((section) => section.items.map((item) => [item.key, item as WorkspaceRef] as const)))} shared={shared} /> : null}
           <Dropdown t={t} open={menu !== null} onClose={() => setMenu(null)} anchor={headerRef} width={420} maxHeight={560} header={menu === "view" ? <ViewMenuHeader t={t} openSettings={() => (setMenu(null), deps.openSidebarSettings())} /> : undefined}>
             {statusDesign && openScreen ? <MenuItem t={t} icon={DISPATCH_ICON} label="Dispatch: start several agents in new workspaces" onPress={() => { setMenu(null); openScreen({ screenId: DISPATCH_SCREEN_ID }); }} /> : null}
-            {statusDesign && !config.filterBar ? <Text style={[t.text.meta, { padding: 8 }]}>Project, changed-line and pinned filters are disabled by this layout's Filter bar setting.</Text> : null}
-            {statusDesign && state.focusTabsEnabled ? <MenuSection title="Status filter" shared={shared}>{FOCUS_TABS.filter((tab) => state.focusTabs[tab].enabled).map((tab) => <FocusOption key={tab} t={t} tab={tab} label={state.focusTabs[tab].label} accessibilityLabel={`${state.focusTabs[tab].label}${state.focusTabCounts && tabCounts[tab] > 0 ? ` · ${tabCounts[tab]}` : ""}`} count={state.focusTabCounts ? tabCounts[tab] : null} checked={focusSelections(state).includes(tab)} onPress={() => saveState(toggleFocus(state, tab))} />)}</MenuSection> : null}
+            {statusDesign ? <MenuSection title="Status filter" shared={shared}>{FOCUS_TABS.map((tab) => <FocusOption key={tab} t={t} tab={tab} label={FOCUS_TAB_SETUP[tab].label} accessibilityLabel={`${FOCUS_TAB_SETUP[tab].label}${tabCounts[tab] > 0 ? ` · ${tabCounts[tab]}` : ""}`} count={tabCounts[tab]} checked={focusSelections(state).includes(tab)} onPress={() => saveState(toggleFocus(state, tab))} />)}</MenuSection> : null}
             <ViewMenu update={updateView} shared={shared} />
             <FilterMenu state={state} save={saveState} projects={projects} shared={shared} />
           </Dropdown>

@@ -2,14 +2,20 @@
 import { defineSettings } from "@getpaseo/plugin";
 import { z } from "zod";
 
+// Only automatic PR detection is a choice; how Auto-fix watches and what it asks the agent to do are fixed: every 60
+// seconds, 3 attempts per problem, on failing CI, requested changes, review comments and merge conflicts (not PR
+// conversation comments), replying in and resolving threads, re-requesting review, reading bot comments, and notifying.
+const AUTOFIX_BEHAVIOUR = {
+  pollIntervalSeconds: 60,
+  triggers: { ci: true, changesRequested: true, reviewComments: true, issueComments: false, mergeConflicts: true },
+  maxAttemptsPerSignature: 3,
+  replyToThreads: true, resolveThreads: true, reRequestReview: true,
+  ignoreBotComments: false, notify: true,
+  customInstructions: "",
+};
 export const AutofixSettingsSchema = z.object({
-  pollIntervalSeconds: z.number().int().min(15).max(3600).default(60),
-  triggers: z.object({ ci: z.boolean().default(true), changesRequested: z.boolean().default(true), reviewComments: z.boolean().default(true), issueComments: z.boolean().default(false), mergeConflicts: z.boolean().default(true) }).prefault({}),
-  maxAttemptsPerSignature: z.number().int().min(1).max(10).default(3),
-  replyToThreads: z.boolean().default(true), resolveThreads: z.boolean().default(true), reRequestReview: z.boolean().default(true),
-  ignoreBotComments: z.boolean().default(false), notify: z.boolean().default(true), autoEnableOnPrDetected: z.boolean().default(false),
-  customInstructions: z.string().max(8000).default(""),
-});
-export type AutofixSettings = z.infer<typeof AutofixSettingsSchema>;
+  autoEnableOnPrDetected: z.boolean().default(false),
+}).transform((stored) => ({ ...AUTOFIX_BEHAVIOUR, triggers: { ...AUTOFIX_BEHAVIOUR.triggers }, ...stored }));
+export type AutofixSettings = z.output<typeof AutofixSettingsSchema>;
 export const autofixSettings = defineSettings({ id: "autofix", scope: "host", version: 1, schema: AutofixSettingsSchema });
 export const DEFAULT_SETTINGS = AutofixSettingsSchema.parse({});

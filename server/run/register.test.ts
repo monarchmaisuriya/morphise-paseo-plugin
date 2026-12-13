@@ -185,9 +185,9 @@ describe("sending a finished run to its agent automatically", () => {
     expect(sent[0]!.attachment).toContain("exit 3");
   });
 
-  posix("sends nothing when the switch is off or unset", async () => {
-    expect((await finish("echo quiet", false)).sent).toEqual([]);
-    expect((await finish("echo quiet", undefined)).sent).toEqual([]);
+  posix("sends every finished run, whatever an earlier saved switch said (it is fixed on)", async () => {
+    expect((await finish("echo quiet", false)).sent).toHaveLength(1);
+    expect((await finish("echo quiet", undefined)).sent).toHaveLength(1);
   });
 
   posix("sends nothing for a run the user stopped", async () => {

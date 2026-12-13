@@ -7,7 +7,7 @@ it.skipIf(!process.env.MORPHISE_UI_RUNTIME || !process.env.PLAYWRIGHT_MODULE)("m
   const root = resolve(__dirname, "../../.."), runtime = process.env.MORPHISE_UI_RUNTIME!;
   // A reply drawn the way Paseo's markdown draws links (a plain <a href> inside the message), plus a link outside any reply.
   const entry = `import{installLinkIcons}from'${root}/client/polish/web/link-icons';import{setPrefs}from'${root}/client/polish/prefs';import{polishPrefs}from'${root}/shared/polish/prefs';
-window.setLinkIcons=(on,style)=>setPrefs(polishPrefs({polish:on?(style?{linkIconStyle:style}:{}):{linkIcons:false}}));
+window.setLinkIcons=(on,style)=>setPrefs({...polishPrefs({polish:on?{}:{linkIcons:false}}),...(style?{linkIconStyle:style}:{})});
 window.asked=[];window.answer=null;window.answers=[];
 const PNG='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 window.stop=installLinkIcons({rpc:(contract,input)=>{window.asked.push(input.host);return new Promise(done=>window.answers.push(()=>done({dataUri:input.host==='example.com'?null:PNG})))}});

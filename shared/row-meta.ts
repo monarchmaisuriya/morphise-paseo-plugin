@@ -17,25 +17,14 @@ export interface RowShows {
   lastActivity: boolean;
 }
 
-// Paseo's own defaults (0.16.0-beta.1 Display menu): host, pull request, services, labels and last
-// activity on; branch, project and diff stats off. Checks ride on the pull request.
-export function rowShows(view: View): RowShows {
-  const show = view.show ?? {};
-  return {
-    branch: view.details.branch,
-    project: view.details.project,
-    diff: view.details.diff,
-    host: show.host ?? true,
-    pullRequest: show.pullRequest ?? true,
-    checks: show.checks ?? true,
-    services: show.services ?? true,
-    labels: show.labels ?? true,
-    lastActivity: show.lastActivity ?? true,
-  };
+// What a row shows is fixed: branch, project and the time in status, the host, the pull request and its checks, services,
+// labels and the last activity; not added and removed lines. `view` is kept for callers.
+export function rowShows(_view?: View): RowShows {
+  return { branch: true, project: true, diff: false, host: true, pullRequest: true, checks: true, services: true, labels: true, lastActivity: true };
 }
 
-export function rowTitle(view: View, workspace: { name: string; title: string | null; branch: string | null }): string {
-  if (view.titleSource === "branch" && workspace.branch) return workspace.branch;
+// A row is named by its workspace's title.
+export function rowTitle(_view: View | undefined, workspace: { name: string; title: string | null; branch: string | null }): string {
   return workspace.title ?? workspace.name;
 }
 
@@ -53,8 +42,10 @@ export function statusLine(indicator: Indicator, latestChat: string | null, rowN
   return null;
 }
 
+// Chats listed per workspace, and due reminders, before Show more; sub-agents per chat.
 export const DEFAULT_CHAT_ROWS = 5;
 export const DEFAULT_REMINDER_ROWS = 5;
+export const SUB_AGENT_ROWS = 3;
 
 // The top-level row that holds the open agent: the open chat itself, or the chat an open sub-agent
 // sits under when sub-agents are shown. Null when the open agent is not in this workspace's tree,

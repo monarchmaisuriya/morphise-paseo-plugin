@@ -15,8 +15,9 @@ const promptSchema = z.strictObject({
 });
 
 // The one stored settings document: every named layout, which one applies, and the prompts that
-// all layouts share.
-export const documentSchema = z
+// all layouts share. Options Settings no longer offers are dropped before the strict schema reads a document, so one
+// saved before they were removed stays valid.
+export const documentSchema = z.preprocess((values) => withoutRemovedInLayouts(values), z
   .strictObject({
     activeLayout: contributionId.default("default"),
     layouts: z
@@ -31,7 +32,7 @@ export const documentSchema = z
     if (!document.layouts.some((layout) => layout.id === document.activeLayout)) {
       context.addIssue({ code: "custom", path: ["activeLayout"], message: `No layout has the id "${document.activeLayout}"` });
     }
-  });
+  }));
 
 export type ProfileDocument = z.infer<typeof documentSchema>;
 export type Layout = ProfileDocument["layouts"][number];
@@ -48,14 +49,6 @@ export function activeProfile(document: ProfileDocument): Profile {
 
 function record(value: unknown): Record<string, unknown> | null {
   return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
-}
-
-// Version 1 showed the branch on every row of a comfortable view; version 2 has a switch for it.
-function keepBranchDetail(profile: unknown): unknown {
-  const sidebar = record(record(profile)?.sidebar);
-  const view = record(sidebar?.view);
-  if (view?.density !== "comfortable") return profile;
-  return { ...record(profile), sidebar: { ...sidebar, view: { ...view, details: { branch: true } } } };
 }
 
 const reservedSlashCommandNames: readonly unknown[] = Object.values(RESERVED_SLASH_COMMANDS);
@@ -94,9 +87,9 @@ function freeReservedNames(profile: unknown): unknown {
 
 // Version 1 stored the profile itself. It becomes the only layout, unchanged; the schema then
 // fills the new fields with their defaults. Version 2 stored this document; only its layouts'
-// profiles change. Version 3 profiles may hold options Settings no longer offers; they are dropped.
+// profiles change. Versions 3 and 4 profiles may hold options Settings no longer offers; they are dropped.
 export function migrateDocument(values: unknown, fromVersion: number): unknown {
-  if (fromVersion === 1) return { activeLayout: "default", layouts: [{ id: "default", name: "Default", profile: freeReservedNames(keepBranchDetail(values)) }], prompts: [] };
+  if (fromVersion === 1) return withoutRemovedInLayouts({ activeLayout: "default", layouts: [{ id: "default", name: "Default", profile: freeReservedNames(values) }], prompts: [] });
   if (fromVersion === 2) {
     const document = record(values);
     if (!document || !Array.isArray(document.layouts)) return values;
@@ -104,40 +97,57 @@ export function migrateDocument(values: unknown, fromVersion: number): unknown {
       const entry = record(layout);
       return entry ? { ...entry, profile: freeReservedNames(entry.profile) } : layout;
     });
-    return { ...document, layouts };
+    return withoutRemovedInLayouts({ ...document, layouts });
   }
-  if (fromVersion === 3) {
-    const document = record(values);
-    if (!document || !Array.isArray(document.layouts)) return values;
-    return { ...document, layouts: document.layouts.map((layout) => {
-      const entry = record(layout);
-      return entry ? { ...entry, profile: withoutRemovedOptions(entry.profile) } : layout;
-    }) };
-  }
+  if (fromVersion === 3 || fromVersion === 4) return withoutRemovedInLayouts(values);
   throw new Error(`Morphise cannot upgrade a profile saved as settings version ${fromVersion}`);
 }
 
 /**
  * Profile options Settings no longer offers, as dotted paths; each one's behaviour is fixed at the value the current setup
- * uses. The profile schemas reject keys they do not know, so version 3 documents drop these on upgrade.
+ * uses. The profile schemas reject keys they do not know, so these are dropped from every document before it is read.
  */
-export const REMOVED_PROFILE_OPTIONS: readonly string[] = [];
+export const REMOVED_PROFILE_OPTIONS: readonly string[] = [
+  "theme",
+  "style",
+  "timeline",
+  "reminders.presets",
+  ...["density", "details", "rowActions", "filterBar", "pinnedFirst", "counts", "rowLimit", "showAgents", "agentsFor", "rowStyle", "titleSource", "show", "chatRows", "reminderRows", "reminderCollapse", "showSubAgents", "subAgentRows", "singleChat", "singleSubAgent"].map((key) => `sidebar.view.${key}`),
+  ...["show", "doneSeconds", "scope", "startFolded", "hideCompleted", "maxSteps", "progress"].map((key) => `sidebar.view.steps.${key}`),
+  ...["toolCalls", "hideFinished", "reasoning", "fold", "foldByKind", "foldMinLines", "outputLines", "codeLines", "wrap", "labels", "paths", "commandColors", "strength", "accent", "textSize", "codeSize", "density", "timestamps", "notices", "images", "phones", "web"].map((key) => `chat.${key}`),
+  ...["sidebarStatus", "sidebarIndicatorLayout", "sidebarNavigation", "sidebarRail", "sidebarRailWidth", "sidebarRailFill", "sidebarRailStyle", "sidebarRailIconSize", "sidebarRailIconWeight", "headerDivider", "headerButtons", "headerHidden", "headerButtonsTop", "sidebarNavigationAlignment", "sidebarNavigationFill", "sidebarToolbarFill", "sidebarNavigationLayout", "sidebarNavigationTileHeight", "merge", "rowIcons", "failedOpen", "images", "imageStackOpen", "selectionActions", "timelineMode", "window", "loader", "loaderSize", "loaderSpeed", "loaderDirection", "loaderWeight", "loaderCustomColor", "richText", "diagrams", "iconSet", "syntax", "mergeMin", "diffLineNumbers", "thoughtFirstLine", "barButtons", "barPosition", "sideModel", "thumbCorners", "replyWidth", "floatingRadius", "floatingGap", "loaderColor", "pageHeight", "linkTarget", "linkIconStyle", "uiFont", "textPx", "codePx", "markdownStyle", "hoverDelay", "previewWrap", "previewLineNumbers", "previewStripes", "runOutput", "runLines", "runPanelButtons", "runCard", "runShell", "runAutoSend"].map((key) => `chat.polish.${key}`),
+];
 
 function withoutRemovedOptions(profile: unknown): unknown {
   const copy = structuredClone(record(profile));
   if (!copy) return profile;
   for (const path of REMOVED_PROFILE_OPTIONS) {
     const keys = path.split(".");
-    const parent = keys.slice(0, -1).reduce<Record<string, unknown> | null>((node, key) => (node ? record(node[key]) : null), copy);
-    if (parent) delete parent[keys.at(-1)!];
+    const parents = keys.slice(0, -1).reduce<Record<string, unknown>[]>((chain, key) => {
+      const next = record(chain.at(-1)?.[key]);
+      return next && chain.length === keys.indexOf(key) + 1 ? [...chain, next] : chain;
+    }, [copy]);
+    if (parents.length !== keys.length) continue;
+    delete parents.at(-1)![keys.at(-1)!];
+    // An optional section left empty by the removal goes too, so the document reads as it did before the option existed.
+    for (let depth = parents.length - 1; depth > 0 && Object.keys(parents[depth]!).length === 0; depth--) delete parents[depth - 1]![keys[depth - 1]!];
   }
   return copy;
+}
+
+function withoutRemovedInLayouts(values: unknown): unknown {
+  const document = record(values);
+  if (!document || !Array.isArray(document.layouts)) return values;
+  return { ...document, layouts: document.layouts.map((layout) => {
+    const entry = record(layout);
+    return entry ? { ...entry, profile: withoutRemovedOptions(entry.profile) } : layout;
+  }) };
 }
 
 export const profileSettings = defineSettings({
   id: "profile",
   scope: "host",
-  version: 4,
+  version: 5,
   schema: documentSchema,
   migrate: migrateDocument,
 });

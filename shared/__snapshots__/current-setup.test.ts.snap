@@ -19,37 +19,7 @@ exports[`draws the owner's current setup exactly as recorded 1`] = `
     "enabled": true,
   },
   "agentsBoard": {
-    "board": {
-      "doneWindow": "7d",
-      "laneWidth": "default",
-      "showArchived": true,
-      "showEmptyGroups": true,
-      "showSubtasks": true,
-    },
-    "card": {
-      "branch": true,
-      "context": true,
-      "folder": true,
-      "gitStatus": false,
-      "labelLimit": "2",
-      "labels": true,
-      "model": true,
-      "path": false,
-      "plan": true,
-      "project": true,
-      "projectIcon": true,
-      "provider": true,
-      "pullRequest": false,
-      "subtasks": true,
-      "thinking": true,
-      "timer": true,
-      "workspace": true,
-    },
-    "density": "standard",
     "enabled": true,
-    "phone": {
-      "minimalCards": true,
-    },
   },
   "autofix": {
     "autoEnableOnPrDetected": false,
@@ -71,21 +41,11 @@ exports[`draws the owner's current setup exactly as recorded 1`] = `
   },
   "bottomSections": {
     "design": "status",
-    "headerDetails": true,
-    "order": [
-      "bots",
-      "quick-chats",
-      "reminders",
-      "steps",
-    ],
-    "panelOrder": null,
-    "scrollbar": null,
     "statusOrder": [
       "awaiting",
       "ongoing",
       "completed",
     ],
-    "stickyHeaders": true,
   },
   "browserCheck": {
     "askAgentsToCheck": true,
@@ -129,9 +89,7 @@ exports[`draws the owner's current setup exactly as recorded 1`] = `
   },
   "inbox": {
     "cardPreview": true,
-    "cardWorkspace": true,
     "cleared": [],
-    "group": "reason",
     "searchConversations": false,
   },
   "panelOrder": [
@@ -252,26 +210,14 @@ exports[`draws the owner's current setup exactly as recorded 1`] = `
     "enabled": true,
   },
   "quickChatPreferences": {
-    "density": "comfortable",
     "lastModel": "",
     "rememberModel": true,
-    "showDescriptions": true,
-    "width": "wide",
   },
   "quickChatSidebar": {
-    "count": 3,
     "enabled": true,
-    "sort": "recent",
-    "window": "all",
   },
   "reminders": {
     "desktopNotification": true,
-    "presets": [
-      15,
-      30,
-      60,
-      180,
-    ],
     "sound": true,
   },
   "rowShows": {
@@ -287,33 +233,10 @@ exports[`draws the owner's current setup exactly as recorded 1`] = `
   },
   "showInPaseo": {},
   "sidebarView": {
-    "counts": true,
-    "density": "spacious",
-    "details": {
-      "branch": true,
-      "diff": false,
-      "project": true,
-      "timeInStatus": true,
-    },
     "enabled": true,
-    "filterBar": true,
     "groupBy": "project",
     "list": "workspaces",
     "orderBy": "activity",
-    "pinnedFirst": true,
-    "reminderCollapse": "open",
-    "rowActions": [
-      "pin",
-    ],
-    "rowLimit": {
-      "enabled": true,
-      "rows": 5,
-    },
-    "rowStyle": "two-line",
-    "showAgents": true,
-    "showSubAgents": true,
-    "singleChat": "hide",
-    "singleSubAgent": "hide",
     "statusOrder": [
       "needs_input",
       "failed",
@@ -322,11 +245,6 @@ exports[`draws the owner's current setup exactly as recorded 1`] = `
       "attention",
       "done",
     ],
-    "steps": {
-      "show": "always",
-      "startFolded": true,
-    },
-    "subAgentRows": 3,
     "thenBy": "activity",
   },
   "stats": {
@@ -334,76 +252,7 @@ exports[`draws the owner's current setup exactly as recorded 1`] = `
     "enabled": true,
   },
   "statusBar": {
-    "background": "sidebar",
-    "border": true,
-    "display": "both",
     "enabled": true,
-    "gap": 8,
-    "height": 24,
-    "iconSize": 12,
-    "items": [
-      {
-        "action": "details",
-        "group": "left",
-        "id": "usage",
-        "visible": true,
-      },
-      {
-        "action": "details",
-        "group": "left",
-        "id": "focus",
-        "visible": true,
-      },
-      {
-        "action": "details",
-        "group": "left",
-        "id": "branch",
-        "visible": true,
-      },
-      {
-        "action": "details",
-        "group": "left",
-        "id": "changes",
-        "visible": true,
-      },
-      {
-        "action": "details",
-        "group": "right",
-        "id": "ports",
-        "visible": true,
-      },
-      {
-        "action": "details",
-        "group": "right",
-        "id": "connection",
-        "visible": true,
-      },
-      {
-        "action": "details",
-        "group": "right",
-        "id": "memory",
-        "visible": false,
-      },
-      {
-        "action": "details",
-        "group": "right",
-        "id": "cliUpdates",
-        "visible": false,
-      },
-      {
-        "action": "details",
-        "group": "left",
-        "id": "tokensToday",
-        "visible": true,
-      },
-    ],
-    "muted": false,
-    "padding": 8,
-    "precision": 0,
-    "refreshSeconds": 60,
-    "separator": "none",
-    "textSize": 11,
-    "unavailable": "hide",
   },
   "steps": {
     "doneSeconds": 8,
@@ -431,69 +280,32 @@ exports[`draws the owner's current setup exactly as recorded 1`] = `
     "sidebar": "#0E0E0E",
   },
   "viewState": {
-    "boldGroupNames": true,
-    "branchCorners": "square",
-    "branchLines": false,
-    "branchMark": "dot",
     "changedOnly": false,
     "collapsed": [],
     "focusSelected": [],
     "focusTab": "all",
-    "focusTabCounts": true,
-    "focusTabs": {
-      "active": {
-        "enabled": true,
-        "label": "Active",
-        "states": [
-          "running",
-        ],
-      },
-      "all": {
-        "enabled": true,
-        "label": "All",
-        "states": [
-          "needs_input",
-          "failed",
-          "running",
-          "attention",
-          "done",
-        ],
-      },
-      "asking": {
-        "enabled": true,
-        "label": "Asking",
-        "states": [
-          "needs_input",
-          "failed",
-          "attention",
-        ],
-      },
-    },
-    "focusTabsEnabled": true,
-    "groupSpacing": "medium",
     "hideDone": false,
-    "indent": "normal",
     "muteInactive": true,
-    "mutedRowOpacity": 60,
     "pinnedOnly": false,
     "projectFilter": [],
-    "recentActivityHours": 168,
-    "recentActivityOnly": true,
     "showBackground": false,
-    "showGitHubAvatars": true,
-    "showProjectIcons": true,
     "statusFilter": [],
-    "textSize": null,
     "viewShown": true,
   },
   "workbench": {
     "agentsLayout": "list",
     "boardTab": "agents",
-    "dueOpensOn": "board",
-    "openOn": "last",
     "railFolded": true,
     "tasksLayout": "list",
-    "workbenchNav": "tabs",
   },
 }
+`;
+
+exports[`draws the owner's setup on a fresh install, apart from the listed differences 1`] = `
+[
+  "groupOrder.projectsLastUsedFirst",
+  "viewState.focusSelected",
+  "viewState.viewShown",
+  "workbench.railFolded",
+]
 `;

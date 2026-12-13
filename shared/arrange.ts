@@ -54,10 +54,13 @@ export function workspaceName(workspace: Pick<ArrangeWorkspace, "name" | "title"
 
 // Whether a workspace row sits under its own project's heading (grouped by project, or by the user's groups, whose sections are
 // projects), so it need not name its project again. A pinned row listed apart under Pinned does not.
-export function underOwnProject(config: Pick<View, "groupBy" | "pinnedFirst">, pinned: boolean): boolean {
+export function underOwnProject(config: Pick<View, "groupBy">, pinned: boolean): boolean {
   if (config.groupBy !== "project" && config.groupBy !== "custom") return false;
-  return !(pinned && config.pinnedFirst);
+  return !pinned;
 }
+
+// Pinned workspaces always lead, and each group shows this many rows before Show more (rows that need the user always show).
+export const ROW_LIMIT = { enabled: true, rows: 5 } as const;
 
 // Archived workspaces never show; background ones only when the view's "Show background" is on.
 export function isVisible(workspace: ArrangeWorkspace, showBackground = false): boolean {
@@ -103,7 +106,7 @@ export function compareWorkspaces(config: View): Compare {
   }[config.orderBy];
   const secondary = config.thenBy === "name" ? byName : byActivity;
   // Ties fall back to the newest workspace, as Paseo's own list orders them, then the name.
-  const rules = [...(config.pinnedFirst ? [byPin] : []), primary, secondary, newest((workspace) => workspace.createdAt), byName, byId];
+  const rules = [byPin, primary, secondary, newest((workspace) => workspace.createdAt), byName, byId];
   return (left, right) => {
     for (const rule of rules) {
       const result = rule(left, right);
@@ -263,7 +266,7 @@ export function nestInGroups<Ref>(
 export function capRows<Ref extends { key: string }>(
   refs: readonly Ref[],
   protectedKeys: ReadonlySet<string>,
-  limit: View["rowLimit"],
+  limit: { enabled: boolean; rows: number },
   expanded: boolean,
 ): { rows: Ref[]; hidden: number } {
   if (!limit.enabled || expanded) return { rows: [...refs], hidden: 0 };

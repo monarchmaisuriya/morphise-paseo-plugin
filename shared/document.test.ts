@@ -1,7 +1,8 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { activeProfile, documentSchema, EMPTY_DOCUMENT, migrateDocument, REMOVED_PROFILE_OPTIONS } from "./document";
 import { EMPTY_PROFILE, profileSchema } from "./profile";
-import { STARTER_DOCUMENT } from "./starter-profile";
 
 function issues(input: unknown): string[] {
   const result = documentSchema.safeParse(input);
@@ -62,15 +63,11 @@ describe("documentSchema", () => {
       "prompts.0.text: Write the prompt text",
     ]);
   });
-
-  it("accepts the starter document", () => {
-    expect(issues(STARTER_DOCUMENT)).toEqual([]);
-  });
 });
 
 describe("activeProfile", () => {
   it("returns the profile of the active layout, so switching layouts changes what applies", () => {
-    const focus = profileSchema.parse({ timeline: { hide: ["todo"] } });
+    const focus = profileSchema.parse({ sidebar: { view: { groupBy: "status" } } });
     const document = documentSchema.parse({
       activeLayout: "focus",
       layouts: [
@@ -84,26 +81,14 @@ describe("activeProfile", () => {
 });
 
 describe("migrateDocument", () => {
-  it("wraps a version 1 profile as the active layout Default and keeps every setting", () => {
+  it("wraps a version 1 profile as the active layout Default and keeps every setting the schema still has", () => {
     const migrated = documentSchema.parse(migrateDocument(savedByVersionOne, 1));
     expect(migrated.activeLayout).toBe("default");
     expect(migrated.prompts).toEqual([]);
     const [layout] = migrated.layouts;
     expect(layout.name).toBe("Default");
     expect(layout.profile.sidebar.footerRows).toEqual(savedByVersionOne.sidebar.footerRows);
-    expect(layout.profile.sidebar.view).toMatchObject(savedByVersionOne.sidebar.view);
-    expect(layout.profile.timeline.hide).toEqual(["reasoning"]);
-  });
-
-  it("keeps the branch on rows that version 1 showed it on (comfortable density)", () => {
-    const migrated = documentSchema.parse(migrateDocument(savedByVersionOne, 1));
-    expect(migrated.layouts[0].profile.sidebar.view.details.branch).toBe(true);
-  });
-
-  it("leaves the branch off for a compact version 1 profile", () => {
-    const compact = { ...savedByVersionOne, sidebar: { ...savedByVersionOne.sidebar, view: { ...savedByVersionOne.sidebar.view, density: "compact" } } };
-    const migrated = documentSchema.parse(migrateDocument(compact, 1));
-    expect(migrated.layouts[0].profile.sidebar.view.details.branch).toBe(false);
+    expect(layout.profile.sidebar.view).toMatchObject({ enabled: true, groupBy: "status", orderBy: "name" });
   });
 
   it("migrates a version 1 profile that left out optional sections", () => {
@@ -158,11 +143,21 @@ describe("migrateDocument", () => {
     expect(result.success ? result.data.layouts[0].profile.slashCommands.map((item) => item.name) : null).toEqual(["task-custom"]);
   });
 
-  it("reads a version 3 document as version 4, keeping every setting the schema still has", () => {
-    const saved = { activeLayout: "default", layouts: [{ id: "default", name: "Default", profile: { sidebar: { view: { enabled: true, density: "spacious" } }, chat: { timestamps: true } } }], prompts: [] };
-    const migrated = documentSchema.parse(migrateDocument(saved, 3));
-    expect(migrated.layouts[0]!.profile.sidebar.view).toMatchObject({ enabled: true, density: "spacious" });
-    expect(migrated.layouts[0]!.profile.chat?.timestamps).toBe(true);
+  it("reads a version 3 or 4 document as version 5, keeping every setting the schema still has", () => {
+    for (const version of [3, 4]) {
+      const saved = { activeLayout: "default", layouts: [{ id: "default", name: "Default", profile: { sidebar: { view: { enabled: true, groupBy: "custom", density: "spacious", steps: { show: "always", position: "top" } } }, chat: { recap: true, timestamps: true, polish: { restyle: true, loader: "dotring" } } } }], prompts: [] };
+      const migrated = documentSchema.parse(migrateDocument(saved, version));
+      expect(migrated.layouts[0]!.profile.sidebar.view).toMatchObject({ enabled: true, groupBy: "custom", steps: { position: "top" } });
+      // A section left empty by the removal is dropped too.
+      expect(documentSchema.parse(migrateDocument({ ...saved, layouts: [{ id: "default", name: "Default", profile: { sidebar: { view: { steps: { startFolded: true } } } } }] }, version)).layouts[0]!.profile.sidebar.view.steps).toBeUndefined();
+      expect(migrated.layouts[0]!.profile.chat).toEqual({ recap: true, polish: { restyle: true } });
+    }
+  });
+
+  it("reads the owner's saved profile, which holds removed options, as a valid document", () => {
+    const saved = JSON.parse(readFileSync(join(__dirname, "fixtures/current-setup.json"), "utf8")).host.profile;
+    expect(issues(saved)).toEqual([]);
+    expect(issues(migrateDocument(saved, 4))).toEqual([]);
   });
 
   it("drops, from every layout's profile, each option Settings no longer offers", () => {
@@ -173,10 +168,12 @@ describe("migrateDocument", () => {
       for (const key of keys.slice(0, -1)) node = (node[key] ??= {}) as Record<string, unknown>;
       node[keys.at(-1)!] = "saved before the option was removed";
     }
-    const migrated = migrateDocument({ activeLayout: "default", layouts: [{ id: "default", name: "Default", profile }], prompts: [] }, 3) as { layouts: { profile: Record<string, unknown> }[] };
-    for (const path of REMOVED_PROFILE_OPTIONS) {
-      const value = path.split(".").reduce<unknown>((node, key) => (node as Record<string, unknown> | undefined)?.[key], migrated.layouts[0]!.profile);
-      expect(value, path).toBeUndefined();
+    for (const version of [3, 4]) {
+      const migrated = migrateDocument({ activeLayout: "default", layouts: [{ id: "default", name: "Default", profile }], prompts: [] }, version) as { layouts: { profile: Record<string, unknown> }[] };
+      for (const path of REMOVED_PROFILE_OPTIONS) {
+        const value = path.split(".").reduce<unknown>((node, key) => (node as Record<string, unknown> | undefined)?.[key], migrated.layouts[0]!.profile);
+        expect(value, `${path} from version ${version}`).toBeUndefined();
+      }
     }
   });
 

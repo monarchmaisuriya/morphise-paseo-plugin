@@ -10,7 +10,6 @@ function issues(input: unknown): string[] {
 describe("profileSchema", () => {
   it("parses an empty document to the default profile: the Morphise sidebar view on, nothing else changed", () => {
     expect(profileSchema.parse({})).toEqual({
-      theme: null,
       sidebar: {
         headerRows: [],
         footerRows: [],
@@ -21,14 +20,6 @@ describe("profileSchema", () => {
           orderBy: "activity",
           thenBy: "activity",
           statusOrder: ["needs_input", "failed", "running", "waiting", "attention", "done"],
-          pinnedFirst: true,
-          counts: true,
-          rowLimit: { enabled: true, rows: 5 },
-          density: "compact",
-          details: { branch: false, diff: false, timeInStatus: false, project: false },
-          rowActions: ["pin"],
-          filterBar: true,
-          showAgents: false,
         },
       },
       header: { buttons: [] },
@@ -36,9 +27,7 @@ describe("profileSchema", () => {
       slashCommands: [],
       commandCenter: [],
       newWorkspace: { presets: [] },
-      timeline: { hide: [] },
-      style: { enabled: false, hideTestIds: [], css: "" },
-      reminders: { presets: [15, 30, 60, 180], sound: true, desktopNotification: true },
+      reminders: { sound: true, desktopNotification: true },
     });
   });
 
@@ -54,50 +43,17 @@ describe("profileSchema", () => {
     expect(view.statusOrder).toEqual(["done", "running", "waiting", "needs_input", "failed", "attention"]);
   });
 
-  it("keeps the row limit between 3 and 100 rows, so a zero cannot mean off", () => {
-    expect(issues({ sidebar: { view: { rowLimit: { enabled: true, rows: 0 } } } })).toHaveLength(1);
-    expect(issues({ sidebar: { view: { rowLimit: { enabled: true, rows: 101 } } } })).toHaveLength(1);
-    expect(issues({ sidebar: { view: { rowLimit: { enabled: true, rows: 3 } } } })).toEqual([]);
-  });
-
   it("groups the sidebar view by the user's own project groups, and still refuses an unknown grouping", () => {
     expect(profileSchema.parse({ sidebar: { view: { groupBy: "custom" } } }).sidebar.view.groupBy).toBe("custom");
     expect(issues({ sidebar: { view: { groupBy: "colour" } } })).toHaveLength(1);
   });
 
-  it("refuses a repeated row action", () => {
-    expect(issues({ sidebar: { view: { rowActions: ["pin", "pin"] } } })).toEqual([
-      "sidebar.view.rowActions: Expected each row action at most once",
-    ]);
-  });
-
-  it("needs at least one reminder preset, each between 1 minute and 7 days, without repeats", () => {
-    expect(issues({ reminders: { presets: [] } })).toHaveLength(1);
-    expect(issues({ reminders: { presets: [0] } })).toHaveLength(1);
-    expect(issues({ reminders: { presets: [10081] } })).toHaveLength(1);
-    expect(issues({ reminders: { presets: [15, 15] } })).toEqual(["reminders.presets: Expected each preset at most once"]);
-    expect(issues({ reminders: { presets: [1, 10080] } })).toEqual([]);
-  });
-
   it("accepts a profile that fills every section", () => {
     const profile = {
-      theme: {
-        name: "Night",
-        appearance: "dark",
-        colors: {
-          background: "#101010",
-          foreground: "#eeeeee",
-          raised: "#202020",
-          control: "#303030",
-          border: "#404040",
-          mutedForeground: "#999999",
-          ring: "#555555",
-        },
-      },
       sidebar: {
         headerRows: [{ id: "docs", label: "Docs", icon: "Book", action: { kind: "open-url", url: "https://paseo.sh/docs" } }],
         footerRows: [{ id: "edit", label: "Edit layout", icon: "Settings", action: { kind: "open-editor" } }],
-        view: { enabled: true, groupBy: "label", orderBy: "name", density: "comfortable", showAgents: true },
+        view: { enabled: true, list: "chats", groupBy: "label", orderBy: "name", thenBy: "name", autoArchive: { days: 7 }, stepsCard: false },
       },
       header: {
         buttons: [
@@ -120,8 +76,8 @@ describe("profileSchema", () => {
       slashCommands: [{ name: "lgtm", description: "Insert LGTM", argumentHint: "", action: { kind: "insert-text", text: "LGTM" } }],
       commandCenter: [{ id: "thinking", title: "Think hard", icon: "Brain", action: { kind: "set-thinking", thinking: "high" } }],
       newWorkspace: { presets: [{ id: "spike", label: "Spike", isolation: "worktree", metadata: { kind: "spike" } }] },
-      timeline: { hide: ["reasoning", "todo"] },
-      style: { enabled: true, hideTestIds: ["sidebar-help"], css: "body { letter-spacing: 0.01em; }" },
+      chat: { enabled: false, recap: false, polish: { restyle: true, html: false } },
+      reminders: { sound: false, desktopNotification: false },
     };
     expect(issues(profile)).toEqual([]);
   });
@@ -146,31 +102,6 @@ describe("profileSchema", () => {
     expect(issues({ slashCommands: [command, command] })).toEqual([
       'slashCommands.1.name: Duplicate name "lgtm"; names must be unique in this list',
     ]);
-  });
-
-  it("refuses a hidden test id that could break out of the CSS selector", () => {
-    expect(issues({ style: { hideTestIds: ['x"] , body { display:none } [x="'] } })).toEqual([
-      "style.hideTestIds.0: Expected letters, digits, hyphens or underscores",
-    ]);
-  });
-
-  it("refuses a theme colour that is not hex", () => {
-    const colors = {
-      background: "black",
-      foreground: "#eeeeee",
-      raised: "#202020",
-      control: "#303030",
-      border: "#404040",
-      mutedForeground: "#999999",
-      ring: "#555555",
-    };
-    expect(issues({ theme: { name: "T", appearance: "dark", colors } })).toEqual([
-      "theme.colors.background: Expected a hex colour such as #1e1e2e",
-    ]);
-  });
-
-  it("refuses a timeline type Paseo does not have", () => {
-    expect(issues({ timeline: { hide: ["thinking"] } })).toHaveLength(1);
   });
 
   it("refuses a button with both an action and a menu", () => {

@@ -120,31 +120,6 @@ it("quarantines malformed metadata visibly without blocking unrelated watches or
   expect(h.metadata.outsider[WATCH_STATE_METADATA_KEY]).toBeNull();
 });
 
-it("drops queued CI events when their trigger is switched off", async () => {
-  const h = harness(); await h.watcher.use(h.paseo); await h.watcher.enable("owner"); await h.turn("agent.turn.before");
-  await h.watcher.checkNow("owner"); h.settings.triggers.ci = false;
-  await h.turn("agent.turn.after");
-  expect(h.sent).toEqual([]); expect((await h.watcher.status("owner"))?.attempts).toEqual({});
-  expect((await h.watcher.status("owner"))?.pendingEvents).toEqual([]);
-});
-
-it("drops queued bot reviews and comments when bot policy changes", async () => {
-  const h = harness(); h.settings.triggers.issueComments = true; await h.watcher.use(h.paseo); await h.watcher.enable("owner");
-  h.snapshot({ ...snapshot(), checks: [] }); await h.watcher.checkNow("owner");
-  await h.turn("agent.turn.before");
-  h.snapshot({ ...snapshot(), checks: [], reviews: [{ id: "review", author: "bot", authorIsBot: true, state: "CHANGES_REQUESTED", body: "fix", submittedAt: "now" }], issueComments: [{ id: "comment", author: "bot", authorIsBot: true, body: "fix", createdAt: "now" }] });
-  expect((await h.watcher.checkNow("owner")).pendingEvents).toHaveLength(2);
-  h.settings.ignoreBotComments = true; await h.turn("agent.turn.after");
-  expect(h.sent).toEqual([]); expect((await h.watcher.status("owner"))?.pendingEvents).toEqual([]);
-});
-
-it("rechecks settings after slow logs before reserving attempts", async () => {
-  const h = harness(); await h.watcher.use(h.paseo); await h.watcher.enable("owner");
-  h.onLogs(() => { h.settings.triggers.ci = false; });
-  await h.watcher.checkNow("owner");
-  expect(h.sent).toEqual([]); expect((await h.watcher.status("owner"))?.attempts).toEqual({});
-});
-
 it("uses host queue admission when a turn starts during the reservation write without a hook", async () => {
   const h = harness(); await h.watcher.use(h.paseo); await h.watcher.enable("owner");
   h.onSave(async (patch) => { if ((patch[WATCH_STATE_METADATA_KEY] as WatchState)?.status === "fixing") h.running(); });
@@ -152,14 +127,6 @@ it("uses host queue admission when a turn starts during the reservation write wi
   expect(h.sent).toHaveLength(1);
   expect(h.sent[0].running).toBe(true);
   expect(h.sent[0].options).toEqual({ activeTurnBehavior: "queue" });
-});
-
-it("does not submit a reserved event when its trigger is disabled during persistence", async () => {
-  const h = harness(); await h.watcher.use(h.paseo); await h.watcher.enable("owner");
-  h.onSave(async (patch) => { if ((patch[WATCH_STATE_METADATA_KEY] as WatchState)?.status === "fixing") h.settings.triggers.ci = false; });
-  await h.watcher.checkNow("owner");
-  expect(h.sent).toEqual([]);
-  expect((await h.watcher.status("owner"))?.status).toBe("watching");
 });
 
 it("reserves an attempt durably before sending and sends nothing after reservation failure", async () => {
@@ -175,11 +142,13 @@ it("queues while running and checks fresh facts at turn end", async () => {
   expect(h.sent).toEqual([]); expect((await h.watcher.status("owner"))?.pendingEvents).toEqual([]);
 });
 
-it("deduplicates one head and pauses repeated failures at the attempt limit", async () => {
-  const h = harness(); h.settings.maxAttemptsPerSignature = 1; await h.watcher.use(h.paseo); await h.watcher.enable("owner");
+it("deduplicates one head and pauses repeated failures at the attempt limit (3)", async () => {
+  const h = harness(); await h.watcher.use(h.paseo); await h.watcher.enable("owner");
   await h.watcher.checkNow("owner"); await h.watcher.checkNow("owner"); expect(h.sent).toHaveLength(1);
-  h.snapshot(snapshot("head2")); await h.turn("agent.turn.after");
-  expect((await h.watcher.status("owner"))?.status).toBe("paused"); expect(h.sent).toHaveLength(1);
+  for (const head of ["head2", "head3"]) { h.snapshot(snapshot(head)); await h.turn("agent.turn.after"); }
+  expect(h.sent).toHaveLength(3);
+  h.snapshot(snapshot("head4")); await h.turn("agent.turn.after");
+  expect((await h.watcher.status("owner"))?.status).toBe("paused"); expect(h.sent).toHaveLength(3);
   expect(h.sent[0].id).toBe("owner"); expect(h.metadata.outsider).toEqual({});
 });
 
@@ -232,16 +201,17 @@ it("a merged PR stops polling and records the terminal state", async () => {
 });
 
 it("rejects invalid live settings instead of silently applying defaults", async () => {
-  const h = harness(); await h.watcher.use(h.paseo); await h.watcher.enable("owner"); h.settings.pollIntervalSeconds = 0;
+  const h = harness(); await h.watcher.use(h.paseo); await h.watcher.enable("owner"); (h.settings as Record<string, unknown>).autoEnableOnPrDetected = "yes";
   await expect(h.watcher.checkNow("owner")).rejects.toThrow();
   expect((await h.watcher.status("owner"))?.status).toBe("error"); expect(h.sent).toEqual([]); expect(vi.getTimerCount()).toBe(0);
 });
 
 it("a pause resumes only after its underlying CI problem clears", async () => {
-  const h = harness(); h.settings.maxAttemptsPerSignature = 1; await h.watcher.use(h.paseo); await h.watcher.enable("owner");
-  await h.watcher.checkNow("owner"); h.snapshot(snapshot("head2")); await h.turn("agent.turn.after");
+  const h = harness(); await h.watcher.use(h.paseo); await h.watcher.enable("owner");
+  await h.watcher.checkNow("owner");
+  for (const head of ["head2", "head3", "head4"]) { h.snapshot(snapshot(head)); await h.turn("agent.turn.after"); }
   expect((await h.watcher.status("owner"))?.status).toBe("paused");
-  h.snapshot({ ...snapshot("head3"), checks: [{ id: "check3", name: "test", status: "completed", conclusion: "success", detailsUrl: null }] });
+  h.snapshot({ ...snapshot("head5"), checks: [{ id: "check5", name: "test", status: "completed", conclusion: "success", detailsUrl: null }] });
   expect((await h.watcher.checkNow("owner")).attempts).toEqual({});
-  h.snapshot(snapshot("head4")); await h.watcher.checkNow("owner"); expect(h.sent).toHaveLength(2);
+  h.snapshot(snapshot("head6")); await h.watcher.checkNow("owner"); expect(h.sent).toHaveLength(4);
 });

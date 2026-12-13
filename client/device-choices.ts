@@ -11,17 +11,11 @@ const workbenchSchema = z.object({
   railFolded: z.boolean().default(false),
   boardTab: z.enum(["tasks", "agents", "bookmarks", "activity", "calendar"]).catch("agents").default("agents"),
   agentsLayout: z.enum(VIEW_LAYOUTS).catch("list").default("list"),
-  // Tasks keep the board until the user picks the list.
-  tasksLayout: z.enum(VIEW_LAYOUTS).catch("board").default("board"),
-  // How the Workbench lists its views: tabs along the top (as Paseo's chat tabs) or a list at the side. Phones and
-  // narrow windows always use tabs.
-  workbenchNav: z.enum(["tabs", "rail"]).catch("tabs").default("tabs"),
-  // What the Workbench opens on: the view open last, or what needs the user (Agents while an agent waits, Tasks when
-  // something is due, else the view open last).
-  openOn: z.enum(["last", "needs"]).catch("last").default("last"),
-  // When the Workbench opens on Tasks because something is due: its open cards (no filter on), or Today's list.
-  dueOpensOn: z.enum(["board", "today"]).catch("board").default("board"),
+  tasksLayout: z.enum(VIEW_LAYOUTS).catch("list").default("list"),
 });
+// The Workbench lists its views as tabs along the top and opens on the view used last; when something is due, Tasks opens
+// on its open cards.
+export const WORKBENCH_NAVIGATION: { workbenchNav: "tabs" | "rail"; openOn: "last" | "needs"; dueOpensOn: "board" | "today" } = { workbenchNav: "tabs", openOn: "last", dueOpensOn: "board" };
 type WorkbenchValues = z.output<typeof workbenchSchema>;
 const WORKBENCH_DEFAULTS: WorkbenchValues = workbenchSchema.parse({});
 export const workbenchSettings = defineSettings({ id: "workbench", scope: "device", version: 1, schema: workbenchSchema });

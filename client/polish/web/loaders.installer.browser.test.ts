@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 
 it.skipIf(!process.env.MORPHISE_UI_RUNTIME || !process.env.PLAYWRIGHT_MODULE)("installs live white center ring without restyling and restores host on cleanup", { timeout: 40000 }, async () => {
   const runtime = process.env.MORPHISE_UI_RUNTIME!;
-  const bundle = await build({ stdin: { contents: `import{installLoaders}from'${__dirname}/loaders';import{setPrefs}from'${__dirname}/../prefs';import{polishPrefs}from'${__dirname}/../../../shared/polish/prefs';setPrefs(polishPrefs({polish:{loader:'centerring',loaderColor:'white',loaderSpeed:'fast',restyle:false}}));window.stopLoader=installLoaders();`, loader: "ts", resolveDir: __dirname }, bundle: true, write: false, platform: "browser", format: "iife", plugins: [{ name: "host", setup(b) {
+  const bundle = await build({ stdin: { contents: `import{installLoaders}from'${__dirname}/loaders';import{setPrefs}from'${__dirname}/../prefs';import{polishPrefs}from'${__dirname}/../../../shared/polish/prefs';setPrefs({...polishPrefs(undefined),loader:'centerring',loaderColor:'white',loaderSpeed:'fast'});window.stopLoader=installLoaders();`, loader: "ts", resolveDir: __dirname }, bundle: true, write: false, platform: "browser", format: "iife", plugins: [{ name: "host", setup(b) {
     b.onResolve({ filter: /^react$/ }, () => ({ path: require.resolve("react", { paths: [runtime] }) }));
     b.onResolve({ filter: /^react-native$/ }, () => ({ path: "native", namespace: "fixture" }));
     b.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({ contents: "export const Platform={OS:'web'};", loader: "js" }));

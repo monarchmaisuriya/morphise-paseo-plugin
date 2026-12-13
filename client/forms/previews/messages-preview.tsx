@@ -7,7 +7,7 @@ import type { Prefs } from "../../../shared/polish/prefs";
 import { IMAGES_ROW_KIND } from "../../polish/media/image-rows";
 import { ImagesItem } from "../../polish/media/views";
 import { PrefsOverride } from "../../polish/prefs";
-import { promptClampLines, shownRichText } from "./helpers";
+import { shownRichText } from "./helpers";
 import { MockChat, PromptBubble } from "./mock-chat";
 import { PreviewNote, rowProps, PREVIEW_FRAME } from "./parts";
 import { RichSample } from "./rich-sample";
@@ -25,7 +25,7 @@ export function MessagesPreview({ theme, prefs, chat, compact = false }: { theme
       <View style={{ ...PREVIEW_FRAME, gap: 12 }}>
         {restyled ? null : <PreviewNote theme={theme} text="Rich text styles apply while Restyle Paseo is on (Look tab)." />}
         <MockChat theme={theme} compact={compact}>
-          <PromptBubble theme={theme} clamp={promptClampLines(chat)} />
+          <PromptBubble theme={theme} clamp={null} />
           <RichSample theme={theme} rt={shownRichText(prefs)} diagram={diagram} />
           {prefs.images === "native" ? (
             <Image accessibilityLabel={PREVIEW_IMAGES[0]!.alt} source={{ uri: PREVIEW_IMAGES[0]!.url }} style={{ width: "100%", aspectRatio: 16 / 10, borderRadius: radius.lg }} resizeMode="cover" />
