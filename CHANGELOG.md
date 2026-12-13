@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.175.0 - 2026-12-13
+
+Settings are down to the choices that turn something on or off or decide what you see; every option that only tuned how a feature looks or behaves is gone, fixed at the setup Morphise is tuned for. No feature is removed.
+
+- **Kept:** every feature and its on/off switch; the Controls tab (your own buttons, pills, controls, slash commands, Command Center items, New workspace presets and prompts); the sidebar's List, Group by, Sort by, Then by, Status order, Classic or Status design, each status section's own options, the "…" filters, Show background workspaces, steps card placement, and the Your groups ordering switches; the Agents and Tasks List/Board toggles; Jira connection, Add project location, reminder sound and notification, Quick Chat model memory.
+- **Fixed:** sidebar rows (spacious, two lines, 5 per group, branch, time in status, bold group names, folder icons, GitHub avatars, muted inactive rows at 60%, recent activity first over 7 days), the three status tabs, the status bar's look and items, chat rows (compact tool rows, folded thinking, merged steps, notices, timestamps, 12 output and 30 code lines), the selection bar, pictures, previews, run output, rich text, pages, Quick Chat's look, Workbench navigation, agents board cards and lanes, agent titles, Auto-fix's polling, triggers and behaviour, the rail and navigation, header buttons, and the arc loader.
+- **Removed:** the Look tab (the Morphise theme is built in; Restyle Paseo's switch moves to Chat, Messages), Layouts, the Advanced JSON editor, the style layer (custom CSS and hidden parts), the conversation-detail header button and the Command Center items that set removed options.
+- **Saved settings:** the profile moves to version 5; options Settings no longer offers are dropped when read, so a profile saved by an older Morphise still loads. A fresh install starts as the current setup.
+
 ## 0.174.6 - 2026-12-13
 
 - New loader, Arc: a faint full ring with one bright quarter turning round it. It replaces the dot ring wherever the dot ring was chosen (the working indicator and composer track pills), and is in the loader gallery.
