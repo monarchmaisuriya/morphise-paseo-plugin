@@ -214,13 +214,13 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 Requires Paseo 0.21.1 or later.
 
 ```bash
-paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.174.3
+paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.174.4
 ```
 
 To update from an earlier version, keeping your settings:
 
 ```bash
-paseo plugin update morphise --ref v0.174.3
+paseo plugin update morphise --ref v0.174.4
 ```
 
 ## Credits and licences
@@ -452,7 +452,7 @@ The optional sidebar colour in the Morphise theme applies on desktop/web while t
 
 Workspace rows keep their title, message preview and metadata on separate lines when present. Enabled branch, divergence, diff, service and label details remain visible in wrapping metadata groups. Counters stay on one baseline; activity time and recorded runtime share a trailing column. More information can make a row taller rather than squeezing or removing details.
 
-A reminder shows as a small alarm just before a workspace or chat row's time on its first line: muted, orange once due. Its time, task and note are in the row's hover card. On a muted row a due reminder keeps its colour. Code-block Copy and Run keep separate hit regions even after copying or when translated; Run confirmation uses a separate line so Copy remains accessible.
+A reminder shows as a small alarm just before a workspace or chat row's time on its first line: muted, orange once due. Its date and time are in the row's hover card. On a muted row a due reminder keeps its colour. Code-block Copy and Run keep separate hit regions even after copying or when translated; Run confirmation uses a separate line so Copy remains accessible.
 
 Each workspace line allocates its own trailing space: the title reserves only its age label, the message preview reserves its runtime, and the Git metadata reserves its reminder. An 8 px gap separates content from each trailing label; a wider runtime no longer reduces the title's available width.
 
