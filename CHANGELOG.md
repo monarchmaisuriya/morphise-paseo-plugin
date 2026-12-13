@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.174.2 - 2026-12-13
+
+- Reminders move off the workspace row's last line onto the source tile: a small alarm on its top-right corner, muted, or amber once due. Hovering it shows when it is due, the task and its note. Chat rows get the same badge. On a muted row a due reminder keeps its colour.
+
 ## 0.174.1 - 2026-12-13
 
 - The busy ring in a composer track pill (background tasks, sub-agents, heartbeats) now shows the same loader as the working indicator, drawn in the muted text colour so the pill stays monochrome.
