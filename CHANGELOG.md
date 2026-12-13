@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.171.1 - 2026-12-13
+
+- A finished chat you have not opened yet, with no pull request, now shows a white dot (Paseo's main text colour) instead of the same grey as a seen one. It turns grey once opened. Unread chats with a pull request keep green or purple. The Status dots legend in Settings lists the new **Done, unread** state.
+
 ## 0.171.0 - 2026-12-13
 
 - Workspace rows show one very small provider icon per chat for their latest three chats, most recent first, instead of one per provider.
