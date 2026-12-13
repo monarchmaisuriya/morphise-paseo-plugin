@@ -214,13 +214,13 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 Requires Paseo 0.21.1 or later.
 
 ```bash
-paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.170.0
+paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.170.1
 ```
 
 To update from an earlier version, keeping your settings:
 
 ```bash
-paseo plugin update morphise --ref v0.170.0
+paseo plugin update morphise --ref v0.170.1
 ```
 
 ## Credits and licences
@@ -282,13 +282,13 @@ Settings → Look → **Screen header** has two switches, both on by default. **
 
 The rail applies only to the docked desktop and web sidebar at least 240px wide. Phones, overlay sidebars and narrow sidebars keep Paseo's layout. Plugin blocks such as Botwise's Bots list contribute one existing icon button rather than disabling the rail; the full block returns when the rail is turned off. The rail restyles Paseo's own sidebar, so a future Paseo update can stop it applying; the sidebar then shows normally. Turning it off removes every change.
 
-### Status dots, source tiles and chats cards
+### Status dots, source tiles and provider icons
 
 Every chat and workspace status is one dot, the same in the sidebar and on agent tabs: **Waiting on you** amber, **Running** blue, **Failed** red, and a finished chat by what it shipped: **Done, PR open** green (open or draft), **Done, PR merged** purple, **Done, nothing to ship** grey (no pull request, or a closed one). Live, failed and unread dots pulse; a finished chat you have opened holds still, and reduced motion stops every pulse. Settings → Look → **Status dots** shows the legend. On an agent tab the dot sits after the provider icon, in place of Paseo's ring over it.
 
 Each workspace row leads with a **source tile**: where its latest chat came from (Slack, Jira, Notion, a pull request review, a branch or repo task, a plain chat, or a Botwise bot run), with its status dot on the tile's corner. The source is read from the chat's title, then from the links in its first message (read once from the provider's own log, never from Paseo's timeline); Botwise marks its chats exactly. A project's main checkout shows a small home after its name.
 
-Under each workspace with chats, a **chats card** folds them into one line: each chat's provider icon in a ring of its status colour (up to four, then a count) and a chevron. Click it to unfold the chat rows; each card keeps its own fold. With chats listed for the open workspace only, that workspace's card starts open.
+Under a workspace row's source tile, very small icons show the providers its chats use, side by side and most recently used first (four, then a count). One-line rows show the tile alone.
 
 ### Workspace checkpoints
 

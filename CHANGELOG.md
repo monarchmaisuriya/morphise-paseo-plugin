@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.170.1 - 2026-12-13
+
+- The chats card is gone: workspaces list their chats as before 0.170.0 (under the open workspace, or all, as Settings chooses). Instead, very small icons under each workspace's source tile show the providers its chats use, side by side and most recently used first (four, then a count).
+- Agent tabs no longer show Paseo's running ring next to Morphise's dot. 0.170.0 hid the ring one level too high in the tab, where a running tab has nothing; it now hides Paseo's ring, failure dot and alert where they actually sit.
+
 ## 0.170.0 - 2026-12-13
 
 - **Status dots.** Every status is one dot, in the sidebar and on agent tabs: waiting on you amber, running blue, failed red, and a finished chat green with an open or draft pull request, purple with a merged one, grey with none (or a closed one). Live, failed and unread dots pulse; a finished chat already opened holds still; reduced motion stops the pulse. On agent tabs the dot sits after the provider icon instead of Paseo's ring over it. Settings → Look → Status dots replaces the ring style, ring colour and rotation choices (saved values are kept, unused).

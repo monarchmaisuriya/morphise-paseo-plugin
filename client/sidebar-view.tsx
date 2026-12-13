@@ -79,7 +79,7 @@ import { isDarkSurface, PURPLE, statusColor, tileColor, withAlpha } from "./ui/h
 import { usePulse } from "./ui/pulse";
 import { SidebarStatusMark } from "./sidebar-status-mark";
 import { SourceTile, TILE_SIZE, useChatSource } from "./source-tile";
-import { ChatsCard } from "./chats-card";
+import { ProviderStack } from "./provider-stack";
 // A chat row's tile, sized to its smaller text.
 const CHAT_TILE_SIZE = 18;
 import { isBotChat } from "../shared/chat-source";
@@ -994,6 +994,9 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   const matching = useAgents({ hosts: [reference.hostId], where: (agent) => inWorkspace(agent) && chatMatches(permissionSnapshot(agent, shared.attentionOf), { statuses: shared.statuses, search: "" }) });
   const running = useAgents({ hosts: [reference.hostId], where: (agent) => inWorkspace(agent) && chatIndicator(agent) === "running" });
   const tree = chatTree(agents, parentsOf(byParent));
+  // The providers the workspace's top-level chats use, most recently active first, each once.
+  const providerList = useAgents({ hosts: [reference.hostId], where: (agent) => inWorkspace(agent) && agent.parentAgentId === null, orderBy: ["lastActivityAt", "desc"], groupBy: (agent) => ({ key: agent.provider, title: agent.provider }) });
+  const providers = providerList.map((group) => group.key);
   // The workspace's source: its latest top-level chat's (Botwise marks its chats), read from the chat's title, then from its
   // first message; the workspace's own title stands in until a chat exists.
   const latestChat = useAgent(tree.top[0] ?? "", (agent) => ({ key: agent.ref.key, id: agent.id, title: agent.title, bot: isBotChat(agent.metadata) })) ?? null;
@@ -1027,16 +1030,10 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   const markable = workspace.indicator !== "needs_input" && workspace.indicator !== "failed";
   const markedDone = applies && mark.kind === "done" && workspace.indicator !== "done";
   const markedUnread = applies && mark.kind === "unread" && workspace.indicator !== "attention";
-  // Every workspace with chats shows them in a card under its row (folded unless opened); the "chats for the open workspace only"
-  // choice no longer hides them, it only sets which cards start open.
-  const chatsShown = config.showAgents && listsChats(config.singleChat, chats, config.showSubAgents === false ? new Map() : tree.children, shared.listing);
+  const chatsShown = config.showAgents && ((config.agentsFor ?? "active") === "all" || isOpen) && listsChats(config.singleChat, chats, config.showSubAgents === false ? new Map() : tree.children, shared.listing);
   // Exactly one row is highlighted: the open chat or sub-agent when it is listed here, else the
   // workspace. `openChat` is the listed chat that holds it, and stays listed past the limit.
-  // The card's own fold, kept per workspace; until set, the open workspace's card starts open when chats list for it only.
-  const cardKey = `chats-card:${reference.key}`;
-  const cardSet = shared.isExpanded(`${cardKey}:set`);
-  const chatsOpen = cardSet ? shared.isExpanded(cardKey) : isOpen && (config.agentsFor ?? "active") === "active";
-  const openChat = chatsShown && chatsOpen ? owningRowKey({ top: chats, children: tree.children }, props.active.agent?.key ?? null, config.showSubAgents !== false) : null;
+  const openChat = chatsShown ? owningRowKey({ top: chats, children: tree.children }, props.active.agent?.key ?? null, config.showSubAgents !== false) : null;
   const selected = isOpen && openChat === null;
   const handle = () => paseo.workspaces.ref(reference);
   const closeMenu = () => {
@@ -1161,8 +1158,9 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   );
   const runtimeTotal = shared.runtime.status === "ready" && shared.runtime.hostId === reference.hostId ? shared.runtime.workspaces.get(reference.id)?.total : 0;
   const runtime = <RuntimeStrip value={shared.runtime} hostId={reference.hostId} workspaceId={reference.id} t={workspaceText ? { ...t, text: { ...t.text, meta: { ...t.text.meta, color: workspaceText } } } : t} />;
-  // The source tile alone: each chat's provider shows in the chats card below the row, so the row repeats none.
-  const mark0 = <View style={{ alignItems: "center", width: TILE_SIZE }}>{stateMark}</View>;
+  // The source tile, then on a two-line row the workspace's providers below it: one small icon per provider its chats use,
+  // overlapping, most recent first.
+  const mark0 = <View style={{ alignItems: "center", width: TILE_SIZE, gap: 3 }}>{stateMark}{twoLine && providers.length && !selecting ? <ProviderStack providers={providers} hostId={reference.hostId} colors={c} testID={`workspace-providers-${reference.key}`} /> : null}</View>;
   // The open workspace lists its chats, and each chat row carries its own mark; the workspace row marks drafts only while it is
   // not the open one, so a draft is never marked twice.
   const draftMark = isOpen ? null : <WorkspaceDraftMark agents={agents} workspaceKey={reference.key} color={c.foregroundMuted} />;
@@ -1355,11 +1353,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
         )}
       </Dropdown>
       {reminding ? <InlinePicker target={{ kind: "workspace", workspaceId: reference.id, title: workspace.title }} title={workspace.title} onDone={() => setReminding(false)} shared={shared} /> : null}
-      {chatsShown ? <View style={{ paddingLeft: styles.branch.chat.x - 6, paddingRight: 8 }}>
-        <ChatsCard workspaceKey={reference.key} chats={chats} open={chatsOpen} onToggle={() => { shared.setExpanded(`${cardKey}:set`, true); shared.setExpanded(cardKey, !chatsOpen); }} attention={shared.attentionOf(reference.hostId)} colors={c}>
-          <WorkspaceChats workspaceKey={reference.key} chats={chats} subsOf={tree.children} openKey={openChat ?? props.active.agent?.key ?? null} shared={shared} />
-        </ChatsCard>
-      </View> : null}
+      {chatsShown ? <WorkspaceChats workspaceKey={reference.key} chats={chats} subsOf={tree.children} openKey={openChat ?? props.active.agent?.key ?? null} shared={shared} /> : null}
     </View>
   );
 }
