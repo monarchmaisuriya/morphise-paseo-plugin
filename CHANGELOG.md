@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.174.6 - 2026-12-13
+
+- New loader, Arc: a faint full ring with one bright quarter turning round it. It replaces the dot ring wherever the dot ring was chosen (the working indicator and composer track pills), and is in the loader gallery.
+
 ## 0.174.5 - 2026-12-13
 
 - A workspace's hover card drops the "Click Info for agents, usage and workspace details" line and shows more at a glance: project, branch (with uncommitted changes, commits to push or pull, and changed lines), pull request and checks, chats, sub-agents and how many are running, services, labels, last prompt and creation time, and folder. Each line shows only when it has something to say.
