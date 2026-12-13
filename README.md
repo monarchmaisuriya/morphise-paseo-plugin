@@ -214,13 +214,13 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 Requires Paseo 0.21.1 or later.
 
 ```bash
-paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.174.1
+paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.174.2
 ```
 
 To update from an earlier version, keeping your settings:
 
 ```bash
-paseo plugin update morphise --ref v0.174.1
+paseo plugin update morphise --ref v0.174.2
 ```
 
 ## Credits and licences
@@ -450,9 +450,9 @@ The optional sidebar colour in the Morphise theme applies on desktop/web while t
 
 ### Recent sidebar activity
 
-Workspace rows keep their title, message preview and metadata on separate lines when present. Enabled branch, divergence, diff, service, label and reminder details remain visible in wrapping metadata groups. Counters stay on one baseline; activity time and recorded runtime share a trailing column. More information can make a row taller rather than squeezing or removing details.
+Workspace rows keep their title, message preview and metadata on separate lines when present. Enabled branch, divergence, diff, service and label details remain visible in wrapping metadata groups. Counters stay on one baseline; activity time and recorded runtime share a trailing column. More information can make a row taller rather than squeezing or removing details.
 
-In multi-line workspace rows, the reminder sits at the right edge of the Git metadata line, below recorded runtime. Code-block Copy and Run keep separate hit regions even after copying or when translated; Run confirmation uses a separate line so Copy remains accessible.
+A reminder shows as a small alarm on the top-right corner of a workspace or chat row's source tile: muted, amber once due, and its time, task and note on hover. On a muted row a due reminder keeps its colour. Code-block Copy and Run keep separate hit regions even after copying or when translated; Run confirmation uses a separate line so Copy remains accessible.
 
 Each workspace line allocates its own trailing space: the title reserves only its age label, the message preview reserves its runtime, and the Git metadata reserves its reminder. An 8 px gap separates content from each trailing label; a wider runtime no longer reduces the title's available width.
 
