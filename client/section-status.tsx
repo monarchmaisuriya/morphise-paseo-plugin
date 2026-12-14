@@ -43,8 +43,13 @@ function subscribeMotion(listener: () => void): () => void {
   };
 }
 
+/** Whether marks may move: not when the system asks for reduced motion, nor while the app is in the background. */
+export function useMotionAllowed(): boolean {
+  return useSyncExternalStore(subscribeMotion, () => motionAllowed, () => false);
+}
+
 export function SectionStatusMark({ state, colors, size = 10 }: { state: SectionState; colors: Tokens["c"]; size?: number }) {
-  const allowed = useSyncExternalStore(subscribeMotion, () => motionAllowed, () => false);
+  const allowed = useMotionAllowed();
   const rotation = useRef(new Animated.Value(0)).current;
   const motion = MOTION[state];
   useEffect(() => {
