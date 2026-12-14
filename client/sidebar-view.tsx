@@ -111,19 +111,20 @@ import { externalSidebarSections } from "./sidebar-section-registry";
 import { noteShownWorkspace, openLink, setOwnLinkHost } from "./open-link";
 
 const MutedContent = createContext<number | null>(null);
-function mutedStyle(opacity: number | null) {
-  return opacity === null ? undefined : { opacity, ...(Platform.OS === "web" ? { filter: "grayscale(1)" } : {}) };
+// `keepColour`: a status (spinner, or the source tile carrying one) only fades; a status colour is never taken away.
+function mutedStyle(opacity: number | null, keepColour = false) {
+  return opacity === null ? undefined : { opacity, ...(Platform.OS === "web" && !keepColour ? { filter: "grayscale(1)" } : {}) };
 }
 function Text(props: ComponentProps<typeof NativeText>) {
   const opacity = useContext(MutedContent);
   const unread = props.accessibilityLabel === "New unread result" || props.children === "New";
   return <NativeText {...props} style={[props.style, unread ? undefined : mutedStyle(opacity)]}><MutedContent.Provider value={null}>{props.children}</MutedContent.Provider></NativeText>;
 }
-// A row's marks (status dot, source tile, provider icons) are drawn by their own components, outside the muted Text and Icon
-// wrappers; on a muted row they fade and go monochrome with the rest of it.
-function MutedMark({ children }: { children: ReactNode }) {
+// A row's marks (status spinner, source tile, provider icons) are drawn by their own components, outside the muted Text and
+// Icon wrappers; on a muted row they fade with the rest of it, and all but status marks also go monochrome.
+function MutedMark({ children, status = false }: { children: ReactNode; status?: boolean }) {
   const opacity = useContext(MutedContent);
-  return opacity === null ? <>{children}</> : <View style={mutedStyle(opacity)}>{children}</View>;
+  return opacity === null ? <>{children}</> : <View style={mutedStyle(opacity, status)}>{children}</View>;
 }
 // What still asks for the user's attention on a muted row (a reminder) keeps its full colour.
 function Unmuted({ children }: { children: ReactNode }) {
@@ -421,7 +422,7 @@ export function RowShell({ selected, checked, child, grandchild, twoLine, action
 const STATUS_LINE = 20;
 // One visual owner for main rows and their smaller, less opaque nested rows.
 export function StatusMark({ indicator, branch = false, shared, reason, enteredAt }: { indicator: Indicator; branch?: boolean; shared: Shared; reason?: string | null; enteredAt?: string | null }) {
-  return <MutedMark><SidebarStatusMark indicator={indicator} nested={branch} colors={shared.props.theme.colors} now={+shared.now} reason={reason} enteredAt={enteredAt} /></MutedMark>;
+  return <MutedMark status><SidebarStatusMark indicator={indicator} nested={branch} colors={shared.props.theme.colors} now={+shared.now} reason={reason} enteredAt={enteredAt} /></MutedMark>;
 }
 
 // Pulsing placeholder rows until the first workspace list arrives.
@@ -563,7 +564,7 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
         showActions={linksTasks(shared, reference.hostId) && shared.chatReminders.has(reference.id)}
         main={
           <>
-            {sub ? <StatusMark indicator={indicator} branch shared={shared} reason={attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title} /> : <View style={{ width: CHAT_TILE_SIZE, height: 20, alignItems: "center", justifyContent: "center", flexShrink: 0 }}><MutedMark><SourceTile source={source} status={{ indicator, reason: attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title, now: +now }} provider={{ provider: chat.provider, hostId: reference.hostId }} colors={props.theme.colors} size={CHAT_TILE_SIZE} /></MutedMark></View>}
+            {sub ? <StatusMark indicator={indicator} branch shared={shared} reason={attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title} /> : <View style={{ width: CHAT_TILE_SIZE, height: 20, alignItems: "center", justifyContent: "center", flexShrink: 0 }}><MutedMark status><SourceTile source={source} status={{ indicator, reason: attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title, now: +now }} provider={{ provider: chat.provider, hostId: reference.hostId }} colors={props.theme.colors} size={CHAT_TILE_SIZE} /></MutedMark></View>}
             <Text style={[styles.childLabel, onActivePath ? { color: props.theme.colors.foreground } : null, indicator === "attention" ? { fontWeight: "600", color: props.theme.colors.foreground } : null]} numberOfLines={1}>
               {chat.name}
             </Text>
@@ -1197,7 +1198,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
       <Icon name={picked ? "SquareCheck" : "Square"} size={14} color={picked ? c.accent : c.foregroundMuted} />
     </View>
   ) : (
-    <MutedMark><SourceTile source={source} status={{ indicator, reason: applies ? "User-marked workspace state" : reason, enteredAt: applies ? null : workspace.since, now: +shared.now }} colors={c} /></MutedMark>
+    <MutedMark status><SourceTile source={source} status={{ indicator, reason: applies ? "User-marked workspace state" : reason, enteredAt: applies ? null : workspace.since, now: +shared.now }} colors={c} /></MutedMark>
   );
   const runtimeTotal = shared.runtime.status === "ready" && shared.runtime.hostId === reference.hostId ? shared.runtime.workspaces.get(reference.id)?.total : 0;
   const runtime = <RuntimeStrip value={shared.runtime} hostId={reference.hostId} workspaceId={reference.id} t={workspaceText ? { ...t, text: { ...t.text, meta: { ...t.text.meta, color: workspaceText } } } : t} />;
@@ -1422,7 +1423,7 @@ function QuickChatRow({ reference, shared, previewVisible }: { reference: AgentR
   const actionsShown = hovered || focused || menu || TOUCH;
   return <View testID={`quick-chat-row-${reference.key}`}>
     <RowShell rowRef={row} selected={props.active.agent?.key === reference.key} dim={styles.muteInactive && props.active.agent?.key !== reference.key} label={label} onPress={() => props.navigation.openAgent(reference)} onLongPress={() => setMenu(true)} twoLine onHover={setHovered} showActions={menu} shared={rowShared}
-      main={<><View style={{ width: TILE_SIZE, alignItems: "center", gap: 3 }}><MutedMark><SourceTile source={source} status={{ indicator, reason: attention?.error || attention?.permission?.title, now: +now }} colors={t.c} /></MutedMark><MutedMark><ProviderStack providers={[chat.provider]} hostId={reference.hostId} colors={t.c} testID={`quick-chat-provider-${reference.key}`} /></MutedMark></View><View style={rowShared.styles.lines}><View style={[styles.line, { gap: 8 }]}><View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 6 }}><Text testID={`quick-chat-title-${reference.key}`} style={[styles.label, { flexShrink: 1, minWidth: 0 }]} numberOfLines={1}>{chat.title}</Text><DraftMark agent={reference} color={t.c.foregroundMuted} /></View>{elapsed && !actionsShown ? <Text style={styles.time}>{elapsed}</Text> : null}</View><View style={[styles.subLine, { gap: 8 }]}><View style={{ flex: 1, minWidth: 0 }}><Text testID={`quick-chat-preview-${reference.key}`} numberOfLines={1} style={styles.secondary}>{preview?.text || (preview?.status === "failed" ? "Preview unavailable" : preview?.status === "loading" ? "Loading preview…" : "No reply yet")}</Text></View><RuntimeStrip value={shared.runtime} hostId={reference.hostId} workspaceId={chat.workspace.id} t={t} /></View></View></>}
+      main={<><View style={{ width: TILE_SIZE, alignItems: "center", gap: 3 }}><MutedMark status><SourceTile source={source} status={{ indicator, reason: attention?.error || attention?.permission?.title, now: +now }} colors={t.c} /></MutedMark><MutedMark><ProviderStack providers={[chat.provider]} hostId={reference.hostId} colors={t.c} testID={`quick-chat-provider-${reference.key}`} /></MutedMark></View><View style={rowShared.styles.lines}><View style={[styles.line, { gap: 8 }]}><View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 6 }}><Text testID={`quick-chat-title-${reference.key}`} style={[styles.label, { flexShrink: 1, minWidth: 0 }]} numberOfLines={1}>{chat.title}</Text><DraftMark agent={reference} color={t.c.foregroundMuted} /></View>{elapsed && !actionsShown ? <Text style={styles.time}>{elapsed}</Text> : null}</View><View style={[styles.subLine, { gap: 8 }]}><View style={{ flex: 1, minWidth: 0 }}><Text testID={`quick-chat-preview-${reference.key}`} numberOfLines={1} style={styles.secondary}>{preview?.text || (preview?.status === "failed" ? "Preview unavailable" : preview?.status === "loading" ? "Loading preview…" : "No reply yet")}</Text></View><RuntimeStrip value={shared.runtime} hostId={reference.hostId} workspaceId={chat.workspace.id} t={t} /></View></View></>}
       actions={<IconButton t={t} size="sm" icon="Ellipsis" label={`Actions for Quick Chat ${chat.title}`} onPress={() => setMenu(!menu)} />} />
     <Dropdown t={t} open={menu} onClose={() => setMenu(false)} anchor={row} width={260}>
       <MenuItem t={t} icon="ArrowUpRight" label="Open chat" onPress={() => { setMenu(false); props.navigation.openAgent(reference); }} />
