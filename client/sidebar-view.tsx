@@ -907,15 +907,18 @@ function checksColor(colors: Theme["colors"], checks: PullRequestInfo["checks"])
 
 const CHECKS_TEXT = { success: "checks passed", pending: "checks running", failure: "checks failed", none: "no checks" } as const;
 
-// The pull request on a row's title line: its state icon and number, and a dot for its checks.
+const CHECKS_ICON = { success: "CircleCheck", pending: "LoaderCircle", failure: "CircleX" } as const;
+
+// The pull request at the front of a row's branch line: its state icon and number, then its CI as an icon (a green check when
+// passed, a red cross when failed, a yellow loader while running; none without checks).
 function PullRequestBadge({ pr, checks, shared }: { pr: PullRequestInfo; checks: boolean; shared: Shared }) {
   const c = shared.props.theme.colors;
-  const dot = checks ? checksColor(c, pr.checks) : null;
+  const ci = checks && pr.checks !== "none" ? pr.checks : null;
   return (
-    <View accessibilityLabel={`Pull request${pr.number ? ` ${pr.number}` : ""}, ${pr.state}${checks ? `, ${CHECKS_TEXT[pr.checks]}` : ""}`} style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 0 }}>
-      <Icon name={PR_ICON[pr.state]} size={12} color={pullRequestColor(c, pr)} />
-      {pr.number ? <Text style={shared.styles.meta}>#{pr.number}</Text> : null}
-      {dot ? <MutedMark><View testID="pull-request-checks-dot" style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: dot }} /></MutedMark> : null}
+    <View testID="pull-request-badge" accessibilityLabel={`Pull request${pr.number ? ` ${pr.number}` : ""}, ${pr.state}${checks ? `, ${CHECKS_TEXT[pr.checks]}` : ""}`} style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 0 }}>
+      <Icon name={PR_ICON[pr.state]} size={11} color={pullRequestColor(c, pr)} />
+      {pr.number ? <Text style={[shared.styles.meta, shared.workspaceText ? { color: shared.workspaceText } : null]}>{pr.number}</Text> : null}
+      {ci ? <MutedMark><View testID="pull-request-checks"><Icon name={CHECKS_ICON[ci]} size={11} color={checksColor(c, ci) ?? c.foregroundMuted} /></View></MutedMark> : null}
     </View>
   );
 }
@@ -1173,7 +1176,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   const branchShown = shows.branch && workspace.branch;
   // The branch turns amber while it has uncommitted changes.
   const branchColor = info?.dirty ? c.statusWarning : undefined;
-   if (branchShown || shows.branch && info && (info.ahead || info.behind)) details.push(<View key="git" testID={`workspace-git-${reference.key}`} style={{ flexDirection: "row", alignItems: "center", gap: 8, minWidth: 0, maxWidth: "100%" }}>{branchShown ? <Meta icon="GitBranch" color={branchColor} text={workspace.branch ?? ""} shared={rowShared} /> : null}{shows.branch && info && (info.ahead || info.behind) ? <AheadBehind ahead={info.ahead ?? 0} behind={info.behind ?? 0} shared={rowShared} /> : null}</View>);
+   if (pr || branchShown || shows.branch && info && (info.ahead || info.behind)) details.push(<View key="git" testID={`workspace-git-${reference.key}`} style={{ flexDirection: "row", alignItems: "center", gap: 8, minWidth: 0, maxWidth: "100%" }}>{pr ? <PullRequestBadge pr={pr} checks={shows.checks} shared={rowShared} /> : null}{branchShown ? <Meta icon="GitBranch" color={branchColor} text={workspace.branch ?? ""} shared={rowShared} /> : null}{shows.branch && info && (info.ahead || info.behind) ? <AheadBehind ahead={info.ahead ?? 0} behind={info.behind ?? 0} shared={rowShared} /> : null}</View>);
   // The project tag's icon and text take the project's chosen colour, or its automatic one.
   const projectColor = shared.groups.doc.decorations.projects[workspace.projectKey]?.color ?? tileColor(workspace.project);
   if (shows.project && !underOwnProject(config, workspace.pinned)) details.push(<Meta key="project" icon="Folder" color={projectColor} text={workspace.project} shared={rowShared} />);
@@ -1220,7 +1223,6 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
           <View testID={`workspace-title-content-${reference.key}`} style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 6 }}>
           {titleText}
           {checkoutMark}
-          {pr ? <PullRequestBadge pr={pr} checks={shows.checks} shared={rowShared} /> : null}
            {indicator === "attention" ? <Text accessibilityLabel="New unread result" style={{ color: c.accent, fontSize: scaledFont(shared.props.theme, "sm", 11), fontWeight: "600", flexShrink: 0 }}>New</Text> : null}
           {draftMark}
           {pinIcon}

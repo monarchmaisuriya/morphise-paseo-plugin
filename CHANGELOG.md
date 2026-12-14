@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.177.1 - 2026-12-14
+
+- **No disc behind provider icons.** The small provider icons under a workspace's source tile, and the one on a chat tile's corner, no longer sit on a sidebar-coloured disc, which showed as a black square or circle behind them.
+- **The pull request leads the branch line.** A workspace row's pull request moves from the title line to the front of its branch line: its state icon and number (no `#`), then its CI as an icon in place of the coloured dot: a green check when checks passed, a red cross when one failed, a yellow loader while they run.
+
 ## 0.177.0 - 2026-12-14
 
 - **A workspace shows its newest pull request, not only the checked-out branch's.** After each chat turn the daemon records the newest GitHub pull request link the chat's replies or shell output named in the workspace's own repository (your own messages never count), with its state, review, merge status and checks, and checks an open one again every 5 minutes. The row badge, hover card, Open and Copy pull request, the Checks panel and the status bar all follow it; with none recorded, the branch's pull request shows as before.

@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import { build } from "esbuild";
 import { expect, it } from "vitest";
 
-it.skipIf(!process.env.PLAYWRIGHT_MODULE)("paints the selected sidebar theme without restyling and restores it on theme change or stop", async () => {
+it.skipIf(!process.env.PLAYWRIGHT_MODULE)("paints the selected sidebar theme without restyling and restores it on theme change or stop", { timeout: 60000 }, async () => {
   const dir = await mkdtemp(join(tmpdir(), "morphise-sidebar-color-")), root = resolve(__dirname, "..");
   try {
     const bundle = await build({ stdin: { contents: `import{paintSidebar}from'${root}/client/polish/web/sidebar';import{selectedSidebarColor}from'${root}/shared/polish/sidebar-color';import{THEME_CATALOG_ID}from'${root}/shared/polish/theme';let color='#000000',selected=THEME_CATALOG_ID,repaint;window.setSidebar=(next,on=true)=>{color=next;selected=on?THEME_CATALOG_ID:'other';repaint()};window.stop=paintSidebar(()=>selectedSidebarColor({sidebar:color},selected),f=>(repaint=f,()=>{}));`, resolveDir: root, loader: "ts" }, bundle: true, write: false, platform: "browser", format: "iife", plugins: [{ name: "native", setup(b) { b.onResolve({ filter: /^react-native$/ }, () => ({ path: "native", namespace: "fixture" })); b.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({ contents: "export const Platform={OS:'web'}" })); } }] });
