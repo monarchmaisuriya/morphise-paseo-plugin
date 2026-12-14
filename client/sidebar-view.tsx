@@ -907,18 +907,26 @@ function checksColor(colors: Theme["colors"], checks: PullRequestInfo["checks"])
 
 const CHECKS_TEXT = { success: "checks passed", pending: "checks running", failure: "checks failed", none: "no checks" } as const;
 
-const CHECKS_ICON = { success: "CircleCheck", pending: "LoaderCircle", failure: "CircleX" } as const;
+const CHECKS_ICON = { success: "Check", pending: "Loader", failure: "X" } as const;
+// One gap between every item on a row's branch line.
+const GIT_GAP = 6;
+const CARD = 16;
 
-// The pull request at the front of a row's branch line: its state icon and number, then its CI as an icon (a green check when
-// passed, a red cross when failed, a yellow loader while running; none without checks).
+// A white single-line icon on a small rounded square filled with its status colour.
+function StatusCard({ icon, color, testID }: { icon: string; color: string; testID: string }) {
+  return <View testID={testID} style={{ width: CARD, height: CARD, borderRadius: 4, backgroundColor: color, alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Icon name={icon} size={11} color="#ffffff" /></View>;
+}
+
+// The pull request at the front of a row's branch line: its state on a card in the state's colour, its number, then its CI on
+// a card (a check when passed, a cross when failed, a dotted loader while running; none without checks).
 function PullRequestBadge({ pr, checks, shared }: { pr: PullRequestInfo; checks: boolean; shared: Shared }) {
   const c = shared.props.theme.colors;
   const ci = checks && pr.checks !== "none" ? pr.checks : null;
   return (
-    <View testID="pull-request-badge" accessibilityLabel={`Pull request${pr.number ? ` ${pr.number}` : ""}, ${pr.state}${checks ? `, ${CHECKS_TEXT[pr.checks]}` : ""}`} style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 0 }}>
-      <Icon name={PR_ICON[pr.state]} size={11} color={pullRequestColor(c, pr)} />
+    <View testID="pull-request-badge" accessibilityLabel={`Pull request${pr.number ? ` ${pr.number}` : ""}, ${pr.state}${checks ? `, ${CHECKS_TEXT[pr.checks]}` : ""}`} style={{ flexDirection: "row", alignItems: "center", gap: GIT_GAP, flexShrink: 0 }}>
+      <StatusCard testID="pull-request-state" icon={PR_ICON[pr.state]} color={pullRequestColor(c, pr)} />
       {pr.number ? <Text style={[shared.styles.meta, shared.workspaceText ? { color: shared.workspaceText } : null]}>{pr.number}</Text> : null}
-      {ci ? <MutedMark><View testID="pull-request-checks"><Icon name={CHECKS_ICON[ci]} size={11} color={checksColor(c, ci) ?? c.foregroundMuted} /></View></MutedMark> : null}
+      {ci ? <MutedMark><StatusCard testID="pull-request-checks" icon={CHECKS_ICON[ci]} color={checksColor(c, ci) ?? c.foregroundMuted} /></MutedMark> : null}
     </View>
   );
 }
@@ -1176,7 +1184,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   const branchShown = shows.branch && workspace.branch;
   // The branch turns amber while it has uncommitted changes.
   const branchColor = info?.dirty ? c.statusWarning : undefined;
-   if (pr || branchShown || shows.branch && info && (info.ahead || info.behind)) details.push(<View key="git" testID={`workspace-git-${reference.key}`} style={{ flexDirection: "row", alignItems: "center", gap: 8, minWidth: 0, maxWidth: "100%" }}>{pr ? <PullRequestBadge pr={pr} checks={shows.checks} shared={rowShared} /> : null}{branchShown ? <Meta icon="GitBranch" color={branchColor} text={workspace.branch ?? ""} shared={rowShared} /> : null}{shows.branch && info && (info.ahead || info.behind) ? <AheadBehind ahead={info.ahead ?? 0} behind={info.behind ?? 0} shared={rowShared} /> : null}</View>);
+   if (pr || branchShown || shows.branch && info && (info.ahead || info.behind)) details.push(<View key="git" testID={`workspace-git-${reference.key}`} style={{ flexDirection: "row", alignItems: "center", gap: GIT_GAP, minWidth: 0, maxWidth: "100%" }}>{pr ? <PullRequestBadge pr={pr} checks={shows.checks} shared={rowShared} /> : null}{branchShown ? <Meta color={branchColor} text={workspace.branch ?? ""} shared={rowShared} /> : null}{shows.branch && info && (info.ahead || info.behind) ? <AheadBehind ahead={info.ahead ?? 0} behind={info.behind ?? 0} shared={rowShared} /> : null}</View>);
   // The project tag's icon and text take the project's chosen colour, or its automatic one.
   const projectColor = shared.groups.doc.decorations.projects[workspace.projectKey]?.color ?? tileColor(workspace.project);
   if (shows.project && !underOwnProject(config, workspace.pinned)) details.push(<Meta key="project" icon="Folder" color={projectColor} text={workspace.project} shared={rowShared} />);
@@ -1215,8 +1223,10 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   // The open workspace lists its chats, and each chat row carries its own mark; the workspace row marks drafts only while it is
   // not the open one, so a draft is never marked twice.
   const draftMark = isOpen ? null : <WorkspaceDraftMark agents={agents} workspaceKey={reference.key} color={c.foregroundMuted} />;
+  // A two-line row's details line runs the row's full width, from under the source tile and provider icons.
   const main = twoLine ? (
-    <>
+    <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8, minWidth: 0 }}>
       {mark0}
       <View style={styles.lines}>
         <View style={[styles.line, { gap: 8 }]}>
@@ -1231,9 +1241,10 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
           {elapsed ? <Text testID={`workspace-age-${reference.key}`} style={[styles.time, { marginLeft: 0, flexShrink: 0 }]}>{elapsed}</Text> : null}
         </View>
         {lead || runtimeTotal ? <View style={[styles.subLine, { gap: 8 }]}><View testID={`workspace-preview-content-${reference.key}`} style={{ flex: 1, minWidth: 0 }}>{lead}</View><View style={{ flexShrink: 0 }}>{runtime}</View></View> : null}
-        {details.length ? <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8, paddingTop: lead ? 1 : 0 }}><View testID={`workspace-metadata-${reference.key}`} style={{ flex: 1, minWidth: 0, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 4 }}>{details.map((detail, index) => <View key={index} style={{ maxWidth: "100%", minWidth: 0, flexShrink: 1, minHeight: 16, justifyContent: "center" }}>{detail}</View>)}</View></View> : null}
       </View>
-    </>
+      </View>
+      {details.length ? <View testID={`workspace-metadata-${reference.key}`} style={{ minWidth: 0, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 4 }}>{details.map((detail, index) => <View key={index} style={{ maxWidth: "100%", minWidth: 0, flexShrink: 1, minHeight: CARD, justifyContent: "center" }}>{detail}</View>)}</View> : null}
+    </View>
   ) : (
     <>
       {mark0}

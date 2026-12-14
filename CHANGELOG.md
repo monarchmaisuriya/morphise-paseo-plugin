@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.177.2 - 2026-12-14
+
+- **The branch line uses the row's full width.** A two-line workspace row's last line now starts under the source tile and provider icons instead of beside them, so a long branch name has more room.
+- **Status cards on the branch line.** The pull request state and its CI each show as a white single-line icon on a small rounded square in the status colour: the state in green (open), purple (merged), red (closed) or grey (draft), and CI as a check on green, a cross on red or a dotted loader on yellow. The branch icon is gone; the branch name stays, amber while the checkout has uncommitted changes. Every item on the line is the same distance apart.
+
 ## 0.177.1 - 2026-12-14
 
 - **No disc behind provider icons.** The small provider icons under a workspace's source tile, and the one on a chat tile's corner, no longer sit on a sidebar-coloured disc, which showed as a black square or circle behind them.
