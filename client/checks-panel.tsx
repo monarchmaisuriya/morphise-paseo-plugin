@@ -44,7 +44,8 @@ function Fact({ t, icon, color, text }: { t: Tokens; icon: string; color: string
 export function createChecksPanel(deps: ChecksDeps) {
   return function ChecksPanel({ theme, layout, workspaceId }: PluginWorkspacePanelProps) {
     const t = useTokens(theme, layout.compact);
-    const pr = useValue(deps.workspaces).get(workspaceId)?.pullRequest ?? null;
+    const info = useValue(deps.workspaces).get(workspaceId);
+    const pr = info?.pullRequest ?? null;
     // This workspace's most recent chat. Not "the focused chat": this panel is itself a tab, so
     // while it is open no chat is focused.
     const [latestChat] = useAgents({ where: (agent) => agent.workspaceId === workspaceId && agent.parentAgentId === null, orderBy: ["lastActivityAt", "desc"] });
@@ -58,7 +59,7 @@ export function createChecksPanel(deps: ChecksDeps) {
       );
     }
     const work = needsWork(pr);
-    const request = fixRequest(pr);
+    const request = fixRequest(pr, info?.branch ?? null);
     const runs = [...pr.checkRuns].sort((left, right) => ORDER[left.status] - ORDER[right.status] || left.name.localeCompare(right.name));
     const askAgent = async () => {
       const [composer] = latestChat ? deps.client.composers({ agentId: latestChat.id }) : [];

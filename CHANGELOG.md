@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.177.0 - 2026-12-14
+
+- **A workspace shows its newest pull request, not only the checked-out branch's.** After each chat turn the daemon records the newest GitHub pull request link the chat's replies or shell output named in the workspace's own repository (your own messages never count), with its state, review, merge status and checks, and checks an open one again every 5 minutes. The row badge, hover card, Open and Copy pull request, the Checks panel and the status bar all follow it; with none recorded, the branch's pull request shows as before.
+- **Monitoring and analytics chats get their own source icons.** The bug icon is for error trackers only (Sentry, Bugsnag, Rollbar and similar). A chat about Datadog, Grafana or similar monitoring shows a pulse line, and one about Amplitude, Mixpanel or similar product analytics shows a bar chart. These tools rank above Slack, Jira and the rest, as Sentry did, and when a title names more than one, the first named wins.
+- **Status bar: pull request, merge and CI.** A new Pull request item shows the shown workspace's pull request as `#1017 open · conflicts · CI failed`, with the state icon; its details give the review, merge status and which checks failed. The Branch item adds commits to push and pull (`fix ↑2 ↓1`).
+
 ## 0.176.11 - 2026-12-14
 
 - **The Quick Chats header counts use the status colours.** Working is the rows' running blue (it was the theme's accent colour), finished and not yet seen is green, failed is red, and waiting on you is yellow. Each count's text and pill now take the colour of its own spinner.

@@ -1,9 +1,9 @@
 import { defineSettings } from "@getpaseo/plugin";
 import { z } from "zod";
 
-export const STATUS_ITEMS = ["usage", "focus", "branch", "changes", "ports", "connection", "memory", "cliUpdates", "tokensToday"] as const;
+export const STATUS_ITEMS = ["usage", "focus", "branch", "pullRequest", "changes", "ports", "connection", "memory", "cliUpdates", "tokensToday"] as const;
 export type StatusItem = typeof STATUS_ITEMS[number];
-export const STATUS_LABELS: Record<StatusItem, string> = { usage: "Provider usage", focus: "Focus mode", branch: "Branch", ports: "Agent ports", connection: "Connection", memory: "Application memory", cliUpdates: "CLI updates", changes: "Uncommitted changes", tokensToday: "Tokens today" };
+export const STATUS_LABELS: Record<StatusItem, string> = { usage: "Provider usage", focus: "Focus mode", branch: "Branch", pullRequest: "Pull request", ports: "Agent ports", connection: "Connection", memory: "Application memory", cliUpdates: "CLI updates", changes: "Uncommitted changes", tokensToday: "Tokens today" };
 type Group = "left" | "centre" | "right";
 const item = (id: StatusItem, group: Group, visible = true) => ({ id, visible, group, action: "details" as "details" | "settings" | "none" });
 export const statusBarSchema = z.object({
@@ -28,7 +28,7 @@ export const STATUS_LOOK = {
   precision: 0 as 0 | 1,
   refreshSeconds: 60,
   unavailable: "hide" as "show" | "hide",
-  items: [item("usage", "left"), item("focus", "left"), item("branch", "left"), item("changes", "left"), item("ports", "right"), item("connection", "right"), item("memory", "right", false), item("cliUpdates", "right", false), item("tokensToday", "left")],
+  items: [item("usage", "left"), item("focus", "left"), item("branch", "left"), item("pullRequest", "left"), item("changes", "left"), item("ports", "right"), item("connection", "right"), item("memory", "right", false), item("cliUpdates", "right", false), item("tokensToday", "left")],
 };
 export type StatusBarSettings = z.output<typeof statusBarSchema> & typeof STATUS_LOOK;
 export const STATUS_DEFAULTS: StatusBarSettings = { ...statusBarSchema.parse({}), ...STATUS_LOOK };
@@ -64,4 +64,40 @@ export function compactTokens(count: number): string {
   const units: [number, string][] = [[1e9, "B"], [1e6, "M"], [1e3, "k"]];
   for (const [size, unit] of units) if (count >= size) { const value = count / size; return `${value < 10 ? Math.floor(value * 10) / 10 : Math.floor(value)}${unit}`; }
   return String(Math.max(0, Math.floor(count)));
+}
+
+/** The branch as the bar shows it, with commits to push (↑) and to pull (↓): "fix ↑2 ↓3". */
+export function branchText(branch: string, ahead: number | null, behind: number | null): string {
+  return [branch, ahead ? `\u2191${ahead}` : "", behind ? `\u2193${behind}` : ""].filter(Boolean).join(" ");
+}
+
+interface PullRequestFacts {
+  number: number | null;
+  title: string;
+  state: "open" | "draft" | "merged" | "closed";
+  checks: "success" | "pending" | "failure" | "none";
+  review: "pending" | "approved" | "changes_requested" | null;
+  mergeable: "mergeable" | "conflicting" | "unknown";
+  checkRuns: readonly { name: string; status: "success" | "failure" | "pending" | "skipped" | "cancelled" }[];
+}
+const CI_SHORT = { success: "CI passed", pending: "CI running", failure: "CI failed", none: "" } as const;
+const REVIEW = { pending: "review pending", approved: "approved", changes_requested: "changes requested" } as const;
+
+/** A pull request as the bar shows it: "#1017 open · conflicts · CI failed", and its details line. */
+export function pullRequestReading(pr: PullRequestFacts): { text: string; detail: string } {
+  const live = pr.state === "open" || pr.state === "draft";
+  const conflicts = live && pr.mergeable === "conflicting";
+  // A finished pull request's checks no longer matter for the bar; a pending one would read as still running.
+  const ciShort = live || pr.checks === "failure" ? CI_SHORT[pr.checks] : "";
+  const text = [`${pr.number ? `#${pr.number} ` : ""}${pr.state}`, conflicts ? "conflicts" : "", ciShort].filter(Boolean).join(" \u00b7 ");
+  const merge = live ? (pr.mergeable === "conflicting" ? "has merge conflicts" : pr.mergeable === "mergeable" ? "merges cleanly" : "") : "";
+  const facts = [pr.state, pr.review ? REVIEW[pr.review] : "", merge].filter(Boolean).join(", ");
+  const total = pr.checkRuns.length;
+  const failed = pr.checkRuns.filter((run) => run.status === "failure");
+  const count = (status: string) => pr.checkRuns.filter((run) => run.status === status).length;
+  const ci = total === 0 ? "no checks"
+    : failed.length ? `${failed.length} of ${total} checks failed (${failed.map((run) => run.name).join(", ")})`
+    : count("pending") ? `${count("pending")} of ${total} checks running`
+    : `${count("success")} of ${total} checks passed`;
+  return { text, detail: `${pr.title || "Pull request"}: ${facts}. CI: ${ci}.` };
 }

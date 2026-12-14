@@ -28,3 +28,16 @@ it("marks Botwise chats as bot runs, falls back to the first message, then to br
   expect(chatSource({ bot: false, title: "Stage Klaviyo to Brevo branches", firstMessage: "move the templates over", ownBranch: true })).toBe("branch");
   expect(chatSource({ bot: false, title: "Explain simply how the recovery will work", firstMessage: null, ownBranch: false })).toBe("chat");
 });
+
+it("tells error tracking, monitoring and product analytics apart, the first one named winning", () => {
+  expect(sourceFromText("Scan ecom popups Slack for Amplitude events")).toBe("analytics");
+  expect(sourceFromText("Map Amplitude events for popups")).toBe("analytics");
+  expect(sourceFromText("https://app.amplitude.com/analytics/brevo/chart/abc")).toBe("analytics");
+  expect(sourceFromText("Check Mixpanel funnel")).toBe("analytics");
+  expect(sourceFromText("Why is the Datadog monitor red")).toBe("monitoring");
+  expect(sourceFromText("https://app.datadoghq.eu/logs?query=service")).toBe("monitoring");
+  expect(sourceFromText("Grafana dashboard for queue depth")).toBe("monitoring");
+  expect(sourceFromText("check storefront forms for datadog and sentry projects")).toBe("monitoring");
+  expect(sourceFromText("Scan Sentry issue linked from the Datadog alert")).toBe("sentry");
+  expect(sourceFromText("Bugsnag crash in checkout")).toBe("sentry");
+});

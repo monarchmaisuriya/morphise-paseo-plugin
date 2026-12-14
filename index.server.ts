@@ -41,6 +41,7 @@ import { bookmarksWatch, profileWatch, tasksWatch } from "./shared/watch";
 import { MORPHISE_AGENT_TOOLS, toolPolicyRead } from "./shared/tool-policy";
 import { createToolPolicyNote } from "./server/open-capabilities";
 import { registerListeningPorts } from "./server/listening-ports";
+import { registerWorkspacePr } from "./server/workspace-pr.register";
 
 export default function contribute(server: PluginServerContext) {
   const stopMcpManager = registerMcpManagerServer(server);
@@ -54,6 +55,8 @@ export default function contribute(server: PluginServerContext) {
   registerConnections(server);
   const stopQuickChat = registerQuickChat(server);
   const stopWork = registerWork(server);
+  // Each workspace's newest pull request from its chats, for the row and the status bar.
+  const stopWorkspacePr = registerWorkspacePr(server);
   const profile = server.registerSettings(profileSettings);
   server.handle(profileWatch, watchSettings(profile));
   const tasks = server.registerSettings(taskSettings);
@@ -132,6 +135,7 @@ export default function contribute(server: PluginServerContext) {
     stopQuickChat();
     stopIndependentProjects();
     stopWork();
+    stopWorkspacePr();
     stopStats();
     stopShowTool();
     stopToolPolicy();

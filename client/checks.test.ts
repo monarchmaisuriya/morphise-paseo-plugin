@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fixRequest } from "./checks";
 import type { PullRequestInfo } from "./workspaces";
 
-const pr = (patch: Partial<PullRequestInfo> = {}): PullRequestInfo => ({ number: 12, url: "https://github.com/a/b/pull/12", title: "Fix", state: "open", checks: "success", review: null, checkRuns: [], mergeable: "mergeable", ...patch });
+const pr = (patch: Partial<PullRequestInfo> = {}): PullRequestInfo => ({ number: 12, url: "https://github.com/a/b/pull/12", title: "Fix", headRef: "fix", state: "open", checks: "success", review: null, checkRuns: [], mergeable: "mergeable", ...patch });
 
 describe("fixRequest", () => {
   it("names failing checks, requested changes and conflicts", () => {
@@ -23,6 +23,15 @@ describe("fixRequest", () => {
     expect(text).toContain("- It has merge conflicts");
     expect(text).toContain("gh pr checks 12");
     expect(text).not.toContain("unit");
+  });
+
+  it("sends the fix to the pull request's own branch when the checkout is on another", () => {
+    const failing = { checkRuns: [{ name: "lint", status: "failure" as const, url: null, workflow: null, duration: null }] };
+    const text = fixRequest(pr({ ...failing, headRef: "mm-launch" }), "mm-old");
+    expect(text).toContain("Its branch is `mm-launch`, not this checkout's `mm-old`");
+    expect(text).toContain("gh pr checkout 12");
+    expect(text).toContain("push to `mm-launch`");
+    expect(fixRequest(pr({ ...failing, headRef: "mm-old" }), "mm-old")).toContain("fix them, and push.");
   });
 
   it("asks nothing when the pull request is fine", () => {
