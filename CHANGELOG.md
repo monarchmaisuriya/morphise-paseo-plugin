@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.176.3 - 2026-12-14
+
+- **Status spinners keep their colour:** on a muted row, status spinners (and the source tile carrying one) only fade; they no longer turn grey. Text, provider icons and the pull request checks dot still fade and go monochrome.
+
 ## 0.176.2 - 2026-12-13
 
 - **Quick Chat rows:** each row now leads with the same source tile as a workspace row (its source icon, with the status spinner on the tile's corner) and the provider icon under it, in the workspace rows' style. A finished Quick Chat you have opened shows no spinner.
