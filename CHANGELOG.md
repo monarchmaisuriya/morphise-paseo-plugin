@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.176.10 - 2026-12-14
+
+- **The Quick Chats header uses the workspace rows' status spinners.** Its waiting, failed, unread and working counts draw the same mini spinner, size, colours and speed as the workspace and chat rows, in place of the older dot-in-a-ring mark. The counts, their order and their labels are unchanged.
+
 ## 0.176.9 - 2026-12-14
 
 - **iOS: the sidebar's floating controls float over the rows.** The list no longer ends with an empty band under Paseo's floating Search, Settings and New controls; rows run on to the bottom edge under them. Android, desktop and web are unchanged.

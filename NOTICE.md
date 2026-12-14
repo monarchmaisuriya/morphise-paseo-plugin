@@ -347,7 +347,7 @@ SOFTWARE.
 
 ## Botwise status marks
 
-The state marks and header counts in `client/section-status.tsx` are ported from Botwise, https://github.com/monarchmaisuriya/botwise-paseo-plugin (commit c7dfe6381a7d32663b77f10a193d8a6830678f87): `client/status-indicator.tsx` (the ring mark and its reduced-motion handling), `client/status-model.ts` (motion per state) and the Bots section header in `client/bot-chats.tsx` (the order and look of the counts). Botwise has the same author as Morphise. Adaptations: colours come from Morphise's status palette (`client/ui/hues.ts`), the marks are not separate accessibility images (each count carries its own label), and the "loading" state is folded into working.
+The header counts in `client/section-status.tsx` and the reduced-motion handling in `client/status-spinner.tsx` are ported from Botwise, https://github.com/monarchmaisuriya/botwise-paseo-plugin (commit c7dfe6381a7d32663b77f10a193d8a6830678f87): the Bots section header in `client/bot-chats.tsx` (the order and look of the counts) and `client/status-indicator.tsx` (its reduced-motion handling). Botwise has the same author as Morphise. Adaptations: each count wears Morphise's own status spinner (`client/status-spinner.tsx`), the one its workspace and chat rows use; colours come from Morphise's status palette (`client/ui/hues.ts`); the marks are not separate accessibility images (each count carries its own label).
 
 ## Panel Split
 
