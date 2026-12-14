@@ -23,8 +23,9 @@ it("lists the sections in one fixed order, Reminders first after the main list, 
 });
 
 it("runs the native phone sidebar view under Paseo's floating controls, with room at its end; desktop and web unchanged", () => {
-  expect([sidebarBottomSpace(true, true), sidebarEndClearance(true, true)]).toEqual([0, 72]);
-  expect([sidebarBottomSpace(true, false), sidebarEndClearance(true, false)]).toEqual([72, 0]);
-  expect([sidebarBottomSpace(false, false), sidebarEndClearance(false, false)]).toEqual([8, 0]);
-  expect([sidebarBottomSpace(false, true), sidebarEndClearance(false, true)]).toEqual([8, 0]);
+  expect([sidebarBottomSpace(true, true), sidebarEndClearance(true, "ios")]).toEqual([0, 0]);
+  expect([sidebarBottomSpace(true, true), sidebarEndClearance(true, "android")]).toEqual([0, 72]);
+  expect([sidebarBottomSpace(true, false), sidebarEndClearance(true, "web")]).toEqual([72, 0]);
+  expect([sidebarBottomSpace(false, false), sidebarEndClearance(false, "web")]).toEqual([8, 0]);
+  expect([sidebarBottomSpace(false, true), sidebarEndClearance(false, "ios")]).toEqual([8, 0]);
 });

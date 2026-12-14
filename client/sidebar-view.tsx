@@ -2512,7 +2512,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     const lastPanel = [...visibleAuxiliary].pop();
     // The room at the end of the lowest scrolling area (the last panel, or the main list with none below it), clear of Paseo's
     // floating phone controls.
-    const endClearance = sidebarEndClearance(props.layout.compact, Platform.OS !== "web");
+    const endClearance = sidebarEndClearance(props.layout.compact, Platform.OS);
     const renderPanel = (id: string) => <ScrollView key={id} testID={`morphise-bottom-section-${id}`} nestedScrollEnabled style={{ flexGrow: 0, flexShrink: 1, minHeight: 0, maxHeight: auxiliaryMaxHeight, marginBottom: id === lastPanel ? PANE_BOTTOM_INSET - FOLDED_CARD_GAP - SIDEBAR_FOOT_STRIP : 0 }} contentContainerStyle={id === lastPanel && endClearance ? { paddingBottom: endClearance } : undefined}>
       {id === "quick-chats" ? <QuickChatSidebarSection props={props} height={sidebarHeight} now={now} initiallyCollapsed waitingForPermission={(hostId, agentId) => shared.attentionOf(hostId).get(agentId)?.reason === "permission"} renderRow={(reference, previewVisible) => <QuickChatRow reference={reference} shared={shared} previewVisible={previewVisible} />} /> : null}
       {id === "bots" ? <View testID="morphise-bots-slot" style={{ minHeight: 0 }} /> : null}

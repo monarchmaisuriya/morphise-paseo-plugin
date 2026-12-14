@@ -44,5 +44,6 @@ export const FLOATING_CONTROLS_GAP = 12;
  * clear of those controls in compact desktop and web windows; the usual 8px elsewhere. */
 export const sidebarBottomSpace = (compact: boolean, native: boolean) => (compact ? (native ? 0 : FLOATING_CONTROLS_GAP + FLOATING_CONTROLS_HEIGHT + FLOATING_CONTROLS_GAP) : 8);
 
-/** The empty room at the end of the view's lowest scrolling area, so its last row can scroll clear of the floating controls. */
-export const sidebarEndClearance = (compact: boolean, native: boolean) => (compact && native ? FLOATING_CONTROLS_GAP + FLOATING_CONTROLS_HEIGHT + FLOATING_CONTROLS_GAP : 0);
+/** The empty room at the end of the view's lowest scrolling area, so its last row can scroll clear of the floating controls.
+ * None on iOS, where the rows run on under the controls to the bottom edge (the controls float over them); Android keeps it. */
+export const sidebarEndClearance = (compact: boolean, os: string) => (compact && os === "android" ? FLOATING_CONTROLS_GAP + FLOATING_CONTROLS_HEIGHT + FLOATING_CONTROLS_GAP : 0);
