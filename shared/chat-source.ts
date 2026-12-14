@@ -3,10 +3,11 @@ import { z } from "zod";
 
 // Where a chat came from, for the source icon on sidebar rows. Paseo records no source, so it is read from the chat's
 // title, then from the links in its first message, and Botwise marks its own chats exactly.
-export const CHAT_SOURCES = ["slack", "jira", "notion", "pr_review", "branch", "chat", "bot"] as const;
+export const CHAT_SOURCES = ["sentry", "slack", "jira", "notion", "pr_review", "branch", "chat", "bot"] as const;
 export type ChatSource = (typeof CHAT_SOURCES)[number];
 
 export const CHAT_SOURCE_LABELS: Record<ChatSource, string> = {
+  sentry: "Sentry issue",
   slack: "Slack message or thread",
   jira: "Jira issue",
   notion: "Notion page",
@@ -18,6 +19,7 @@ export const CHAT_SOURCE_LABELS: Record<ChatSource, string> = {
 
 // Lucide icons, as Paseo's plugin Icon names them.
 export const CHAT_SOURCE_ICONS: Record<ChatSource, string> = {
+  sentry: "Bug",
   slack: "MessageSquareShare",
   jira: "Ticket",
   notion: "FileText",
@@ -27,8 +29,10 @@ export const CHAT_SOURCE_ICONS: Record<ChatSource, string> = {
   bot: "Bot",
 };
 
-// Clues in text, in priority order: the first that matches wins ("Scan PR #968 and Slack threads" reads as Slack).
+// Clues in text, in priority order: the first that matches wins ("Scan PR #968 and Slack threads" reads as Slack; a Sentry
+// issue reads as Sentry even when its title names the Slack thread it came from).
 const TEXT_CLUES: readonly [Exclude<ChatSource, "branch" | "chat" | "bot">, RegExp][] = [
+  ["sentry", /\bsentry\b|sentry\.io\//i],
   ["slack", /\bslack\b|slack\.com\//i],
   ["jira", /\bjira\b|atlassian\.net\/(browse|jira)|\b[A-Z][A-Z0-9]{1,9}-\d{1,6}\b/],
   ["notion", /\bnotion\b|notion\.(so|site)\//i],

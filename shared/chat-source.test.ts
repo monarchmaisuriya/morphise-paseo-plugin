@@ -8,6 +8,8 @@ it("reads a source from a title, the first clue in priority order winning", () =
   expect(sourceFromText("RCA for PO-757 from Jira scan")).toBe("jira");
   expect(sourceFromText("Pull top 5 issues from Notion Popups Work page")).toBe("notion");
   expect(sourceFromText("Review PR #5854 phone verification email cap fix")).toBe("pr_review");
+  expect(sourceFromText("Scan Sentry issue 7896731788 and diagnose")).toBe("sentry");
+  expect(sourceFromText("Scan Sentry issue from Slack thread C0BFF288V")).toBe("sentry");
   expect(sourceFromText("Scan branches and stage Klaviyo to Brevo migrations")).toBeNull();
   expect(sourceFromText(null)).toBeNull();
 });
@@ -16,6 +18,7 @@ it("reads a source from a first message's links when the title has none", () => 
   expect(sourceFromText("look at https://sendinblue.slack.com/archives/C0BD6/p17969")).toBe("slack");
   expect(sourceFromText("see https://mailinblue.atlassian.net/browse/PO-761")).toBe("jira");
   expect(sourceFromText("https://www.notion.so/brevo/Popups-Work-1f2e")).toBe("notion");
+  expect(sourceFromText("https://pushowl.sentry.io/issues/7896731788/?project=1")).toBe("sentry");
   expect(sourceFromText("review https://github.com/pushowl/pushowl-backend/pull/6040 please")).toBe("pr_review");
 });
 

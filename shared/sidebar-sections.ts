@@ -32,10 +32,17 @@ export function sidebarPanelOrder(_saved?: readonly string[] | null, _legacy?: r
 }
 
 // Paseo 0.21's phone sidebar floats its controls (Search, Settings, More, New workspace) over the bottom of the sidebar:
-// 48px tall (FLOATING_CONTROL_SIZE) a 12px gap (FLOATING_GAP) above the bottom safe area. It tells only its own list how
-// much room to leave, so on compact layouts Morphise's view keeps that room itself. Plugins cannot read the safe area.
+// 48px tall (FLOATING_CONTROL_SIZE) a 12px gap (FLOATING_GAP) above the bottom safe area. Its own list runs under them and
+// leaves room at its end (floating-bar.tsx floatingBarClearance), so its last row can scroll clear. Plugins are told neither
+// the safe area nor that room. In the iOS and Android apps Morphise's view does what Paseo's list does, with Paseo's sizes:
+// it runs to the bottom edge and its lowest scrolling area ends with this much empty room. Compact desktop and web windows
+// keep the view above the controls instead.
 export const FLOATING_CONTROLS_HEIGHT = 48;
 export const FLOATING_CONTROLS_GAP = 12;
 
-/** The space at the bottom of Morphise's sidebar view: clear of Paseo's floating controls on compact layouts. */
-export const sidebarBottomSpace = (compact: boolean) => (compact ? FLOATING_CONTROLS_GAP + FLOATING_CONTROLS_HEIGHT + FLOATING_CONTROLS_GAP : 8);
+/** The space below Morphise's sidebar view: none in the native apps, where the view runs under Paseo's floating controls;
+ * clear of those controls in compact desktop and web windows; the usual 8px elsewhere. */
+export const sidebarBottomSpace = (compact: boolean, native: boolean) => (compact ? (native ? 0 : FLOATING_CONTROLS_GAP + FLOATING_CONTROLS_HEIGHT + FLOATING_CONTROLS_GAP) : 8);
+
+/** The empty room at the end of the view's lowest scrolling area, so its last row can scroll clear of the floating controls. */
+export const sidebarEndClearance = (compact: boolean, native: boolean) => (compact && native ? FLOATING_CONTROLS_GAP + FLOATING_CONTROLS_HEIGHT + FLOATING_CONTROLS_GAP : 0);

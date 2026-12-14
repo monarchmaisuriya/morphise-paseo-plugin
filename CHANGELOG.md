@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.176.8 - 2026-12-14
+
+- **Sentry chats get their own source icon** (a bug), read from "Sentry" in the title or a `sentry.io` link in the first message. Sentry wins over Slack, so "Scan Sentry issue from Slack thread …" reads as Sentry.
+- **iOS and Android: no gap above the floating controls.** Morphise's sidebar view now runs under Paseo's floating Search, Settings and New controls, as Paseo's own list does, and its lowest list ends with room for its last row to scroll clear of them. Desktop and web are unchanged.
+
 ## 0.176.7 - 2026-12-14
 
 - **No status bar in the iOS and Android apps.** The bar drew as a "Focus mode" row above the phone sidebar's floating controls, whatever the device's switch said. It is now never drawn there; desktop and web are unchanged.
