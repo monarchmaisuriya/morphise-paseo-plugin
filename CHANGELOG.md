@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.176.9 - 2026-12-14
+
+- **iOS: the sidebar's floating controls float over the rows.** The list no longer ends with an empty band under Paseo's floating Search, Settings and New controls; rows run on to the bottom edge under them. Android, desktop and web are unchanged.
+
 ## 0.176.8 - 2026-12-14
 
 - **Sentry chats get their own source icon** (a bug), read from "Sentry" in the title or a `sentry.io` link in the first message. Sentry wins over Slack, so "Scan Sentry issue from Slack thread …" reads as Sentry.
