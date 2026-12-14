@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { bottomSectionSettings, SIDEBAR_DESIGN, sidebarBottomSpace, sidebarPanelOrder, statusSectionSettings } from "./sidebar-sections";
+import { bottomSectionSettings, SIDEBAR_DESIGN, sidebarBottomSpace, sidebarEndClearance, sidebarPanelOrder, statusSectionSettings } from "./sidebar-sections";
 
 it("keeps the design (Status unless chosen) and the order of its three sections on this device; how each design looks is fixed", () => {
   expect(SIDEBAR_DESIGN).toEqual({ stickyHeaders: true, headerDetails: true });
@@ -22,7 +22,9 @@ it("lists the sections in one fixed order, Reminders first after the main list, 
   expect(sidebarPanelOrder(["steps", "main"], ["quick-chats", "bots"], ["future"])).toEqual(["main", "reminders", "bots", "quick-chats", "steps", "future"]);
 });
 
-it("keeps the sidebar view's last rows above Paseo's floating phone controls, and the usual 8px elsewhere", () => {
-  expect(sidebarBottomSpace(true)).toBe(72);
-  expect(sidebarBottomSpace(false)).toBe(8);
+it("runs the native phone sidebar view under Paseo's floating controls, with room at its end; desktop and web unchanged", () => {
+  expect([sidebarBottomSpace(true, true), sidebarEndClearance(true, true)]).toEqual([0, 72]);
+  expect([sidebarBottomSpace(true, false), sidebarEndClearance(true, false)]).toEqual([72, 0]);
+  expect([sidebarBottomSpace(false, false), sidebarEndClearance(false, false)]).toEqual([8, 0]);
+  expect([sidebarBottomSpace(false, true), sidebarEndClearance(false, true)]).toEqual([8, 0]);
 });

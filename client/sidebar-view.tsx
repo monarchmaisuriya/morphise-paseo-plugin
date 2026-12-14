@@ -103,7 +103,7 @@ import { DetailFact } from "./detail-fact";
 import { FOLDED_CARD_GAP, QuickChatSidebarSection } from "./quick-chat-sidebar";
 import { installSidebarAccordionLayout, SidebarAccordion } from "./sidebar-accordion";
 import { useNavigationHistory } from "./nav-buttons";
-import { bottomSectionSettings, SIDEBAR_DESIGN, SIDEBAR_PANEL_ORDER, sidebarBottomSpace, sidebarPanelOrder, WIDE_ONLY_BOTTOM_SECTIONS, STATUS_SECTIONS, STATUS_SECTION_TITLES, statusSectionSettings, type StatusSection } from "../shared/sidebar-sections";
+import { bottomSectionSettings, SIDEBAR_DESIGN, SIDEBAR_PANEL_ORDER, sidebarBottomSpace, sidebarEndClearance, sidebarPanelOrder, WIDE_ONLY_BOTTOM_SECTIONS, STATUS_SECTIONS, STATUS_SECTION_TITLES, statusSectionSettings, type StatusSection } from "../shared/sidebar-sections";
 import { useDeviceValue } from "./device-choices";
 import { statusLayoutGroups, statusLayoutKey, statusSectionDetail } from "../shared/sidebar-status-layout";
 import { SidebarSectionHeader } from "./sidebar-section-header";
@@ -2510,7 +2510,10 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     // The last panel ends PANE_BOTTOM_INSET above the status bar, as the app rail's last button does: it pulls down over its
     // own gap and the sidebar's 8px footer strip, then keeps that inset.
     const lastPanel = [...visibleAuxiliary].pop();
-    const renderPanel = (id: string) => <ScrollView key={id} testID={`morphise-bottom-section-${id}`} nestedScrollEnabled style={{ flexGrow: 0, flexShrink: 1, minHeight: 0, maxHeight: auxiliaryMaxHeight, marginBottom: id === lastPanel ? PANE_BOTTOM_INSET - FOLDED_CARD_GAP - SIDEBAR_FOOT_STRIP : 0 }}>
+    // The room at the end of the lowest scrolling area (the last panel, or the main list with none below it), clear of Paseo's
+    // floating phone controls.
+    const endClearance = sidebarEndClearance(props.layout.compact, Platform.OS !== "web");
+    const renderPanel = (id: string) => <ScrollView key={id} testID={`morphise-bottom-section-${id}`} nestedScrollEnabled style={{ flexGrow: 0, flexShrink: 1, minHeight: 0, maxHeight: auxiliaryMaxHeight, marginBottom: id === lastPanel ? PANE_BOTTOM_INSET - FOLDED_CARD_GAP - SIDEBAR_FOOT_STRIP : 0 }} contentContainerStyle={id === lastPanel && endClearance ? { paddingBottom: endClearance } : undefined}>
       {id === "quick-chats" ? <QuickChatSidebarSection props={props} height={sidebarHeight} now={now} initiallyCollapsed waitingForPermission={(hostId, agentId) => shared.attentionOf(hostId).get(agentId)?.reason === "permission"} renderRow={(reference, previewVisible) => <QuickChatRow reference={reference} shared={shared} previewVisible={previewVisible} />} /> : null}
       {id === "bots" ? <View testID="morphise-bots-slot" style={{ minHeight: 0 }} /> : null}
       {!SIDEBAR_PANEL_ORDER.includes(id) ? <View testID={`morphise-section-slot-${id}`} style={{ minHeight: 0 }} /> : null}
@@ -2535,14 +2538,14 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
             ) : null}
           </View>
         ) : null}
-        <View testID="morphise-sidebar-bottom" style={{ flex: 1, minHeight: 0, marginBottom: sidebarBottomSpace(props.layout.compact) }}>
+        <View testID="morphise-sidebar-bottom" style={{ flex: 1, minHeight: 0, marginBottom: sidebarBottomSpace(props.layout.compact, Platform.OS !== "web") }}>
         {panelOrder.map((id) => id !== "main" ? renderPanel(id) : <View key="main" ref={dragRoot} testID="morphise-main-panel" style={{ flex: 1, minHeight: 0 }}>
       <ScrollView
         testID="morphise-workspace-scroll"
         showsVerticalScrollIndicator={showScrollbar}
         style={[styles.scroll, showScrollbar ? null : HIDDEN_SCROLLBAR]}
         ref={scrollRef}
-        contentContainerStyle={{ paddingBottom: 12 }}
+        contentContainerStyle={{ paddingBottom: lastPanel ? 12 : 12 + endClearance }}
         onScroll={(event) => {
           projectScroll.onScroll(event);
           sectionScroll.onScroll(event);
