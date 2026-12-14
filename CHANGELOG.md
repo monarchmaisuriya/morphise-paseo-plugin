@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.176.6 - 2026-12-14
+
+- **Archive in the workspace menu:** reads "Archive workspace" in red, without the workspace's title. The first press turns it into "Press again to archive" on a red fill with white text (adding "has local work" when there is any). The bulk bar's confirm step uses the same words. Screen readers still hear which workspace it archives.
+
 ## 0.176.5 - 2026-12-14
 
 - **Touch screens: no empty space under workspace rows.** A two-line workspace row reserved room for two rows of hover buttons, which touch screens never show; that left a gap under the row's last line. The row now takes its content's height there.
