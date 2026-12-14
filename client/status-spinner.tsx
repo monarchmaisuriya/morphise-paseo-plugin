@@ -1,12 +1,42 @@
-import { useEffect, useRef } from "react";
-import { Animated, Easing, Platform, View } from "react-native";
+import { useEffect, useRef, useSyncExternalStore } from "react";
+import { AccessibilityInfo, Animated, AppState, Easing, Platform, View } from "react-native";
 import { STATUS_SPIN_MS, type StatusDot, type StatusSpin } from "../shared/status-dot";
 import { statusDotColor, withAlpha } from "./ui/hues";
 import type { Tokens } from "./ui/kit";
 import { STATUS_DOT_ATTRIBUTE, STATUS_SPIN_ATTRIBUTE } from "./polish/web/status-dots";
-import { useMotionAllowed } from "./section-status";
 
 const WEB = Platform.OS === "web";
+
+let motionAllowed = false;
+const listeners = new Set<() => void>();
+let release: (() => void) | undefined;
+
+function subscribeMotion(listener: () => void): () => void {
+  listeners.add(listener);
+  if (!release) {
+    let alive = true, reduced = true, changed = false, active = AppState.currentState === "active";
+    const update = () => {
+      if (!alive) return;
+      const next = !reduced && active;
+      if (motionAllowed === next) return;
+      motionAllowed = next;
+      listeners.forEach((notify) => notify());
+    };
+    const motion = AccessibilityInfo.addEventListener("reduceMotionChanged", (value) => { changed = true; reduced = value; update(); });
+    const app = AppState.addEventListener("change", (value) => { active = value === "active"; update(); });
+    void AccessibilityInfo.isReduceMotionEnabled().then((value) => { if (!changed) { reduced = value; update(); } }, () => { reduced = true; update(); });
+    release = () => { alive = false; motion.remove(); app.remove(); motionAllowed = false; };
+  }
+  return () => {
+    listeners.delete(listener);
+    if (!listeners.size) { release?.(); release = undefined; }
+  };
+}
+
+/** Whether marks may move: not when the system asks for reduced motion, nor while the app is in the background. */
+export function useMotionAllowed(): boolean {
+  return useSyncExternalStore(subscribeMotion, () => motionAllowed, () => false);
+}
 
 // A status as a mini spinner: a faint ring in the status colour with one bright quarter turning round it, fast while working
 // and slow otherwise. On the web the turning is the shared status stylesheet, so sidebar rows and agent tabs turn alike and
