@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.176.4 - 2026-12-14
+
+- **iOS and Android: status spinners turn.** They were drawn still, because the turning came only from a web stylesheet. They now turn with React Native's own animation at the same speeds, and stop for reduced motion or while the app is in the background.
+- **Touch screens: chat rows keep their time.** A chat row's reminder button showed in place of its time, because touch screens have no hover. A long press on the row still opens the reminder picker.
+
 ## 0.176.3 - 2026-12-14
 
 - **Status spinners keep their colour:** on a muted row, status spinners (and the source tile carrying one) only fade; they no longer turn grey. Text, provider icons and the pull request checks dot still fade and go monochrome.

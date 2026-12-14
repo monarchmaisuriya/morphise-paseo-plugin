@@ -514,6 +514,8 @@ function ReminderMark({ reminder, now, shared }: { reminder: TitledReminder | nu
   return due ? <Unmuted>{mark}</Unmuted> : <MutedMark>{mark}</MutedMark>;
 }
 
+// A chat row's reminder button, shown on hover. Touch screens have no hover, so there a long press on the row opens the same
+// picker and the row keeps its time.
 function RemindButton({ chat, label, onPress, shared }: { chat: AgentRef; label: string; onPress(): void; shared: Shared }) {
   const { t, now } = shared;
   if (!linksTasks(shared, chat.hostId)) return <IconButton t={t} size="sm" icon="AlarmClock" label={shared.taskHost === null ? "Reminders are not available yet" : `Reminders are for this host's chats only; ${label} is on another host`} disabled onPress={onPress} />;
@@ -578,7 +580,7 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
           </>
         }
         trailing={elapsed || chatReminder ? <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><ReminderMark reminder={chatReminder} now={now} shared={shared} />{elapsed ? <Text style={[styles.time, onActivePath ? { color: props.theme.colors.foreground, opacity: 1 } : null]}>{elapsed}</Text> : null}</View> : null}
-        actions={<RemindButton chat={reference}label={chat.name} onPress={remind.toggle} shared={shared} />}
+        actions={TOUCH ? undefined : <RemindButton chat={reference}label={chat.name} onPress={remind.toggle} shared={shared} />}
         shared={shared}
       />
       {remind.open ? <InlinePicker target={{ kind: "chat", agentId: reference.id, workspaceId: chat.workspaceId, title: chat.name }} title={chat.name} onDone={remind.close} shared={shared} /> : null}
@@ -1472,7 +1474,7 @@ function ChatRow({ reference, shared }: { reference: AgentRef; shared: Shared })
           </>
         }
         trailing={elapsed ? <Text style={styles.time}>{elapsed}</Text> : null}
-        actions={<RemindButton chat={reference}label={chat.name} onPress={remind.toggle} shared={shared} />}
+        actions={TOUCH ? undefined : <RemindButton chat={reference}label={chat.name} onPress={remind.toggle} shared={shared} />}
         shared={shared}
       />
       {remind.open ? <InlinePicker target={{ kind: "chat", agentId: reference.id, workspaceId: chat.workspaceId, title: chat.name }} title={chat.name} onDone={remind.close} shared={shared} /> : null}
