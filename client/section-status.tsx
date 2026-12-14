@@ -3,16 +3,21 @@
 import { Text, View } from "react-native";
 import { statusDot } from "../shared/status-dot";
 import type { Indicator } from "../shared/profile";
-import { statusColor } from "./ui/hues";
+import { statusDotColor, withAlpha } from "./ui/hues";
 import type { Tokens } from "./ui/kit";
 import { STATUS_DOT_SIZE } from "./sidebar-status-mark";
 import { StatusSpinner } from "./status-spinner";
 
-// Header counts sit in this order: an amber "N waiting" pill, a red failed count, a green unread count, and a blue working
-// pill. Each count wears the same mini spinner as the workspace and chat rows, so a state looks the same in a header and a row.
-function CountMark({ indicator, colors }: { indicator: Indicator; colors: Tokens["c"] }) {
+// Header counts sit in this order: a "N waiting" pill, a failed count, an unread count, and a working pill. Each count wears
+// the same mini spinner as the workspace and chat rows, and its text and pill take that spinner's colour (statusDotColor):
+// working blue, done-unread green, failed red, waiting on you yellow. So a state looks the same in a header and a row.
+function Count({ indicator, text, pill, label, testID, colors }: { indicator: Indicator; text: string; pill: boolean; label: string; testID: string; colors: Tokens["c"] }) {
   const mark = statusDot(indicator)!;
-  return <View accessible={false} style={{ width: 10, height: 10, flexShrink: 0, alignItems: "center", justifyContent: "center" }}><StatusSpinner dot={mark.dot} spin={mark.spin} colors={colors} size={STATUS_DOT_SIZE} stroke={1.5} testID={`morphise-status-dot-${mark.dot}`} /></View>;
+  const color = statusDotColor(colors, mark.dot);
+  return <View testID={testID} accessibilityLabel={label} style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: indicator === "needs_input" ? 1 : 0, minWidth: 0, ...(pill ? { paddingHorizontal: 6, height: 16, borderRadius: 8, backgroundColor: withAlpha(color, 0.13) ?? "transparent" } : null) }}>
+    <View accessible={false} style={{ width: 10, height: 10, flexShrink: 0, alignItems: "center", justifyContent: "center" }}><StatusSpinner dot={mark.dot} spin={mark.spin} colors={colors} size={STATUS_DOT_SIZE} stroke={1.5} testID={`morphise-status-dot-${mark.dot}`} /></View>
+    <Text numberOfLines={1} style={{ color, fontSize: 10, fontWeight: pill ? "600" : undefined }}>{text}</Text>
+  </View>;
 }
 
 export type SectionCounts = { waiting: number; failed: number; unread: number; working: number };
@@ -20,20 +25,10 @@ export type SectionCounts = { waiting: number; failed: number; unread: number; w
 /** The counts after a section title, as the Bots section shows them. */
 export function SectionStatusCounts({ t, counts, testID }: { t: Tokens; counts: SectionCounts; testID: string }) {
   const c = t.c;
-  const plain = (state: "failed" | "attention", count: number, kind: string, label: string) => <View testID={`${testID}-${kind}`} accessibilityLabel={label} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-    <CountMark indicator={state} colors={c} />
-    <Text style={{ color: statusColor(c, state), fontSize: 10 }}>{count}</Text>
-  </View>;
   return <>
-    {counts.waiting ? <View testID={`${testID}-waiting`} accessibilityLabel={`${counts.waiting} waiting for you`} style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 6, height: 16, borderRadius: 8, flexShrink: 1, minWidth: 0, backgroundColor: `${c.statusWarning}22` }}>
-      <CountMark indicator="needs_input" colors={c} />
-      <Text numberOfLines={1} style={{ color: c.statusWarning, fontSize: 10, fontWeight: "600" }}>{counts.waiting} waiting</Text>
-    </View> : null}
-    {counts.failed ? plain("failed", counts.failed, "failed", `${counts.failed} failed`) : null}
-    {counts.unread ? plain("attention", counts.unread, "unread", `${counts.unread} finished, not yet seen`) : null}
-    {counts.working ? <View testID={`${testID}-working`} accessibilityLabel={`${counts.working} working`} style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 6, height: 16, borderRadius: 8, flexShrink: 0, backgroundColor: `${c.accent}22` }}>
-      <CountMark indicator="running" colors={c} />
-      <Text numberOfLines={1} style={{ color: c.accent, fontSize: 10, fontWeight: "600" }}>{counts.working}</Text>
-    </View> : null}
+    {counts.waiting ? <Count indicator="needs_input" text={`${counts.waiting} waiting`} pill label={`${counts.waiting} waiting for you`} testID={`${testID}-waiting`} colors={c} /> : null}
+    {counts.failed ? <Count indicator="failed" text={`${counts.failed}`} pill={false} label={`${counts.failed} failed`} testID={`${testID}-failed`} colors={c} /> : null}
+    {counts.unread ? <Count indicator="attention" text={`${counts.unread}`} pill={false} label={`${counts.unread} finished, not yet seen`} testID={`${testID}-unread`} colors={c} /> : null}
+    {counts.working ? <Count indicator="running" text={`${counts.working}`} pill label={`${counts.working} working`} testID={`${testID}-working`} colors={c} /> : null}
   </>;
 }

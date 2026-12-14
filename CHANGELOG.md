@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.176.11 - 2026-12-14
+
+- **The Quick Chats header counts use the status colours.** Working is the rows' running blue (it was the theme's accent colour), finished and not yet seen is green, failed is red, and waiting on you is yellow. Each count's text and pill now take the colour of its own spinner.
+
 ## 0.176.10 - 2026-12-14
 
 - **The Quick Chats header uses the workspace rows' status spinners.** Its waiting, failed, unread and working counts draw the same mini spinner, size, colours and speed as the workspace and chat rows, in place of the older dot-in-a-ring mark. The counts, their order and their labels are unchanged.
