@@ -41,7 +41,7 @@ createRoot(document.getElementById('root')).render(<View style={{padding:8,gap:8
 const g=await p.evaluate(()=>Object.fromEntries(['one','two','six'].map(id=>{const icons=Array.from(document.querySelectorAll('[data-testid^="'+id+'-"]'));return[id,{label:document.querySelector('[data-testid="'+id+'"]').getAttribute('aria-label'),ids:icons.map(e=>e.getAttribute('data-testid').slice(id.length+1).replace(/^[0-9]+-/,'')),w:icons.map(e=>Math.round(e.getBoundingClientRect().width)),step:icons.length>1?Math.round(icons[1].getBoundingClientRect().left-icons[0].getBoundingClientRect().left):null}]})));
 assert.equal(g.one.label,'Provider: claude');assert.deepEqual(g.two.ids,['codex','claude']);assert.equal(g.two.label,'Latest 2 chats: codex, claude');
 assert.ok(g.two.w.every(w=>w===12),'very small icons '+JSON.stringify(g.two.w));assert.equal(g.two.step,9,'they overlap by 3px');
-assert.deepEqual(g.six.ids,['codex','claude','claude'],'one per chat, the latest three');
+assert.deepEqual(g.six.ids,['codex','claude','claude'],'one per chat, the latest three');assert.deepEqual(await p.evaluate(()=>Array.from(document.querySelectorAll('[data-testid^="six-"]')).map(e=>getComputedStyle(e).backgroundColor)),['rgba(0, 0, 0, 0)','rgba(0, 0, 0, 0)','rgba(0, 0, 0, 0)'],'no disc behind the provider icons');
 assert.deepEqual(errors,[]);console.log('PASS provider stack')}finally{await browser.close();server.close()}})().catch(e=>{console.error(e);process.exitCode=1});`;
     await writeFile(join(temp, "run.cjs"), runner);
     const { stdout } = await promisify(execFile)(process.execPath, [join(temp, "run.cjs"), join(temp, "app.js")], { timeout: 45000, env: process.env });

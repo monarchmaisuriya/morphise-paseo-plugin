@@ -210,13 +210,13 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 Requires Paseo 0.21.1 or later.
 
 ```bash
-paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.177.0
+paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.177.1
 ```
 
 To update from an earlier version, keeping your settings:
 
 ```bash
-paseo plugin update morphise --ref v0.177.0
+paseo plugin update morphise --ref v0.177.1
 ```
 
 ## Credits and licences
@@ -278,9 +278,11 @@ The rail applies only to the docked desktop and web sidebar at least 240px wide.
 
 ### Status dots, source tiles and provider icons
 
-Every chat and workspace status is one mini spinner, the same in the sidebar and on agent tabs: **Running** blue and turning fast; **Waiting on you** yellow, **Failed** red and **Done, unread** green (finished, not yet opened), all turning slowly. Anything else, including a finished chat you have opened whatever its pull request (the row's pull request badge shows that), shows no spinner. A row's source icon is monochrome white; only the spinner carries the status colour. With **Mute inactive rows** on, an inactive row fades as a whole, and everything but its status goes monochrome: text, provider icons and the pull request checks dot turn grey, while the source tile and its status spinner only fade and keep their colour. Reduced motion stops every spinner. On an agent tab the spinner sits on the provider icon's lower-right corner, in place of Paseo's ring over it.
+Every chat and workspace status is one mini spinner, the same in the sidebar and on agent tabs: **Running** blue and turning fast; **Waiting on you** yellow, **Failed** red and **Done, unread** green (finished, not yet opened), all turning slowly. Anything else, including a finished chat you have opened whatever its pull request (the row's pull request badge shows that), shows no spinner. A row's source icon is monochrome white; only the spinner carries the status colour. With **Mute inactive rows** on, an inactive row fades as a whole, and everything but its status goes monochrome: text, provider icons and the pull request CI icon turn grey, while the source tile and its status spinner only fade and keep their colour. Reduced motion stops every spinner. On an agent tab the spinner sits on the provider icon's lower-right corner, in place of Paseo's ring over it.
 
 A workspace's **pull request** is the newest one its chats opened or linked, not only the checked-out branch's: chats often open theirs from another worktree. After each chat turn, the daemon looks in that turn's replies and shell output (never your own messages) for a GitHub pull request link in the workspace's own repository, reads its state, review, merge status and checks with `gh pr view`, and keeps it on the workspace. An open one is checked again every 5 minutes and after every turn; a merged or closed one stops. On start, for workspaces with no record yet, it reads each chat's own Claude Code or Codex log on the daemon's computer (its last 16 MB), never Paseo's timeline, which would resume a stored chat. With none recorded, the branch's pull request shows as before; an open branch pull request also shows over a recorded one that is merged or closed. When the pull request is on another branch than the checkout, the Checks panel's request names that branch. The row badge, hover card, Open and Copy pull request, the Checks panel and the status bar all show the same one. It needs an authenticated GitHub CLI on the daemon; without it, the branch's pull request shows.
+
+A workspace's pull request leads its branch line, before the branch name: its state icon (open, draft, merged or closed) and its number, then its CI as an icon: a green check when checks passed, a red cross when one failed, a yellow loader while they run, and none without checks.
 
 Each workspace row leads with a **source tile**: where its latest chat came from (an error tracker such as Sentry with a bug, monitoring such as Datadog or Grafana with a pulse line, product analytics such as Amplitude with a bar chart, Slack, Jira, Notion, a pull request review, a branch or repo task, a plain chat, or a Botwise bot run), with its status spinner on the tile's corner. The source is read from the chat's title, then from the links in its first message (read once from the provider's own log, never from Paseo's timeline); Botwise marks its chats exactly. A project's main checkout shows a small home after its name.
 
