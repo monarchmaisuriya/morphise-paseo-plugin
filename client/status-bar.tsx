@@ -247,14 +247,26 @@ function PaneEdge({ colors }: { colors: PluginSurfaceProps["theme"]["colors"] })
   return <View testID="morphise-status-bar-edge" pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, height: 1, backgroundColor: barBorder(colors) }} />;
 }
 
+// The bar is a desktop and web feature only: the iOS and Android apps never draw it, whatever this device's switch says.
+const BAR_PLATFORM = Platform.OS === "web";
+
 export function StatusBarItem(props: PluginSidebarItemProps & { client: PluginClientContext }) {
+  if (!BAR_PLATFORM) return null;
+  return <WebStatusBarItem {...props} />;
+}
+
+function WebStatusBarItem(props: PluginSidebarItemProps & { client: PluginClientContext }) {
   const stored = useSettings(statusBarSettings);
   const hostedByView = useSyncExternalStore(subscribeViewHosts, viewHosting, () => false);
   return stored.status === "ready" && stored.values.enabled && !hostedByView ? <ActiveStatusBar {...props} values={{ ...stored.values, ...STATUS_LOOK }} /> : null;
 }
 
 /** The status bar inside Morphise's sidebar view, so it shows whatever Settings > Sidebar > Footer holds. */
-export function StatusBarHost({ theme, layout }: Pick<PluginSidebarItemProps, "theme" | "layout">) {
+export function StatusBarHost(props: Pick<PluginSidebarItemProps, "theme" | "layout">) {
+  return BAR_PLATFORM ? <WebStatusBarHost {...props} /> : null;
+}
+
+function WebStatusBarHost({ theme, layout }: Pick<PluginSidebarItemProps, "theme" | "layout">) {
   const stored = useSettings(statusBarSettings);
   const hosts = useHosts();
   // Draws only after the footer copy has stood down, so this copy, not that one, takes the window-wide place.
@@ -277,7 +289,7 @@ function StatusBarPreferences({ theme, layout }: PluginSurfaceProps & { client: 
   const enabled = stored.status === "ready" ? stored.values.enabled : true;
   const save = async (next: boolean) => { if (stored.status !== "ready" || pending.current) return; pending.current = true; setBusy(true); setError(null); try { if (!await stored.save({ ...stored.values, enabled: next }, stored.revision)) setError("Could not save the status bar setting. Reload settings and try again."); } finally { pending.current = false; setBusy(false); } };
   const disabled = busy || stored.status !== "ready" || stored.saving;
-  return <View style={{ width: "100%", gap: 16 }}><Text style={t.text.meta}>This device only. A thin bar along the bottom on desktop and web, with provider usage, focus mode, the branch, uncommitted changes and today's tokens at the left and agent ports and the connection at the right; a sidebar footer elsewhere.</Text><Button t={t} label={enabled ? "Status bar: on" : "Status bar: off"} disabled={disabled} onPress={() => void save(!enabled)} />
+  return <View style={{ width: "100%", gap: 16 }}><Text style={t.text.meta}>This device only. A thin bar along the bottom on desktop and web, with provider usage, focus mode, the branch, uncommitted changes and today's tokens at the left and agent ports and the connection at the right. Not shown in the iOS and Android apps.</Text><Button t={t} label={enabled ? "Status bar: on" : "Status bar: off"} disabled={disabled} onPress={() => void save(!enabled)} />
     {stored.status !== "ready" ? <Text accessibilityRole="alert" style={t.text.danger}>{stored.status === "loading" ? "Loading the status bar setting…" : "The status bar setting could not be loaded. Stored values have not been overwritten."}</Text> : null}
     {error || stored.saveError ? <Text accessibilityRole="alert" style={t.text.danger}>{error ?? String(stored.saveError)}</Text> : null}
   </View>;

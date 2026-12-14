@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.176.7 - 2026-12-14
+
+- **No status bar in the iOS and Android apps.** The bar drew as a "Focus mode" row above the phone sidebar's floating controls, whatever the device's switch said. It is now never drawn there; desktop and web are unchanged.
+
 ## 0.176.6 - 2026-12-14
 
 - **Archive in the workspace menu:** reads "Archive workspace" in red, without the workspace's title. The first press turns it into "Press again to archive" on a red fill with white text (adding "has local work" when there is any). The bulk bar's confirm step uses the same words. Screen readers still hear which workspace it archives.

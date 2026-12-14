@@ -210,13 +210,13 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 Requires Paseo 0.21.1 or later.
 
 ```bash
-paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.176.6
+paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.176.7
 ```
 
 To update from an earlier version, keeping your settings:
 
 ```bash
-paseo plugin update morphise --ref v0.176.6
+paseo plugin update morphise --ref v0.176.7
 ```
 
 ## Credits and licences
@@ -458,7 +458,7 @@ Older entries fold under each group's **Show more**, which reveals the full grou
 
 ### Bottom status bar
 
-Open Morphise settings → **Status bar** to change it. It is on by default and saved on this device; a device that saved it off keeps it off. On desktop/web at least 900 px wide, a 24 px full-width bottom band reserves space beneath the application. Native, narrower clients and browsers without the Popover API use the sidebar footer. Keep the Status bar footer contribution visible in Paseo's Sidebar settings, because that contribution owns its lifetime.
+Open Morphise settings → **Status bar** to change it. It is on by default and saved on this device; a device that saved it off keeps it off. On desktop/web at least 900 px wide, a 24 px full-width bottom band reserves space beneath the application. Narrower windows and browsers without the Popover API use the sidebar footer. The iOS and Android apps never show the bar. Keep the Status bar footer contribution visible in Paseo's Sidebar settings, because that contribution owns its lifetime.
 
 Its items and look are fixed: usage, focus mode, branch, uncommitted changes and today's tokens at the left, agent ports and the connection at the right, icons with text, a top border, and a 60-second usage refresh; unavailable readings are hidden, and a press opens an item's details. Lower-priority readings move into More when space is limited.
 
