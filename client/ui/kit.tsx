@@ -574,24 +574,24 @@ export function Select<Value extends string>({ t, value, options, onChange, labe
 // `role` tells screen readers whether the item is an action, an on/off choice or one of a set.
 // `expanded`: the item opens or closes something below it, shown by a chevron.
 // `leading` replaces the icon or dot (a provider logo); `selected` marks the current item of a list+detail list.
-export function MenuItem({ t, label, hint, icon, dot, leading, selected, checked, expanded, onPress, tone, disabled, role = "menuitem" }: { t: Tokens; label: string; hint?: string; icon?: string; dot?: string; leading?: ReactNode; selected?: boolean; checked?: boolean; expanded?: boolean; onPress(): void; tone?: string; disabled?: boolean; role?: "menuitem" | "checkbox" | "radio" | "tab" }) {
+export function MenuItem({ t, label, spokenLabel, filled = false, hint, icon, dot, leading, selected, checked, expanded, onPress, tone, disabled, role = "menuitem" }: { t: Tokens; label: string; /** What a screen reader says, when it needs more than the visible label (such as which item it acts on). */ spokenLabel?: string; /** Fill the item with `tone` and draw its text white: an armed destructive step. */ filled?: boolean; hint?: string; icon?: string; dot?: string; leading?: ReactNode; selected?: boolean; checked?: boolean; expanded?: boolean; onPress(): void; tone?: string; disabled?: boolean; role?: "menuitem" | "checkbox" | "radio" | "tab" }) {
   const hover = useHover();
   return (
     <Pressable
       accessibilityRole={role}
-      accessibilityLabel={hint ? `${label}, ${hint}` : label}
+      accessibilityLabel={hint ? `${spokenLabel ?? label}, ${hint}` : spokenLabel ?? label}
       aria-checked={role === "checkbox" || role === "radio" ? checked === true : undefined}
       accessibilityState={role === "tab" ? { selected: selected === true, disabled } : role === "menuitem" ? (disabled || expanded !== undefined ? { disabled, expanded } : undefined) : { checked: checked === true, disabled }}
       disabled={disabled}
       onPress={onPress}
       onHoverIn={hover.onHoverIn}
       onHoverOut={hover.onHoverOut}
-      style={({ pressed }) => ({ minHeight: t.compact ? 44 : 32, paddingHorizontal: 8, flexDirection: "row", alignItems: "center", gap: 8, borderRadius: t.radius.control, opacity: disabled ? 0.5 : 1, backgroundColor: selected || (!disabled && (hover.hovered || pressed)) ? t.c.surface2 : "transparent" })}
+      style={({ pressed }) => ({ minHeight: t.compact ? 44 : 32, paddingHorizontal: 8, flexDirection: "row", alignItems: "center", gap: 8, borderRadius: t.radius.control, opacity: disabled ? 0.5 : 1, backgroundColor: filled && tone ? tone : selected || (!disabled && (hover.hovered || pressed)) ? t.c.surface2 : "transparent" })}
     >
       {leading}
       {dot ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: dot }} /> : null}
-      {icon ? <Icon name={icon} size={14} color={tone ?? t.c.foregroundMuted} /> : null}
-      <Text style={{ flex: 1, color: tone ?? t.c.foreground, fontSize: fontSize.base }} numberOfLines={1}>
+      {icon ? <Icon name={icon} size={14} color={filled && tone ? "#fff" : tone ?? t.c.foregroundMuted} /> : null}
+      <Text style={{ flex: 1, color: filled && tone ? "#fff" : tone ?? t.c.foreground, fontSize: fontSize.base }} numberOfLines={1}>
         {label}
       </Text>
       {hint ? <Text style={t.text.meta}>{hint}</Text> : null}

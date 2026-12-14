@@ -141,9 +141,9 @@ describe("bulk bar rules for workspaces whose data is not known yet", () => {
   });
 
   it("names local work in a single workspace's confirm step, by the same rule as the bulk bar", () => {
-    expect(archiveConfirm("api", info({ gitRuntime: { isPaseoOwnedWorktree: true, isDirty: true, aheadOfOrigin: 0 } }))).toEqual({ label: "Archive? Has local work", accessibilityLabel: "Press again to archive api; it has uncommitted, unpushed or unknown changes that archiving deletes" });
-    expect(archiveConfirm("api", "loading").label).toBe("Archive? Has local work");
-    expect(archiveConfirm("api", info({ gitRuntime: { isPaseoOwnedWorktree: true, isDirty: false, aheadOfOrigin: 0 } }))).toEqual({ label: "Archive?", accessibilityLabel: "Press again to archive api" });
+    expect(archiveConfirm("api", info({ gitRuntime: { isPaseoOwnedWorktree: true, isDirty: true, aheadOfOrigin: 0 } }))).toEqual({ label: "Press again to archive · has local work", accessibilityLabel: "Press again to archive api; it has uncommitted, unpushed or unknown changes that archiving deletes" });
+    expect(archiveConfirm("api", "loading").label).toBe("Press again to archive · has local work");
+    expect(archiveConfirm("api", info({ gitRuntime: { isPaseoOwnedWorktree: true, isDirty: false, aheadOfOrigin: 0 } }))).toEqual({ label: "Press again to archive", accessibilityLabel: "Press again to archive api" });
   });
 
   it("marks done only workspaces known not to need the user", () => {

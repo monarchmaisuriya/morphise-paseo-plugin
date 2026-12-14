@@ -755,7 +755,7 @@ function BulkBar({ shown, shared }: { shown: ReadonlyMap<string, WorkspaceRef>; 
         <Button
           t={t}
           variant="danger"
-          label={atRisk ? `Archive? ${atRisk} with local work` : "Archive?"}
+          label={atRisk ? `Press again to archive · ${atRisk} with local work` : "Press again to archive"}
           accessibilityLabel={`Press again to archive ${selected.length} workspaces${atRisk ? `; ${atRisk} have uncommitted, unpushed or unknown changes that archiving deletes` : ""}`}
           onPress={archive}
           size="sm"
@@ -998,7 +998,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   const cardTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // A rename saves once, though Enter and leaving the field both ask to.
   const renameSaved = useRef(false);
-  // An armed "Archive?" disarms by itself, so a stray press later cannot archive.
+  // An armed "Press again to archive" disarms by itself, so a stray press later cannot archive.
   useEffect(() => {
     if (!confirmArchive) return;
     const timer = setTimeout(() => setConfirmArchive(false), 4000);
@@ -1102,7 +1102,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
     if (title === workspace.name) return;
     void handle().setTitle(title || null).catch(report(toast, "rename the workspace"));
   };
-  // Archiving asks twice: the first press turns the button (or menu item) into "Archive?".
+  // Archiving asks twice: the first press turns the button (or menu item) into "Press again to archive".
   const archive = () => {
     if (!confirmArchive) return setConfirmArchive(true);
     setConfirmArchive(false);
@@ -1395,7 +1395,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
                 />
               ))}
             <View style={{ borderTopWidth: 1, borderTopColor: c.border, marginVertical: 4 }} />
-            <MenuItem t={t} icon="Archive" label={confirmArchive ? archiveConfirm(workspace.name, found).accessibilityLabel : `Archive ${workspace.name}`} tone={confirmArchive ? "danger" : undefined} onPress={archive} />
+            <MenuItem t={t} icon="Archive" label={confirmArchive ? archiveConfirm(workspace.name, found).label : "Archive workspace"} spokenLabel={confirmArchive ? archiveConfirm(workspace.name, found).accessibilityLabel : `Archive ${workspace.name}`} tone={t.c.statusDanger} filled={confirmArchive} onPress={archive} />
           </>
         )}
       </Dropdown>
