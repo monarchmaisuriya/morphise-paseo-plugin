@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.176.5 - 2026-12-14
+
+- **Touch screens: no empty space under workspace rows.** A two-line workspace row reserved room for two rows of hover buttons, which touch screens never show; that left a gap under the row's last line. The row now takes its content's height there.
+
 ## 0.176.4 - 2026-12-14
 
 - **iOS and Android: status spinners turn.** They were drawn still, because the turning came only from a web stylesheet. They now turn with React Native's own animation at the same speeds, and stop for reduced motion or while the app is in the background.

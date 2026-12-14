@@ -399,7 +399,9 @@ export function RowShell({ selected, checked, child, grandchild, twoLine, action
   // Keyboard focus inside the row shows its buttons as hover does, so Tab reaches Pin, Archive and the Actions menu.
   const focused = useFocusWithin(root);
   const actionsShown = !!actions && (hovered || focused || showActions || TOUCH);
-  const stableHeight = actionRows > 1 ? actionRows * (TOUCH ? 32 : 24) + 4 : undefined;
+  // Hover shows the buttons, so the row reserves their height and does not jump. Touch screens show them always, so there is
+  // nothing to reserve: the row takes its content's height.
+  const stableHeight = actionRows > 1 && !TOUCH ? actionRows * 24 + 4 : undefined;
   // Right-click opens the same menu as a long press. React Native Web forwards `onContextMenu`
   // but its Pressable never maps a mouse right-click to `onLongPress`, and React Native's types
   // do not list the prop, so it is passed untyped and on the web only.
