@@ -2,7 +2,7 @@ import type { PluginClientContext, PluginSidebarItemProps, PluginSurfaceProps } 
 import { useHosts, useSettings, useWorkspace, type WorkspaceRef } from "@getpaseo/plugin/client";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Modal, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
-import { STATUS_LABELS, STATUS_LOOK, changesText, compactTokens, localDay, statusBarSettings, type StatusBarSettings, type StatusItem } from "../shared/status-bar";
+import { STATUS_LABELS, STATUS_LOOK, branchText, changesText, compactTokens, localDay, pullRequestReading, statusBarSettings, type StatusBarSettings, type StatusItem } from "../shared/status-bar";
 import { activityTokens } from "../shared/activity";
 import { type ListeningPort, portAddress, portsList, portsStop } from "../shared/listening-ports";
 import { statusBarUsage } from "../shared/status-bar-usage";
@@ -10,6 +10,7 @@ import { Button, Icon, PopoverHost, useTokens } from "./ui/kit";
 import { applyStyleSheet, isWindowVisible, mountStatusBar, useTooltip, watchPageVisibility } from "./web";
 import { openSettingsPage, provideSettingsPage } from "./settings-navigation";
 import { readShownWorkspace, watchShownWorkspace } from "./shown-workspace";
+import { useHostWorkspaces } from "./host-workspaces";
 import { scaledFont } from "../shared/design/tokens";
 
 // Paseo's sidebar colour. Plugin themes carry no sidebar colour, but on web Paseo publishes it as a CSS variable that
@@ -35,7 +36,7 @@ export function popoverEdge(colors: PluginSurfaceProps["theme"]["colors"]): stri
   return Platform.OS === "web" ? `var(--colors-border-accent, ${colors.border})` : colors.border;
 }
 
-type Reading = { id: StatusItem; text: string; detail: string; unavailable?: boolean };
+type Reading = { id: StatusItem; text: string; detail: string; unavailable?: boolean; icon?: string };
 // No workspace on screen: a reference that resolves to nothing, shaped as Paseo's (plugin client refs.ts).
 const NO_WORKSPACE = Object.freeze({ kind: "workspace", key: "[\"\",\"\"]", hostId: "", id: "" }) as WorkspaceRef;
 // Paseo's focus mode (hide both side panels) has no plugin call; its keyboard shortcut is the way in, as Paseo binds it
@@ -63,7 +64,8 @@ const popoverPlace = (anchor: Anchor | null, width: number, height: number, barH
   const start = anchor.left + anchor.right > width ? anchor.right - w : anchor.left;
   return { width: w, left: Math.max(8, Math.min(width - w - 8, start)), bottom: Math.max(barHeight, height - anchor.top) + 6 };
 };
-const icons: Record<StatusItem, string> = { usage: "ChartNoAxesCombined", focus: "Focus", branch: "GitBranch", ports: "EthernetPort", connection: "Radio", memory: "MemoryStick", cliUpdates: "Download", changes: "FileDiff", tokensToday: "Coins" };
+const PR_ICONS = { open: "GitPullRequest", draft: "GitPullRequestDraft", merged: "GitMerge", closed: "GitPullRequestClosed" } as const;
+const icons: Record<StatusItem, string> = { usage: "ChartNoAxesCombined", focus: "Focus", branch: "GitBranch", pullRequest: "GitPullRequest", ports: "EthernetPort", connection: "Radio", memory: "MemoryStick", cliUpdates: "Download", changes: "FileDiff", tokensToday: "Coins" };
 
 function StatusButton({ reading, values, theme, onPress }: { reading: Reading; values: StatusBarSettings; theme: PluginSurfaceProps["theme"]; onPress(anchor: Anchor | null): void }) {
   const [hovered, setHovered] = useState(false);
@@ -76,7 +78,7 @@ function StatusButton({ reading, values, theme, onPress }: { reading: Reading; v
   const textSize = scaledFont(theme, "sm", values.textSize);
   const tip = useTooltip(`${STATUS_LABELS[reading.id]}: ${reading.text}. ${reading.detail}`, theme.colors, true);
   return <Pressable ref={tip} accessibilityRole="button" accessibilityLabel={`${STATUS_LABELS[reading.id]}: ${reading.text}. ${reading.detail}`} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onHoverIn={() => setHovered(true)} onHoverOut={() => setHovered(false)} onPress={(event) => onPress(anchorOf(event))} style={{ minWidth: 24, maxWidth: 440, flexShrink: 1, height: values.height, paddingHorizontal: 6, borderRadius: 6, flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: hovered || focused ? theme.colors.surface1 : "transparent" }}>
-    {values.display !== "labels" ? reading.id === "connection" ? <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: reading.text.endsWith(": online") ? theme.colors.statusSuccess : reading.text.endsWith(": connecting") ? theme.colors.statusWarning : theme.colors.statusDanger }} /> : <Icon name={icons[reading.id]} size={values.iconSize} color={hovered || focused ? theme.colors.foreground : labelColor} /> : null}
+    {values.display !== "labels" ? reading.id === "connection" ? <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: reading.text.endsWith(": online") ? theme.colors.statusSuccess : reading.text.endsWith(": connecting") ? theme.colors.statusWarning : theme.colors.statusDanger }} /> : <Icon name={reading.icon ?? icons[reading.id]} size={values.iconSize} color={hovered || focused ? theme.colors.foreground : labelColor} /> : null}
     {values.display !== "icons" ? <Text numberOfLines={1} style={{ flexShrink: 1, minWidth: 0, fontSize: textSize, color: hovered || focused ? theme.colors.foreground : labelColor }}>{count ? <><Text style={{ color: valueColor, fontWeight: "500", fontVariant: ["tabular-nums"] }}>{count[1]}</Text>{` ${count[2]}`}</> : reading.id === "connection" && reading.text.endsWith(": online") ? reading.text.slice(0, -8) : reading.text}</Text> : null}
   </Pressable>;
 }
@@ -113,6 +115,12 @@ function ActiveStatusBar({ client, values, theme, host, layout }: PluginSidebarI
   const shownRef = useSyncExternalStore(watchShownWorkspace, readShownWorkspace, readShownWorkspace);
   const shownWorkspace = useWorkspace(shownRef ?? NO_WORKSPACE);
   const workspace = shownRef && shownWorkspace ? shownWorkspace : null;
+  // Its commits to push and pull, and its pull request (the newest one its chats opened or linked, else the branch's).
+  const { infoOf } = useHostWorkspaces(shownRef ? [shownRef.hostId] : []);
+  const shownInfo = shownRef ? infoOf(shownRef) : null;
+  const info = shownInfo && shownInfo !== "loading" ? shownInfo : null;
+  const pr = workspace ? info?.pullRequest ?? null : null;
+  const prReading = pr ? pullRequestReading(pr) : null;
   const [tokens, setTokens] = useState<{ host: string; day: number; tokens?: number; indexing?: { done: number; total: number; errors: number }; error?: string } | null>(null);
   const [usage, setUsage] = useState<{ host: string; report?: unknown; error?: string; at: number } | null>(null);
   const [clock, setClock] = useState(Date.now());
@@ -201,7 +209,8 @@ function ActiveStatusBar({ client, values, theme, host, layout }: PluginSidebarI
   const readings: Reading[] = [
     { id: "usage", text: online && quota.text ? quota.text : "Usage unavailable", unavailable: !online || !quota.text, detail: `${source} ${!online ? "Host is offline." : fresh?.error ?? quota.detail} ${fresh ? `Last request ${new Date(fresh.at).toLocaleTimeString()}.` : "Waiting for the first report."}` },
     { id: "focus", text: "Focus mode", detail: "Hides the side panels so the chat fills the window, as Paseo's own focus mode (Cmd+Shift+F). Click again, or press the shortcut, to bring them back." },
-    { id: "branch", text: workspace?.branch ?? "No branch", unavailable: !workspace?.branch, detail: workspace ? (workspace.branch ? `${workspace.title || workspace.name}: on branch ${workspace.branch}.` : `${workspace.title || workspace.name} is not on a Git branch.`) : "Open a chat to see its branch." },
+    { id: "branch", text: workspace?.branch ? branchText(workspace.branch, info?.ahead ?? null, info?.behind ?? null) : "No branch", unavailable: !workspace?.branch, detail: workspace ? (workspace.branch ? `${workspace.title || workspace.name}: on branch ${workspace.branch}. ${info?.ahead === null || info?.ahead === undefined ? "No upstream to compare with." : `${info.ahead} commits to push, ${info.behind ?? 0} to pull.`}` : `${workspace.title || workspace.name} is not on a Git branch.`) : "Open a chat to see its branch." },
+    { id: "pullRequest", text: prReading?.text ?? "No pull request", unavailable: !prReading, icon: pr ? PR_ICONS[pr.state] : undefined, detail: prReading ? `${prReading.detail} The newest pull request this workspace's chats opened or linked, else its branch's.` : "This workspace's chats have not opened or linked a pull request, and its branch has none." },
     { id: "ports", text: online && ports?.host === host.id && !ports.error ? `${portRows.length} ${portRows.length === 1 ? "port" : "ports"}` : "Ports unavailable", unavailable: !online || ports?.host !== host.id || !!ports.error, detail: ports?.error ?? `${host.label}: TCP ports opened by processes agents started, or running in a workspace folder.` },
     { id: "connection", text: `${host.label}: ${status}`, detail: `${source} App-reported host connection state.` },
     { id: "memory", text: "Memory unavailable", unavailable: true, detail: "No supported application-wide memory source. Plugin-process memory is not application memory." },

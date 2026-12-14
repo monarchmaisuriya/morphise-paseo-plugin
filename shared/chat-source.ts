@@ -3,11 +3,13 @@ import { z } from "zod";
 
 // Where a chat came from, for the source icon on sidebar rows. Paseo records no source, so it is read from the chat's
 // title, then from the links in its first message, and Botwise marks its own chats exactly.
-export const CHAT_SOURCES = ["sentry", "slack", "jira", "notion", "pr_review", "branch", "chat", "bot"] as const;
+export const CHAT_SOURCES = ["sentry", "monitoring", "analytics", "slack", "jira", "notion", "pr_review", "branch", "chat", "bot"] as const;
 export type ChatSource = (typeof CHAT_SOURCES)[number];
 
 export const CHAT_SOURCE_LABELS: Record<ChatSource, string> = {
-  sentry: "Sentry issue",
+  sentry: "Error tracking issue (Sentry or similar)",
+  monitoring: "Monitoring (Datadog, Grafana or similar)",
+  analytics: "Product analytics (Amplitude or similar)",
   slack: "Slack message or thread",
   jira: "Jira issue",
   notion: "Notion page",
@@ -20,6 +22,8 @@ export const CHAT_SOURCE_LABELS: Record<ChatSource, string> = {
 // Lucide icons, as Paseo's plugin Icon names them.
 export const CHAT_SOURCE_ICONS: Record<ChatSource, string> = {
   sentry: "Bug",
+  monitoring: "Activity",
+  analytics: "ChartColumn",
   slack: "MessageSquareShare",
   jira: "Ticket",
   notion: "FileText",
@@ -29,10 +33,17 @@ export const CHAT_SOURCE_ICONS: Record<ChatSource, string> = {
   bot: "Bot",
 };
 
+// Observability tools: error trackers (the bug icon), monitoring and product analytics. They rank above every other clue, and
+// among themselves the one named first wins ("datadog and sentry projects" reads as monitoring).
+const OBSERVABILITY_CLUES: readonly [Extract<ChatSource, "sentry" | "monitoring" | "analytics">, RegExp][] = [
+  ["sentry", /\b(sentry|bugsnag|rollbar|crashlytics|raygun|honeybadger)\b|sentry\.io\//i],
+  ["monitoring", /\b(datadog|grafana|new ?relic|prometheus|kibana|loki|mimir|pagerduty|incident\.io)\b|datadoghq\.(com|eu)\//i],
+  ["analytics", /\b(amplitude|mixpanel|posthog|heap analytics|google analytics)\b|amplitude\.com\//i],
+];
+
 // Clues in text, in priority order: the first that matches wins ("Scan PR #968 and Slack threads" reads as Slack; a Sentry
 // issue reads as Sentry even when its title names the Slack thread it came from).
-const TEXT_CLUES: readonly [Exclude<ChatSource, "branch" | "chat" | "bot">, RegExp][] = [
-  ["sentry", /\bsentry\b|sentry\.io\//i],
+const TEXT_CLUES: readonly [Exclude<ChatSource, "branch" | "chat" | "bot" | "sentry" | "monitoring" | "analytics">, RegExp][] = [
   ["slack", /\bslack\b|slack\.com\//i],
   ["jira", /\bjira\b|atlassian\.net\/(browse|jira)|\b[A-Z][A-Z0-9]{1,9}-\d{1,6}\b/],
   ["notion", /\bnotion\b|notion\.(so|site)\//i],
@@ -42,6 +53,12 @@ const TEXT_CLUES: readonly [Exclude<ChatSource, "branch" | "chat" | "bot">, RegE
 /** The source a piece of text names, or null when it names none. */
 export function sourceFromText(text: string | null | undefined): Exclude<ChatSource, "branch" | "chat" | "bot"> | null {
   if (!text) return null;
+  let first: { source: Extract<ChatSource, "sentry" | "monitoring" | "analytics">; at: number } | null = null;
+  for (const [source, clue] of OBSERVABILITY_CLUES) {
+    const at = text.search(clue);
+    if (at >= 0 && (!first || at < first.at)) first = { source, at };
+  }
+  if (first) return first.source;
   for (const [source, clue] of TEXT_CLUES) if (clue.test(text)) return source;
   return null;
 }

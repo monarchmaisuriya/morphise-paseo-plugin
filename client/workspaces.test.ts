@@ -47,6 +47,21 @@ describe("workspace info", () => {
     });
   });
 
+  it("shows the pull request the workspace's chats recorded, over the checked-out branch's", () => {
+    const branchPr = { number: 993, url: "https://github.com/a/b/pull/993", title: "Old", state: "MERGED", isMerged: true, baseRefName: "main", headRefName: "old", checksStatus: "success", checks: [] };
+    const recorded = { version: 1, url: "https://github.com/a/b/pull/1017", number: 1017, title: "Launch", state: "merged", checks: "success", review: "approved", mergeable: "unknown", checkRuns: [{ name: "lint", status: "success", url: null, workflow: "CI", duration: "1m" }], seenAt: "2026-12-14T13:30:00Z", fetchedAt: "2026-12-14T13:40:00Z" };
+    const read = (metadata: unknown, pullRequest: unknown = branchPr) => reduceWorkspaceInfo(new Map(), { snapshot: [descriptor("w1", { githubRuntime: { pullRequest }, metadata })] }).get("w1")?.pullRequest;
+    expect(read({ "morphise.pr": recorded })).toEqual({ number: 1017, url: recorded.url, title: "Launch", headRef: null, state: "merged", checks: "success", review: "approved", mergeable: "unknown", checkRuns: recorded.checkRuns });
+    expect(read({ "morphise.pr": recorded }, null)?.number).toBe(1017);
+    expect(read({})?.number).toBe(993);
+    expect(read({ "morphise.pr": { ...recorded, url: "not a url" } })?.number).toBe(993);
+    // A finished recorded pull request yields to an open one on the branch.
+    expect(read({ "morphise.pr": recorded }, { ...branchPr, state: "OPEN", isMerged: false })?.number).toBe(993);
+    expect(read({ "morphise.pr": { ...recorded, state: "open" } }, { ...branchPr, state: "OPEN", isMerged: false })?.number).toBe(1017);
+    // The same pull request as the branch's: Paseo's live branch data is the fresher reading.
+    expect(read({ "morphise.pr": { ...recorded, url: branchPr.url, number: 993, title: "Recorded" } })?.title).toBe("Old");
+  });
+
   it("keeps git state Paseo has not loaded yet as unknown, never as clean", () => {
     const list = reduceWorkspaceInfo(new Map(), { snapshot: [descriptor("w1")] });
     expect(list.get("w1")).toMatchObject({ dirty: null, ahead: null, behind: null, paseoWorktree: null });

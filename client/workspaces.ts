@@ -1,4 +1,5 @@
 import { MARK_KEY, readMark, type WorkspaceMark } from "../shared/row-meta";
+import { readRecordedPr, WORKSPACE_PR_KEY } from "../shared/workspace-pr";
 
 // Workspace names and projects for surfaces Paseo draws outside the plugin host, such as modals and
 // popovers, where Paseo's workspace hooks cannot run. Kept from the same owned workspace list
@@ -8,6 +9,8 @@ export interface PullRequestInfo {
   number: number | null;
   url: string;
   title: string;
+  // The pull request's branch, when known.
+  headRef: string | null;
   // "draft" and "merged" fold Paseo's flags into one state.
   state: "open" | "draft" | "merged" | "closed";
   checks: "success" | "pending" | "failure" | "none";
@@ -108,7 +111,19 @@ function readPullRequest(value: unknown): PullRequestInfo | null {
   const checks = ["success", "pending", "failure"].includes(String(pr.checksStatus)) ? (pr.checksStatus as PullRequestInfo["checks"]) : "none";
   const review = ["pending", "approved", "changes_requested"].includes(String(pr.reviewDecision)) ? (pr.reviewDecision as PullRequestInfo["review"]) : null;
   const mergeable = pr.mergeable === "MERGEABLE" ? "mergeable" : pr.mergeable === "CONFLICTING" ? "conflicting" : "unknown";
-  return { number: typeof pr.number === "number" ? pr.number : null, url, title: text(pr.title) ?? "", state, checks, review, checkRuns: readCheckRuns(pr.checks), mergeable };
+  return { number: typeof pr.number === "number" ? pr.number : null, url, title: text(pr.title) ?? "", headRef: text(pr.headRefName), state, checks, review, checkRuns: readCheckRuns(pr.checks), mergeable };
+}
+
+// The newest pull request the workspace's chats opened or linked (kept by the daemon), else the checked-out branch's.
+// When both name the same pull request, Paseo's branch reading is the live one. An open branch pull request also wins over
+// a recorded one that is merged or closed: that work is finished, and the branch's is the one still moving.
+function workspacePullRequest(recordedValue: unknown, branch: PullRequestInfo | null): PullRequestInfo | null {
+  const recorded = readRecordedPr(recordedValue);
+  if (!recorded || recorded.url === branch?.url) return branch;
+  const live = (state: PullRequestInfo["state"]) => state === "open" || state === "draft";
+  if (branch && live(branch.state) && !live(recorded.state)) return branch;
+  const { number, url, title, headRef, state, checks, review, checkRuns, mergeable } = recorded;
+  return { number, url, title, headRef, state, checks, review, checkRuns, mergeable };
 }
 
 function readServices(value: unknown): ServiceInfo[] {
@@ -154,7 +169,7 @@ function readWorkspace(value: unknown): WorkspaceInfo | null {
     paseoWorktree: typeof git?.isPaseoOwnedWorktree === "boolean" ? git.isPaseoOwnedWorktree : null,
     diff: diff ? { additions: count(diff.additions), deletions: count(diff.deletions) } : null,
     labels: Array.isArray(workspace.labels) ? workspace.labels.filter((label): label is string => typeof label === "string") : [],
-    pullRequest: readPullRequest(record(workspace.githubRuntime)?.pullRequest),
+    pullRequest: workspacePullRequest(record(workspace.metadata)?.[WORKSPACE_PR_KEY], readPullRequest(record(workspace.githubRuntime)?.pullRequest)),
     services: readServices(workspace.scripts),
     mark: readMark(record(workspace.metadata)?.[MARK_KEY]),
   };
