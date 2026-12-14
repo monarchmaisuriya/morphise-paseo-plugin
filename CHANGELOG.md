@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.177.3 - 2026-12-14
+
+- **The branch line's original icons are back.** The pull request state icon and the CI icon (green check, red cross, yellow loader) are drawn in their own colours again, without the filled squares 0.177.2 put behind them. The line keeps its full width, its single gap and no branch icon.
+- **Uncommitted changes as an icon.** While a checkout has uncommitted changes, an amber pen icon sits just before the branch name, and the branch name keeps its own colour instead of turning amber.
+
 ## 0.177.2 - 2026-12-14
 
 - **The branch line uses the row's full width.** A two-line workspace row's last line now starts under the source tile and provider icons instead of beside them, so a long branch name has more room.
