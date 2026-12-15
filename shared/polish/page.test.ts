@@ -75,9 +75,9 @@ describe("the document a published page runs in", () => {
     expect(base).toContain(".report,.report-section,.report-heading,.report-data{display:flex;flex-direction:column;min-width:0}");
     expect(base).toContain(".stack{display:flex;flex-direction:column;gap:12px}");
   });
-  it("draws tables as Paseo's replies do: full width, a line on every side of every cell, a bold shaded header, rows shaded from the page background", () => {
+  it("draws tables as Paseo's replies do: as wide as their content up to the page, a line on every side of every cell, a bold shaded header, rows shaded from the page background", () => {
     const page = htmlPage("<table><tr><td>a</td></tr></table>", "");
-    expect(page).toMatch(/table\{border-collapse:collapse;width:100%\}/);
+    expect(page).toMatch(/table\{border-collapse:collapse;width:auto;max-width:100%\}/);
     expect(page).toMatch(/th,td\{padding:8px 12px;border:1px solid var\(--border\)\}/);
     expect(page).toMatch(/th\{font-weight:700;color:var\(--fg\);background:var\(--surface-2\)\}/);
     expect(page).toMatch(/tbody tr:nth-child\(odd\)>td\{background:var\(--bg\)\}tbody tr:nth-child\(even\)>td\{background:var\(--surface\)\}/);

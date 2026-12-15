@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.178.0 - 2026-12-15
+
+- **Chat pages fit the reader's screen.** A table too wide for the screen turns into one card per row: the first cell is the card's title and every other value sits under its column's name, so a phone reads every column without scrolling sideways. A table that fits stays a table.
+- **Tables are as wide as their content.** Short columns sit together instead of spreading across a wide chat, and a column of numbers has its header aligned with its values.
+- **A readable width in a wide chat.** A page is at most 960px wide, so text and tables don't stretch across a large window.
+- **Stat tiles don't leave one alone on a row.** On a phone, three or more tiles stack in a single column instead of two side by side and one alone.
+
 ## 0.177.3 - 2026-12-14
 
 - **The branch line's original icons are back.** The pull request state icon and the CI icon (green check, red cross, yellow loader) are drawn in their own colours again, without the filled squares 0.177.2 put behind them. The line keeps its full width, its single gap and no branch icon.
