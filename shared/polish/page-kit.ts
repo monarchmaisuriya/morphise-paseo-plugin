@@ -5,7 +5,7 @@
 // can run it without a DOM. A lasting contract for pages already in chats: later versions only add to the API (Morphise.version); how
 // things look may improve.
 
-export const KIT_VERSION = 3;
+export const KIT_VERSION = 4;
 
 // The helpers' styles, in the same three parts as the kit in ./page.ts: layout a page may override (in the `kit-base` layer), the look of
 // what a page arranges itself (unlayered), and the helpers' own controls, which a page never arranges (unlayered, layout included).
@@ -369,8 +369,40 @@ function mkChart(target, spec) {
   return { update: function (next) { current = next; draw(); } };
 }
 
-// A table scrolls sideways inside its own box, so a wide one never makes the page wider than the chat.
+// A table scrolls sideways inside its own box, so a wide one never makes the page wider than the chat; and one too wide for the reader's
+// width becomes a card per row (table.mk-stacked in ./page.ts), each value named by its column, unless the page put it in .scroll itself
+// or marked it data-stack="never". Its numeric columns' headers follow their values.
+function mkLabelTable(table) {
+  var head = table.tHead && table.tHead.rows[0]; if (!head || table._mkLabelled) return;
+  table._mkLabelled = true;
+  var names = [], numeric = [];
+  Array.prototype.forEach.call(head.cells, function (th) { var span = th.colSpan || 1; for (var k = 0; k < span; k++) { names.push(span === 1 ? th.textContent.trim() : ""); numeric.push(th); } });
+  var nums = names.map(function () { return { yes: 0, all: 0 }; });
+  Array.prototype.forEach.call(table.tBodies, function (body) {
+    Array.prototype.forEach.call(body.rows, function (row) {
+      var col = 0;
+      Array.prototype.forEach.call(row.cells, function (td) {
+        var span = td.colSpan || 1;
+        if (span === 1 && names[col]) td.setAttribute("data-mk-label", names[col]); else td.removeAttribute("data-mk-label");
+        if (span === 1 && nums[col] && td.textContent.trim()) { nums[col].all++; if (td.classList.contains("num")) nums[col].yes++; }
+        col += span;
+      });
+    });
+  });
+  nums.forEach(function (n, i) { if (n.all && n.yes === n.all && numeric[i] && (numeric[i].colSpan || 1) === 1) numeric[i].classList.add("num"); });
+}
+function mkStackTables() {
+  Array.prototype.forEach.call(document.querySelectorAll("table"), function (table) {
+    if (!table.tHead || table.getAttribute("data-stack") === "never" || (table.parentNode && table.parentNode.classList && table.parentNode.classList.contains("scroll"))) return;
+    var box = table.parentNode && table.parentNode.classList && table.parentNode.classList.contains("mk-table") ? table.parentNode : table.parentNode;
+    if (!box) return;
+    table.classList.remove("mk-stacked");
+    var stack = table.scrollWidth > box.clientWidth + 1;
+    table.classList.toggle("mk-stacked", stack);
+  });
+}
 function mkFitTable(table) {
+  mkLabelTable(table);
   for (var p = table.parentNode; p && p !== document.body; p = p.parentNode) if (p.classList && (p.classList.contains("scroll") || p.classList.contains("mk-table"))) return;
   var wrap = document.createElement("div"); wrap.className = "mk-table"; table.parentNode.insertBefore(wrap, table); wrap.appendChild(table);
 }
@@ -602,6 +634,8 @@ document.addEventListener("DOMContentLoaded", function () {
   mkMarkFlow();
   Array.prototype.forEach.call(document.querySelectorAll("table.sortable"), mkSortable);
   Array.prototype.forEach.call(document.querySelectorAll("table"), mkFitTable);
+  mkStackTables();
+  if (window.ResizeObserver) { var lastW = -1; new ResizeObserver(function () { var w = document.documentElement.clientWidth; if (w !== lastW) { lastW = w; mkStackTables(); } }).observe(document.documentElement); }
   Array.prototype.forEach.call(document.querySelectorAll(".gallery img"), function (img) { img.tabIndex = 0; img.setAttribute("role", "button"); });
 });
 `;

@@ -73,7 +73,7 @@ Use the built-in helper instead of drawing axes yourself: it sizes to the page, 
 - Morphise.chart(...) returns { update(spec) } to redraw with new data (a slider or a select), without changing the height.`;
 
 const TABLES = `# Tables
-Plain <table> is already styled like the chat's own tables: full width, a line round every cell, a bold shaded header and alternating rows (numbers right-aligned with td.num). Add class "sortable" to sort by any column with a click, and data-filter to add a filter box above it:
+Plain <table> is already styled like the chat's own tables: as wide as its content up to the page, a line round every cell, a bold shaded header and alternating rows (numbers right-aligned with td.num; the header of an all-number column follows). Add class "sortable" to sort by any column with a click, and data-filter to add a filter box above it:
 
   <table class="sortable" data-filter="Filter rows">
     <thead><tr><th>Store</th><th class="num">Orders</th><th class="num">Revenue</th></tr></thead>
@@ -82,7 +82,8 @@ Plain <table> is already styled like the chat's own tables: full width, a line r
 
 - Cells hold plain text: write status as words (Yes, Partial, No, Unknown). Badges, pills or colours a page adds inside cells are dropped; a heatmap may colour a cell with an inline background on the td.
 - Numbers sort as numbers ($, %, commas and k/M suffixes are understood).
-- A table wider than the chat scrolls sideways in its own box on its own; rows highlight on hover; sortable headers also sort with Enter or Space.
+- Always give a table a <thead> with one header per column: a table too wide for the reader's screen turns into one card per row on its own, the first cell as the card's title and every other value under its column's name. Put the row's name in the first column. To keep a wide table scrolling sideways instead (a grid people compare across), wrap it in <div class="scroll"> or add data-stack="never".
+- Rows highlight on hover; sortable headers also sort with Enter or Space.
 - Over about 15 rows, wrap the table in <div class="scroll" style="max-height:360px"> so the page height stays fixed.
 - A table your script adds after the page loads: call Morphise.sortable(table) on it.
 - For a small comparison (2 to 4 items), cards in a .grid read better than a table.`;

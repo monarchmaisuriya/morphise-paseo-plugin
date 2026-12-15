@@ -71,7 +71,7 @@ const KIT_BASE = [
   "*,*::before,*::after{box-sizing:border-box}",
   // An important declaration in the first layer outranks every other rule but inline styles, so hidden always hides.
   "[hidden]{display:none!important}",
-  "html{background:transparent;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;scrollbar-width:none}html::-webkit-scrollbar{display:none}body{margin:0}",
+  "html{background:transparent;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;scrollbar-width:none}html::-webkit-scrollbar{display:none}body{margin:0;max-width:960px}",
   "h1,h2,h3,h4,h5,h6{margin:0;text-wrap:balance}p{margin:0;text-wrap:pretty}ul,ol{margin:0;padding-left:20px}blockquote,figure{margin:0}hr{margin:12px 0}",
   // Readable at any width: long words and links wrap, lines stay under about 75 characters, pictures and a page's own drawings shrink to fit.
   // Table cells only break a word that can't fit, and numbers and headings never wrap, so a wide table keeps its columns and scrolls in its box.
@@ -90,13 +90,24 @@ const KIT_BASE = [
   // Report rhythm belongs to the layout owner, not margins on arbitrary headings or chart internals.
   ".report,.report-section,.report-heading,.report-data{display:flex;flex-direction:column;min-width:0}",
   ".report{gap:24px;--report-legend-row:8px;--report-legend-column:16px;--report-legend-bottom:12px}.report-section{gap:12px}.report-heading{gap:8px}.report-data{gap:16px}",
-  ".grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}",
+  // Tiles sit side by side while each has room for a two-line label; below that they stack in one column, never one left alone on a row.
+  ".grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px}@media (max-width:480px){.grid:has(>.stat:nth-child(3)){grid-template-columns:1fr}}",
   ".stat{display:flex;flex-direction:column;gap:4px;min-width:0}.stat .value{text-align:left}",
   ".chip{display:inline-flex;align-items:center;gap:6px;vertical-align:middle;white-space:nowrap}",
   ".chip.good::before,.chip.warn::before,.chip.bad::before,.chip.info::before{content:'';width:7px;height:7px;flex:none}",
   "button,input,select,textarea{margin:0}",
   // Full width, as Paseo draws a table in a reply.
-  "table{border-collapse:collapse;width:100%}th,td{text-align:left}",
+  // A table is as wide as its content needs, up to the page: short columns sit together instead of spreading over a wide window.
+  "table{border-collapse:collapse;width:auto;max-width:100%}th,td{text-align:left;vertical-align:top}",
+  // A table too wide for the reader's width (marked by the kit script) becomes one card per row: its first cell the title, every other
+  // value under its column's name, so a phone reads every column without scrolling sideways.
+  "table.mk-stacked,table.mk-stacked>tbody,table.mk-stacked>tbody>tr,table.mk-stacked>tbody>tr>td{display:block;width:100%}table.mk-stacked>thead{display:none}",
+  "table.mk-stacked>tbody>tr>td{display:grid;grid-template-columns:minmax(96px,40%) 1fr;column-gap:12px;white-space:normal;text-align:left}",
+  "table.mk-stacked>tbody>tr>td[data-mk-label]::before{content:attr(data-mk-label)}table.mk-stacked>tbody>tr>td:not([data-mk-label]){display:block}",
+  "table.mk-stacked>tbody>tr>td:first-child{display:block}table.mk-stacked>tbody>tr>td:first-child::before{content:none}",
+  "table.mk-stacked>tbody>tr{overflow:hidden}table.mk-stacked>tbody>tr+tr{margin-top:8px}table.mk-stacked>tbody>tr>td:first-child{margin-bottom:4px}",
+  // Numeric columns: the header follows its values (the kit script marks it), so a right-aligned column has a right-aligned title.
+  "th.num{text-align:right}",
 ].join("");
 
 export const KIT_LOOK = [
@@ -144,6 +155,11 @@ export const KIT_LOOK = [
   // Plain text in cells: a page's own badges and colours are dropped (kit classes, more specific, keep theirs), and the kit's chips too.
   ":where(td,th) :where(span,b,strong,em,i,small,abbr,div,p){background:none;border:0;border-radius:0;padding:0;box-shadow:none;color:inherit;font-size:inherit}",
   "td .chip,th .chip{background:none;border:0;border-radius:0;padding:0;color:inherit;font-size:inherit;line-height:inherit}td .chip::before,th .chip::before{content:none}",
+  // Stacked table cards: a card per row with the row's title in bold; labels muted; no inner grid lines.
+  "table.mk-stacked{border:0;background:none}table.mk-stacked>tbody>tr{border:1px solid var(--border);border-radius:8px;background:var(--surface)}",
+  "table.mk-stacked>tbody>tr>td{border:0;background:none!important;padding:4px 12px}",
+  "table.mk-stacked>tbody>tr>td:first-child{padding-top:10px;padding-bottom:6px;font-weight:600;border-bottom:1px solid var(--border)}table.mk-stacked>tbody>tr>td:last-child{padding-bottom:10px}",
+  "table.mk-stacked>tbody>tr>td::before{color:var(--muted);font-weight:400}",
 ].join("");
 
 // Applies the theme the chat posts and reports the content's height, so the frame fits the page instead of scrolling inside it.
