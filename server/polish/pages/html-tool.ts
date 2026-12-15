@@ -43,18 +43,19 @@ Before building one, call ${HTML_GUIDE_TOOL} with the kind of page (${GUIDE_TOPI
 Page
 - One self-contained HTML document with inline <style> and <script>. Use the built-in helpers (Morphise.chart, table.sortable, .gallery), inline SVG and bundled code. New pages block remote scripts, styles, fonts and network APIs; do not reference a CDN. Historical pages retain their labelled legacy policy.
 - Local images: absolute paths inside your working folder (PNG, JPEG, GIF or WebP up to 12 MB); nothing else shows.
-- The page sits on the chat background, as wide as the reply column (about 700px on desktop, 360px on phones). No page background, outer card, border or title banner, and no horizontal padding on the outermost element. Fluid widths.
+- The page sits on the chat background, as wide as the reply column (about 700px on desktop, 360px on phones, at most 960px). No full-page background colour and no horizontal padding on the outermost element; sections, cards and panels of your own design are fine. Fluid widths.
 - Content sets the height. Never use vh units or height:100% on html or body; give charts and canvases fixed pixel heights.
-- Reports and dashboards: use .report (24px between sections), .report-section (12px heading-group to data), .report-heading (8px heading to takeaway), and .report-data (16px chart to supporting content). Keep each supporting table inside a plain div so its filter stays with it. Put KPI grids before the sections. These are layout defaults, not extra cards or outer padding; html_guide reports includes the full example. Existing custom layouts remain authoritative.
+- Reports and dashboards may use .report, .report-section, .report-heading and .report-data for default spacing, or lay themselves out.
 
-Theme
-Use mode: "report" (default) for themed reports; mode: "mockup" for a deliberate interface design whose own CSS must control component appearance. Mockup styling stays inside the same sandbox and network policy. Layout, script and local-image checks still apply.
-CSS variables that follow the user's theme live; use only them for color: --fg, --muted, --bg, --surface, --surface-2, --border, --accent, --accent-fg, --success, --warning, --danger, --chart-1 to --chart-6, --radius, --font, --mono. Built-in classes: .stack, .row, .grid, .card, .stat (.stat is a tile: a .label then a .value), .chip, .muted, .small, .num (.num right-aligns numbers in table cells; elsewhere it only lines digits up), .scroll; buttons (.primary), inputs, selects, range sliders, tables, details, links, code and kbd are styled. data-tip="…" on any element gives it a themed hover and focus hint. Charts, tables and galleries are interactive and fit the width on their own: tooltips, keyboard, legend toggles, tables that scroll sideways in their box.
-Don't style text, headings, links, lists, quotes, code, tables, chips, cards, stats, buttons or inputs: the kit draws them like the chat's own replies, and a page's own styles for them are ignored. Write CSS only for layout (grid, flex, widths, positions, hiding) and for drawings (SVG, canvas). Status words in tables are plain text; use .chip.good, .warn, .bad or .info elsewhere. Show a selected button or tab with aria-pressed or aria-selected. A cell's inline background (a heatmap) is kept.
+Design it yourself
+You design the page. Write your own <style>: type, colour, spacing, borders, radius, shadows, layout, hover and focus states. Your CSS wins over everything built in. Make it look like a well-designed product page made for this content, not a default document.
+Built in, as defaults you can use or restyle: theme variables that follow the user's light or dark theme live (--fg, --muted, --bg, --surface, --surface-2, --border, --accent, --accent-fg, --success, --warning, --danger, --chart-1 to --chart-6, --radius, --font, --mono); styled text, tables, buttons, inputs and details; classes .stack, .row, .grid, .card, .stat (.label, .value), .chip (.good, .warn, .bad, .info), .muted, .small, .num, .scroll; data-tip="…" for a themed hint. Build colours from the theme variables (color-mix() for tints) so the page reads in both themes.
+Responsive: it must work from 360px (a phone) to 960px (the widest a page is shown). Use fluid grids, clamp() and media or container queries. A table too wide for the screen turns into a card per row on its own; give it a <thead>.
+mode: "mockup" is only for drawing another product's interface, where even the page's base must come from you.
 
 ${DESIGN_RULES}
 
-The tool lays the page out at 700 and 360px before showing it; when it finds script errors, overlapping or cut-off text, overflow, a moving height or styles that restyle what the kit draws, it shows nothing and returns them for you to fix.`;
+The tool lays the page out at 700 and 360px before showing it; when it finds script errors, overlapping or cut-off text, overflow or a moving height, it shows nothing and returns them for you to fix.`;
 
 /**
  * Added to a new agent's system prompt while pages are on: when to draw one, and the layout rules, since a description can load late and the
@@ -66,6 +67,9 @@ You have an ${HTML_TOOL} tool that shows an HTML page inline in this chat.
 When to use it
 ${WHEN_TO_DRAW}
 Call ${HTML_GUIDE_TOOL} for the kind of page first.
+
+Design
+You design the page: write your own <style> (type, colour, spacing, borders, radius, shadows, hover and focus states); it wins over the built-in defaults. Build colours from the theme variables so it reads in light and dark. It must work from 360px to 960px wide.
 
 Layout rules
 You never see the page you publish, so build it so nothing can overlap, get cut off or move the chat:
@@ -87,7 +91,7 @@ const TOOL = {
     properties: {
       title: { type: "string", description: "Short name for the page" },
       html: { type: "string", description: `A complete, self-contained HTML document; or pass preview instead` },
-      mode: { type: "string", enum: ["report", "mockup"], description: "Report uses Morphise appearance; mockup permits page-authored component styling inside the sandbox" },
+      mode: { type: "string", enum: ["report", "mockup"], description: "report (default): your CSS over Morphise's themed defaults. mockup: another product's interface, drawn without the defaults" },
       force: { type: "boolean", description: "Publish without the layout check. Only when a check reported problems you made on purpose." },
       replaces: { type: "string", description: "The page id (from an earlier answer's 'Page id:' line) of a page in this chat this one updates" },
       preview: { type: "string", description: `The Preview id from ${HTML_PREVIEW_TOOL}: publishes the page you previewed, instead of html` },
@@ -154,47 +158,9 @@ async function imageError(html: string, folder: string | undefined) {
   return large ? `${large} is over 12 MB; use a smaller image.` : undefined;
 }
 
-// What the kit draws (./page.ts KIT_LOOK) and the inline styles that would restyle it: an inline style outranks every rule, so these are
-// the one way a page's own look could still win. Layout (grid, sizes, positions) and drawings' own colours are the page's to set.
-const KIT_DRAWN = /^(?:table|thead|tbody|tfoot|tr|th|td|h[1-6]|button|input|select|textarea)$/;
-const KIT_CLASSES = /(?:^|\s)(?:chip|card|stat)(?:\s|$)/;
-const LOOK_PROPERTY = /^(?:color|background(?:-[a-z-]+)?|border(?:-[a-z-]+)?|font(?:-[a-z-]+)?|padding(?:-[a-z-]+)?)$/;
-// Text the browser never reads as markup: comments, scripts, the kit-free bodies of templates and text areas, and style blocks (checked apart).
-const NOT_MARKUP = /<!--[\s\S]*?(?:-->|$)|<(script|style|template|textarea)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi;
-const STYLE_TEXT = /<!--[\s\S]*?(?:-->|$)|<(script|template|textarea)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)|<style\b[^>]*>([\s\S]*?)(?:<\/style\s*>|$)/gi;
-const TAG = /<(\/?)([a-zA-Z][\w-]*)\b((?:[^>"']|"[^"]*"|'[^']*')*)>/g;
-const attribute = (attrs: string, name: string) => new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i").exec(attrs)?.slice(1).find((v) => v !== undefined);
-
-/**
- * Problems with a page restyling what the kit draws, which html_render rejects unless forced: !important (it beats the kit from the
- * page's own layer), an inline look on a table, heading, chip, card, stat or control, or on anything inside a table cell (status words in
- * tables are plain text), and a style block whose braces don't balance (it can't go in the page's layer). A cell's own background stays.
- */
-export function ownLookProblems(html: string): string[] {
-  const problems: string[] = [];
-  const important = [...html.matchAll(STYLE_TEXT)].map((m) => m[2]).filter((css): css is string => css !== undefined).map((css) => css.replace(/\/\*[\s\S]*?\*\//g, "")).find((css) => /!\s*important/i.test(css));
-  const markup = html.replace(NOT_MARKUP, "");
-  let cells = 0;
-  const looks: string[] = [];
-  let inlineImportant = false;
-  for (const [, closing, rawName, attrs] of markup.matchAll(TAG)) {
-    const name = rawName!.toLowerCase();
-    if (/^(?:td|th)$/.test(name)) cells = closing ? Math.max(0, cells - 1) : cells + 1;
-    else if (/^(?:tr|tbody|thead|tfoot|table)$/.test(name)) cells = 0;
-    if (closing) continue;
-    const style = attribute(attrs!, "style");
-    if (!style) continue;
-    if (/!\s*important/i.test(style)) inlineImportant = true;
-    const cls = attribute(attrs!, "class") ?? "";
-    const inCell = cells > 0 && !/^(?:td|th)$/.test(name);
-    if (!(KIT_DRAWN.test(name) || KIT_CLASSES.test(cls) || inCell)) continue;
-    const props = style.split(";").map((d) => d.split(":")[0]!.trim().toLowerCase()).filter((p) => LOOK_PROPERTY.test(p) && !(/^(?:td|th)$/.test(name) && /^background/.test(p)));
-    if (props.length && looks.length < 3) looks.push(`<${name}${cls ? ` class="${cls}"` : ""}>${inCell ? " (in a table cell)" : ""} sets ${props.join(", ")}`);
-  }
-  if (important || inlineImportant) problems.push(`The page's CSS uses !important${important ? ` (${important.trim().slice(0, 60)})` : " in a style attribute"}; the kit draws text, tables and controls like the chat, so remove it.`);
-  for (const look of looks) problems.push(`${look}; the kit draws tables, headings, chips, cards, stats and controls like the chat and keeps cell text plain, so drop it (layout such as width or grid is fine).`);
-  for (const css of unbalancedStyles(html).slice(0, 1)) problems.push(`A <style> block has unbalanced braces (${css.trim().slice(0, 60)}); fix the CSS.`);
-  return problems;
+/** A <style> block whose braces don't balance can't go in the page's layer, so html_render rejects it (forceable). */
+export function styleProblems(html: string): string[] {
+  return unbalancedStyles(html).slice(0, 1).map((css) => `A <style> block has unbalanced braces (${css.trim().slice(0, 60)}); fix the CSS.`);
 }
 
 /** Who is calling the tools: the working folder its token was issued for, or none for a chat holding the shared token (created before per-agent tokens). */
@@ -253,7 +219,7 @@ export async function mcpAnswer(m: RpcMessage, caller: Caller) {
   // The chat still shows the page's images inside its folder; the agent should know nothing here looked at them.
   const unread = !caller.folder && localImages(html).length > 0 && "Local images were not checked for this chat; a new chat can preview them.";
   // Forceable, and found from the source, so they hold whether or not the layout check can run.
-  const looks = pageMode(html) === "mockup" ? unbalancedStyles(html).slice(0, 1).map(() => "A <style> block has unbalanced braces; fix the CSS.") : ownLookProblems(html);
+  const looks = styleProblems(html);
   if (preview) {
     const check = await checkPage(html, caller.folder);
     // Stored only when it passes: a page with problems can't be published, and an answer with a fresh id would differ between two

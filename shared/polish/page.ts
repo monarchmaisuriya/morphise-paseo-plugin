@@ -62,11 +62,10 @@ export function themeCss(c: HtmlColors, fonts: { sans: string; mono: string }, s
   return `:root{color-scheme:${scheme};${Object.entries(vars).map(([k, v]) => `${k}:${v};`).join("")}}`;
 }
 
-// The kit the tool's description promises (server/html.ts), drawn to Paseo's own scale (shared/design/tokens.ts) so a page looks like the
-// replies around it. Two parts, so a page's own CSS can arrange things but never restyle them:
-// - KIT_BASE, in the `kit-base` layer: resets and layout (display, sizes, margins, alignment), which the page's own styles, in the later
-//   `page` layer, override;
-// - KIT_LOOK, unlayered: the look of every element the kit draws (type, colour, borders, padding), which outranks anything in a layer.
+// The kit the tool's description promises (server/html.ts), drawn to Paseo's own scale (shared/design/tokens.ts): the defaults a page
+// starts from, so one with no CSS of its own still looks like the replies around it. All of it sits in the `kit-base` layer, under the
+// page's own styles (the later `page` layer), so the page designs itself: anything it styles wins, and what it leaves alone keeps the kit's
+// look. KIT_BASE holds resets and layout, KIT_LOOK the look (type, colour, borders, padding).
 const KIT_BASE = [
   "*,*::before,*::after{box-sizing:border-box}",
   // An important declaration in the first layer outranks every other rule but inline styles, so hidden always hides.
@@ -105,6 +104,7 @@ const KIT_BASE = [
   "table.mk-stacked>tbody>tr>td{display:grid;grid-template-columns:minmax(96px,40%) 1fr;column-gap:12px;white-space:normal;text-align:left}",
   "table.mk-stacked>tbody>tr>td[data-mk-label]::before{content:attr(data-mk-label)}table.mk-stacked>tbody>tr>td:not([data-mk-label]){display:block}",
   "table.mk-stacked>tbody>tr>td:first-child{display:block}table.mk-stacked>tbody>tr>td:first-child::before{content:none}",
+  "table.mk-stacked>tbody>tr>td>*{justify-self:start}",
   "table.mk-stacked>tbody>tr{overflow:hidden}table.mk-stacked>tbody>tr+tr{margin-top:8px}table.mk-stacked>tbody>tr>td:first-child{margin-bottom:4px}",
   // Numeric columns: the header follows its values (the kit script marks it), so a right-aligned column has a right-aligned title.
   "th.num{text-align:right}",
@@ -113,11 +113,11 @@ const KIT_BASE = [
 export const KIT_LOOK = [
   "html,body{font:var(--text)/var(--leading) var(--font);color:var(--fg)}",
   ":where(p,li,dd,dt,td,th,figcaption,blockquote,label,summary,legend){font-size:var(--text);line-height:var(--leading)}",
-  "h1,h2,h3,h4,h5,h6{font-weight:700;color:var(--fg)}h6{color:var(--muted)}",
+  "h1,h2,h3,h4,h5,h6{font-weight:650;color:var(--fg);letter-spacing:-0.011em}h6{color:var(--muted)}",
   "h1{font-size:var(--h1);line-height:var(--h1-leading)}h2{font-size:var(--h2);line-height:var(--h2-leading)}h3{font-size:var(--h3);line-height:var(--h3-leading)}",
   "h4{font-size:var(--h4);line-height:var(--h4-leading)}h5{font-size:var(--h5);line-height:var(--h5-leading)}h6{font-size:var(--h6);line-height:var(--h6-leading)}",
-  ".muted{color:var(--muted)}.small,.small :where(p,li,dd,dt,td,th,figcaption,blockquote,label,summary,legend){font-size:12px;line-height:16px}",
-  "a{color:var(--accent);text-decoration:none;text-underline-offset:2px}a:hover{text-decoration:underline}",
+  ".muted{color:var(--muted)}.small,.small :where(p,li,dd,dt,td,th,figcaption,blockquote,label,summary,legend){font-size:12px;line-height:18px}",
+  "a{color:var(--accent);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--accent) 35%,transparent);text-underline-offset:3px;transition:text-decoration-color .15s ease-out}a:hover{text-decoration-color:currentColor}",
   "li::marker{color:var(--muted)}li+li{padding-top:4px}",
   "blockquote{padding:12px;background:var(--surface);border-left:3px solid var(--surface-2);color:color-mix(in srgb,var(--fg) 80%,transparent)}",
   "hr{border:0;border-top:1px solid var(--border)}",
@@ -130,12 +130,13 @@ export const KIT_LOOK = [
   "details{border:1px solid var(--border);border-radius:8px;background:var(--surface)}",
   "summary{cursor:pointer;padding:8px 12px;border-radius:8px;font-weight:500}summary:hover{background:color-mix(in srgb,var(--fg) 5%,transparent)}",
   "summary::before{border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted)}",
-  ".card{padding:16px;border-radius:12px;background:var(--surface);border:1px solid var(--border)}",
+  ".card{padding:16px;border-radius:12px;background:var(--surface);border:1px solid color-mix(in srgb,var(--border) 70%,transparent)}",
   // A stat is a tile of its own (label, then value, both from the left); inside a card it is just its text, so cards never nest.
-  ".stat{padding:12px 14px;border-radius:8px;background:var(--surface);border:1px solid var(--border)}.card.stat{padding:16px}.card .stat{padding:0;background:none;border:0}",
-  ".stat .label{color:var(--muted);font-size:12px;line-height:16px}.stat .value{font-size:22px;font-weight:600;line-height:1.3;font-variant-numeric:tabular-nums}",
+  ".stat{padding:14px 16px;border-radius:10px;background:color-mix(in srgb,var(--fg) 3%,var(--bg));border:1px solid color-mix(in srgb,var(--border) 60%,transparent)}.card.stat{padding:16px}.card .stat{padding:0;background:none;border:0}",
+  ".stat .label{color:var(--muted);font-size:13px;line-height:18px}.stat .value{font-size:clamp(22px,4vw,28px);font-weight:650;letter-spacing:-0.02em;line-height:1.15;font-variant-numeric:tabular-nums}",
   // A chip is Paseo's tag: a 22px pill (20px line and its border); a tone adds a coloured dot, and the word carries the meaning.
-  ".chip{padding:0 8px;border-radius:9999px;font-size:12px;line-height:20px;background:var(--surface);border:1px solid var(--border);color:var(--fg)}",
+  ".chip{padding:0 9px;border-radius:9999px;font-size:12px;font-weight:500;line-height:22px;background:color-mix(in srgb,var(--fg) 7%,transparent);border:0;color:var(--fg)}",
+  ".chip.good{background:color-mix(in srgb,var(--success) 16%,transparent)}.chip.warn{background:color-mix(in srgb,var(--warning) 18%,transparent)}.chip.bad{background:color-mix(in srgb,var(--danger) 16%,transparent)}.chip.info{background:color-mix(in srgb,var(--accent) 16%,transparent)}",
   ".chip.good::before{border-radius:9999px;background:var(--success)}.chip.warn::before{border-radius:9999px;background:var(--warning)}",
   ".chip.bad::before{border-radius:9999px;background:var(--danger)}.chip.info::before{border-radius:9999px;background:var(--accent)}",
   "button{font:inherit;font-size:14px;line-height:20px;color:var(--fg);padding:5px 12px;min-height:32px;border-radius:6px;border:1px solid var(--border);background:var(--surface);cursor:pointer;transition:border-color .15s ease-out,background-color .15s ease-out}",
@@ -147,17 +148,14 @@ export const KIT_LOOK = [
   "input[type=range],input[type=checkbox],input[type=radio]{accent-color:var(--accent);padding:0;min-height:0;border:0;background:none}",
   // Tables as Paseo draws them in a reply: a line round the table and every cell, a bold header on the third surface, rows shaded from
   // the page background; hover lays a tint over the shade, and an inline cell background (a heatmap) still wins.
-  "table{border:1px solid var(--border);font-variant-numeric:tabular-nums}",
-  "th,td{padding:8px 12px;border:1px solid var(--border)}",
-  "th{font-weight:700;color:var(--fg);background:var(--surface-2)}",
-  "tbody tr:nth-child(odd)>td{background:var(--bg)}tbody tr:nth-child(even)>td{background:var(--surface)}",
-  "tbody tr:hover>td{background-image:linear-gradient(color-mix(in srgb,var(--fg) 4%,transparent),color-mix(in srgb,var(--fg) 4%,transparent))}",
-  // Plain text in cells: a page's own badges and colours are dropped (kit classes, more specific, keep theirs), and the kit's chips too.
-  ":where(td,th) :where(span,b,strong,em,i,small,abbr,div,p){background:none;border:0;border-radius:0;padding:0;box-shadow:none;color:inherit;font-size:inherit}",
-  "td .chip,th .chip{background:none;border:0;border-radius:0;padding:0;color:inherit;font-size:inherit;line-height:inherit}td .chip::before,th .chip::before{content:none}",
+  "table{border:0;font-variant-numeric:tabular-nums}",
+  "th,td{padding:9px 14px;border:0;border-bottom:1px solid color-mix(in srgb,var(--border) 70%,transparent)}",
+  "th{font-weight:600;font-size:13px;color:var(--muted);background:none;border-bottom-color:var(--border)}",
+  "tbody tr:last-child>td{border-bottom:0}",
+  "tbody tr:hover>td{background:color-mix(in srgb,var(--fg) 4%,transparent)}",
   // Stacked table cards: a card per row with the row's title in bold; labels muted; no inner grid lines.
-  "table.mk-stacked{border:0;background:none}table.mk-stacked>tbody>tr{border:1px solid var(--border);border-radius:8px;background:var(--surface)}",
-  "table.mk-stacked>tbody>tr>td{border:0;background:none!important;padding:4px 12px}",
+  "table.mk-stacked{border:0;background:none}table.mk-stacked>tbody>tr{border:1px solid color-mix(in srgb,var(--border) 70%,transparent);border-radius:10px;background:color-mix(in srgb,var(--fg) 3%,var(--bg))}",
+  "table.mk-stacked>tbody>tr>td{border:0;background:none!important;padding:4px 14px}",
   "table.mk-stacked>tbody>tr>td:first-child{padding-top:10px;padding-bottom:6px;font-weight:600;border-bottom:1px solid var(--border)}table.mk-stacked>tbody>tr>td:last-child{padding-bottom:10px}",
   "table.mk-stacked>tbody>tr>td::before{color:var(--muted);font-weight:400}",
 ].join("");
@@ -190,10 +188,9 @@ export function htmlPage(html: string, theme: string, standalone = false, sessio
   if (session !== undefined && !/^[a-zA-Z0-9-]{1,100}$/.test(session)) throw new Error("Expected a bounded alphanumeric HTML session ID");
   const mockup = pageMode(html) === "mockup";
   const policy = resourcePolicy(html) === "self-contained" ? SELF_CONTAINED_POLICY : PAGE_POLICY;
-  const appearance = `${KIT_LOOK}${KIT_CSS_LOOK}${KIT_WIDGETS}`;
   const envelope = (script: string) => session === undefined ? script : script.replace(/parent\.postMessage\(\{/g, `parent.postMessage({version:1,session:${JSON.stringify(session)},`).replace('e.source===parent&&d&&', `e.source===parent&&d&&d.session===${JSON.stringify(session)}&&d.version===1&&`).replace('e.source === parent && d &&', `e.source === parent && d && d.session === ${JSON.stringify(session)} && d.version === 1 &&`);
   const readiness = session === undefined ? "" : `<script>(function(){function post(state){parent.postMessage({type:"morphise-page-status",version:1,session:${JSON.stringify(session)},state:state},"*");}addEventListener("error",function(){post("error");});addEventListener("unhandledrejection",function(){post("error");});document.addEventListener("DOMContentLoaded",function(){post("ready");});})();</script>`;
-  const head = `<meta http-equiv="Content-Security-Policy" content="${policy}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style id="cp-theme">${theme}</style><style>@layer kit-base,page;@layer kit-base{${KIT_BASE}${KIT_CSS_BASE}${mockup ? appearance : ""}}${mockup ? "" : appearance}${standalone ? STANDALONE : ""}</style>${readiness}<script>${envelope(BOOT)}</script><script>${envelope(KIT_SCRIPT)}</script>`;
+  const head = `<meta http-equiv="Content-Security-Policy" content="${policy}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style id="cp-theme">${theme}</style><style>@layer kit-base,page;@layer kit-base{${KIT_BASE}${KIT_CSS_BASE}${KIT_LOOK}${KIT_CSS_LOOK}}${KIT_WIDGETS}${standalone ? STANDALONE : ""}</style>${readiness}<script>${envelope(BOOT)}</script><script>${envelope(KIT_SCRIPT)}</script>`;
   return `<!doctype html><html><head>${head}</head>${mockup ? html : layerPageStyles(html)}`;
 }
 

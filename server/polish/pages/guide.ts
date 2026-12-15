@@ -12,7 +12,9 @@ export const DESIGN_RULES = `Design
 - Answer first: open with what the reader asked for (a .grid of stats or a sentence that states the finding), then the evidence. Dates, sources and file paths go last, in a p.small.muted or a <details>.
 - Reports have no h1 (the chat shows the page's title above it): h2 for sections, h3 inside them. No small label above a heading; number sections only when the order matters.
 - Say each number once. A table under a chart adds what the chart can't (more columns, more items), not the same values again.
-- A .stat value is a number with its unit (1,006; 92%; 3 to 4 h) and a label that gives its context. A yes, no or short phrase goes in a sentence or a .chip, not a stat tile. Two to four stats; more go in a table.
+- A number is shown with its unit (1,006; 92%; 3 to 4 h) and a label that gives its context. A yes, no or short phrase goes in a sentence, not a big number. Show the few numbers that answer the question, not a row of tiles for every figure.
+- Design for this content: a clear type scale (one display size, one heading size, body, small), generous spacing between groups and tight spacing within them, one accent used with intent. Not same-size cards for everything, not a big-number-small-label template by default, no label above a heading, no gradient text, no thick coloured side borders, no emoji as icons.
+- Every state the page has: empty, hover, focus (visible), selected. Works at 360px and at 960px.
 - Colour carries meaning only: --success, --warning and --danger for state, the accent for actions, selection and information. Words say it too; never colour alone.
 - Write cells and labels in words the reader knows: no private codes (nf, ?, y/p/n) that need a key.
 - An empty result says what was checked and why nothing showed, e.g. "None: there is no earlier week to compare with."`;
@@ -28,7 +30,7 @@ Shape, top to bottom:
 - A caveat that changes the reading (incomplete data, a missing week) goes next to the number it affects, not only at the end.
 - Lists of many items: a table sorted by what matters, with the tables guide's scroll box over about 15 rows.
 - A short comparison of 2 to 4 things reads better as cards in a .grid than a table.
-- Don't add a <style> block to restyle tables, headings or chips; the kit draws them and ignores it. Write CSS only for layout.`;
+- Style it yourself: your <style> wins over every built-in default.`;
 
 const REPORT_SPACING = `Report spacing
 Use the built-in report layout for dashboards and multi-section reports: 24px between sections, 12px from a heading group to its data, 8px between heading and takeaway, and 16px between a chart and supporting content. Keep a plain div around each supporting table so its inserted filter and scrolling frame stay together:
@@ -73,14 +75,14 @@ Use the built-in helper instead of drawing axes yourself: it sizes to the page, 
 - Morphise.chart(...) returns { update(spec) } to redraw with new data (a slider or a select), without changing the height.`;
 
 const TABLES = `# Tables
-Plain <table> is already styled like the chat's own tables: as wide as its content up to the page, a line round every cell, a bold shaded header and alternating rows (numbers right-aligned with td.num; the header of an all-number column follows). Add class "sortable" to sort by any column with a click, and data-filter to add a filter box above it:
+Plain <table> starts styled like the chat's own tables (as wide as its content up to the page, a line round every cell, a bold shaded header, alternating rows, numbers right-aligned with td.num); restyle it as you like. Add class "sortable" to sort by any column with a click, and data-filter to add a filter box above it:
 
   <table class="sortable" data-filter="Filter rows">
     <thead><tr><th>Store</th><th class="num">Orders</th><th class="num">Revenue</th></tr></thead>
     <tbody><tr><td>North</td><td class="num">120</td><td class="num">$4,200</td></tr></tbody>
   </table>
 
-- Cells hold plain text: write status as words (Yes, Partial, No, Unknown). Badges, pills or colours a page adds inside cells are dropped; a heatmap may colour a cell with an inline background on the td.
+- Status in a cell is a word (Yes, Partial, No, Unknown), which may carry your own badge style; colour never carries the meaning alone.
 - Numbers sort as numbers ($, %, commas and k/M suffixes are understood).
 - Always give a table a <thead> with one header per column: a table too wide for the reader's screen turns into one card per row on its own, the first cell as the card's title and every other value under its column's name. Put the row's name in the first column. To keep a wide table scrolling sideways instead (a grid people compare across), wrap it in <div class="scroll"> or add data-stack="never".
 - Rows highlight on hover; sortable headers also sort with Enter or Space.
@@ -117,7 +119,7 @@ const MOCKUPS = `# Mock-ups
 - Plain blocks are spaced for you (12px apart, 8px after a heading, 8px inside a .card); don't add margins between them. A container you make flex or grid uses only your gap.
 - Build from the kit: .stack, .row, .grid, .card, .stat (.label, .value), .chip (.chip.good, .warn, .bad or .info add a coloured dot), .muted, .small; buttons (.primary for the main action), inputs, selects and tables are styled.
 - A selected tab or toggle: role="tab" with aria-selected="true", or a button with aria-pressed="true"; the kit draws it selected.
-- The kit draws every element like the chat; write CSS only to arrange them (grid, flex, widths, hiding), never to restyle them.
+- Style everything yourself to match the interface being drawn; your CSS wins over the built-in defaults. For another product's interface exactly as it looks, use mode: "mockup", which drops the defaults.
 - Use the theme variables only (--fg, --muted, --bg, --surface, --surface-2, --border, --accent, --accent-fg, --success, --warning, --danger, --chart-1..6), so the mock-up follows light and dark themes.
 - Keep it to what the question needs: one screen, real-looking but short text, no lorem ipsum.
 - Avoid what makes a mock-up look generated, unless the interface being drawn really uses it: gradient text, glass or blur as decoration, thick coloured side borders on cards, emoji or text symbols standing in for icons, and cards inside cards.

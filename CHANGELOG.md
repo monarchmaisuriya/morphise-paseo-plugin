@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.179.0 - 2026-12-15
+
+- **Agents design their own pages.** A page's own CSS now wins over Morphise's built-in look, which becomes the default a page starts from. Agents are told to design each page for its content (type, colour, spacing, hover and focus states) and to make it work from 360px to 960px. Pages that style tables, headings, cards or buttons are no longer rejected; only CSS with unbalanced braces is.
+- **Better defaults** for pages that don't style themselves: tables with a quiet header and a line under each row instead of a box round every cell, a frame that fits the table, larger stat values, tinted status chips, underlined links and tighter heading type.
+
 ## 0.178.0 - 2026-12-15
 
 - **Chat pages fit the reader's screen.** A table too wide for the screen turns into one card per row: the first cell is the card's title and every other value sits under its column's name, so a phone reads every column without scrolling sideways. A table that fits stays a table.

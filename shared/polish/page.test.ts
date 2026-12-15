@@ -75,25 +75,23 @@ describe("the document a published page runs in", () => {
     expect(base).toContain(".report,.report-section,.report-heading,.report-data{display:flex;flex-direction:column;min-width:0}");
     expect(base).toContain(".stack{display:flex;flex-direction:column;gap:12px}");
   });
-  it("draws tables as Paseo's replies do: as wide as their content up to the page, a line on every side of every cell, a bold shaded header, rows shaded from the page background", () => {
+  it("draws tables as wide as their content up to the page, with a quiet header and a line under each row", () => {
     const page = htmlPage("<table><tr><td>a</td></tr></table>", "");
     expect(page).toMatch(/table\{border-collapse:collapse;width:auto;max-width:100%\}/);
-    expect(page).toMatch(/th,td\{padding:8px 12px;border:1px solid var\(--border\)\}/);
-    expect(page).toMatch(/th\{font-weight:700;color:var\(--fg\);background:var\(--surface-2\)\}/);
-    expect(page).toMatch(/tbody tr:nth-child\(odd\)>td\{background:var\(--bg\)\}tbody tr:nth-child\(even\)>td\{background:var\(--surface\)\}/);
+    expect(page).toMatch(/th,td\{padding:9px 14px;border:0;border-bottom:1px solid/);
+    expect(page).toMatch(/th\{font-weight:600;font-size:13px;color:var\(--muted\)/);
   });
-  it("draws status chips inside table cells as plain text, as the chat's tables have no badges", () => {
+  it("draws status chips as tinted pills in their tone, in cells too", () => {
     const page = htmlPage("<p>hi</p>", "");
-    expect(page).toMatch(/td \.chip,th \.chip\{background:none;border:0;border-radius:0;padding:0;/);
-    expect(page).toMatch(/td \.chip::before,th \.chip::before\{content:none\}/);
+    expect(page).toMatch(/\.chip\.good\{background:color-mix\(in srgb,var\(--success\) 16%,transparent\)\}/);
+    expect(page).not.toMatch(/td \.chip,th \.chip\{background:none/);
   });
-  it("declares the base layer and the page's layer before any kit rule, so the kit's unlayered look outranks both", () => {
-    expect(htmlPage("<p>hi</p>", ":root{}")).toContain('<style id="cp-theme">:root{}</style><style>@layer kit-base,page;@layer kit-base{');
-  });
-  it("keeps layout out of the kit's look rules, so a page can still arrange, size and hide anything", () => {
-    const layout = /(?<![-\w])(display|grid(-[a-z-]+)?|flex(-[a-z-]+)?|gap|width|max-width|height|max-height|overflow(-[xy])?|position|inset|margin(-[a-z-]+)?|text-align|z-index|white-space)\s*:/;
-    expect(KIT_LOOK).not.toMatch(layout);
-    expect(KIT_CSS_LOOK).not.toMatch(layout);
+  it("puts the kit's whole look in the base layer, under the page's own layer, so the page's CSS wins", () => {
+    const page = htmlPage("<p>hi</p>", ":root{}");
+    expect(page).toContain('<style id="cp-theme">:root{}</style><style>@layer kit-base,page;@layer kit-base{');
+    const base = page.slice(page.indexOf("@layer kit-base{"));
+    expect(base.indexOf(KIT_LOOK)).toBeGreaterThan(0);
+    expect(base.indexOf(KIT_LOOK)).toBeLessThan(base.indexOf("}.mk-legend") === -1 ? Infinity : base.length);
   });
   it("pads highlighted words, so the page check never finds the kit's own <mark> cramped", () => {
     expect(KIT_LOOK).toMatch(/mark\{[^}]*padding:0 4px;border-radius:4px/);

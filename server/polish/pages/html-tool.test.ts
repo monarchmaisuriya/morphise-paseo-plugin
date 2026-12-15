@@ -73,8 +73,9 @@ describe("the html_render MCP server", () => {
     expect((await readStoredPage({ id: id! })).html).toBe(resourceSource('<!-- morphise-page-mode: mockup-v1 -->\n' + html));
     const invalid = await mcpAnswer({ id: 2, method: "tools/call", params: { name: "html_render", arguments: { html, mode: "other" } } }, { folder: undefined });
     expect(invalid).toMatchObject({ result: { isError: true, content: [{ text: 'Expected page mode "report" or "mockup".' }] } });
+    // A report page styling itself is its own design too, so it publishes.
     const report = await mcpAnswer({ id: 3, method: "tools/call", params: { name: "html_render", arguments: { html } } }, { folder: undefined });
-    expect(report).toMatchObject({ result: { isError: true } });
+    expect(report).toMatchObject({ result: { isError: false } });
   });
   it("uses Morphise naming for new configurations and retains a single legacy registration on renewal", async () => {
     const { withHtmlTool } = await import("./html-tool");
@@ -339,7 +340,7 @@ describe("the html_render MCP server", () => {
     expect(tools[0]!.description).toContain("- Choices:");
     // Design rules reach every chat through the live description, within a fixed budget, since every chat pays for its length.
     expect(tools[0]!.description).toMatch(/\nDesign\n- Answer first/);
-    expect(tools[0]!.description).toContain("html_guide reports includes the full example");
+    expect(tools[0]!.description).toMatch(/\.report, \.report-section, \.report-heading and \.report-data/);
     expect(tools[0]!.description).not.toContain("charts/tables includes");
     expect(tools[0]!.description.length).toBeLessThanOrEqual(5900);
     const chartsGuide = (await ask(20, "tools/call", { name: "html_guide", arguments: { topic: "charts" } })).result;
@@ -355,11 +356,11 @@ describe("the html_render MCP server", () => {
     expect(explainersGuide.isError).toBe(false);
     expect(explainersGuide.content[0].text).toMatch(/Morphise\.player/);
     expect(explainersGuide.content[0].text).toMatch(/p = 0/);
-    expect(tools[0]!.description).toMatch(/\.stat is a tile/);
-    expect(tools[0]!.description).toMatch(/\.num right-aligns numbers in table cells/);
+    expect(tools[0]!.description).toMatch(/\.stat \(\.label, \.value\)/);
+    expect(tools[0]!.description).toMatch(/A table too wide for the screen turns into a card per row/);
     const tablesGuide = (await ask(24, "tools/call", { name: "html_guide", arguments: { topic: "tables" } })).result.content[0].text;
     expect(tablesGuide).toMatch(/like the chat's own tables/);
-    expect(tablesGuide).toMatch(/Cells hold plain text/);
+    expect(tablesGuide).toMatch(/Status in a cell is a word/);
     const mockupsGuide = (await ask(25, "tools/call", { name: "html_guide", arguments: { topic: "mockups" } })).result.content[0].text;
     expect(mockupsGuide).toMatch(/\.chip\.good, \.warn, \.bad or \.info/);
     expect(mockupsGuide).toMatch(/aria-selected="true"/);
@@ -397,17 +398,17 @@ describe("the html_render MCP server", () => {
     expect(readPageId(reverted)).not.toBe(id);
     expect((await update("<p>Third</p>", "f".repeat(64))).content[0]!.text).toMatch(/No page f+ is stored/);
     expect((await update("<p>Third</p>", "page-1")).isError).toBe(true);
-    // A page restyling what the kit draws is rejected even with no headless browser, says why, and goes out with force; html_preview lists it.
+    // A page styling what the kit also draws is its own design: it publishes without force. Unbalanced CSS is still rejected.
     const restyled = '<table><tr><td style="color:#f00">x</td></tr></table>';
-    const rejected = (await ask(7, "tools/call", { name: "html_render", arguments: { title: "t", html: restyled } })).result;
-    expect(rejected.isError).toBe(true);
-    expect(rejected.content[0]!.text).toMatch(/<td> sets color/);
-    expect((await ask(8, "tools/call", { name: "html_render", arguments: { title: "t", html: restyled, force: true } })).result.isError).toBe(false);
-    expect((await ask(9, "tools/call", { name: "html_preview", arguments: { html: restyled } })).result.content[0]!.text).toMatch(/html_render would reject it for:\n- <td> sets color/);
-    // The description tells agents the kit draws every element like the chat, and names the third surface.
-    expect(tools[0]!.description).toMatch(/Don't style text, headings, links, lists, quotes, code, tables, chips, cards, stats, buttons or inputs/);
+    expect((await ask(7, "tools/call", { name: "html_render", arguments: { title: "t", html: restyled } })).result.isError).toBe(false);
+    const broken = (await ask(8, "tools/call", { name: "html_render", arguments: { title: "t", html: "<style>p{color:red}}td{color:red}</style><p>x</p>" } })).result;
+    expect(broken.isError).toBe(true);
+    expect(broken.content[0]!.text).toMatch(/unbalanced braces/);
+    // The description tells agents to design the page themselves, and names the theme variables.
+    expect(tools[0]!.description).toMatch(/You design the page\. Write your own <style>/);
+    expect(tools[0]!.description).not.toMatch(/Don't style|are ignored/);
     expect(tools[0]!.description).toContain("--surface-2");
-    expect(tools[0]!.description).toMatch(/\.chip\.good, \.warn, \.bad or \.info/);
+    expect(tools[0]!.description).toMatch(/\.chip \(\.good, \.warn, \.bad, \.info\)/);
     const publish = async (html: string) => (await ask(5, "tools/call", { name: "html_render", arguments: { title: "t", html, force: true } })).result;
     expect((await publish('<div style="min-height:100dvh"></div>')).content[0]!.text).toMatch(/viewport height unit \(100dvh\)/);
     expect((await publish("<script>\nconst a = {;\n</script>")).content[0]!.text).toMatch(/^Script 1 has a syntax error on its line 2/);
@@ -609,35 +610,21 @@ describe("the headless browser", () => {
   });
 });
 
-// A page may arrange itself, but the kit draws text, tables and controls like the chat; these are the ways a page's own CSS could still
-// restyle them, which html_render rejects (forceable) whether or not the layout check can run.
-describe("a page restyling what the kit draws", () => {
+// A page designs itself; the one CSS problem html_render still rejects (forceable) is a style block that can't go in the page's layer.
+describe("a page's own CSS", () => {
   it.each([
-    ["!important in its CSS", "<style>td{color:red!important}</style>", /uses !important/],
-    ["!important inline", '<p style="color:red !important">x</p>', /uses !important/],
-    ["an inline look on a cell", '<table><tr><td style="color:#f00">x</td></tr></table>', /<td> sets color/],
-    ["an inline look inside a cell", '<table><tr><td><span style="background:#2a3;border-radius:999px">OK</span></td></tr></table>', /<span> \(in a table cell\) sets background/],
-    ["an inline look on a heading", '<h2 style="font-size:30px">x</h2>', /<h2> sets font-size/],
-    ["an inline look on a chip", '<span class="chip good" style="border:0">x</span>', /<span class="chip good"> sets border/],
-    ["an inline look on a button", '<button style="padding:0">x</button>', /<button> sets padding/],
-    ["unbalanced braces", "<style>p{color:red}}td{color:red}</style>", /unbalanced braces/],
-  ])("rejects %s", async (_, html, problem) => {
-    const { ownLookProblems } = await import("./html-tool");
-    expect(ownLookProblems(html).join("\n")).toMatch(problem);
-  });
-  it.each([
-    ["layout inline", '<div class="grid" style="grid-template-columns:1fr 2fr;gap:8px"><div class="card" style="width:50%">x</div></div>'],
-    ["a heatmap cell", '<table><tr><td style="background:#3987e5">x</td><th style="background-color:#eee">y</th></tr></table>'],
-    ["a drawing's colours", '<svg><rect style="fill:red;stroke:blue"/></svg><div style="color:red">free text</div>'],
-    ["!important in a script or a comment", "<script>el.style.setProperty('color','red','important')</script><!-- td{color:red!important} -->"],
-    ["a closed cell, then free text", '<table><tr><td>x</td></tr></table><p style="color:red">after</p>'],
+    ["!important in its CSS", "<style>td{color:red!important}</style>"],
+    ["an inline look on a cell", '<table><tr><td style="color:#f00">x</td></tr></table>'],
+    ["an inline look inside a cell", '<table><tr><td><span style="background:#2a3;border-radius:999px">OK</span></td></tr></table>'],
+    ["an inline look on a heading", '<h2 style="font-size:30px">x</h2>'],
+    ["an inline look on a button", '<button style="padding:0">x</button>'],
   ])("accepts %s", async (_, html) => {
-    const { ownLookProblems } = await import("./html-tool");
-    expect(ownLookProblems(html)).toEqual([]);
+    const { styleProblems } = await import("./html-tool");
+    expect(styleProblems(html)).toEqual([]);
   });
-  it("finds nothing in the pages agents published before this rule", async () => {
-    const { ownLookProblems } = await import("./html-tool");
-    const stored = '<style>.c{display:inline-block;padding:1px 7px;border-radius:999px}td.pl{font-weight:600}</style><div class="grid" style="grid-template-columns:repeat(3,1fr)"><div class="stat" style="gap:2px"></div></div><table><tr><td class="pl"><span class="c y">yes</span></td></tr></table>';
-    expect(ownLookProblems(stored)).toEqual([]);
+  it("rejects a style block with unbalanced braces", async () => {
+    const { styleProblems } = await import("./html-tool");
+    expect(styleProblems("<style>p{color:red}}td{color:red}</style>").join("\n")).toMatch(/unbalanced braces/);
   });
 });
+
