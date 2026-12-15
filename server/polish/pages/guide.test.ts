@@ -16,7 +16,7 @@ describe("report authoring guidance", () => {
     const guide = guideText("reports");
     expect(guide.known).toBe(true);
     expect(guide.text.indexOf("Design\n")).toBe(0);
-    for (const rule of ["Answer first", "Reports have no h1", "Say each number once", "A .stat value is a number with its unit", "Colour carries meaning only", "no private codes", "An empty result says what was checked"]) expect(guide.text).toContain(rule);
+    for (const rule of ["Answer first", "Reports have no h1", "Say each number once", "A number is shown with its unit", "Colour carries meaning only", "no private codes", "An empty result says what was checked"]) expect(guide.text).toContain(rule);
     expect(guide.text.indexOf("# Reports and dashboards")).toBeGreaterThan(guide.text.indexOf("Answer first"));
     expect(guide.text.indexOf("Report spacing")).toBeGreaterThan(guide.text.indexOf("# Reports and dashboards"));
   });

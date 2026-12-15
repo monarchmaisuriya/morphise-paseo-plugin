@@ -17,7 +17,8 @@ export const KIT_CSS_BASE = [
   ".gallery{position:relative;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}.gallery figure{margin:0;display:flex;flex-direction:column;gap:6px}",
   ".gallery img{width:100%;aspect-ratio:4/3;object-fit:cover}",
   // A table's frame scrolls it sideways when it is wider than the page, and clips the table's corners to the frame's radius.
-  ".mk-table{overflow:auto hidden;max-width:100%}.scroll:has(>table){overflow:auto}",
+  // The frame hugs its table (tables are as wide as their content); a table stacked into cards takes the full width.
+  ".mk-table{overflow:auto hidden;width:fit-content;max-width:100%}.mk-table:has(>table.mk-stacked){width:auto}.scroll:has(>table){overflow:auto}",
   "@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}",
 ].join("");
 
@@ -25,7 +26,8 @@ export const KIT_CSS_LOOK = [
   // Numbers line up by digit everywhere; only table cells right-align them.
   ".num{font-variant-numeric:tabular-nums}",
   "table.sortable th{cursor:pointer}table.sortable th:hover,table.sortable th:focus-visible{color:var(--fg)}",
-  ".mk-table,.scroll:has(>table){border-radius:6px}",
+  ".mk-table,.scroll:has(>table){border-radius:10px;border:1px solid color-mix(in srgb,var(--border) 70%,transparent)}.mk-table:has(>table.mk-stacked){border:0;border-radius:0}",
+  "thead th{background:color-mix(in srgb,var(--fg) 3%,var(--bg))}",
   ".gallery img{border-radius:8px;border:1px solid var(--border);background:var(--surface);cursor:zoom-in}.gallery figcaption{font-size:12px;line-height:16px;color:var(--muted)}",
   ".gallery img:focus-visible{outline:2px solid var(--accent);outline-offset:2px}",
 ].join("");
@@ -394,10 +396,11 @@ function mkLabelTable(table) {
 function mkStackTables() {
   Array.prototype.forEach.call(document.querySelectorAll("table"), function (table) {
     if (!table.tHead || table.getAttribute("data-stack") === "never" || (table.parentNode && table.parentNode.classList && table.parentNode.classList.contains("scroll"))) return;
-    var box = table.parentNode && table.parentNode.classList && table.parentNode.classList.contains("mk-table") ? table.parentNode : table.parentNode;
-    if (!box) return;
+    var frame = table.parentNode && table.parentNode.classList && table.parentNode.classList.contains("mk-table") ? table.parentNode : null;
+    var room = frame ? frame.parentNode : table.parentNode;
+    if (!room) return;
     table.classList.remove("mk-stacked");
-    var stack = table.scrollWidth > box.clientWidth + 1;
+    var stack = table.scrollWidth > room.clientWidth + 1;
     table.classList.toggle("mk-stacked", stack);
   });
 }
