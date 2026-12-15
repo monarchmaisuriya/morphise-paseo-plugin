@@ -627,4 +627,3 @@ describe("a page's own CSS", () => {
     expect(styleProblems("<style>p{color:red}}td{color:red}</style>").join("\n")).toMatch(/unbalanced braces/);
   });
 });
-
