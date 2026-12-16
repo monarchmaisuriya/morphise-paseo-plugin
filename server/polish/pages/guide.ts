@@ -14,7 +14,7 @@ export const DESIGN_RULES = `Design
 - Say each number once. A table under a chart adds what the chart can't (more columns, more items), not the same values again.
 - A number is shown with its unit (1,006; 92%; 3 to 4 h) and a label that gives its context. A yes, no or short phrase goes in a sentence, not a big number. Show the few numbers that answer the question, not a row of tiles for every figure.
 - Design for this content: a clear type scale (one display size, one heading size, body, small), generous spacing between groups and tight spacing within them, one accent used with intent. Not same-size cards for everything, not a big-number-small-label template by default, no label above a heading, no gradient text, no thick coloured side borders, no emoji as icons.
-- Every state the page has: empty, hover, focus (visible), selected. Works at 360px and at 960px.
+- Every state the page has: empty, hover, focus (visible), selected.
 - Colour carries meaning only: --success, --warning and --danger for state, the accent for actions, selection and information. Words say it too; never colour alone.
 - Write cells and labels in words the reader knows: no private codes (nf, ?, y/p/n) that need a key.
 - An empty result says what was checked and why nothing showed, e.g. "None: there is no earlier week to compare with."`;
@@ -28,7 +28,7 @@ Shape, top to bottom:
 3. Supporting detail in <details>: long tables, per-item evidence, raw numbers.
 4. Method last: period, sources, data files and caveats, in a p.small.muted.
 - A caveat that changes the reading (incomplete data, a missing week) goes next to the number it affects, not only at the end.
-- Lists of many items: a table sorted by what matters, with the tables guide's scroll box over about 15 rows.
+- Lists of many items: a table sorted by what matters, shown in full.
 - A short comparison of 2 to 4 things reads better as cards in a .grid than a table.
 - Style it yourself: your <style> wins over every built-in default.`;
 
@@ -86,7 +86,7 @@ Plain <table> starts styled like the chat's own tables (as wide as its content u
 - Numbers sort as numbers ($, %, commas and k/M suffixes are understood).
 - Always give a table a <thead> with one header per column: a table too wide for the reader's screen turns into one card per row on its own, the first cell as the card's title and every other value under its column's name. Put the row's name in the first column. To keep a wide table scrolling sideways instead (a grid people compare across), wrap it in <div class="scroll"> or add data-stack="never".
 - Rows highlight on hover; sortable headers also sort with Enter or Space.
-- Over about 15 rows, wrap the table in <div class="scroll" style="max-height:360px"> so the page height stays fixed.
+- Show every row: the page takes its full height in the chat, so never put a table in a fixed-height scroll box.
 - A table your script adds after the page loads: call Morphise.sortable(table) on it.
 - For a small comparison (2 to 4 items), cards in a .grid read better than a table.`;
 

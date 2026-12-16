@@ -43,14 +43,14 @@ Before building one, call ${HTML_GUIDE_TOOL} with the kind of page (${GUIDE_TOPI
 Page
 - One self-contained HTML document with inline <style> and <script>. Use the built-in helpers (Morphise.chart, table.sortable, .gallery), inline SVG and bundled code. New pages block remote scripts, styles, fonts and network APIs; do not reference a CDN. Historical pages retain their labelled legacy policy.
 - Local images: absolute paths inside your working folder (PNG, JPEG, GIF or WebP up to 12 MB); nothing else shows.
-- The page sits on the chat background, as wide as the reply column (about 700px on desktop, 360px on phones, at most 960px). No full-page background colour and no horizontal padding on the outermost element; sections, cards and panels of your own design are fine. Fluid widths.
+- The page sits on the chat background and always fills the reply column's full width; the chat shows it at its full height, with no scrolling inside it. No full-page background colour and no horizontal padding on the outermost element; sections, cards and panels of your own design are fine.
 - Content sets the height. Never use vh units or height:100% on html or body; give charts and canvases fixed pixel heights.
 - Reports and dashboards may use .report, .report-section, .report-heading and .report-data for default spacing, or lay themselves out.
 
 Design it yourself
 You design the page. Write your own <style>: type, colour, spacing, borders, radius, shadows, layout, hover and focus states. Your CSS wins over everything built in. Make it look like a well-designed product page made for this content, not a default document.
 Built in, as defaults you can use or restyle: theme variables that follow the user's light or dark theme live (--fg, --muted, --bg, --surface, --surface-2, --border, --accent, --accent-fg, --success, --warning, --danger, --chart-1 to --chart-6, --radius, --font, --mono); styled text, tables, buttons, inputs and details; classes .stack, .row, .grid, .card, .stat (.label, .value), .chip (.good, .warn, .bad, .info), .muted, .small, .num, .scroll; data-tip="…" for a themed hint. Build colours from the theme variables (color-mix() for tints) so the page reads in both themes.
-Responsive: it must work from 360px (a phone) to 960px (the widest a page is shown). Use fluid grids, clamp() and media or container queries. A table too wide for the screen turns into a card per row on its own; give it a <thead>.
+Full width and full height: every block (sections, grids, tables, text) spans the page's whole width; give it width:100%, never a max-width or a fixed width. Show all content at its natural height: no fixed-height scroll boxes, no max-height. A table too wide for the screen turns into a card per row on its own; give it a <thead>.
 mode: "mockup" is only for drawing another product's interface, where even the page's base must come from you.
 
 ${DESIGN_RULES}
@@ -69,7 +69,7 @@ ${WHEN_TO_DRAW}
 Call ${HTML_GUIDE_TOOL} for the kind of page first.
 
 Design
-You design the page: write your own <style> (type, colour, spacing, borders, radius, shadows, hover and focus states); it wins over the built-in defaults. Build colours from the theme variables so it reads in light and dark. It must work from 360px to 960px wide.
+You design the page: write your own <style> (type, colour, spacing, borders, radius, shadows, hover and focus states); it wins over the built-in defaults. Build colours from the theme variables so it reads in light and dark. Every block fills the page's full width; show all content at full height, with no inner scroll boxes.
 
 Layout rules
 You never see the page you publish, so build it so nothing can overlap, get cut off or move the chat:

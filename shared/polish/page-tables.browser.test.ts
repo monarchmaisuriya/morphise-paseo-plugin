@@ -10,7 +10,7 @@ import { htmlPage, themeCss } from "./page";
 // A report as agents write them, through the real page wrapper and kit, at a phone, the chat's usual column and a wide window.
 const content = `<main class="report">
   <div class="grid"><div class="stat"><div class="label">Organizations</div><div class="value">7</div></div><div class="stat"><div class="label">Paying</div><div class="value">0</div></div><div class="stat"><div class="label">No plan data</div><div class="value">6 of 7</div></div></div>
-  <section class="report-section"><header class="report-heading"><h2>Plans</h2><p class="muted">Synthetic rows.</p></header>
+  <section class="report-section"><header class="report-heading"><h2>Plans</h2><p class="muted" id="para">Synthetic rows with a description long enough to wrap across the page when the page is wide, so its width shows where the text stops.</p></header>
     <div><table id="wide"><thead><tr><th>Organization ID</th><th>Plan</th><th>Paying</th><th>Category</th><th>Internal</th><th>Active in analytics</th></tr></thead><tbody>
       <tr><td class="num">13100933</td><td>free</td><td>No</td><td>free</td><td>Yes</td><td>Dec 11, 14, 15</td></tr>
       <tr><td class="num">13150365</td><td>none</td><td>none</td><td>none</td><td>none</td><td>Dec 15 only</td></tr>
@@ -45,6 +45,7 @@ const fs = require("node:fs");
           headAlign: getComputedStyle(firstHead).textAlign,
           cellAlign: getComputedStyle(firstCell).textAlign,
           bodyWidth: Math.round(body.width),
+          tableWidth: Math.round(wide.getBoundingClientRect().width), smallWidth: Math.round(small.parentElement.getBoundingClientRect().width), paraWidth: Math.round(document.getElementById("para").getBoundingClientRect().width), frameWidth: Math.round(wide.parentElement.getBoundingClientRect().width),
           statColumns: getComputedStyle(document.querySelector(".grid")).gridTemplateColumns.split(" ").length,
           sortHeadVisible: small.classList.contains("mk-stacked") ? getComputedStyle(small.tHead).display !== "none" : null,
         };
@@ -56,14 +57,14 @@ const fs = require("node:fs");
   console.log(JSON.stringify(out));
 })().catch((e) => { console.error(e); process.exit(1); });`;
 
-it.skipIf(!process.env.PLAYWRIGHT_MODULE)("lays a report out for the reader's width: tables stack into cards when they don't fit, columns align with their header, and a wide chat keeps a readable width", { timeout: 60000 }, async () => {
+it.skipIf(!process.env.PLAYWRIGHT_MODULE)("lays a report out at the full width of the chat at every size: tables, their frames and text edge to edge, tables stacking into cards only when their columns can't fit", { timeout: 60000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), "morphise-page-tables-"));
   try {
     const theme = themeCss({ surface0: "#141414", surface1: "#1c1c1c", surface2: "#262626", border: "#2e2e2e", foreground: "#ededed", foregroundMuted: "#9a9a9a", accent: "#5b8cff", accentForeground: "#ffffff", statusSuccess: "#3fb950", statusWarning: "#d29922", statusDanger: "#f85149" }, { sans: "system-ui", mono: "monospace" }, ["#1", "#2", "#3", "#4", "#5", "#6"]);
     writeFileSync(join(dir, "page.html"), htmlPage(content, theme));
     writeFileSync(join(dir, "run.cjs"), runner);
     const { stdout } = await promisify(execFile)(process.execPath, [join(dir, "run.cjs"), pathToFileURL(join(dir, "page.html")).href], { timeout: 50000 });
-    const at = JSON.parse(stdout) as Record<string, { overflow: number; tableOverflow: number; wideStacked: boolean; smallStacked: boolean; rows: { label: string | null; shown: string }[][]; headAlign: string; cellAlign: string; bodyWidth: number; statColumns: number; sortHeadVisible: boolean | null; errors: string[] }>;
+    const at = JSON.parse(stdout) as Record<string, { overflow: number; tableOverflow: number; wideStacked: boolean; smallStacked: boolean; rows: { label: string | null; shown: string }[][]; headAlign: string; cellAlign: string; bodyWidth: number; tableWidth: number; smallWidth: number; paraWidth: number; frameWidth: number; statColumns: number; sortHeadVisible: boolean | null; errors: string[] }>;
     // A phone: the six-column table becomes one card per row, nothing scrolls sideways, and every value is named by its column.
     expect(at[360]!.wideStacked).toBe(true);
     expect(at[360]!.overflow).toBe(0);
@@ -79,9 +80,16 @@ it.skipIf(!process.env.PLAYWRIGHT_MODULE)("lays a report out for the reader's wi
     expect(at[700]!.tableOverflow).toBe(0);
     // A column's header lines up with its values.
     expect(at[700]!.headAlign).toBe(at[700]!.cellAlign);
-    // A wide chat keeps the report at a readable width instead of spreading six short columns over the window.
-    expect(at[1400]!.bodyWidth).toBeLessThanOrEqual(960);
-    expect(at[700]!.bodyWidth).toBe(700);
+    // Every block takes the page's full width at every size: the page, its tables (and their frame) and its text run edge to edge.
+    for (const width of [360, 700, 1400]) {
+      expect(at[width]!.bodyWidth).toBe(width);
+      expect(at[width]!.frameWidth).toBe(width);
+      expect(at[width]!.smallWidth).toBe(width);
+      expect(at[width]!.paraWidth).toBe(width);
+    }
+    // The table fills its frame, inside the frame's 1px border.
+    expect(at[700]!.tableWidth).toBe(698);
+    expect(at[1400]!.tableWidth).toBe(1398);
     // Three stat tiles: one column on a phone (never two and one left alone), one row in the chat's column.
     expect(at[360]!.statColumns).toBe(1);
     expect(at[700]!.statColumns).toBe(3);
