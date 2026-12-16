@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.186.2 - 2026-12-16
+
+- A workspace row's last line keeps its first icon centred under the source tile, and spaces everything after it evenly (the pull request number no longer sits farther from its icon than the rest).
+
 ## 0.186.1 - 2026-12-16
 
 - A workspace row's last line: its first icon (pull request or branch) sits centred under the source tile and the provider icons, and the text after it starts where the title starts.

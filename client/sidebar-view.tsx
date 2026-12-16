@@ -911,9 +911,10 @@ const CHECKS_TEXT = { success: "checks passed", pending: "checks running", failu
 const CHECKS_ICON = { success: "CircleCheck", pending: "LoaderCircle", failure: "CircleX" } as const;
 // One gap between every item on a row's branch line.
 const GIT_GAP = 6;
-// The first icon of a row's details line, in a slot as wide as the source tile: centred under the tile and the provider icons
-// above it, whatever follows. The slot is the tile column, so the 8px gap after it matches the title's.
-const LEAD_SLOT = { width: TILE_SIZE, alignItems: "center", flexShrink: 0, marginRight: 8 - GIT_GAP } as const;
+// The first icon of a row's details line, centred under the source tile and the provider icons above it. Everything after it
+// keeps the line's one gap, so a line with a number, checks and a branch reads evenly spaced.
+const LEAD_ICON = 11;
+const LEAD_SLOT = { marginLeft: (TILE_SIZE - LEAD_ICON) / 2, flexShrink: 0 } as const;
 const GIT_LINE = 16;
 
 // The pull request at the front of a row's branch line: its state icon in the state's colour and its number, then its CI as an
