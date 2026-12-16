@@ -75,9 +75,9 @@ describe("the document a published page runs in", () => {
     expect(base).toContain(".report,.report-section,.report-heading,.report-data{display:flex;flex-direction:column;min-width:0}");
     expect(base).toContain(".stack{display:flex;flex-direction:column;gap:12px}");
   });
-  it("draws tables as wide as their content up to the page, with a quiet header and a line under each row", () => {
+  it("draws tables at the page's full width, with a quiet header and a line under each row", () => {
     const page = htmlPage("<table><tr><td>a</td></tr></table>", "");
-    expect(page).toMatch(/table\{border-collapse:collapse;width:auto;max-width:100%\}/);
+    expect(page).toMatch(/table\{border-collapse:collapse;width:100%\}/);
     expect(page).toMatch(/th,td\{padding:9px 14px;border:0;border-bottom:1px solid/);
     expect(page).toMatch(/th\{font-weight:600;font-size:13px;color:var\(--muted\)/);
   });

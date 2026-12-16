@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.179.1 - 2026-12-16
+
+- **Pages always fill the chat's width and show at full height.** Every page, table and paragraph now spans the whole reply column at every size, instead of tables sizing to their content and the page stopping at 960px, which left empty space on the right of wide chats. Agents are told to make every block full width and to show all content at its natural height, with no inner scroll boxes. A table too wide for a phone still turns into a card per row.
+
 ## 0.179.0 - 2026-12-15
 
 - **Agents design their own pages.** A page's own CSS now wins over Morphise's built-in look, which becomes the default a page starts from. Agents are told to design each page for its content (type, colour, spacing, hover and focus states) and to make it work from 360px to 960px. Pages that style tables, headings, cards or buttons are no longer rejected; only CSS with unbalanced braces is.

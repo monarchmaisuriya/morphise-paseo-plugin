@@ -70,11 +70,11 @@ const KIT_BASE = [
   "*,*::before,*::after{box-sizing:border-box}",
   // An important declaration in the first layer outranks every other rule but inline styles, so hidden always hides.
   "[hidden]{display:none!important}",
-  "html{background:transparent;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;scrollbar-width:none}html::-webkit-scrollbar{display:none}body{margin:0;max-width:960px}",
+  "html{background:transparent;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;scrollbar-width:none}html::-webkit-scrollbar{display:none}body{margin:0;width:100%}",
   "h1,h2,h3,h4,h5,h6{margin:0;text-wrap:balance}p{margin:0;text-wrap:pretty}ul,ol{margin:0;padding-left:20px}blockquote,figure{margin:0}hr{margin:12px 0}",
   // Readable at any width: long words and links wrap, lines stay under about 75 characters, pictures and a page's own drawings shrink to fit.
   // Table cells only break a word that can't fit, and numbers and headings never wrap, so a wide table keeps its columns and scrolls in its box.
-  "p,li,dd,figcaption,blockquote{overflow-wrap:anywhere}td,th{overflow-wrap:break-word}th,td.num{white-space:nowrap}p,li{max-width:75ch}img{max-width:100%;height:auto}svg:not(.mk-svg){max-width:100%;height:auto}",
+  "p,li,dd,figcaption,blockquote{overflow-wrap:anywhere}td,th{overflow-wrap:break-word}th,td.num{white-space:nowrap}img{max-width:100%;height:auto}svg:not(.mk-svg){max-width:100%;height:auto}",
   "details>:not(summary){margin:0 12px 12px}summary{list-style:none;display:flex;align-items:center;gap:8px}summary::-webkit-details-marker{display:none}",
   "summary::before{content:'';width:6px;height:6px;flex:none;transform:rotate(-45deg);transition:transform .15s ease-out}details[open]>summary::before{transform:rotate(45deg)}",
   "pre{margin:0;overflow:auto}",
@@ -96,8 +96,8 @@ const KIT_BASE = [
   ".chip.good::before,.chip.warn::before,.chip.bad::before,.chip.info::before{content:'';width:7px;height:7px;flex:none}",
   "button,input,select,textarea{margin:0}",
   // Full width, as Paseo draws a table in a reply.
-  // A table is as wide as its content needs, up to the page: short columns sit together instead of spreading over a wide window.
-  "table{border-collapse:collapse;width:auto;max-width:100%}th,td{text-align:left;vertical-align:top}",
+  // Every table fills the page's width, as every other block does, so pages read the same at any size.
+  "table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top}",
   // A table too wide for the reader's width (marked by the kit script) becomes one card per row: its first cell the title, every other
   // value under its column's name, so a phone reads every column without scrolling sideways.
   "table.mk-stacked,table.mk-stacked>tbody,table.mk-stacked>tbody>tr,table.mk-stacked>tbody>tr>td{display:block;width:100%}table.mk-stacked>thead{display:none}",

@@ -17,8 +17,8 @@ export const KIT_CSS_BASE = [
   ".gallery{position:relative;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}.gallery figure{margin:0;display:flex;flex-direction:column;gap:6px}",
   ".gallery img{width:100%;aspect-ratio:4/3;object-fit:cover}",
   // A table's frame scrolls it sideways when it is wider than the page, and clips the table's corners to the frame's radius.
-  // The frame hugs its table (tables are as wide as their content); a table stacked into cards takes the full width.
-  ".mk-table{overflow:auto hidden;width:fit-content;max-width:100%}.mk-table:has(>table.mk-stacked){width:auto}.scroll:has(>table){overflow:auto}",
+  // The frame takes the page's full width, as its table does.
+  ".mk-table{overflow:auto hidden;width:100%}.scroll:has(>table){overflow:auto}",
   "@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}",
 ].join("");
 
