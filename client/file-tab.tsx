@@ -1,11 +1,11 @@
 import { useWorkspaceLayout, type PluginClientContext, type PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
-import { createFile, FILE_TAB_PANEL, listFiles, matchFiles } from "../shared/file-tab";
-import { Button, Field, MenuItem, useTokens } from "./ui/kit";
+import { useEffect, useRef, useState } from "react";
+import { Text, View } from "react-native";
+import { createFile, FILE_TAB_PANEL, lookUpPath } from "../shared/file-tab";
+import { Button, Field, useTokens } from "./ui/kit";
 
-// The File item in a workspace's + menu (shared/file-tab.ts): type to find a file and open it, or type a new path and create it. Either
-// opens Paseo's own file tab, which edits it, and this tab closes itself so the file takes its place.
+// The File item in a workspace's + menu (shared/file-tab.ts): type the path of any file on the computer and press Enter. An existing file
+// opens in Paseo's own file tab; a new path is created empty first. This tab then closes itself so the file takes its place.
 
 type Rpc = PluginClientContext["rpc"];
 let rpc: Rpc | null = null;
@@ -13,64 +13,44 @@ let rpc: Rpc | null = null;
 export function FileTabPanel({ workspaceId, theme, layout, tab }: PluginWorkspacePanelProps) {
   const t = useTokens(theme, layout.compact);
   const workspaceLayout = useWorkspaceLayout(workspaceId);
-  const [query, setQuery] = useState("");
-  const [files, setFiles] = useState<{ list: string[]; truncated: boolean } | null>(null);
+  const [path, setPath] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const alive = useRef(true);
   useEffect(() => () => { alive.current = false; }, []);
-
-  const load = async () => {
-    if (!rpc) return setMessage("Morphise is not connected to this host.");
-    setMessage(null);
-    try {
-      const result = await rpc(listFiles, { workspaceId });
-      if (!alive.current) return;
-      if (result.ok) setFiles({ list: result.files, truncated: result.truncated });
-      else { setFiles({ list: [], truncated: false }); setMessage(result.reason); }
-    } catch (error) { if (alive.current) setMessage(`Could not list the workspace's files: ${error instanceof Error ? error.message : String(error)}`); }
-  };
-  useEffect(() => { void load(); }, [workspaceId]);
-
-  const matches = useMemo(() => (files ? matchFiles(files.list, query, 60) : []), [files, query]);
-  const typed = query.trim();
-  const exact = !!files && files.list.includes(typed.replace(/\\/g, "/").replace(/^\.\//, ""));
+  const typed = path.trim();
 
   // Paseo's file tab takes the place of this one.
-  const openFile = (path: string) => {
-    workspaceLayout.open({ panelId: "paseo/file", params: { path } }, { intent: "reveal" });
+  const openFile = (absolute: string) => {
+    workspaceLayout.open({ panelId: "paseo/file", params: { path: absolute } }, { intent: "reveal" });
     workspaceLayout.close(tab.id);
   };
-  const create = async () => {
-    if (!rpc || !typed || busy) return;
+  const submit = async () => {
+    if (!typed || busy) return;
+    if (!rpc) return setMessage("Morphise is not connected to this host.");
     setBusy(true); setMessage(null);
     try {
-      const result = await rpc(createFile, { workspaceId, path: typed });
+      const found = await rpc(lookUpPath, { workspaceId, path: typed });
       if (!alive.current) return;
-      if (result.ok) openFile(result.path);
-      else setMessage(result.reason);
-    } catch (error) { if (alive.current) setMessage(`Could not create ${typed}: ${error instanceof Error ? error.message : String(error)}`); }
+      if (!found.ok) return setMessage(found.reason);
+      if (found.kind === "folder") return setMessage(`${found.path} is a folder. Add a file name after it.`);
+      if (found.kind === "file") return openFile(found.path);
+      const made = await rpc(createFile, { workspaceId, path: typed });
+      if (!alive.current) return;
+      if (made.ok) openFile(made.path);
+      else setMessage(made.reason);
+    } catch (error) { if (alive.current) setMessage(`Could not open ${typed}: ${error instanceof Error ? error.message : String(error)}`); }
     finally { if (alive.current) setBusy(false); }
-  };
-  const submit = () => {
-    if (exact || (matches.length === 1 && typed)) return openFile(exact ? typed.replace(/\\/g, "/").replace(/^\.\//, "") : matches[0]!);
-    if (typed) void create();
   };
 
   return (
     <View style={{ flex: 1, padding: t.inset, gap: t.space.md, backgroundColor: theme.colors.surface0 }}>
-      <Field t={t} value={query} onChangeText={setQuery} onSubmit={submit} autoFocus icon="Search" label="Open or create a file" accessibilityLabel="File path" placeholder="Type a file name or a path, such as src/notes.md" />
+      <Field t={t} value={path} onChangeText={(next) => { setPath(next); setMessage(null); }} onSubmit={() => void submit()} autoFocus icon="FileText" label="Open or create a file" accessibilityLabel="File path" placeholder="/Users/you/notes.md, ~/notes.md or src/app.ts" />
       <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.sm, flexWrap: "wrap" }}>
-        <Button t={t} label={typed ? (exact ? `Open ${typed}` : `Create ${typed}`) : "Create a file"} icon={exact ? "FileText" : "FilePlus"} variant="primary" disabled={!typed || busy} onPress={submit} />
-        <Text style={t.text.meta}>{exact ? "Enter opens it." : typed ? "Enter creates it as an empty file in this workspace, with any missing folders." : "Type to find a file or name a new one."}</Text>
+        <Button t={t} label={busy ? "Opening…" : "Open"} icon="FileText" variant="primary" disabled={!typed || busy} onPress={() => void submit()} />
+        <Text style={[t.text.meta, { flexShrink: 1 }]}>Any file on this computer: a full path, a path starting with ~, or a path inside this workspace. A file that does not exist yet is created empty, with any missing folders.</Text>
       </View>
       {message ? <Text accessibilityRole="alert" style={t.text.danger}>{message}</Text> : null}
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 2 }} keyboardShouldPersistTaps="handled">
-        {files === null ? <Text style={t.text.meta}>Listing the workspace's files…</Text>
-          : matches.length === 0 ? <Text style={t.text.meta}>{files.list.length ? `No file matches "${typed}".` : "No files found in this workspace."}</Text>
-          : matches.map((path) => <MenuItem key={path} t={t} icon="FileText" label={path} spokenLabel={`Open ${path}`} onPress={() => openFile(path)} />)}
-        {files?.truncated ? <Text style={[t.text.meta, { paddingTop: t.space.sm }]}>Only the first 50,000 files are listed; type more of the path to narrow it.</Text> : null}
-      </ScrollView>
     </View>
   );
 }
@@ -80,7 +60,7 @@ export function registerFileTab(client: PluginClientContext) {
   rpc = client.rpc.bind(client) as Rpc;
   const removers = [
     client.addWorkspacePanel({ id: FILE_TAB_PANEL, title: "File", icon: "FilePlus", Component: FileTabPanel }),
-    client.addCommandCenterItem({ id: "file-open-or-create", title: "Open or create a file", icon: "FilePlus", context: "workspace", keywords: ["file", "new file", "create", "open", "edit", "editor"], onSelect: ({ workspaceLayout }) => { workspaceLayout.open({ panelId: FILE_TAB_PANEL }, { intent: "reveal" }); } }),
+    client.addCommandCenterItem({ id: "file-open-or-create", title: "Open or create a file", icon: "FilePlus", context: "workspace", keywords: ["file", "new file", "create", "open", "edit", "editor", "path"], onSelect: ({ workspaceLayout }) => { workspaceLayout.open({ panelId: FILE_TAB_PANEL }, { intent: "reveal" }); } }),
   ];
   return () => { removers.forEach((remove) => remove()); rpc = null; };
 }

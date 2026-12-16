@@ -97,13 +97,19 @@ describe("independent projects", () => {
     const path = join(root, "wt-fix");
     expect(await projects.createWorktree(branchOff(anchor, path, "fix-promo"))).toEqual({ type: "created", path });
     expect((await runGit(path, ["rev-parse", "--abbrev-ref", "HEAD"])).trim()).toBe("fix-promo");
-    for (const name of ["repo0", "repo1"]) {
-      const link = join(path, name);
-      expect(lstatSync(link).isSymbolicLink()).toBe(true);
-      expect(readlinkSync(link)).toBe(join(root, id, "tasks", "fix-promo", name));
-      expect((await runGit(link, ["rev-parse", "--abbrev-ref", "HEAD"])).trim()).toBe("fix-promo");
-      expect(await readFile(join(link, "README.md"), "utf8")).toBe(`${name}\n`);
+    for (const [index, name] of ["repo0", "repo1"].entries()) {
+      const member = join(path, name);
+      // A real folder inside the workspace (Paseo's file explorer and links refuse a link leading out), and a standalone clone
+      // (Paseo refuses to archive a worktree holding a linked worktree).
+      expect(lstatSync(member).isDirectory()).toBe(true);
+      expect(lstatSync(join(member, ".git")).isDirectory()).toBe(true);
+      expect((await runGit(member, ["rev-parse", "--abbrev-ref", "HEAD"])).trim()).toBe("fix-promo");
+      expect((await runGit(member, ["for-each-ref", "--format=%(refname)", "refs/heads"])).trim()).toBe("refs/heads/fix-promo");
+      expect(await readFile(join(member, "README.md"), "utf8")).toBe(`${name}\n`);
+      // Pushes go to the member's own origin: the upstream for a cloned member, the user's checkout when it has no origin.
+      expect((await runGit(member, ["remote", "get-url", "origin"])).trim()).toBe(index === 0 ? `file://${sources[0]}` : sources[1]);
     }
+    expect(existsSync(join(root, id, "tasks", "fix-promo", "repo0"))).toBe(false);
     expect((await runGit(path, ["status", "--porcelain", "--untracked-files=all"])).trim()).toBe("");
     expect((await runGit(sources[1]!, ["rev-parse", "--abbrev-ref", "HEAD"])).trim()).toBe("main");
     expect((await runGit(sources[1]!, ["status", "--porcelain"])).trim()).toBe("");
@@ -151,6 +157,46 @@ describe("independent projects", () => {
     expect(await projects.restoreWorktree({ repoRoot: anchor, path, target: { type: "branch", branch: "task" }, baseRef: null, untrusted: false })).toEqual({ type: "restored", path });
     expect(await readFile(join(path, "repo1", "draft.txt"), "utf8")).toBe("unsaved\n");
     expect((await runGit(join(path, "repo0"), ["rev-parse", "--abbrev-ref", "HEAD"])).trim()).toBe("task");
+  });
+
+  it("saves each member's commits back to its repository when the task is archived", async () => {
+    const { projects, anchor, root, sources } = await project(2);
+    const path = join(root, "wt-save");
+    await projects.createWorktree(branchOff(anchor, path, "save"));
+    await writeFile(join(path, "repo1", "work.txt"), "work\n");
+    await runGit(join(path, "repo1"), ["add", "work.txt"]);
+    await runGit(join(path, "repo1"), [...COMMIT, "commit", "-q", "-m", "Work"]);
+    expect(await projects.removeWorktree({ repoRoot: anchor, path, branch: "save", reason: "archive", force: false, untrusted: false })).toEqual({ type: "removed" });
+    expect((await runGit(sources[1]!, ["log", "-1", "--format=%s", "save"])).trim()).toBe("Work");
+  });
+
+  it("turns a task made with linked worktrees into folders inside the workspace, keeping uncommitted and ignored files", async () => {
+    const { projects, anchor, root, id, sources } = await project(2);
+    // The earlier layout, built by hand: a linked worktree under the task record and a link to it inside the anchor worktree.
+    const path = join(root, "wt-old");
+    await runGit(anchor, ["worktree", "add", "-q", "-b", "old", "--", path, "main"]);
+    const { mkdir, symlink } = await import("node:fs/promises");
+    const oldPlace = join(root, id, "tasks", "old", "repo1");
+    await mkdir(join(root, id, "tasks", "old"), { recursive: true });
+    await runGit(sources[1]!, ["worktree", "add", "-q", "-b", "old", "--", oldPlace, "main"]);
+    await symlink(oldPlace, join(path, "repo1"), "dir");
+    await writeFile(join(root, id, "tasks", "old", "task.json"), JSON.stringify({ anchorPath: path, branch: "old", slug: "old", members: [{ name: "repo1", repo: sources[1], path: oldPlace, base: "refs/heads/main" }] }));
+    await writeFile(join(oldPlace, "README.md"), "edited\n");
+    await writeFile(join(oldPlace, ".gitignore"), "secret.env\n");
+    await writeFile(join(oldPlace, "secret.env"), "x\n");
+    await projects.migrateAll();
+    const member = join(path, "repo1");
+    expect(lstatSync(member).isDirectory()).toBe(true);
+    expect(lstatSync(join(member, ".git")).isDirectory()).toBe(true);
+    expect((await runGit(member, ["status", "--porcelain"])).trim().split("\n").sort()).toEqual(["?? .gitignore", "M README.md"]);
+    expect(await readFile(join(member, "secret.env"), "utf8")).toBe("x\n");
+    expect(readlinkSync(oldPlace)).toBe(member);
+    expect((await runGit(sources[1]!, ["worktree", "list", "--porcelain"])).match(/^worktree /gm)).toHaveLength(1);
+    expect(JSON.parse(await readFile(join(root, id, "tasks", "old", "task.json"), "utf8")).members[0].path).toBe(member);
+    // Archiving it afterwards works like any task.
+    await projects.removeWorktree({ repoRoot: anchor, path, branch: "old", reason: "archive", force: true, untrusted: false });
+    expect(existsSync(path)).toBe(false);
+    expect(existsSync(oldPlace)).toBe(false);
   });
 
   it("reports a missing task record instead of removing anything", async () => {

@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { appendFile, mkdir, readdir, readFile, realpath, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { appendFile, copyFile, lstat, mkdir, readdir, readFile, realpath, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, join, sep } from "node:path";
 import type { PluginServerContext, PluginWorktreeCreateInput, PluginWorktreeRemoveRequest, PluginWorktreeRestoreRequest } from "@getpaseo/plugin/server";
@@ -11,11 +11,12 @@ import { findCli, isExecutable, spawnCli, type CliRunner } from "./agent-actions
 // Independent projects (docs/2026-12-11-1825_independent-projects_plan.md). Each project lives in one folder:
 //   <id>/anchor/            a Git repository Paseo knows as the project; morphise-project.json lists the members
 //   <id>/repos/<member>/    a bare clone, for members added by URL
-//   <id>/tasks/<slug>/      one task: task.json and one worktree per member
+//   <id>/tasks/<slug>/      one task's record, task.json
 // Paseo asks Morphise's worktree manager for every worktree it creates. Morphise declines everything that is not an anchor;
-// for an anchor it creates the anchor worktree where Paseo asked, one worktree per member on the same branch, and a link to
-// each member inside the anchor worktree. Links, not nested worktrees: Paseo refuses to archive a worktree that contains
-// another one, and its check does not follow links.
+// for an anchor it creates the anchor worktree where Paseo asked and, inside it, one clone per member on the same branch.
+// Real folders, not links: Paseo's file explorer, file links and search refuse a link that leads outside the workspace.
+// Clones, not linked worktrees: Paseo refuses to archive a worktree that contains a linked worktree. Each clone shares its
+// source's objects (hard links), pushes to the source's own remote, and hands its branch back to the source when archived.
 
 const MANIFEST = "morphise-project.json";
 const TASK = "task.json";
@@ -231,11 +232,94 @@ export function createIndependentProjects({ root, registerProject }: { root: () 
     });
   }
 
-  async function linkMembers(task: Task, undo: (step: () => Promise<unknown>) => void) {
+  /**
+   * A standalone clone of `repo` at `path`, on `branch` (which `repo` already has), with no other local branch. Its origin is the
+   * repo's own origin, so pushes go straight there; its remote-tracking branches are the repo's; a partial clone stays partial.
+   */
+  async function cloneMember(repo: string, path: string, branch: string, undo: (step: () => Promise<unknown>) => void, signal?: AbortSignal) {
+    await mkdir(path, { recursive: false });
+    undo(() => rm(path, { recursive: true, force: true }));
+    await runGit(path, ["clone", "-q", "--bare", "--local", "--no-tags", "--", repo, ".git"], GIT_MS, signal);
+    await configureClone(repo, path);
+    await runGit(path, ["fetch", "-q", "--no-tags", repo, "+refs/remotes/origin/*:refs/remotes/origin/*"], GIT_MS, signal).catch(() => "");
+    await runGit(path, ["symbolic-ref", "HEAD", `refs/heads/${branch}`]);
+    await dropOtherBranches(path, branch);
+    await runGit(path, ["reset", "-q", "--hard"], FETCH_MS, signal);
+  }
+
+  async function configureClone(repo: string, path: string) {
+    await runGit(path, ["config", "core.bare", "false"]);
+    const local = (key: string) => runGit(repo, ["config", "--local", "--get", key]).then((value) => value.trim() || null, () => null);
+    const origin = await local("remote.origin.url");
+    await runGit(path, ["remote", "set-url", "origin", origin ?? repo]);
+    await runGit(path, ["config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*"]);
+    for (const ref of (await runGit(path, ["for-each-ref", "--format=%(refname)", "refs/remotes"])).split("\n").filter(Boolean)) await runGit(path, ["update-ref", "-d", ref]);
+    if ((await local("remote.origin.promisor")) === "true") {
+      await runGit(path, ["config", "core.repositoryformatversion", "1"]);
+      await runGit(path, ["config", "remote.origin.promisor", "true"]);
+      await runGit(path, ["config", "remote.origin.partialclonefilter", (await local("remote.origin.partialclonefilter")) ?? "blob:none"]);
+    }
+    // The repo's own identity and hooks apply in its clone too.
+    for (const key of ["user.name", "user.email"]) { const value = await local(key); if (value) await runGit(path, ["config", key, value]); }
+    const hooks = (await local("core.hooksPath")) ?? (await runGit(repo, ["rev-parse", "--path-format=absolute", "--git-path", "hooks"]).then((value) => value.trim(), () => null));
+    if (hooks) await runGit(path, ["config", "core.hooksPath", hooks]);
+  }
+
+  async function dropOtherBranches(path: string, branch: string) {
+    for (const ref of (await runGit(path, ["for-each-ref", "--format=%(refname)", "refs/heads"])).split("\n").filter(Boolean)) if (ref !== `refs/heads/${branch}`) await runGit(path, ["update-ref", "-d", ref]);
+  }
+
+  /** The clone's task branch, copied back into the repo it came from, so archiving a task never loses a commit. */
+  async function handBack(member: TaskMember, branch: string) {
+    await runGit(member.repo, ["fetch", "-q", "--no-tags", member.path, `+refs/heads/${branch}:refs/heads/${branch}`], GIT_MS);
+  }
+
+  /**
+   * A task made before members were clones has, for each member, a linked worktree under its record folder and a link to it inside the
+   * anchor worktree. Each one becomes a clone in place (uncommitted and ignored files kept) and moves into the anchor worktree; a link at
+   * its old place keeps paths that tools wrote down (a virtualenv's scripts, for example) working.
+   */
+  async function migrateTask(id: string, task: Task): Promise<Task> {
+    let changed = false;
+    const members: TaskMember[] = [];
     for (const member of task.members) {
-      const link = join(task.anchorPath, member.name);
-      await symlink(member.path, link, "dir");
-      undo(() => rm(link, { force: true }));
+      const inside = join(task.anchorPath, member.name);
+      const linked = member.path !== inside && (await lstat(inside).catch(() => null))?.isSymbolicLink() && (await lstat(join(member.path, ".git")).catch(() => null))?.isFile();
+      if (!linked) { members.push(member); continue; }
+      const admin = (await runGit(member.path, ["rev-parse", "--absolute-git-dir"])).trim();
+      const head = (await runGit(member.path, ["symbolic-ref", "--short", "HEAD"]).catch(() => task.branch)).trim();
+      const fresh = join(member.path, `.git.${randomUUID()}.partial`);
+      try {
+        await runGit(member.path, ["clone", "-q", "--bare", "--local", "--no-tags", "--", member.repo, fresh], GIT_MS);
+        await copyFile(join(admin, "index"), join(fresh, "index")).catch(() => {});
+        await rm(join(member.path, ".git"));
+        await rename(fresh, join(member.path, ".git"));
+      } finally {
+        await rm(fresh, { recursive: true, force: true });
+      }
+      await configureClone(member.repo, member.path);
+      await runGit(member.path, ["fetch", "-q", "--no-tags", member.repo, "+refs/remotes/origin/*:refs/remotes/origin/*"]).catch(() => "");
+      await runGit(member.path, ["symbolic-ref", "HEAD", `refs/heads/${head}`]);
+      await dropOtherBranches(member.path, head);
+      await rm(admin, { recursive: true, force: true });
+      await runGit(member.repo, ["worktree", "prune"]).catch(() => "");
+      await rm(inside);
+      await rename(member.path, inside);
+      await symlink(inside, member.path, "dir");
+      members.push({ ...member, path: inside });
+      changed = true;
+      console.log(`[morphise] independent project ${id} task ${task.slug}: ${member.name} is now a folder inside the workspace`);
+    }
+    if (!changed) return task;
+    const next = { ...task, members };
+    await writeAtomic(join(projectDir(id), "tasks", task.slug, TASK), `${JSON.stringify(next, null, 2)}\n`);
+    return next;
+  }
+
+  async function migrateAll() {
+    for (const id of await ids()) for (const task of await tasks(id)) {
+      if (!existsSync(task.anchorPath)) continue;
+      await serial(`task:${id}`, () => migrateTask(id, task)).catch((error: unknown) => console.warn(`[morphise] independent project ${id} task ${task.slug} was left as it was: ${message(error)}`));
     }
   }
 
@@ -265,7 +349,7 @@ export function createIndependentProjects({ root, registerProject }: { root: () 
     for (const { member, repo } of members) {
       const exists = await runGit(repo, ["show-ref", "--verify", "--quiet", `refs/heads/${branch}`]).then(() => true, () => false);
       if (exists) throw new Error(`${member.name} already has a branch named ${branch}`);
-      planned.push({ name: member.name, repo, path: join(taskDir, member.name), base: await baseOf(repo) });
+      planned.push({ name: member.name, repo, path: join(request.path, member.name), base: await baseOf(repo) });
     }
     return withRollback(async (undo) => {
       await mkdir(taskDir, { recursive: true, mode: 0o700 });
@@ -273,13 +357,14 @@ export function createIndependentProjects({ root, registerProject }: { root: () 
       await addWorktree(request.repoRoot, request.path, branch, request.startPoint ?? request.baseRef, undo, signal);
       for (const member of planned) {
         try {
-          await addWorktree(member.repo, member.path, branch, member.base, undo, signal);
+          await runGit(member.repo, ["branch", "--no-track", "--", branch, member.base]);
+          undo(() => runGit(member.repo, ["branch", "-D", "--", branch]));
+          await cloneMember(member.repo, member.path, branch, undo, signal);
         } catch (error) {
-          throw new Error(`Could not create the ${member.name} worktree: ${message(error)}`);
+          throw new Error(`Could not create the ${member.name} folder: ${message(error)}`);
         }
       }
       const task: Task = { anchorPath: request.path, branch, slug: request.slug, members: planned };
-      await linkMembers(task, undo);
       // Paseo gave up waiting: undo everything, so no worktree is left that nothing owns.
       signal?.throwIfAborted();
       await writeAtomic(join(taskDir, TASK), `${JSON.stringify(task, null, 2)}\n`);
@@ -295,8 +380,9 @@ export function createIndependentProjects({ root, registerProject }: { root: () 
   }
 
   async function removeTask(id: string, request: PluginWorktreeRemoveRequest) {
-    const task = await taskAt(id, request.path);
-    if (!task) throw new Error(`Morphise has no record of the task at ${request.path}, so its member worktrees were left in place`);
+    const recorded = await taskAt(id, request.path);
+    if (!recorded) throw new Error(`Morphise has no record of the task at ${request.path}, so its member worktrees were left in place`);
+    const task = await migrateTask(id, recorded);
     // Paseo already refused an anchor with uncommitted changes; the members get the same rule.
     if (!request.force) {
       for (const member of task.members) {
@@ -307,21 +393,18 @@ export function createIndependentProjects({ root, registerProject }: { root: () 
     }
     // Without force, git itself refuses a member that changed after the check; the members already removed are then put
     // back on their branch, so the task is whole again and nothing was lost.
-    await withRollback(async (undo) => {
-      for (const member of task.members) {
-        const link = join(task.anchorPath, member.name);
-        await rm(link, { force: true });
-        undo(() => symlink(member.path, link, "dir"));
-        if (!existsSync(member.path)) {
-          await runGit(member.repo, ["worktree", "prune"]);
-          continue;
-        }
-        await runGit(member.repo, request.force ? ["worktree", "remove", "--force", "--", member.path] : ["worktree", "remove", "--", member.path]).catch((error: unknown) => {
-          throw new Error(`${member.name} could not be removed, so the task was kept: ${message(error)}`);
-        });
-        undo(() => runGit(member.repo, ["worktree", "add", "-q", "--", member.path, task.branch]));
-      }
-    });
+    for (const member of task.members) {
+      if (!existsSync(member.path)) continue;
+      await handBack(member, task.branch).catch((error: unknown) => {
+        throw new Error(`${member.name}'s branch could not be saved back to its repository, so the task was kept: ${message(error)}`);
+      });
+    }
+    for (const member of task.members) {
+      await rm(member.path, { recursive: true, force: true });
+      // The link a task made before members were clones left at the member's old place.
+      const old = join(projectDir(id), "tasks", task.slug, member.name);
+      if ((await lstat(old).catch(() => null))?.isSymbolicLink()) await rm(old, { force: true });
+    }
     await runGit(request.repoRoot!, ["worktree", "remove", "--force", "--", request.path]);
     console.log(`[morphise] independent project ${id} task ${task.slug} archived`);
     return { type: "removed" as const };
@@ -341,15 +424,16 @@ export function createIndependentProjects({ root, registerProject }: { root: () 
     const branch = request.target.branch;
     return withRollback(async (undo) => {
       await addWorktree(request.repoRoot, request.path, branch, null, undo);
-      for (const member of task.members) {
+      const members = task.members.map((member) => ({ ...member, path: join(request.path, member.name) }));
+      for (const member of members) {
         if (existsSync(member.path)) continue;
         try {
-          await addWorktree(member.repo, member.path, task.branch, null, undo);
+          await cloneMember(member.repo, member.path, task.branch, undo);
         } catch (error) {
-          throw new Error(`Could not restore the ${member.name} worktree: ${message(error)}`);
+          throw new Error(`Could not restore the ${member.name} folder: ${message(error)}`);
         }
       }
-      await linkMembers({ ...task, anchorPath: request.path }, undo);
+      await writeAtomic(join(projectDir(id), "tasks", task.slug, TASK), `${JSON.stringify({ ...task, anchorPath: request.path, members }, null, 2)}\n`);
       console.log(`[morphise] independent project ${id} task ${task.slug} restored`);
       return { type: "restored" as const, path: request.path };
     });
@@ -365,7 +449,7 @@ export function createIndependentProjects({ root, registerProject }: { root: () 
     return !!id && PROJECT_ID.test(id) && folder === "anchor";
   }
 
-  return { list, create, addMember, removeMember, anchorId, insideAnchor, createWorktree, removeWorktree, restoreWorktree, tasks, ids };
+  return { list, create, addMember, removeMember, anchorId, insideAnchor, createWorktree, removeWorktree, restoreWorktree, tasks, ids, migrateAll };
 }
 
 export type IndependentProjects = ReturnType<typeof createIndependentProjects>;
@@ -405,7 +489,7 @@ export function registerIndependentProjects(server: PluginServerContext, project
     });
     stop = () => { stopHook(); stopManager(); };
   };
-  void projects.ids().then((existing) => { if (existing.length) activate(); }, (error: unknown) => console.warn(`[morphise] independent projects: ${message(error)}`));
+  void projects.ids().then(async (existing) => { if (existing.length) { activate(); await projects.migrateAll(); } }, (error: unknown) => console.warn(`[morphise] independent projects: ${message(error)}`));
   server.handle(listIndependentProjects, async (_input, { paseo }) => ({ projects: await listFor(paseo) }));
   server.handle(createIndependentProject, async ({ name }, { paseo }) => {
     // Ready before the project is registered, so its first workspace is already a task folder.

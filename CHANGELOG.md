@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.182.0 - 2026-12-16
+
+- **Independent project workspaces show every file.** Each repository is now a real folder inside the workspace instead of a link to a worktree stored elsewhere, so Paseo's Files panel, chat file links ("No file found") and search reach them. Each folder is a clone sharing the source's history; archiving copies the branch back to the source first. Existing workspaces are converted when the daemon starts, keeping uncommitted and ignored files.
+- **Open any file by its path.** The File tab is now a path box instead of a list of the workspace's files: type a full path, a `~` path or a path inside the workspace to open it, or a new path to create it.
+
 ## 0.181.0 - 2026-12-16
 
 - **GitHub avatars as project icons.** A project's **Colour and icon** menu offers the GitHub avatars of its repositories' owners (its folder's `origin`, and each repository inside it). Choose one to keep it as the project's icon.
