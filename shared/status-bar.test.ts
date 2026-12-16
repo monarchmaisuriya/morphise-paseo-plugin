@@ -5,8 +5,8 @@ it("defaults on, with a fixed look and items: unsupported readings hidden, the b
   expect(STATUS_DEFAULTS.enabled).toBe(true);
   expect(statusBarSchema.parse({ enabled: false, height: 32, items: [] })).toEqual({ enabled: false });
   expect([STATUS_LOOK.height, STATUS_LOOK.textSize, STATUS_LOOK.iconSize, STATUS_LOOK.gap, STATUS_LOOK.padding, STATUS_LOOK.display, STATUS_LOOK.separator, STATUS_LOOK.border, STATUS_LOOK.muted, STATUS_LOOK.precision, STATUS_LOOK.refreshSeconds, STATUS_LOOK.unavailable]).toEqual([24, 11, 12, 8, 8, "both", "none", true, false, 0, 60, "hide"]);
-  expect(STATUS_LOOK.items.map((item) => item.id)).toEqual(["usage", "focus", "branch", "pullRequest", "changes", "ports", "connection", "memory", "cliUpdates", "tokensToday"]);
-  expect(STATUS_LOOK.items.filter((item) => item.visible && item.group === "left").map((item) => item.id)).toEqual(["usage", "focus", "branch", "pullRequest", "changes", "tokensToday"]);
+  expect(STATUS_LOOK.items.map((item) => item.id)).toEqual(["usage", "focus", "awake", "branch", "pullRequest", "changes", "ports", "connection", "memory", "cliUpdates", "tokensToday"]);
+  expect(STATUS_LOOK.items.filter((item) => item.visible && item.group === "left").map((item) => item.id)).toEqual(["usage", "focus", "awake", "branch", "pullRequest", "changes", "tokensToday"]);
   expect(STATUS_LOOK.items.filter((item) => item.visible && item.group === "right").map((item) => item.id)).toEqual(["ports", "connection"]);
   expect(STATUS_LOOK.items.every((item) => item.action === "details")).toBe(true);
 });

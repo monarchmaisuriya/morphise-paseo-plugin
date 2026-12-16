@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.185.0 - 2026-12-16
+
+- **Keep awake** in the status bar, right after Focus mode (Mac). **Caffeine** keeps the screen and the Mac awake while the lid is open. **Cocaine** keeps it awake even with the lid closed: it asks for your Mac password, and sleep comes back on by itself when you turn it off, when Paseo or Morphise stops, or below 10% battery.
+
 ## 0.184.0 - 2026-12-16
 
 - **File and folder icons.** Paseo's Files panel and file tabs show Material Icon Theme's icons (the VS Code set): about 1,200 file types and 4,500 folder names, with open and closed folders.
