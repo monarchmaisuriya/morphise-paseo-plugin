@@ -911,16 +911,20 @@ const CHECKS_TEXT = { success: "checks passed", pending: "checks running", failu
 const CHECKS_ICON = { success: "CircleCheck", pending: "LoaderCircle", failure: "CircleX" } as const;
 // One gap between every item on a row's branch line.
 const GIT_GAP = 6;
+// The first icon of a row's details line, in a slot as wide as the source tile: centred under the tile and the provider icons
+// above it, whatever follows. The slot is the tile column, so the 8px gap after it matches the title's.
+const LEAD_SLOT = { width: TILE_SIZE, alignItems: "center", flexShrink: 0, marginRight: 8 - GIT_GAP } as const;
 const GIT_LINE = 16;
 
 // The pull request at the front of a row's branch line: its state icon in the state's colour and its number, then its CI as an
 // icon (a green check when passed, a red cross when failed, a yellow loader while running; none without checks).
-function PullRequestBadge({ pr, checks, shared }: { pr: PullRequestInfo; checks: boolean; shared: Shared }) {
+// `lead`: the badge starts a row's details line, so its state icon sits in the tile-wide slot under the provider icons.
+function PullRequestBadge({ pr, checks, shared, lead = false }: { pr: PullRequestInfo; checks: boolean; shared: Shared; lead?: boolean }) {
   const c = shared.props.theme.colors;
   const ci = checks && pr.checks !== "none" ? pr.checks : null;
   return (
     <View testID="pull-request-badge" accessibilityLabel={`Pull request${pr.number ? ` ${pr.number}` : ""}, ${pr.state}${checks ? `, ${CHECKS_TEXT[pr.checks]}` : ""}`} style={{ flexDirection: "row", alignItems: "center", gap: GIT_GAP, flexShrink: 0 }}>
-      <View testID="pull-request-state"><Icon name={PR_ICON[pr.state]} size={11} color={pullRequestColor(c, pr)} /></View>
+      <View testID="pull-request-state" style={lead ? LEAD_SLOT : undefined}><Icon name={PR_ICON[pr.state]} size={11} color={pullRequestColor(c, pr)} /></View>
       {pr.number ? <Text style={[shared.styles.meta, shared.workspaceText ? { color: shared.workspaceText } : null]}>{pr.number}</Text> : null}
       {ci ? <MutedMark><View testID="pull-request-checks"><Icon name={CHECKS_ICON[ci]} size={11} color={checksColor(c, ci) ?? c.foregroundMuted} /></View></MutedMark> : null}
     </View>
@@ -1181,7 +1185,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   // The line leads with the pull request when there is one, else a branch icon. Uncommitted changes show as an amber pen just
   // before the branch name; the name keeps its own colour.
   const dirtyMark = info?.dirty ? <View testID="uncommitted-changes" accessibilityLabel="Uncommitted changes" style={{ flexShrink: 0 }}><Icon name="FilePen" size={11} color={c.statusWarning} /></View> : null;
-   if (pr || branchShown || shows.branch && info && (info.ahead || info.behind)) details.push(<View key="git" testID={`workspace-git-${reference.key}`} style={{ flexDirection: "row", alignItems: "center", gap: GIT_GAP, minWidth: 0, maxWidth: "100%" }}>{pr ? <PullRequestBadge pr={pr} checks={shows.checks} shared={rowShared} /> : branchShown ? <View testID="branch-icon" accessibilityLabel="Branch" style={{ flexShrink: 0 }}><Icon name="GitBranch" size={11} color={(rowShared.styles.meta as { color?: string }).color ?? c.foregroundMuted} /></View> : null}{branchShown ? dirtyMark : null}{branchShown ? <Meta text={workspace.branch ?? ""} shared={rowShared} /> : null}{shows.branch && info && (info.ahead || info.behind) ? <AheadBehind ahead={info.ahead ?? 0} behind={info.behind ?? 0} shared={rowShared} /> : null}</View>);
+   if (pr || branchShown || shows.branch && info && (info.ahead || info.behind)) details.push(<View key="git" testID={`workspace-git-${reference.key}`} style={{ flexDirection: "row", alignItems: "center", gap: GIT_GAP, minWidth: 0, maxWidth: "100%" }}>{pr ? <PullRequestBadge pr={pr} checks={shows.checks} shared={rowShared} lead /> : branchShown ? <View testID="branch-icon" accessibilityLabel="Branch" style={LEAD_SLOT}><Icon name="GitBranch" size={11} color={(rowShared.styles.meta as { color?: string }).color ?? c.foregroundMuted} /></View> : null}{branchShown ? dirtyMark : null}{branchShown ? <Meta text={workspace.branch ?? ""} shared={rowShared} /> : null}{shows.branch && info && (info.ahead || info.behind) ? <AheadBehind ahead={info.ahead ?? 0} behind={info.behind ?? 0} shared={rowShared} /> : null}</View>);
   // The project tag's icon and text take the project's chosen colour, or its automatic one.
   const projectColor = shared.groups.doc.decorations.projects[workspace.projectKey]?.color ?? tileColor(workspace.project);
   if (shows.project && !underOwnProject(config, workspace.pinned)) details.push(<Meta key="project" icon="Folder" color={projectColor} text={workspace.project} shared={rowShared} />);
