@@ -2,7 +2,10 @@ import { existsSync, lstatSync, readlinkSync } from "node:fs";
 import { mkdtemp, readFile, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// Each test drives real git (clones, fetches, resets), which runs slower under the full suite.
+vi.setConfig({ testTimeout: 30_000 });
 import { checkMemberName, isCloneUrl, memberNameFrom } from "../shared/independent-projects";
 import { cliProjectRegistrar, createIndependentProjects, runGit } from "./independent-projects";
 
@@ -157,6 +160,20 @@ describe("independent projects", () => {
     expect(await projects.restoreWorktree({ repoRoot: anchor, path, target: { type: "branch", branch: "task" }, baseRef: null, untrusted: false })).toEqual({ type: "restored", path });
     expect(await readFile(join(path, "repo1", "draft.txt"), "utf8")).toBe("unsaved\n");
     expect((await runGit(join(path, "repo0"), ["rev-parse", "--abbrev-ref", "HEAD"])).trim()).toBe("task");
+  });
+
+  it("keeps hiding what a member's repository hides through its own .git/info/exclude", async () => {
+    const { projects, anchor, root, sources } = await project(2);
+    await writeFile(join(sources[1]!, ".git", "info", "exclude"), "local.yml\n");
+    const path = join(root, "wt-exclude");
+    await projects.createWorktree(branchOff(anchor, path, "exclude"));
+    await writeFile(join(path, "repo1", "local.yml"), "x\n");
+    expect((await runGit(join(path, "repo1"), ["status", "--porcelain"])).trim()).toBe("");
+    // A workspace converted before this was copied gets it when the daemon starts.
+    await writeFile(join(path, "repo1", ".git", "info", "exclude"), "");
+    expect((await runGit(join(path, "repo1"), ["status", "--porcelain"])).trim()).toBe("?? local.yml");
+    await projects.migrateAll();
+    expect((await runGit(join(path, "repo1"), ["status", "--porcelain"])).trim()).toBe("");
   });
 
   it("saves each member's commits back to its repository when the task is archived", async () => {
