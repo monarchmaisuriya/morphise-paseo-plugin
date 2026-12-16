@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.182.1 - 2026-12-16
+
+- **Independent project folders keep hiding your local files.** A repository's own `.git/info/exclude` (for example a local `docker-compose.override.yml`) now applies in each workspace's copy too, so those files no longer show as changes. Workspaces converted by 0.182.0 get it when the daemon starts.
+
 ## 0.182.0 - 2026-12-16
 
 - **Independent project workspaces show every file.** Each repository is now a real folder inside the workspace instead of a link to a worktree stored elsewhere, so Paseo's Files panel, chat file links ("No file found") and search reach them. Each folder is a clone sharing the source's history; archiving copies the branch back to the source first. Existing workspaces are converted when the daemon starts, keeping uncommitted and ignored files.

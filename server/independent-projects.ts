@@ -259,10 +259,20 @@ export function createIndependentProjects({ root, registerProject }: { root: () 
       await runGit(path, ["config", "remote.origin.promisor", "true"]);
       await runGit(path, ["config", "remote.origin.partialclonefilter", (await local("remote.origin.partialclonefilter")) ?? "blob:none"]);
     }
+    await copyExcludes(repo, path);
     // The repo's own identity and hooks apply in its clone too.
     for (const key of ["user.name", "user.email"]) { const value = await local(key); if (value) await runGit(path, ["config", key, value]); }
     const hooks = (await local("core.hooksPath")) ?? (await runGit(repo, ["rev-parse", "--path-format=absolute", "--git-path", "hooks"]).then((value) => value.trim(), () => null));
     if (hooks) await runGit(path, ["config", "core.hooksPath", hooks]);
+  }
+
+  /** The files the repo hides through its own .git/info/exclude stay hidden in its clone (a linked worktree shared that file). */
+  async function copyExcludes(repo: string, path: string) {
+    const source = (await runGit(repo, ["rev-parse", "--path-format=absolute", "--git-common-dir"]).catch(() => "")).trim();
+    const text = source ? await readFile(join(source, "info", "exclude"), "utf8").catch(() => null) : null;
+    if (text === null) return;
+    await mkdir(join(path, ".git", "info"), { recursive: true });
+    await writeFile(join(path, ".git", "info", "exclude"), text);
   }
 
   async function dropOtherBranches(path: string, branch: string) {
@@ -285,7 +295,11 @@ export function createIndependentProjects({ root, registerProject }: { root: () 
     for (const member of task.members) {
       const inside = join(task.anchorPath, member.name);
       const linked = member.path !== inside && (await lstat(inside).catch(() => null))?.isSymbolicLink() && (await lstat(join(member.path, ".git")).catch(() => null))?.isFile();
-      if (!linked) { members.push(member); continue; }
+      if (!linked) {
+        if (member.path === inside && (await lstat(join(inside, ".git")).catch(() => null))?.isDirectory()) await copyExcludes(member.repo, inside).catch(() => {});
+        members.push(member);
+        continue;
+      }
       const admin = (await runGit(member.path, ["rev-parse", "--absolute-git-dir"])).trim();
       const head = (await runGit(member.path, ["symbolic-ref", "--short", "HEAD"]).catch(() => task.branch)).trim();
       const fresh = join(member.path, `.git.${randomUUID()}.partial`);
