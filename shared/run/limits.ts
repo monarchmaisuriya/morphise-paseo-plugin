@@ -41,9 +41,10 @@ export const LIMITS = {
   publishRetryMs: [1_000, 5_000, 30_000] as readonly number[],
   quietNoteMs: 10_000,
   inputHintMs: 8_000,
-  // What Send gives the agent. Output this small goes whole. Longer output goes as a
-  // summary (first lines, error-looking lines, last lines) plus the full log saved to a file.
-  report: { inlineLines: 200, inlineChars: 16_000, lineClamp: 2_000, headLines: 10, tailLines: 60, tailChars: 12_000, errorLines: 30, summaryLineChars: 500 },
+  // What Send gives the agent. Up to 1,000 lines go whole; 256 KiB of text keeps a run of very long
+  // lines from making one message megabytes. Longer output goes as a summary (first lines,
+  // error-looking lines, last lines) plus the full log saved to a file.
+  report: { inlineLines: 1_000, inlineChars: 256 * 1024, lineClamp: 2_000, headLines: 10, tailLines: 60, tailChars: 12_000, errorLines: 30, summaryLineChars: 500 },
   // A saved log goes when its chat is archived, after a week, or oldest first past the size cap.
   logs: { maxAgeMs: 7 * 24 * 60 * 60 * 1000, maxBytes: 100 * 1024 * 1024 },
   uiStoreEntries: 50,
