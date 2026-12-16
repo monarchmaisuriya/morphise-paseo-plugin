@@ -227,13 +227,13 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 Requires Paseo 0.21.1 or later.
 
 ```bash
-paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.186.4
+paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.187.0
 ```
 
 To update from an earlier version, keeping your settings:
 
 ```bash
-paseo plugin update morphise --ref v0.186.4
+paseo plugin update morphise --ref v0.187.0
 ```
 
 ## Credits and licences
@@ -483,13 +483,13 @@ Older entries fold under each group's **Show more**, which reveals the full grou
 
 Open Morphise settings → **Status bar** to change it. It is on by default and saved on this device; a device that saved it off keeps it off. On desktop/web at least 900 px wide, a 24 px full-width bottom band reserves space beneath the application. Narrower windows and browsers without the Popover API use the sidebar footer. The iOS and Android apps never show the bar. Keep the Status bar footer contribution visible in Paseo's Sidebar settings, because that contribution owns its lifetime.
 
-Its items and look are fixed: usage, focus mode, keep awake (Mac), branch, pull request, uncommitted changes and today's tokens at the left, agent ports and the connection at the right, icons with text, a top border, and a 60-second usage refresh; unavailable readings are hidden, and a press opens an item's details. Lower-priority readings move into More when space is limited.
+Its items and look are fixed: usage, keep awake (Mac), branch, pull request, uncommitted changes and today's tokens at the left, agent ports and the connection at the right, icons with text, a top border, and a 60-second usage refresh; unavailable readings are hidden, and a press opens an item's details. Lower-priority readings move into More when space is limited.
 
 **Agent ports** counts the TCP ports agents started on the daemon's computer (`lsof`; macOS and Linux): a process running inside an open workspace's folder, or one an agent started. Paseo's own processes never count. Click it for the list: each port with its process, workspace and command line, rescanned on open. Hover a row for its stop button, which sends that process SIGTERM after a fresh scan confirms it still holds the port.
 
 Status readings use muted labels/icons and stronger numeric values; Muted text also quiets the values. The trailing group stays anchored beside settings even when the leading group is empty. A healthy connection uses a small status dot and host name, retaining the full connection state in its accessible label and details. When a visible global quota reading is available, the duplicate native sidebar usage summary/shortcut is hidden; it returns when the global reading is unavailable or disabled. Dispatch and Next needed sit beside the sidebar status filter; secondary list settings and New group stay in its menu without duplicate Dispatch/Next entries.
 
-Readings are scoped to the contribution's selected host: app-reported connection state and fresh named provider quota windows when the host exposes them. **Focus mode** is a button: it hides both side panels, as Paseo's own focus mode (Cmd+Shift+F, Ctrl+Shift+F elsewhere). **Keep awake** (when the daemon runs on a Mac) opens two choices; press the one that's on to let the Mac sleep again, and the bar shows which is on:
+Readings are scoped to the contribution's selected host: app-reported connection state and fresh named provider quota windows when the host exposes them. **Keep awake** (when the daemon runs on a Mac) opens three choices, Off, Caffeine and Cocaine, with what is on now at the top; the bar shows it too. The choice is remembered: after Paseo or Morphise restarts (a reload, an update), Caffeine comes back by itself, and Cocaine comes back as Caffeine with a **Turn Cocaine back on** button, because it needs your password again.
 
 - **Caffeine** keeps the screen and the Mac awake while the lid is open. It runs macOS's `caffeinate -d -i -m`, tied to Morphise's process, so it ends when Morphise or Paseo stops. No password.
 - **Cocaine** also keeps the Mac awake with the lid closed. Closing the lid sleeps a Mac whatever `caffeinate` says, so this turns system sleep off with `pmset -a disablesleep 1`, which needs root: macOS asks for your administrator password each time you turn it on. A small guard then turns sleep back on (`disablesleep 0`) as soon as you turn Cocaine off, Morphise's process ends for any reason, or the Mac is on battery below 10%; if the lid is closed at that point, it puts the Mac to sleep. A closed Mac's screen stays off. Note that `disablesleep` is not in Apple's `pmset` manual, so a future macOS could change it.

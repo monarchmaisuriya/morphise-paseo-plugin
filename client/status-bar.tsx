@@ -41,15 +41,6 @@ export function popoverEdge(colors: PluginSurfaceProps["theme"]["colors"]): stri
 type Reading = { id: StatusItem; text: string; detail: string; unavailable?: boolean; icon?: string; active?: boolean };
 // No workspace on screen: a reference that resolves to nothing, shaped as Paseo's (plugin client refs.ts).
 const NO_WORKSPACE = Object.freeze({ kind: "workspace", key: "[\"\",\"\"]", hostId: "", id: "" }) as WorkspaceRef;
-// Paseo's focus mode (hide both side panels) has no plugin call; its keyboard shortcut is the way in, as Paseo binds it
-// (core-actions bindings.ts: Cmd+Shift+F on a Mac, Ctrl+Shift+F elsewhere). Paseo's keyboard listener reads the window's
-// keydown events, so the bar sends that same key.
-function toggleFocusMode() {
-  const page = globalThis as unknown as { window?: { dispatchEvent(event: unknown): boolean }; navigator?: { platform?: string; userAgent?: string }; KeyboardEvent?: new (type: string, init: object) => unknown };
-  if (Platform.OS !== "web" || !page.window || !page.KeyboardEvent) return;
-  const mac = /Mac/i.test(page.navigator?.platform || page.navigator?.userAgent || "");
-  page.window.dispatchEvent(new page.KeyboardEvent("keydown", { key: "F", code: "KeyF", shiftKey: true, metaKey: mac, ctrlKey: !mac, bubbles: true, cancelable: true }));
-}
 // Where a popover opens from: the pressed item's box in window coordinates (web only; elsewhere popovers sit at the bar's right).
 type Anchor = { left: number; right: number; top: number };
 const anchorOf = (event: unknown): Anchor | null => {
@@ -67,7 +58,7 @@ const popoverPlace = (anchor: Anchor | null, width: number, height: number, barH
   return { width: w, left: Math.max(8, Math.min(width - w - 8, start)), bottom: Math.max(barHeight, height - anchor.top) + 6 };
 };
 const PR_ICONS = { open: "GitPullRequest", draft: "GitPullRequestDraft", merged: "GitMerge", closed: "GitPullRequestClosed" } as const;
-const icons: Record<StatusItem, string> = { usage: "ChartNoAxesCombined", focus: "Focus", awake: "Coffee", branch: "GitBranch", pullRequest: "GitPullRequest", ports: "EthernetPort", connection: "Radio", memory: "MemoryStick", cliUpdates: "Download", changes: "FileDiff", tokensToday: "Coins" };
+const icons: Record<StatusItem, string> = { usage: "ChartNoAxesCombined", awake: "Coffee", branch: "GitBranch", pullRequest: "GitPullRequest", ports: "EthernetPort", connection: "Radio", memory: "MemoryStick", cliUpdates: "Download", changes: "FileDiff", tokensToday: "Coins" };
 
 function StatusButton({ reading, values, theme, onPress }: { reading: Reading; values: StatusBarSettings; theme: PluginSurfaceProps["theme"]; onPress(anchor: Anchor | null): void }) {
   const [hovered, setHovered] = useState(false);
@@ -108,30 +99,43 @@ function PortRow({ row, busy, failure, onStop, theme, size }: { row: ListeningPo
   </Pressable>;
 }
 
-// The Keep awake popover: Caffeine and Cocaine as a choice, pressing the chosen one again lets the Mac sleep.
+// The Keep awake popover: Off, Caffeine and Cocaine as one choice, what is on now at the top, and after a restart the offer to turn
+// Cocaine back on (it needs a new password, so it never comes back by itself).
 function AwakeChoices({ state, busy, onPick, theme, textSize }: { state: AwakeState | null; busy: AwakeMode | null; onPick(mode: AwakeMode): void; theme: PluginSurfaceProps["theme"]; textSize: number }) {
   const size = scaledFont(theme, "sm", textSize);
+  const c = theme.colors;
   const mode = state?.mode ?? "off";
-  return <View style={{ gap: 2 }}>
-    <Text style={{ color: theme.colors.foreground, fontSize: size, fontWeight: "600", marginBottom: 4 }}>Keep awake <Text style={{ fontWeight: "400", color: theme.colors.foregroundMuted }}>{mode === "off" ? "off" : AWAKE_LABELS[mode]}</Text></Text>
-    {(["caffeine", "cocaine"] as const).map((choice) => {
-      const on = mode === choice;
-      return <AwakeOption key={choice} label={AWAKE_LABELS[choice]} detail={busy === choice ? (choice === "cocaine" ? "Waiting for your Mac password…" : "Turning on…") : AWAKE_DETAILS[choice]} icon={choice === "caffeine" ? "Coffee" : "Zap"} on={on} disabled={busy !== null} onPress={() => onPick(on ? "off" : choice)} theme={theme} size={size} />;
-    })}
-    {state?.note ? <Text accessibilityRole="alert" style={{ color: theme.colors.statusWarning, fontSize: size - 1, marginTop: 4 }}>{state.note}</Text> : null}
-    <Text style={{ color: theme.colors.foregroundMuted, fontSize: size - 1, marginTop: 4 }}>{mode === "off" ? "Pick one. Press it again to let the Mac sleep." : "Press the one that's on to let the Mac sleep again."}</Text>
+  return <View style={{ gap: 10 }}>
+    <View style={{ gap: 2, paddingRight: 28 }}>
+      <Text style={{ color: c.foreground, fontSize: size + 1, fontWeight: "600" }}>Keep awake</Text>
+      <Text testID="keep-awake-status" style={{ color: mode === "off" ? c.foregroundMuted : c.accent, fontSize: size - 1 }}>{mode === "off" ? "Off · the Mac sleeps as usual" : `On · ${AWAKE_LABELS[mode]}`}</Text>
+    </View>
+    <View accessibilityRole="radiogroup" accessibilityLabel="Keep awake" style={{ gap: 4 }}>
+      {(["off", "caffeine", "cocaine"] as const).map((choice) => <AwakeOption key={choice} label={AWAKE_LABELS[choice]} detail={busy === choice ? (choice === "cocaine" ? "Waiting for your Mac password…" : "Changing…") : AWAKE_DETAILS[choice]} icon={choice === "off" ? "Moon" : choice === "caffeine" ? "Coffee" : "Zap"} on={mode === choice} disabled={busy !== null} onPress={() => onPick(choice)} theme={theme} size={size} />)}
+    </View>
+    {state?.note ? <View accessibilityRole="alert" style={{ flexDirection: "row", gap: 8, alignItems: "flex-start", padding: 8, borderRadius: 6, backgroundColor: c.surface2 }}>
+      <View style={{ paddingTop: 1 }}><Icon name="Info" size={13} color={c.statusWarning} /></View>
+      <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+        <Text style={{ color: c.foreground, fontSize: size - 1, lineHeight: Math.round((size - 1) * 1.4) }}>{state.note}</Text>
+        {state.resumable === "cocaine" ? <Pressable accessibilityRole="button" accessibilityLabel="Turn Cocaine back on" disabled={busy !== null} onPress={() => onPick("cocaine")} style={({ pressed }) => ({ alignSelf: "flex-start", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6, backgroundColor: pressed ? c.surface1 : c.accent })}>
+          <Text style={{ color: c.accentForeground, fontSize: size - 1, fontWeight: "600" }}>Turn Cocaine back on</Text>
+        </Pressable> : null}
+      </View>
+    </View> : null}
   </View>;
 }
 
+// One choice: its icon, name and one line. The chosen one has an accent edge, an accent icon and a check.
 function AwakeOption({ label, detail, icon, on, disabled, onPress, theme, size }: { label: string; detail: string; icon: string; on: boolean; disabled: boolean; onPress(): void; theme: PluginSurfaceProps["theme"]; size: number }) {
   const [hovered, setHovered] = useState(false);
-  return <Pressable accessibilityRole="radio" accessibilityState={{ checked: on, disabled }} aria-checked={on} accessibilityLabel={`${label}: ${detail}${on ? " On. Press to turn off." : ""}`} disabled={disabled} onHoverIn={() => setHovered(true)} onHoverOut={() => setHovered(false)} onPress={onPress} style={{ flexDirection: "row", alignItems: "flex-start", gap: 10, paddingVertical: 6, paddingHorizontal: 6, borderRadius: 6, backgroundColor: hovered || on ? theme.colors.surface2 : "transparent", opacity: disabled && !on ? 0.6 : 1 }}>
-    <View style={{ paddingTop: 1 }}><Icon name={icon} size={14} color={on ? theme.colors.accent : theme.colors.foregroundMuted} /></View>
+  const c = theme.colors;
+  return <Pressable accessibilityRole="radio" accessibilityState={{ checked: on, disabled }} aria-checked={on} accessibilityLabel={`${label}: ${detail}`} disabled={disabled} onHoverIn={() => setHovered(true)} onHoverOut={() => setHovered(false)} onPress={onPress} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: on ? c.accent : "transparent", backgroundColor: on || hovered ? c.surface2 : "transparent", opacity: disabled && !on ? 0.55 : 1 }}>
+    <Icon name={icon} size={15} color={on ? c.accent : c.foregroundMuted} />
     <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-      <Text style={{ color: theme.colors.foreground, fontSize: size, fontWeight: on ? "600" : "500" }}>{label}</Text>
-      <Text style={{ color: theme.colors.foregroundMuted, fontSize: size - 1 }}>{detail}</Text>
+      <Text style={{ color: c.foreground, fontSize: size, fontWeight: "600" }}>{label}</Text>
+      <Text style={{ color: c.foregroundMuted, fontSize: size - 1, lineHeight: Math.round((size - 1) * 1.4) }}>{detail}</Text>
     </View>
-    {on ? <View style={{ paddingTop: 1 }}><Icon name="Check" size={14} color={theme.colors.accent} /></View> : null}
+    {on ? <Icon name="Check" size={15} color={c.accent} /> : null}
   </Pressable>;
 }
 
@@ -256,7 +260,6 @@ function ActiveStatusBar({ client, values, theme, host, layout }: PluginSidebarI
   const quota = statusBarUsage(fresh?.report, clock, values.precision);
   const readings: Reading[] = [
     { id: "usage", text: online && quota.text ? quota.text : "Usage unavailable", unavailable: !online || !quota.text, detail: `${source} ${!online ? "Host is offline." : fresh?.error ?? quota.detail} ${fresh ? `Last request ${new Date(fresh.at).toLocaleTimeString()}.` : "Waiting for the first report."}` },
-    { id: "focus", text: "Focus mode", detail: "Hides the side panels so the chat fills the window, as Paseo's own focus mode (Cmd+Shift+F). Click again, or press the shortcut, to bring them back." },
     // Only on a Mac daemon; the label says what is on, so a glance at the bar tells whether the Mac will sleep.
     { id: "awake", text: awakeNow && awakeNow.mode !== "off" ? AWAKE_LABELS[awakeNow.mode] : "Keep awake", unavailable: !online || !awakeNow?.supported, icon: awakeNow?.mode === "cocaine" ? "Zap" : "Coffee", active: !!awakeNow && awakeNow.mode !== "off", detail: `${host.label}. ${awakeNow?.mode && awakeNow.mode !== "off" ? AWAKE_DETAILS[awakeNow.mode] : "Keeps this Mac awake: Caffeine while the lid is open, Cocaine even with the lid closed."}` },
     { id: "branch", text: workspace?.branch ? branchText(workspace.branch, info?.ahead ?? null, info?.behind ?? null) : "No branch", unavailable: !workspace?.branch, detail: workspace ? (workspace.branch ? `${workspace.title || workspace.name}: on branch ${workspace.branch}. ${info?.ahead === null || info?.ahead === undefined ? "No upstream to compare with." : `${info.ahead} commits to push, ${info.behind ?? 0} to pull.`}` : `${workspace.title || workspace.name} is not on a Git branch.`) : "Open a chat to see its branch." },
@@ -276,14 +279,14 @@ function ActiveStatusBar({ client, values, theme, host, layout }: PluginSidebarI
   useEffect(() => ownsUsage ? applyStyleSheet('[data-testid="sidebar-usage"], [data-testid="sidebar-usage-icon"] { display: none !important; }') : undefined, [ownsUsage]);
   const close = () => { setDetail(null); setMore(false); };
   const press = (entry: typeof visible[number], from: Anchor | null) => {
-    if (entry.item.id === "focus") return void toggleFocusMode(); if (entry.item.action === "settings") openSettingsPage(client, "status-bar"); else if (entry.item.action === "details") { setDetail(entry.reading); setMore(false); if (from) setAnchor(from); if (entry.item.id === "ports") { setStopping(null); void refreshPorts(); } } };
+    if (entry.item.action === "settings") openSettingsPage(client, "status-bar"); else if (entry.item.action === "details") { setDetail(entry.reading); setMore(false); if (from) setAnchor(from); if (entry.item.id === "ports") { setStopping(null); void refreshPorts(); } if (entry.item.id === "awake") void refreshAwake(); } };
   return <View ref={root} testID="morphise-status-bar" style={{ minHeight: values.height + STATUS_BAR_PAD * 2, paddingVertical: STATUS_BAR_PAD, backgroundColor: barBackground(theme.colors), position: "relative", paddingHorizontal: values.padding, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: values.gap }}>
     {values.border && adapter === "global" ? <PaneEdge colors={theme.colors} /> : null}
     <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: values.gap }}>
       {(["left", "centre", "right"] as const).map((group) => <View key={group} testID={`status-region-${group}`} style={{ flexDirection: "row", alignItems: "center", justifyContent: group === "right" ? "flex-end" : group === "centre" ? "center" : "flex-start", gap: values.gap, minWidth: 0, flexShrink: 1, ...(group === "left" ? { marginRight: "auto" as const } : {}), ...(group === "centre" ? { flex: 1 } : {}) }}>{shown.filter(({ item }) => item.group === group).map((entry, index) => <View key={entry.item.id} style={{ flexDirection: "row", alignItems: "center", gap: values.gap, minWidth: 0, flexShrink: 1 }}>{index && values.separator !== "none" ? <View style={{ width: values.separator === "dot" ? 2 : 1, height: values.separator === "dot" ? 2 : 10, borderRadius: values.separator === "dot" ? 1 : 0, opacity: 0.6, backgroundColor: theme.colors.border }} /> : null}<StatusButton reading={entry.reading} values={values} theme={theme} onPress={(from) => press(entry, from)} /></View>)}</View>)}
     </View>
     {hidden.length ? <Pressable accessibilityRole="button" accessibilityLabel={`Show ${hidden.length} more status items`} onPress={(event) => { setMore(!more); setDetail(null); setAnchor(anchorOf(event)); }} style={{ minWidth: 24, height: values.height, alignItems: "center", justifyContent: "center" }}><Icon name="Ellipsis" size={values.iconSize} color={theme.colors.foregroundMuted} /></Pressable> : null}
-    {detail || more ? <Modal transparent animationType="none" onRequestClose={close}><Pressable accessibilityRole="button" accessibilityLabel="Dismiss status details" onPress={close} style={{ flex: 1 }} /><View testID="morphise-status-popover" accessibilityRole="summary" style={{ position: "absolute", ...popoverPlace(anchor, width, windowHeight, values.height + STATUS_BAR_PAD * 2, detail?.id === "ports"), maxHeight: 320, paddingVertical: 10, paddingLeft: 12, paddingRight: 32, gap: 4, backgroundColor: popoverFill(theme.colors), borderWidth: 1, borderColor: popoverEdge(theme.colors), borderRadius: 8, shadowColor: "rgba(0, 0, 0, 0.20)", shadowOffset: { width: 0, height: 4 }, shadowRadius: 8 }}>
+    {detail || more ? <Modal transparent animationType="none" onRequestClose={close}><Pressable accessibilityRole="button" accessibilityLabel="Dismiss status details" onPress={close} style={{ flex: 1 }} /><View testID="morphise-status-popover" accessibilityRole="summary" style={{ position: "absolute", ...popoverPlace(anchor, width, windowHeight, values.height + STATUS_BAR_PAD * 2, detail?.id === "ports" || detail?.id === "awake"), maxHeight: detail?.id === "awake" ? 480 : 320, paddingVertical: 10, paddingLeft: 12, paddingRight: detail?.id === "awake" ? 12 : 32, gap: 4, backgroundColor: popoverFill(theme.colors), borderWidth: 1, borderColor: popoverEdge(theme.colors), borderRadius: 8, shadowColor: "rgba(0, 0, 0, 0.20)", shadowOffset: { width: 0, height: 4 }, shadowRadius: 8 }}>
       <ScrollView contentContainerStyle={{ gap: 4 }}>{detail?.id === "awake" ? <AwakeChoices state={awakeNow} busy={awakeBusy} onPick={(mode) => void pickAwake(mode)} theme={theme} textSize={values.textSize} /> : detail?.id === "ports" ? <PortsList rows={portRows} error={ports?.error} stopping={stopping} onStop={(row) => void stopPort(row)} theme={theme} textSize={values.textSize} /> : detail ? <><Text style={{ color: theme.colors.foreground, fontSize: scaledFont(theme, "sm", values.textSize), fontWeight: "600" }}>{STATUS_LABELS[detail.id]} <Text style={{ fontWeight: "400", color: theme.colors.foregroundMuted }}>{detail.text}</Text></Text><Text selectable style={{ color: theme.colors.foregroundMuted, fontSize: scaledFont(theme, "sm", values.textSize), lineHeight: Math.round(scaledFont(theme, "sm", values.textSize) * 1.45) }}>{detail.detail}</Text></> : hidden.map((entry) => <StatusButton key={entry.item.id} reading={entry.reading} values={{ ...values, display: "both" }} theme={theme} onPress={(from) => press(entry, from ?? anchor)} />)}</ScrollView>
       <Pressable accessibilityRole="button" accessibilityLabel="Close status details" onPress={close} style={{ position: "absolute", top: 6, right: 6, width: 22, height: 22, borderRadius: 6, alignItems: "center", justifyContent: "center" }}><Icon name="X" size={14} color={theme.colors.foregroundMuted} /></Pressable>
     </View></Modal> : null}
@@ -348,7 +351,7 @@ function StatusBarPreferences({ theme, layout }: PluginSurfaceProps & { client: 
   const enabled = stored.status === "ready" ? stored.values.enabled : true;
   const save = async (next: boolean) => { if (stored.status !== "ready" || pending.current) return; pending.current = true; setBusy(true); setError(null); try { if (!await stored.save({ ...stored.values, enabled: next }, stored.revision)) setError("Could not save the status bar setting. Reload settings and try again."); } finally { pending.current = false; setBusy(false); } };
   const disabled = busy || stored.status !== "ready" || stored.saving;
-  return <View style={{ width: "100%", gap: 16 }}><Text style={t.text.meta}>This device only. A thin bar along the bottom on desktop and web, with provider usage, focus mode, the branch, uncommitted changes and today's tokens at the left and agent ports and the connection at the right. Not shown in the iOS and Android apps.</Text><Button t={t} label={enabled ? "Status bar: on" : "Status bar: off"} disabled={disabled} onPress={() => void save(!enabled)} />
+  return <View style={{ width: "100%", gap: 16 }}><Text style={t.text.meta}>This device only. A thin bar along the bottom on desktop and web, with provider usage, keep awake (Mac), the branch, uncommitted changes and today's tokens at the left and agent ports and the connection at the right. Not shown in the iOS and Android apps.</Text><Button t={t} label={enabled ? "Status bar: on" : "Status bar: off"} disabled={disabled} onPress={() => void save(!enabled)} />
     {stored.status !== "ready" ? <Text accessibilityRole="alert" style={t.text.danger}>{stored.status === "loading" ? "Loading the status bar setting…" : "The status bar setting could not be loaded. Stored values have not been overwritten."}</Text> : null}
     {error || stored.saveError ? <Text accessibilityRole="alert" style={t.text.danger}>{error ?? String(stored.saveError)}</Text> : null}
   </View>;
