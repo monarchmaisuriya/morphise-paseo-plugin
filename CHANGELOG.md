@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.186.4 - 2026-12-16
+
+- **GitHub avatars for independent projects.** An independent project's **Colour and icon** menu now offers the GitHub avatars of its repositories' owners. It showed none, because the repositories live outside the project's own folder; they are now read from the project's list.
+
 ## 0.186.3 - 2026-12-16
 
 - A workspace row with only a branch (no pull request) lines its branch name up under the title and message again; its branch icon stays centred under the source tile.

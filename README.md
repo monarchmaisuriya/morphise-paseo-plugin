@@ -227,13 +227,13 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 Requires Paseo 0.21.1 or later.
 
 ```bash
-paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.186.3
+paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.186.4
 ```
 
 To update from an earlier version, keeping your settings:
 
 ```bash
-paseo plugin update morphise --ref v0.186.3
+paseo plugin update morphise --ref v0.186.4
 ```
 
 ## Credits and licences
@@ -277,7 +277,7 @@ Discovery checks conventional favicon, icon and logo filenames in `public`, `sta
 
 **GitHub avatars** (on, fixed) fill the gap for projects with no folder icon. The daemon reads the project's `origin` remote with `git remote get-url origin`, takes the GitHub owner (for example `pushowl` from `github.com/pushowl/js-client`), and fetches that owner's public avatar from `github.com/<owner>.png`, following only a redirect to `avatars.githubusercontent.com`. Only the owner name and the daemon's address reach GitHub; no token is used, so private organizations may show GitHub's default picture. Avatars are kept under `PASEO_HOME/plugin-cache/morphise/github-avatars` for seven days, a failed owner is not asked again for an hour, and each request has a five-second timeout and a 256 KiB limit. Non-GitHub remotes show the initial. The order is custom Morphise icon, folder icon, GitHub avatar, initial.
 
-**Choose a GitHub avatar as the icon.** A project's **Colour and icon** menu also offers the GitHub avatars of its repositories' owners: its folder's `origin`, and each repository directly inside it (an independent project keeps its members there), each owner once, at most 12. Choosing one keeps that owner's avatar as the project's icon, whatever its folder holds; pressing it again takes it off. Avatars are fetched and cached the same way as above.
+**Choose a GitHub avatar as the icon.** A project's **Colour and icon** menu also offers the GitHub avatars of its repositories' owners: its folder's `origin`, each repository directly inside it, and for an independent project each repository it lists (wherever it lives), each owner once, at most 12. GitHub has an avatar per owner (a user or organisation), not per repository, so repositories of one organisation share one choice. Choosing one keeps that owner's avatar as the project's icon, whatever its folder holds; pressing it again takes it off. Avatars are fetched and cached the same way as above.
 
 **Mute inactive rows** (Settings → Sidebar → On this device; on by default) emphasizes only the workspace/chat selected on screen. Chats listed under a workspace follow the same rule: only the open chat (and the chat holding an open sub-agent) keeps full colour, and the others are muted, provider icons included. Background running, waiting, failed and unread rows are muted too; execution/attention state does not imply screen selection. Muted rows are drawn at 60% opacity (fixed), for workspace and Quick Chat rows alike. Inactive web row content is also monochrome; state indicators and New unread tags retain full semantic color and opacity. Hover or keyboard focus temporarily restores full opacity/color. Workspace selection mode keeps every row at full opacity.
 

@@ -1,7 +1,7 @@
 import type { PluginHandlerContext, PluginServerContext } from "@getpaseo/plugin/server";
 import { githubAvatar, projectGitHubOwners, readProjectIcon } from "../shared/project-icons";
 import { constants } from "node:fs";
-import { open, opendir, readdir, realpath, stat } from "node:fs/promises";
+import { open, opendir, readdir, readFile, realpath, stat } from "node:fs/promises";
 import { isAbsolute, join, relative, sep } from "node:path";
 import { execFile } from "node:child_process";
 import { homedir } from "node:os";
@@ -158,21 +158,38 @@ export async function avatarDataUri(owner: string, read: Avatars["read"] = (name
 }
 
 /**
- * The GitHub owners of a project's repositories: its folder's `origin`, then each repository directly inside it (an independent project
- * keeps its members there), each named once, at most 12.
+ * The GitHub owners of a project's repositories, each named once, at most 12: its folder's `origin`, each repository directly inside it,
+ * and for an independent project each member its manifest lists (they live elsewhere; the project's own folder holds only the manifest).
+ * A member added by path is read from its repository's `origin`; one added by URL from that URL.
  */
 export async function projectOwners(root: string, remoteOf: (dir: string) => Promise<string | null> = gitRemote): Promise<string[]> {
-  const dirs = [root];
+  const remotes: (() => Promise<string | null>)[] = [() => remoteOf(root)];
   for (const entry of (await readdir(root, { withFileTypes: true }).catch(() => [])).sort((a, b) => a.name.localeCompare(b.name))) {
-    if ((entry.isDirectory() || entry.isSymbolicLink()) && !entry.name.startsWith(".") && await stat(join(root, entry.name, ".git")).then(() => true, () => false)) dirs.push(join(root, entry.name));
+    if ((entry.isDirectory() || entry.isSymbolicLink()) && !entry.name.startsWith(".") && await stat(join(root, entry.name, ".git")).then(() => true, () => false)) remotes.push(() => remoteOf(join(root, entry.name)));
   }
+  for (const member of await manifestMembers(root)) remotes.push(member.kind === "url" ? async () => member.source : () => remoteOf(member.source));
   const owners: string[] = [];
-  for (const dir of dirs) {
-    const owner = gitHubOwner((await remoteOf(dir)) ?? "");
+  for (const remote of remotes) {
+    const owner = gitHubOwner((await remote()) ?? "");
     if (owner && !owners.some((known) => known.toLowerCase() === owner.toLowerCase())) owners.push(owner);
     if (owners.length >= 12) break;
   }
   return owners;
+}
+
+// The file that makes a folder an independent project's anchor (server/independent-projects.ts).
+const INDEPENDENT_MANIFEST = "morphise-project.json";
+
+/** An independent project's members, from the manifest in its folder; none for any other folder or an unreadable manifest. */
+async function manifestMembers(root: string): Promise<{ kind: string; source: string }[]> {
+  const text = await readFile(join(root, INDEPENDENT_MANIFEST), "utf8").catch(() => null);
+  if (text === null) return [];
+  try {
+    const members = (JSON.parse(text) as { members?: unknown }).members;
+    return Array.isArray(members)
+      ? members.filter((item): item is { kind: string; source: string } => typeof item?.kind === "string" && typeof item?.source === "string" && (item.kind === "url" || isAbsolute(item.source)))
+      : [];
+  } catch { return []; }
 }
 
 export function registerProjectIcons(server: PluginServerContext): void {

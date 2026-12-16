@@ -145,3 +145,20 @@ it("names each GitHub owner of a project once: its folder's origin, then each re
     expect(await projectOwners(join(root, "notes"), async () => "https://gitlab.com/a/b")).toEqual([]);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
+
+it("reads an independent project's repositories from its manifest, wherever they live", async () => {
+  const { projectOwners } = await import("./project-icons");
+  const root = await mkdtemp(join(tmpdir(), "morphise-owners-anchor-"));
+  try {
+    // An anchor folder: no repositories inside, the members listed in its manifest, each elsewhere on disk.
+    await mkdir(join(root, ".git"));
+    await writeFile(join(root, "morphise-project.json"), JSON.stringify({ name: "AI Popups", members: [
+      { name: "backend", kind: "path", source: "/src/backend" },
+      { name: "dashboard", kind: "path", source: "/src/dashboard" },
+      { name: "cloned", kind: "url", source: "https://github.com/other-org/tool.git" },
+      { name: "gitlab", kind: "url", source: "https://gitlab.com/a/b.git" },
+    ] }));
+    const remotes: Record<string, string> = { "/src/backend": "https://github.com/pushowl/backend.git", "/src/dashboard": "git@github.com:pushowl/dashboard.git" };
+    expect(await projectOwners(root, async (dir) => remotes[dir] ?? null)).toEqual(["pushowl", "other-org"]);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
