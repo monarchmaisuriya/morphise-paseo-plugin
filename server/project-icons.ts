@@ -1,7 +1,7 @@
 import type { PluginHandlerContext, PluginServerContext } from "@getpaseo/plugin/server";
-import { readProjectIcon } from "../shared/project-icons";
+import { githubAvatar, projectGitHubOwners, readProjectIcon } from "../shared/project-icons";
 import { constants } from "node:fs";
-import { open, opendir, realpath, stat } from "node:fs/promises";
+import { open, opendir, readdir, realpath, stat } from "node:fs/promises";
 import { isAbsolute, join, relative, sep } from "node:path";
 import { execFile } from "node:child_process";
 import { homedir } from "node:os";
@@ -146,8 +146,42 @@ export function createProjectIcon({ remoteOf, avatars }: { remoteOf: (root: stri
   };
 }
 
-export const projectIcon = createProjectIcon({ remoteOf: gitRemote, avatars: createGitHubAvatars({ cacheDir: avatarCacheDir, fetch: (...args) => globalThis.fetch(...args), now: Date.now }) });
+const avatars = createGitHubAvatars({ cacheDir: avatarCacheDir, fetch: (...args) => globalThis.fetch(...args), now: Date.now });
+export const projectIcon = createProjectIcon({ remoteOf: gitRemote, avatars });
+
+/** One owner's avatar as a 64px PNG data URI, or null when GitHub has none or it is not an image. */
+export async function avatarDataUri(owner: string, read: Avatars["read"] = (name) => avatars.read(name)): Promise<string | null> {
+  const bytes = await read(owner);
+  if (!bytes) return null;
+  try { return await rasterize(bytes); }
+  catch (error) { console.warn(`[morphise] github avatar rejected for ${owner}: ${error instanceof Error ? error.message : String(error)}`); return null; }
+}
+
+/**
+ * The GitHub owners of a project's repositories: its folder's `origin`, then each repository directly inside it (an independent project
+ * keeps its members there), each named once, at most 12.
+ */
+export async function projectOwners(root: string, remoteOf: (dir: string) => Promise<string | null> = gitRemote): Promise<string[]> {
+  const dirs = [root];
+  for (const entry of (await readdir(root, { withFileTypes: true }).catch(() => [])).sort((a, b) => a.name.localeCompare(b.name))) {
+    if ((entry.isDirectory() || entry.isSymbolicLink()) && !entry.name.startsWith(".") && await stat(join(root, entry.name, ".git")).then(() => true, () => false)) dirs.push(join(root, entry.name));
+  }
+  const owners: string[] = [];
+  for (const dir of dirs) {
+    const owner = gitHubOwner((await remoteOf(dir)) ?? "");
+    if (owner && !owners.some((known) => known.toLowerCase() === owner.toLowerCase())) owners.push(owner);
+    if (owners.length >= 12) break;
+  }
+  return owners;
+}
 
 export function registerProjectIcons(server: PluginServerContext): void {
   server.handle(readProjectIcon, projectIcon);
+  server.handle(projectGitHubOwners, async (input, context) => {
+    const root = await registeredRoot(input, context);
+    if (!root) return { owners: [] };
+    const owners = await projectOwners(root);
+    return { owners: await Promise.all(owners.map(async (owner) => ({ owner, dataUri: await avatarDataUri(owner) }))) };
+  });
+  server.handle(githubAvatar, async ({ owner }) => ({ dataUri: await avatarDataUri(owner) }));
 }

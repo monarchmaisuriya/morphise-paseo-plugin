@@ -69,7 +69,7 @@ export function FileTabPanel({ workspaceId, theme, layout, tab }: PluginWorkspac
         {files === null ? <Text style={t.text.meta}>Listing the workspace's files…</Text>
           : matches.length === 0 ? <Text style={t.text.meta}>{files.list.length ? `No file matches "${typed}".` : "No files found in this workspace."}</Text>
           : matches.map((path) => <MenuItem key={path} t={t} icon="FileText" label={path} spokenLabel={`Open ${path}`} onPress={() => openFile(path)} />)}
-        {files?.truncated ? <Text style={[t.text.meta, { paddingTop: t.space.sm }]}>Only the first 5,000 files are listed; type more of the path to narrow it.</Text> : null}
+        {files?.truncated ? <Text style={[t.text.meta, { paddingTop: t.space.sm }]}>Only the first 50,000 files are listed; type more of the path to narrow it.</Text> : null}
       </ScrollView>
     </View>
   );

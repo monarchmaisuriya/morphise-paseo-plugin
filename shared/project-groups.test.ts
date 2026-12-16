@@ -270,3 +270,10 @@ describe("dropProjectWhileAutoOrdered", () => {
     expect(projectGroupMap(dropProjectWhileAutoOrdered(twoGroups(), "p3", null)).has("p3")).toBe(false);
   });
 });
+
+it("keeps a GitHub avatar icon and refuses an owner GitHub would not allow", async () => {
+  const { setDecoration, EMPTY_PROJECT_GROUPS } = await import("./project-groups");
+  expect(setDecoration(EMPTY_PROJECT_GROUPS, "projects", "p", { color: null, icon: "github:monarch-m" }).decorations.projects.p?.icon).toBe("github:monarch-m");
+  expect(() => setDecoration(EMPTY_PROJECT_GROUPS, "projects", "p", { color: null, icon: "github:../etc" })).toThrow();
+  expect(() => setDecoration(EMPTY_PROJECT_GROUPS, "projects", "p", { color: null, icon: "github:-dash" })).toThrow();
+});

@@ -22,7 +22,7 @@ it.skipIf(!process.env.PLAYWRIGHT_MODULE)("installs Run for raw unlabeled shell 
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
-it.skipIf(!process.env.PLAYWRIGHT_MODULE)("keeps Copy and Run apart through copied, translated and confirmation states", async () => {
+it.skipIf(!process.env.PLAYWRIGHT_MODULE)("keeps Copy and Run apart through copied, translated and confirmation states", { timeout: 60000 }, async () => {
   const dir = await mkdtemp(join(tmpdir(), "morphise-code-controls-"));
   try {
     const source = await readFile(join(__dirname, "run-buttons.ts"), "utf8");

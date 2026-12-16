@@ -22,25 +22,54 @@ export function insideRoot(root: string, path: string): string | null {
   return rel && !rel.startsWith("..") && !isAbsolute(rel) ? target : null;
 }
 
-/** The workspace's files, relative and with forward slashes: what git tracks and does not ignore, else a walk that skips build folders. */
-export async function workspaceFiles(root: string, max = FILE_LIST_MAX): Promise<{ files: string[]; truncated: boolean }> {
+/** A git repository's files, relative to it with forward slashes: tracked plus untracked ones it doesn't ignore. A repository nested inside it
+ * comes back as one entry ending in "/"; null when `dir` is not a repository. */
+async function gitFiles(dir: string): Promise<string[] | null> {
   try {
-    const { stdout } = await run("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], { cwd: root, maxBuffer: 64 * 1024 * 1024, timeout: 10_000 });
-    const files = stdout.split("\0").filter(Boolean);
-    return { files: files.slice(0, max), truncated: files.length > max };
-  } catch {
-    const files: string[] = [];
-    const walk = async (dir: string): Promise<boolean> => {
-      for (const entry of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
-        if (files.length >= max) return true;
-        if (entry.isDirectory()) { if (!SKIP.has(entry.name) && await walk(join(dir, entry.name))) return true; }
-        else if (entry.isFile()) files.push(relative(root, join(dir, entry.name)).split(sep).join("/"));
-      }
-      return false;
-    };
-    const truncated = await walk(root);
-    return { files: files.sort(), truncated };
-  }
+    const { stdout } = await run("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], { cwd: dir, maxBuffer: 64 * 1024 * 1024, timeout: 10_000 });
+    return stdout.split("\0").filter(Boolean);
+  } catch { return null; }
+}
+const isRepo = async (dir: string) => !!(await stat(join(dir, ".git")).catch(() => null));
+
+/**
+ * The workspace's files, relative and with forward slashes. A repository lists what git tracks plus untracked files it doesn't ignore,
+ * and each repository inside it (a folder holding several) lists its own the same way; a plain folder is walked, skipping build folders,
+ * and any repository the walk reaches is listed by git. At most `max` files.
+ */
+export async function workspaceFiles(root: string, max = FILE_LIST_MAX): Promise<{ files: string[]; truncated: boolean }> {
+  const files: string[] = [];
+  let truncated = false;
+  const add = (path: string) => { if (files.length >= max) { truncated = true; return false; } files.push(path); return true; };
+  const fromRepo = async (dir: string, prefix: string, depth: number): Promise<boolean> => {
+    const listed = await gitFiles(dir);
+    if (listed === null) return walk(dir, prefix, depth);
+    // A repository placed inside this one and kept out of it (Morphise's independent projects put each member in .git/info/exclude)
+    // is still the workspace's: its own files are listed too.
+    const named = new Set(listed.map((entry) => entry.split("/")[0]));
+    for (const entry of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
+      if ((entry.isDirectory() || entry.isSymbolicLink()) && entry.name !== ".git" && !named.has(entry.name) && !SKIP.has(entry.name) && await isRepo(join(dir, entry.name))) listed.push(`${entry.name}/`);
+    }
+    for (const entry of listed) {
+      if (entry.endsWith("/")) { if (depth < 4 && !(await fromRepo(join(dir, entry), prefix + entry, depth + 1))) return false; }
+      else if (!add(prefix + entry)) return false;
+    }
+    return true;
+  };
+  const walk = async (dir: string, prefix: string, depth: number): Promise<boolean> => {
+    const entries = (await readdir(dir, { withFileTypes: true }).catch(() => [])).sort((a, b) => a.name.localeCompare(b.name));
+    for (const entry of entries) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (SKIP.has(entry.name)) continue;
+        const ok = await isRepo(path) ? await fromRepo(path, `${prefix}${entry.name}/`, depth + 1) : await walk(path, `${prefix}${entry.name}/`, depth);
+        if (!ok) return false;
+      } else if (entry.isFile() && !add(prefix + entry.name)) return false;
+    }
+    return true;
+  };
+  await (await isRepo(root) ? fromRepo(root, "", 0) : walk(root, "", 0));
+  return { files, truncated };
 }
 
 /** Makes an empty file at `path` inside `root` (and its missing folders); an existing file is left as it is. */

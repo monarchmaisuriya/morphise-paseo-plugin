@@ -52,6 +52,34 @@ describe("the workspace's files", () => {
     mkdirSync(join(root, "src")); writeFileSync(join(root, "src/b.ts"), "");
     expect((await workspaceFiles(root)).files.sort()).toEqual([".gitignore", "a.ts", "src/b.ts"]);
   });
+  it("lists the files of repositories inside the workspace's own (a folder holding several repositories)", async () => {
+    execFileSync("git", ["init", "-q"], { cwd: root });
+    writeFileSync(join(root, "project.json"), "");
+    for (const repo of ["backend", "web"]) {
+      mkdirSync(join(root, repo, "src"), { recursive: true });
+      execFileSync("git", ["init", "-q"], { cwd: join(root, repo) });
+      writeFileSync(join(root, repo, ".gitignore"), "*.log\n");
+      writeFileSync(join(root, repo, "src/main.ts"), "");
+      writeFileSync(join(root, repo, "debug.log"), "");
+    }
+    expect((await workspaceFiles(root)).files.sort()).toEqual(["backend/.gitignore", "backend/src/main.ts", "project.json", "web/.gitignore", "web/src/main.ts"]);
+  });
+  it("lists repositories the workspace keeps out of its own git, as independent projects do", async () => {
+    execFileSync("git", ["init", "-q"], { cwd: root });
+    writeFileSync(join(root, "project.json"), "");
+    mkdirSync(join(root, "backend"));
+    execFileSync("git", ["init", "-q"], { cwd: join(root, "backend") });
+    writeFileSync(join(root, "backend/app.py"), "");
+    writeFileSync(join(root, ".git/info/exclude"), "/backend\n");
+    expect((await workspaceFiles(root)).files.sort()).toEqual(["backend/app.py", "project.json"]);
+  });
+  it("lists the repositories inside a plain folder", async () => {
+    mkdirSync(join(root, "api"));
+    execFileSync("git", ["init", "-q"], { cwd: join(root, "api") });
+    writeFileSync(join(root, "api/server.ts"), "");
+    writeFileSync(join(root, "notes.md"), "");
+    expect((await workspaceFiles(root)).files.sort()).toEqual(["api/server.ts", "notes.md"]);
+  });
   it("walks a plain folder, skipping build folders, and says when it stopped early", async () => {
     mkdirSync(join(root, "node_modules/x"), { recursive: true }); writeFileSync(join(root, "node_modules/x/i.js"), "");
     writeFileSync(join(root, "one.md"), ""); writeFileSync(join(root, "two.md"), "");

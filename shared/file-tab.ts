@@ -6,7 +6,7 @@ import { z } from "zod";
 // both, always inside the workspace's own folder.
 
 export const FILE_TAB_PANEL = "file";
-export const FILE_LIST_MAX = 5000;
+export const FILE_LIST_MAX = 50000;
 
 const workspaceId = z.string().min(1).max(200);
 // A path inside the workspace, as the user types it: relative, forward or back slashes, no more than 1,024 characters.
