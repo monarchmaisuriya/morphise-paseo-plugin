@@ -115,7 +115,7 @@ Feature inspiration: [MCP Switchboard](https://github.com/john-lo7798/paseo-mcp-
 
 ## Open or create a file
 
-A workspace's **+** menu has a **File** item (and the Command Center has **Open or create a file**). Type the path of any file on the computer and press Enter or **Open**: a full path (`/Users/you/notes.md`), a path starting with `~`, or a path inside the workspace (`src/app.ts`). An existing file opens; a path that doesn't exist yet is created as an empty file, with any missing folders, then opens. Either way the file opens in Paseo's own file tab, which edits it (autosave, and a prompt when the file changed on disk; editing is on desktop and web, for files up to 1 MiB), and the File tab steps aside. An existing file is never overwritten.
+A workspace's **+** menu has a **File** item (and the Command Center has **Open or create a file**). In the desktop app, the folder button beside the path box opens the system file browser, starting in the workspace's folder; the file you pick opens. Or type the path of any file on the computer and press Enter or **Open**: a full path (`/Users/you/notes.md`), a path starting with `~`, or a path inside the workspace (`src/app.ts`). An existing file opens; a path that doesn't exist yet is created as an empty file, with any missing folders, then opens. Either way the file opens in Paseo's own file tab, which edits it (autosave, and a prompt when the file changed on disk; editing is on desktop and web, for files up to 1 MiB), and the File tab steps aside. An existing file is never overwritten.
 
 ## Auto-fix pull requests
 
@@ -216,13 +216,13 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 Requires Paseo 0.21.1 or later.
 
 ```bash
-paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.182.1
+paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.183.0
 ```
 
 To update from an earlier version, keeping your settings:
 
 ```bash
-paseo plugin update morphise --ref v0.182.1
+paseo plugin update morphise --ref v0.183.0
 ```
 
 ## Credits and licences
