@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.186.1 - 2026-12-16
+
+- A workspace row's last line: its first icon (pull request or branch) sits centred under the source tile and the provider icons, and the text after it starts where the title starts.
+
 ## 0.186.0 - 2026-12-16
 
 - **The agent gets the whole output.** Sending a command's output to the agent (by hand or automatically) now sends up to 1,000 lines whole, instead of a summary past 200 lines. Longer output still goes as a summary with the full log saved for the agent.
