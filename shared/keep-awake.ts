@@ -15,17 +15,20 @@ const state = z.object({
   mode: z.enum(AWAKE_MODES),
   // False on a daemon that is not a Mac: the item is then not shown.
   supported: z.boolean(),
-  // Set when Cocaine ended on its own (the battery floor) or a change failed.
+  // Set when Cocaine ended on its own (the battery floor), a change failed, or a restart brought a mode back.
   note: z.string().optional(),
+  // A mode a restart could not bring back by itself (Cocaine needs a new password), offered as one click.
+  resumable: z.enum(["cocaine"]).optional(),
 });
 export type AwakeState = z.infer<typeof state>;
 
 export const awakeState = defineRpc({ name: "morphise.awake.state", input: z.object({}), output: state });
 export const awakeSet = defineRpc({ name: "morphise.awake.set", input: z.object({ mode: z.enum(AWAKE_MODES) }), output: state });
 
-export const AWAKE_LABELS: Record<AwakeMode, string> = { off: "Sleep normally", caffeine: "Caffeine", cocaine: "Cocaine" };
+export const AWAKE_LABELS: Record<AwakeMode, string> = { off: "Off", caffeine: "Caffeine", cocaine: "Cocaine" };
+// One line each, for the Keep awake menu.
 export const AWAKE_DETAILS: Record<AwakeMode, string> = {
-  off: "The Mac sleeps as its settings say.",
-  caffeine: "Keeps the screen and the Mac awake while the lid is open.",
-  cocaine: `Keeps the Mac awake even with the lid closed. Asks for your Mac password, and turns itself off below ${BATTERY_FLOOR}% battery.`,
+  off: "The Mac sleeps as usual.",
+  caffeine: "Screen and Mac stay awake while the lid is open.",
+  cocaine: `Stays awake with the lid closed too. Asks for your password; stops below ${BATTERY_FLOOR}% battery.`,
 };

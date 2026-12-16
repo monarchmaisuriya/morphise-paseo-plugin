@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.187.0 - 2026-12-16
+
+- **Keep awake survives a restart.** The choice is remembered across a reload or update of Paseo or Morphise. Caffeine comes back by itself; Cocaine comes back as Caffeine with a **Turn Cocaine back on** button, since it needs your password again.
+- **A clearer Keep awake menu.** Off, Caffeine and Cocaine as three choices, what is on now at the top, the chosen one marked with an accent edge and a check.
+- **Focus mode is no longer in the status bar.** Paseo's own Cmd+Shift+F still hides the side panels.
+
 ## 0.186.4 - 2026-12-16
 
 - **GitHub avatars for independent projects.** An independent project's **Colour and icon** menu now offers the GitHub avatars of its repositories' owners. It showed none, because the repositories live outside the project's own folder; they are now read from the project's list.

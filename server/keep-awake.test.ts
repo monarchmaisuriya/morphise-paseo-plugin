@@ -4,6 +4,7 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { AwakeMode } from "../shared/keep-awake";
 import { createKeepAwake, guardLaunch, guardScript, sleepDisabled, type AwakeDeps } from "./keep-awake";
 
 // Stand-ins for pmset and ioreg that log their arguments and read the battery and lid from files, so the real guard script runs here
@@ -85,6 +86,7 @@ describe("the Keep awake modes", () => {
   const fake = (overrides: Partial<AwakeDeps> = {}) => {
     const calls: string[] = [];
     let disabled = false;
+    let saved: AwakeMode | null = null;
     const children: EventEmitter[] = [];
     const deps: AwakeDeps = {
       platform: "darwin", pid: 4242, token: join(dir, "token"),
@@ -93,9 +95,11 @@ describe("the Keep awake modes", () => {
       readPmset: async () => (disabled ? " SleepDisabled\t\t1\n" : " SleepDisabled\t\t0\n"),
       writeToken: async (path) => { calls.push("token on"); writeFileSync(path, ""); },
       removeToken: async (path) => { calls.push("token off"); rmSync(path, { force: true }); disabled = false; },
+      readSaved: async () => saved,
+      save: async (mode) => { saved = mode; },
       ...overrides,
     };
-    return { awake: createKeepAwake(deps), calls, children, setDisabled: (value: boolean) => { disabled = value; } };
+    return { awake: createKeepAwake(deps), calls, children, setDisabled: (value: boolean) => { disabled = value; }, saved: () => saved, setSaved: (mode: AwakeMode | null) => { saved = mode; } };
   };
   it("Caffeine holds caffeinate on this process, needs no password, and stops it when turned off", async () => {
     const { awake, calls } = fake();
@@ -111,6 +115,46 @@ describe("the Keep awake modes", () => {
     expect(calls).toEqual(["token on", "admin", "caffeinate 4242", "token off"]);
     expect(existsSync(join(dir, "token"))).toBe(false);
   });
+  it("remembers the choice, so a restarted plugin keeps the Mac awake again", async () => {
+    const first = fake();
+    await first.awake.set("caffeine");
+    expect(first.saved()).toBe("caffeine");
+    // A reload or update starts a new plugin process; caffeinate ended with the old one.
+    const second = fake();
+    second.setSaved(first.saved());
+    await second.awake.restore();
+    expect(await second.awake.read()).toEqual({ mode: "caffeine", supported: true });
+    expect(second.calls).toEqual(["caffeinate 4242"]);
+    await second.awake.set("off");
+    expect(second.saved()).toBe("off");
+  });
+
+  it("brings Cocaine back as Caffeine after a restart, and says so, since the closed-lid part needs a new password", async () => {
+    const restarted = fake();
+    restarted.setSaved("cocaine");
+    await restarted.awake.restore();
+    expect(restarted.calls).toEqual(["caffeinate 4242"]);
+    expect(await restarted.awake.read()).toEqual({
+      mode: "caffeine",
+      supported: true,
+      resumable: "cocaine",
+      note: "Paseo restarted, so the Mac is kept awake with the lid open. Turn Cocaine on again to keep it awake with the lid closed; it asks for your password.",
+    });
+    // Choosing Cocaine again, or anything else, clears the offer.
+    await restarted.awake.set("cocaine");
+    expect(await restarted.awake.read()).toEqual({ mode: "cocaine", supported: true });
+  });
+
+  it("restores nothing when nothing was on, or off a Mac", async () => {
+    const off = fake();
+    await off.awake.restore();
+    expect(off.calls).toEqual([]);
+    const linux = fake({ platform: "linux" });
+    linux.setSaved("caffeine");
+    await linux.awake.restore();
+    expect(linux.calls).toEqual([]);
+  });
+
   it("a cancelled password leaves everything as it was", async () => {
     const { awake, calls } = fake({ runAsAdmin: async () => { throw new Error("User canceled. (-128)"); } });
     expect(await awake.set("cocaine")).toEqual({ mode: "off", supported: true, note: "Cocaine needs your Mac password; nothing changed." });

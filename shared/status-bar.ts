@@ -1,9 +1,9 @@
 import { defineSettings } from "@getpaseo/plugin";
 import { z } from "zod";
 
-export const STATUS_ITEMS = ["usage", "focus", "awake", "branch", "pullRequest", "changes", "ports", "connection", "memory", "cliUpdates", "tokensToday"] as const;
+export const STATUS_ITEMS = ["usage", "awake", "branch", "pullRequest", "changes", "ports", "connection", "memory", "cliUpdates", "tokensToday"] as const;
 export type StatusItem = typeof STATUS_ITEMS[number];
-export const STATUS_LABELS: Record<StatusItem, string> = { usage: "Provider usage", focus: "Focus mode", awake: "Keep awake", branch: "Branch", pullRequest: "Pull request", ports: "Agent ports", connection: "Connection", memory: "Application memory", cliUpdates: "CLI updates", changes: "Uncommitted changes", tokensToday: "Tokens today" };
+export const STATUS_LABELS: Record<StatusItem, string> = { usage: "Provider usage", awake: "Keep awake", branch: "Branch", pullRequest: "Pull request", ports: "Agent ports", connection: "Connection", memory: "Application memory", cliUpdates: "CLI updates", changes: "Uncommitted changes", tokensToday: "Tokens today" };
 type Group = "left" | "centre" | "right";
 const item = (id: StatusItem, group: Group, visible = true) => ({ id, visible, group, action: "details" as "details" | "settings" | "none" });
 export const statusBarSchema = z.object({
@@ -28,7 +28,7 @@ export const STATUS_LOOK = {
   precision: 0 as 0 | 1,
   refreshSeconds: 60,
   unavailable: "hide" as "show" | "hide",
-  items: [item("usage", "left"), item("focus", "left"), item("awake", "left"), item("branch", "left"), item("pullRequest", "left"), item("changes", "left"), item("ports", "right"), item("connection", "right"), item("memory", "right", false), item("cliUpdates", "right", false), item("tokensToday", "left")],
+  items: [item("usage", "left"), item("awake", "left"), item("branch", "left"), item("pullRequest", "left"), item("changes", "left"), item("ports", "right"), item("connection", "right"), item("memory", "right", false), item("cliUpdates", "right", false), item("tokensToday", "left")],
 };
 export type StatusBarSettings = z.output<typeof statusBarSchema> & typeof STATUS_LOOK;
 export const STATUS_DEFAULTS: StatusBarSettings = { ...statusBarSchema.parse({}), ...STATUS_LOOK };
