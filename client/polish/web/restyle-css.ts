@@ -122,6 +122,9 @@ const OPTION_CSS = Object.entries(OPTION_VARIABLES)
 const REPLY_WIDTH_CSS = `:root[data-cp-rt-width] :is([data-testid="agent-chat-scroll"] [data-history-row-id] > div, [data-testid="turn-footer"], [data-cp-part="composer-column"]) { max-width: var(--cp-reply-width) !important; margin-left: auto !important; margin-right: auto !important; }`;
 
 // The chat's own chrome from the "Chat Surfaces" design: turn footer, composer, prompts, outline rail.
+// The composer's pill bar: the chat rail lane that holds the pills' scroller.
+const TRACK_BAR = '[data-chat-rail-lane="true"]:has(> * > [data-testid="composer-track-scroll"], > * > * > [data-testid="composer-track-scroll"])';
+
 const CHAT_CHROME_CSS = `
 ${FOOTER} { gap: 8px !important; min-height: 26px !important; align-items: center !important; }
 ${FOOTER} > [data-cp-part="fork"] { width: 20px !important; height: 20px !important; }
@@ -258,6 +261,11 @@ ${CHIP}:hover { background-color: var(--cp-control) !important; }
 [data-testid="message-input-root"] [data-testid="context-window-meter"] { border-radius: 999px !important; }
 button[aria-label="Stop agent"] { background-color: var(--cp-control) !important; border: 1px solid var(--cp-rule) !important; }
 button[aria-label="Stop agent"] svg { width: 11px !important; height: 11px !important; stroke: var(--cp-fg) !important; fill: var(--cp-fg) !important; }
+/* Paseo's pill bar (composer/tracks.tsx ComposerTrackBar) floats over the transcript with no background, so a reply scrolled under it
+   draws through the pills. The bar takes the pane color, with a 16px fade above it; Paseo reserves the bar's height at the end of the
+   transcript, so nothing is hidden at the bottom. Its pointer-events stay Paseo's (box-none), so the transcript still scrolls there. */
+${TRACK_BAR} { background-color: var(--colors-surface0) !important; }
+${TRACK_BAR}::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 16px; pointer-events: none; background-image: linear-gradient(to bottom, transparent, var(--colors-surface0)); }
 /* Paseo 0.14 gives these pills a 32px min-height; its link back to a subagent's parent joins them. */
 :is([data-testid="subagents-track-header"], [data-testid="composer-diff-stat-pill"], [data-testid="composer-parent-agent-pill"]) { height: 24px !important; min-height: 24px !important; padding: 0 10px !important; border-radius: 999px !important; border-color: var(--cp-rule) !important; }
 [data-testid="composer-parent-agent-pill"] { padding-left: 6px !important; }

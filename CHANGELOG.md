@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.187.1 - 2026-12-16
+
+- **Chat text no longer shows through the pills above the composer.** The pill row (subagents, Attach, Auto-fix, changes) floats over the chat, so a reply scrolled under it drew through the pills. The row now has the pane's background, with a short fade above it.
+
 ## 0.187.0 - 2026-12-16
 
 - **Keep awake survives a restart.** The choice is remembered across a reload or update of Paseo or Morphise. Caffeine comes back by itself; Cocaine comes back as Caffeine with a **Turn Cocaine back on** button, since it needs your password again.
