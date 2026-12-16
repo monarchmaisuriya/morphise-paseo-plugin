@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.186.3 - 2026-12-16
+
+- A workspace row with only a branch (no pull request) lines its branch name up under the title and message again; its branch icon stays centred under the source tile.
+
 ## 0.186.2 - 2026-12-16
 
 - A workspace row's last line keeps its first icon centred under the source tile, and spaces everything after it evenly (the pull request number no longer sits farther from its icon than the rest).
