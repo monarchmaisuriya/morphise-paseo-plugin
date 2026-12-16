@@ -6,8 +6,8 @@ import { z } from "zod";
 
 const decorationSchema = z.strictObject({
   color: z.string().regex(/^#[0-9A-Fa-f]{6}$/, "Expected a colour such as #30A46C").nullable(),
-  // A Lucide icon name, or any emoji.
-  icon: z.string().regex(/^(lucide:[A-Za-z0-9]{1,40}|emoji:\S.{0,15})$/u, "Expected lucide:<Name> or emoji:<emoji>").nullable(),
+  // A Lucide icon name, any emoji, or a GitHub owner whose public avatar is the icon.
+  icon: z.string().regex(/^(lucide:[A-Za-z0-9]{1,40}|emoji:\S.{0,15}|github:[A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))$/u, "Expected lucide:<Name>, emoji:<emoji> or github:<owner>").nullable(),
 });
 
 const groupSchema = z.strictObject({

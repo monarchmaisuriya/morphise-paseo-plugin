@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.181.0 - 2026-12-16
+
+- **GitHub avatars as project icons.** A project's **Colour and icon** menu offers the GitHub avatars of its repositories' owners (its folder's `origin`, and each repository inside it). Choose one to keep it as the project's icon.
+- **Open or create a file lists every repository in the workspace.** A workspace that holds several repositories, as an independent project does, now lists each repository's own files, not just the files of the folder around them. Up to 50,000 files are listed.
+
 ## 0.180.0 - 2026-12-16
 
 - **Open or create a file from the + menu.** A workspace's + menu has a **File** item, and the Command Center has **Open or create a file**. Type to find any file in the workspace and open it, or type a new path and create it as an empty file (with any missing folders). Either way it opens in Paseo's own file tab, which edits and autosaves it. New files are only created inside the workspace's folder, and an existing file is never overwritten.

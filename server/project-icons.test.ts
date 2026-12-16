@@ -89,12 +89,11 @@ it("queues requests beyond four readers and releases slots after dependency fail
   expect(await projectIcon(input, context("/different"))).toEqual({ dataUri: null });
 });
 
-it("registers the schema-validated project icon handler", () => {
-  let registered: unknown;
-  let handler: unknown;
-  registerProjectIcons({ handle: (contract: unknown, fn: unknown) => { registered = contract; handler = fn; } } as PluginServerContext);
-  expect(registered).toBe(readProjectIcon);
-  expect(handler).toBe(projectIcon);
+it("registers the schema-validated project icon handler, and the GitHub owners and avatar handlers", () => {
+  const handlers = new Map<unknown, unknown>();
+  registerProjectIcons({ handle: (contract: unknown, fn: unknown) => { handlers.set(contract, fn); } } as PluginServerContext);
+  expect(handlers.get(readProjectIcon)).toBe(projectIcon);
+  expect([...handlers.keys()].map((contract) => (contract as { name: string }).name)).toEqual(["project.icon.read", "project.github.owners", "project.github.avatar"]);
 });
 
 const AVATAR_PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAEUlEQVQImWP4z8DwH4QZYAwAR8oH+Xm0fdIAAAAASUVORK5CYII=", "base64");
@@ -132,5 +131,17 @@ it("never asks for an avatar for a non-GitHub remote or an unregistered project"
     const github = createProjectIcon({ remoteOf: async () => "https://github.com/pushowl/js-client.git", avatars });
     expect(await github({ projectId: "unknown", rootPath: root, githubAvatar: true }, context(root))).toEqual({ dataUri: null });
     expect(owners).toEqual([]);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+it("names each GitHub owner of a project once: its folder's origin, then each repository directly inside it", async () => {
+  const { projectOwners } = await import("./project-icons");
+  const root = await mkdtemp(join(tmpdir(), "morphise-owners-"));
+  try {
+    for (const name of ["api", "web", "notes", ".hidden"]) await mkdir(join(root, name));
+    for (const name of ["api", "web", ".hidden"]) await mkdir(join(root, name, ".git"));
+    const remotes: Record<string, string> = { [root]: "git@github.com:Acme/monorepo.git", [join(root, "api")]: "https://github.com/acme/api.git", [join(root, "web")]: "https://github.com/web-co/site", [join(root, ".hidden")]: "https://github.com/hidden/x" };
+    expect(await projectOwners(root, async (dir) => remotes[dir] ?? null)).toEqual(["Acme", "web-co"]);
+    expect(await projectOwners(join(root, "notes"), async () => "https://gitlab.com/a/b")).toEqual([]);
   } finally { await rm(root, { recursive: true, force: true }); }
 });

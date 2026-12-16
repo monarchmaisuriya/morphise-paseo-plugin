@@ -1,22 +1,55 @@
-// The colour and icon of a group, project or workspace in "Your groups": 11 colours, 36 icons or any typed emoji.
+// The colour and icon of a group, project or workspace in "Your groups": 11 colours, 36 icons, a project's GitHub avatars or any typed emoji.
 // Ported from Project Groups by topar12 (MIT, see NOTICE.md), client/decor.tsx at 8515d90.
+import { useRpc, type ProjectRef } from "@getpaseo/plugin/client";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Platform, Pressable, Text, View } from "react-native";
+import { Image, Platform, Pressable, Text, View } from "react-native";
+import { githubAvatar, projectGitHubOwners } from "../shared/project-icons";
 import { type Decoration, DECOR_COLORS, DECOR_ICONS, parseHexColor } from "../shared/project-groups";
 import { Field, Icon, IconButton, type Tokens } from "./ui/kit";
 import { ColorField } from "./ui/color-field";
 
-// A stored icon drawn: "lucide:Name" as that icon, "emoji:x" as text in the same colour (letters take it; emoji keep their own).
+// A stored icon drawn: "lucide:Name" as that icon, "emoji:x" as text in the same colour (letters take it; emoji keep their own),
+// "github:owner" as that owner's public avatar (a person icon while it loads or when it has none).
 export function DecorIcon({ icon, color, size }: { icon: string; color: string; size: number }) {
   if (icon.startsWith("emoji:")) return <Text style={{ fontSize: size - 1, lineHeight: size + 2, color }}>{icon.slice("emoji:".length)}</Text>;
+  if (icon.startsWith("github:")) return <AvatarIcon owner={icon.slice("github:".length)} color={color} size={size} />;
   return <Icon name={icon.slice("lucide:".length)} size={size} color={color} />;
+}
+
+function AvatarIcon({ owner, color, size }: { owner: string; color: string; size: number }) {
+  const read = useRpc(githubAvatar);
+  const avatar = useQuery({ queryKey: ["morphise-github-avatar", owner], queryFn: () => read({ owner }), retry: false, staleTime: 3_600_000, refetchOnWindowFocus: false });
+  const uri = avatar.data?.dataUri;
+  return uri ? <AvatarImage uri={uri} size={size} owner={owner} /> : <Icon name="CircleUser" size={size} color={color} />;
+}
+
+function AvatarImage({ uri, size, owner }: { uri: string; size: number; owner: string }) {
+  return <View style={{ width: size, height: size, borderRadius: Math.round(size / 4), overflow: "hidden" }}><Image accessibilityLabel={`GitHub ${owner}`} source={{ uri }} style={{ width: size, height: size }} /></View>;
+}
+
+// The project's GitHub owners' avatars, as choices in the Icon list; nothing while they load or when the project has none.
+function GitHubChoices({ t, project, rootPath, value, onPick }: { t: Tokens; project: ProjectRef; rootPath: string; value: string | null; onPick(icon: string | null): void }) {
+  const read = useRpc(projectGitHubOwners);
+  const owners = useQuery({ queryKey: ["morphise-project-github-owners", project.hostId, project.id, rootPath], queryFn: () => read({ projectId: project.id, rootPath }), retry: false, staleTime: 600_000, refetchOnWindowFocus: false });
+  const size = t.compact ? 32 : 24;
+  return <>{(owners.data?.owners ?? []).filter((item) => item.dataUri).map(({ owner, dataUri }) => {
+    const icon = `github:${owner}`, on = value === icon;
+    return (
+      <Pressable key={owner} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={on ? `Icon: GitHub ${owner}, chosen. Press to remove` : `Icon: GitHub ${owner}`} onPress={() => onPick(on ? null : icon)}
+        style={({ pressed }) => ({ width: size, height: size, borderRadius: t.radius.control, alignItems: "center", justifyContent: "center", borderWidth: on ? 2 : 0, borderColor: t.c.foreground, backgroundColor: pressed ? t.c.surface2 : "transparent" })}>
+        <AvatarImage uri={dataUri!} size={size - 8} owner={owner} />
+      </Pressable>
+    );
+  })}</>;
 }
 
 const isPreset = (color: string) => DECOR_COLORS.some((item) => item.value.toUpperCase() === color.toUpperCase());
 
 // `withIcon` false offers colours only (workspaces). Every choice saves at once through `onChange`;
 // custom graphical colors preview locally until Apply.
-export function DecorPicker({ t, value, onChange, onApplyColor, withIcon }: { t: Tokens; value: Decoration; onChange(next: Decoration): void; onApplyColor?(color: string | null): Promise<void>; withIcon: boolean }) {
+// `project` (with its folder) adds the GitHub avatars of its repositories' owners to the icon choices.
+export function DecorPicker({ t, value, onChange, onApplyColor, withIcon, project }: { t: Tokens; value: Decoration; onChange(next: Decoration): void; onApplyColor?(color: string | null): Promise<void>; withIcon: boolean; project?: { ref: ProjectRef; rootPath: string } | null }) {
   const [emoji, setEmoji] = useState(value.icon?.startsWith("emoji:") ? value.icon.slice("emoji:".length) : "");
   const customColor = value.color !== null && !isPreset(value.color) ? value.color : null;
   const [customOpen, setCustomOpen] = useState(customColor !== null);
@@ -76,6 +109,7 @@ export function DecorPicker({ t, value, onChange, onApplyColor, withIcon }: { t:
           <Text style={t.text.label}>Icon</Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 2 }}>
             <IconButton t={t} size="sm" icon="Slash" label="No icon" tone={value.icon === null ? t.c.foreground : undefined} onPress={() => onChange({ ...value, icon: null })} />
+            {project ? <GitHubChoices t={t} project={project.ref} rootPath={project.rootPath} value={value.icon} onPick={(icon) => { setEmoji(""); onChange({ ...value, icon }); }} /> : null}
             {DECOR_ICONS.map((name) => {
               const icon = `lucide:${name}`;
               const on = value.icon === icon;

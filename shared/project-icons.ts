@@ -13,3 +13,17 @@ export const readProjectIcon = defineRpc({
   input: z.object({ projectId: z.string().min(1).max(256), rootPath: z.string().min(1).max(4096), githubAvatar: z.boolean().optional() }),
   output: z.object({ dataUri: z.string().max(100000).nullable() }),
 });
+
+// The GitHub owners behind a project (its folder's `origin`, and each repository directly inside it, as an independent project has), with
+// their public avatars, for the colour and icon picker. A chosen one is stored as the icon `github:<owner>`.
+export const GITHUB_OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
+export const projectGitHubOwners = defineRpc({
+  name: "project.github.owners",
+  input: z.object({ projectId: z.string().min(1).max(256), rootPath: z.string().min(1).max(4096) }),
+  output: z.object({ owners: z.array(z.object({ owner: z.string(), dataUri: z.string().max(100000).nullable() })).max(12) }),
+});
+export const githubAvatar = defineRpc({
+  name: "project.github.avatar",
+  input: z.object({ owner: z.string().regex(GITHUB_OWNER) }),
+  output: z.object({ dataUri: z.string().max(100000).nullable() }),
+});

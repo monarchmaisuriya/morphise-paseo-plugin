@@ -1653,9 +1653,14 @@ function CopyPathItem({ project, onDone, t }: { project: ProjectRef; onDone(): v
 
 // Under "Your groups" a project with no workspace is listed too, by `projectRef`, and the heading gets a menu: Move to
 // group, New workspace and Copy path.
+// A project reference that resolves to nothing, so a heading with no project can still call useProject.
+const NO_PROJECT = Object.freeze({ kind: "project", key: "[\"\",\"\"]", hostId: "", id: "" }) as ProjectRef;
+
 function ProjectHeading({ title, first, projectRef = null, count, collapsed, onToggle, shared }: { title: string; first: WorkspaceRef | null; projectRef?: ProjectRef | null; count: number; collapsed: boolean; onToggle(): void; shared: Shared }) {
   const { styles, config, props, t } = shared;
   const project = useWorkspace(first ?? "", (workspace) => workspace.project) ?? projectRef;
+  // The project's folder, for the GitHub avatars the icon picker offers.
+  const projectRoot = useProject(project ?? NO_PROJECT, (item) => item.rootPath) ?? null;
   const summary = project ? shared.projectSummaries?.get(project.key) : null;
   const key = useId();
   const hovered = useHovered(shared.hover, key);
@@ -1749,7 +1754,7 @@ function ProjectHeading({ title, first, projectRef = null, count, collapsed, onT
           ) : menu === "decor" && project ? (
             <>
               <MenuItem t={t} icon="ChevronLeft" label="Back" hint="Colour and icon" onPress={() => setMenu("actions")} />
-              <DecorPicker t={t} value={decor} withIcon onApplyColor={(color) => shared.groups.apply((doc) => setDecoration(doc, "projects", project.key, { icon: doc.decorations.projects[project.key]?.icon ?? null, color }))} onChange={(next) => shared.groups.change((doc) => setDecoration(doc, "projects", project.key, next))} />
+              <DecorPicker t={t} value={decor} withIcon project={project && projectRoot ? { ref: project, rootPath: projectRoot } : null} onApplyColor={(color) => shared.groups.apply((doc) => setDecoration(doc, "projects", project.key, { icon: doc.decorations.projects[project.key]?.icon ?? null, color }))} onChange={(next) => shared.groups.change((doc) => setDecoration(doc, "projects", project.key, next))} />
             </>
           ) : menu === "move" ? (
             <>
