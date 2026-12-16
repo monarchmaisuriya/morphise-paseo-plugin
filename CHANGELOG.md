@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.183.0 - 2026-12-16
+
+- **Browse for a file.** The File tab has a folder button beside the path box (desktop app) that opens the Mac file browser, starting in the workspace's folder; the file you pick opens in Paseo's editor.
+- **A cleaner File tab.** One centred row: the path box, the browse button and Open, with a one-line note or error below.
+
 ## 0.182.1 - 2026-12-16
 
 - **Independent project folders keep hiding your local files.** A repository's own `.git/info/exclude` (for example a local `docker-compose.override.yml`) now applies in each workspace's copy too, so those files no longer show as changes. Workspaces converted by 0.182.0 get it when the daemon starts.
