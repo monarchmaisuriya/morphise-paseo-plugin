@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.179.2 - 2026-12-16
+
+- **A branch without a pull request shows its branch icon.** A workspace row's last line leads with the pull request when the workspace has one; without one, it now leads with a branch icon instead of showing the branch name alone.
+
 ## 0.179.1 - 2026-12-16
 
 - **Pages always fill the chat's width and show at full height.** Every page, table and paragraph now spans the whole reply column at every size, instead of tables sizing to their content and the page stopping at 960px, which left empty space on the right of wide chats. Agents are told to make every block full width and to show all content at its natural height, with no inner scroll boxes. A table too wide for a phone still turns into a card per row.
