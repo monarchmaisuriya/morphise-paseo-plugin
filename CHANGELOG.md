@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.179.3 - 2026-12-16
+
+- **The branch line lines up with the text above it.** A workspace row's last line now starts at the same left edge as its title and message, whether or not the row shows a message, instead of starting under the source tile.
+- **Push and pull as arrows.** Commits to push and to pull show as an up arrow and a down arrow with their counts (↑2 ↓1), in place of "2 to push · 1 to pull".
+
 ## 0.179.2 - 2026-12-16
 
 - **A branch without a pull request shows its branch icon.** A workspace row's last line leads with the pull request when the workspace has one; without one, it now leads with a branch icon instead of showing the branch name alone.

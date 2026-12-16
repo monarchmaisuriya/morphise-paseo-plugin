@@ -856,15 +856,16 @@ function Meta({ icon, text, color, shared }: { icon?: string; text: string; colo
   );
 }
 
-// Keep explicit sync labels together; branch text yields width before these counts.
+// Commits to push and to pull, each as an arrow and its count (up: ahead of the upstream, down: behind it); kept together, and the
+// branch name yields width before them.
 function AheadBehind({ ahead, behind, shared }: { ahead: number; behind: number; shared: Shared }) {
   const c = shared.props.theme.colors;
+  const push = shared.workspaceText ?? statusColor(c, "running"), pull = shared.workspaceText ?? c.statusWarning;
   return (
-    <Text numberOfLines={1} style={{ fontSize: shared.t.size("sm"), flexShrink: 0 }} accessibilityLabel={`${ahead} commits to push, ${behind} to pull`}>
-      {ahead ? <Text style={{ color: shared.workspaceText ?? statusColor(c, "running") }}>{ahead} to push</Text> : null}
-      {ahead && behind ? " · " : null}
-      {behind ? <Text style={{ color: shared.workspaceText ?? c.statusWarning }}>{behind} to pull</Text> : null}
-    </Text>
+    <View accessibilityLabel={`${ahead} commits to push, ${behind} to pull`} style={{ flexDirection: "row", alignItems: "center", gap: GIT_GAP, flexShrink: 0 }}>
+      {ahead ? <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}><Icon name="ArrowUp" size={11} color={push} /><Text style={[shared.styles.meta, { color: push, fontVariant: ["tabular-nums"] }]}>{ahead}</Text></View> : null}
+      {behind ? <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}><Icon name="ArrowDown" size={11} color={pull} /><Text style={[shared.styles.meta, { color: pull, fontVariant: ["tabular-nums"] }]}>{behind}</Text></View> : null}
+    </View>
   );
 }
 
@@ -1219,9 +1220,10 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   // The open workspace lists its chats, and each chat row carries its own mark; the workspace row marks drafts only while it is
   // not the open one, so a draft is never marked twice.
   const draftMark = isOpen ? null : <WorkspaceDraftMark agents={agents} workspaceKey={reference.key} color={c.foregroundMuted} />;
-  // A two-line row's details line runs the row's full width, from under the source tile and provider icons.
+  // A two-line row: the tile column, then the text column (title, message, details), so every line starts at the same left edge,
+  // whatever the row shows.
   const main = twoLine ? (
-    <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+    <View style={{ flex: 1, minWidth: 0 }}>
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8, minWidth: 0 }}>
       {mark0}
       <View style={styles.lines}>
@@ -1237,9 +1239,9 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
           {elapsed ? <Text testID={`workspace-age-${reference.key}`} style={[styles.time, { marginLeft: 0, flexShrink: 0 }]}>{elapsed}</Text> : null}
         </View>
         {lead || runtimeTotal ? <View style={[styles.subLine, { gap: 8 }]}><View testID={`workspace-preview-content-${reference.key}`} style={{ flex: 1, minWidth: 0 }}>{lead}</View><View style={{ flexShrink: 0 }}>{runtime}</View></View> : null}
-      </View>
-      </View>
       {details.length ? <View testID={`workspace-metadata-${reference.key}`} style={{ minWidth: 0, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 4 }}>{details.map((detail, index) => <View key={index} style={{ maxWidth: "100%", minWidth: 0, flexShrink: 1, minHeight: GIT_LINE, justifyContent: "center" }}>{detail}</View>)}</View> : null}
+      </View>
+      </View>
     </View>
   ) : (
     <>
