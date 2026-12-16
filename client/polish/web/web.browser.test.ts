@@ -58,6 +58,7 @@ const CHECKS = [
   "disabledFollowingPreserved",
   "diffNoWrapScrollsBothAxes",
   "diffWrapRestoresWrapping",
+  "trackBarBackdrop",
 ];
 
 // Paseo's theme variables, as Unistyles puts them on :root.
@@ -166,6 +167,14 @@ const html = `<!doctype html><html><head><title>pending</title><style>${THEME_VA
       await wait(300);
       checks.calloutUpdated = document.getElementById('marker').parentElement.dataset.cpCallout === 'note';
       checks.noGlobalScans = fullScans === 0 && markdownScans === 0;
+      // The composer's pill bar hides the transcript under it; another rail lane (a parent callout) keeps no backdrop.
+      const lanes = document.createElement('section');
+      lanes.innerHTML = '<div data-chat-rail-lane="true" id="bar" style="position:absolute"><div><div data-testid="composer-track-scroll"></div></div></div><div data-chat-rail-lane="true" id="lane"><div></div></div>';
+      document.body.appendChild(lanes); await wait();
+      const bar = document.getElementById('bar');
+      checks.trackBarBackdrop = getComputedStyle(bar).backgroundColor === 'rgb(35, 39, 46)' && getComputedStyle(bar, '::before').backgroundImage.includes('linear-gradient')
+        && getComputedStyle(document.getElementById('lane')).backgroundColor === 'rgba(0, 0, 0, 0)';
+      lanes.remove();
       checks.observerSettles &&= !capped;
       restyle();
       const unstyle = web.stylePluginViews();
