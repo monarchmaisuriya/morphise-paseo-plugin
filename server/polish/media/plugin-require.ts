@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 // Big or native npm packages (sharp, pele) are never bundled: Paseo's compiler breaks them. They load
@@ -50,6 +50,11 @@ function requireFor(dependency: string) {
   } catch {
     return requireFromConfig(dependency);
   }
+}
+
+/** The folder of an npm package in Morphise's node_modules, for packages read as files (material-icon-theme's SVGs). */
+export function dependencyFolder(name: string): string {
+  return dirname(requireFor(`${name}/package.json`).resolve(`${name}/package.json`));
 }
 
 /** Loads an npm package from Morphise's node_modules. ES-only packages (pele) load through import(). */

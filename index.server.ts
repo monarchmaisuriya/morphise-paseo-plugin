@@ -43,6 +43,7 @@ import { createToolPolicyNote } from "./server/open-capabilities";
 import { registerListeningPorts } from "./server/listening-ports";
 import { registerWorkspacePr } from "./server/workspace-pr.register";
 import { registerFileTab } from "./server/file-tab";
+import { registerFileIcons } from "./server/file-icons";
 
 export default function contribute(server: PluginServerContext) {
   const stopMcpManager = registerMcpManagerServer(server);
@@ -60,6 +61,7 @@ export default function contribute(server: PluginServerContext) {
   const stopWorkspacePr = registerWorkspacePr(server);
   // The File item: the workspace's files, and a new empty file inside its folder.
   registerFileTab(server);
+  registerFileIcons(server);
   const profile = server.registerSettings(profileSettings);
   server.handle(profileWatch, watchSettings(profile));
   const tasks = server.registerSettings(taskSettings);

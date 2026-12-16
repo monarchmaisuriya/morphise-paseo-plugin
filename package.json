@@ -1,7 +1,7 @@
 {
   "name": "morphise",
   "private": true,
-  "version": "0.183.0",
+  "version": "0.184.0",
   "files": [
     "paseo-plugin.json",
     "OVERVIEW.md",
@@ -41,6 +41,7 @@
     "@decimalturn/toml-patch": "3.3.5",
     "@img/sharp-wasm32": "0.35.5",
     "jsonc-parser": "3.3.1",
+    "material-icon-theme": "5.41.0",
     "pele": "1.7.0",
     "sharp": "0.35.5"
   }

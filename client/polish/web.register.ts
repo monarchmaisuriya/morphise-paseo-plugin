@@ -27,6 +27,7 @@ import { installTabProviderColors } from "./web/tab-provider-colors";
 import { installStatusDots } from "./web/status-dots";
 import { installTabStatusDots } from "./web/tab-status-dots";
 import { installLinkIcons } from "./web/link-icons";
+import { installFileIcons } from "./web/file-icons";
 import { installLoaders } from "./web/loaders";
 import { installTimelineFind } from "./web/timeline-find";
 import type { WebDocument } from "./web/dom";
@@ -98,6 +99,7 @@ export const registerWeb: PolishPart = ({ client }) => {
   const removeTabStatusDots = installTabStatusDots();
   // A site logo, globe or file mark before each link in replies (Settings, Messages, Link icons).
   const removeLinkIcons = installLinkIcons(client);
+  const removeFileIcons = installFileIcons(client);
   const removeLoaders = installLoaders();
   const removeTimelineFind = installTimelineFind();
 
@@ -207,6 +209,7 @@ export const registerWeb: PolishPart = ({ client }) => {
     removeStatusDots();
     removeTabStatusDots();
     removeLinkIcons();
+    removeFileIcons();
     removeLoaders();
     removeTimelineFind();
     unsubscribePrefs();
