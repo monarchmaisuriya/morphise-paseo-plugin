@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.186.0 - 2026-12-16
+
+- **The agent gets the whole output.** Sending a command's output to the agent (by hand or automatically) now sends up to 1,000 lines whole, instead of a summary past 200 lines. Longer output still goes as a summary with the full log saved for the agent.
+- **More room for the branch name.** A workspace row's last line (pull request, checks, branch) now starts under the provider icons, at the row's left edge.
+
 ## 0.185.0 - 2026-12-16
 
 - **Keep awake** in the status bar, right after Focus mode (Mac). **Caffeine** keeps the screen and the Mac awake while the lid is open. **Cocaine** keeps it awake even with the lid closed: it asks for your Mac password, and sleep comes back on by itself when you turn it off, when Paseo or Morphise stops, or below 10% battery.

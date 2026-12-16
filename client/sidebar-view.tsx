@@ -1220,8 +1220,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   // The open workspace lists its chats, and each chat row carries its own mark; the workspace row marks drafts only while it is
   // not the open one, so a draft is never marked twice.
   const draftMark = isOpen ? null : <WorkspaceDraftMark agents={agents} workspaceKey={reference.key} color={c.foregroundMuted} />;
-  // A two-line row: the tile column, then the text column (title, message, details), so every line starts at the same left edge,
-  // whatever the row shows.
+  // A two-line row: the tile column beside the title and message, then the details line across the whole row below them.
   const main = twoLine ? (
     <View style={{ flex: 1, minWidth: 0 }}>
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8, minWidth: 0 }}>
@@ -1239,9 +1238,10 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
           {elapsed ? <Text testID={`workspace-age-${reference.key}`} style={[styles.time, { marginLeft: 0, flexShrink: 0 }]}>{elapsed}</Text> : null}
         </View>
         {lead || runtimeTotal ? <View style={[styles.subLine, { gap: 8 }]}><View testID={`workspace-preview-content-${reference.key}`} style={{ flex: 1, minWidth: 0 }}>{lead}</View><View style={{ flexShrink: 0 }}>{runtime}</View></View> : null}
-      {details.length ? <View testID={`workspace-metadata-${reference.key}`} style={{ minWidth: 0, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 4 }}>{details.map((detail, index) => <View key={index} style={{ maxWidth: "100%", minWidth: 0, flexShrink: 1, minHeight: GIT_LINE, justifyContent: "center" }}>{detail}</View>)}</View> : null}
       </View>
       </View>
+      {/* The details line runs under the provider icons too, from the row's left edge: the space beside them stays free. */}
+      {details.length ? <View testID={`workspace-metadata-${reference.key}`} style={{ minWidth: 0, marginTop: 2, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 4 }}>{details.map((detail, index) => <View key={index} style={{ maxWidth: "100%", minWidth: 0, flexShrink: 1, minHeight: GIT_LINE, justifyContent: "center" }}>{detail}</View>)}</View> : null}
     </View>
   ) : (
     <>
