@@ -5,6 +5,7 @@ import { Modal, Platform, Pressable, ScrollView, Text, View, useWindowDimensions
 import { STATUS_LABELS, STATUS_LOOK, branchText, changesText, compactTokens, localDay, pullRequestReading, statusBarSettings, type StatusBarSettings, type StatusItem } from "../shared/status-bar";
 import { activityTokens } from "../shared/activity";
 import { type ListeningPort, portAddress, portsList, portsStop } from "../shared/listening-ports";
+import { AWAKE_DETAILS, AWAKE_LABELS, awakeSet, awakeState, type AwakeMode, type AwakeState } from "../shared/keep-awake";
 import { statusBarUsage } from "../shared/status-bar-usage";
 import { Button, Icon, PopoverHost, useTokens } from "./ui/kit";
 import { applyStyleSheet, isWindowVisible, mountStatusBar, useTooltip, watchPageVisibility } from "./web";
@@ -36,7 +37,8 @@ export function popoverEdge(colors: PluginSurfaceProps["theme"]["colors"]): stri
   return Platform.OS === "web" ? `var(--colors-border-accent, ${colors.border})` : colors.border;
 }
 
-type Reading = { id: StatusItem; text: string; detail: string; unavailable?: boolean; icon?: string };
+// `active`: something is switched on (Keep awake), drawn in the accent colour.
+type Reading = { id: StatusItem; text: string; detail: string; unavailable?: boolean; icon?: string; active?: boolean };
 // No workspace on screen: a reference that resolves to nothing, shaped as Paseo's (plugin client refs.ts).
 const NO_WORKSPACE = Object.freeze({ kind: "workspace", key: "[\"\",\"\"]", hostId: "", id: "" }) as WorkspaceRef;
 // Paseo's focus mode (hide both side panels) has no plugin call; its keyboard shortcut is the way in, as Paseo binds it
@@ -65,7 +67,7 @@ const popoverPlace = (anchor: Anchor | null, width: number, height: number, barH
   return { width: w, left: Math.max(8, Math.min(width - w - 8, start)), bottom: Math.max(barHeight, height - anchor.top) + 6 };
 };
 const PR_ICONS = { open: "GitPullRequest", draft: "GitPullRequestDraft", merged: "GitMerge", closed: "GitPullRequestClosed" } as const;
-const icons: Record<StatusItem, string> = { usage: "ChartNoAxesCombined", focus: "Focus", branch: "GitBranch", pullRequest: "GitPullRequest", ports: "EthernetPort", connection: "Radio", memory: "MemoryStick", cliUpdates: "Download", changes: "FileDiff", tokensToday: "Coins" };
+const icons: Record<StatusItem, string> = { usage: "ChartNoAxesCombined", focus: "Focus", awake: "Coffee", branch: "GitBranch", pullRequest: "GitPullRequest", ports: "EthernetPort", connection: "Radio", memory: "MemoryStick", cliUpdates: "Download", changes: "FileDiff", tokensToday: "Coins" };
 
 function StatusButton({ reading, values, theme, onPress }: { reading: Reading; values: StatusBarSettings; theme: PluginSurfaceProps["theme"]; onPress(anchor: Anchor | null): void }) {
   const [hovered, setHovered] = useState(false);
@@ -78,7 +80,7 @@ function StatusButton({ reading, values, theme, onPress }: { reading: Reading; v
   const textSize = scaledFont(theme, "sm", values.textSize);
   const tip = useTooltip(`${STATUS_LABELS[reading.id]}: ${reading.text}. ${reading.detail}`, theme.colors, true);
   return <Pressable ref={tip} accessibilityRole="button" accessibilityLabel={`${STATUS_LABELS[reading.id]}: ${reading.text}. ${reading.detail}`} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onHoverIn={() => setHovered(true)} onHoverOut={() => setHovered(false)} onPress={(event) => onPress(anchorOf(event))} style={{ minWidth: 24, maxWidth: 440, flexShrink: 1, height: values.height, paddingHorizontal: 6, borderRadius: 6, flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: hovered || focused ? theme.colors.surface1 : "transparent" }}>
-    {values.display !== "labels" ? reading.id === "connection" ? <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: reading.text.endsWith(": online") ? theme.colors.statusSuccess : reading.text.endsWith(": connecting") ? theme.colors.statusWarning : theme.colors.statusDanger }} /> : <Icon name={reading.icon ?? icons[reading.id]} size={values.iconSize} color={hovered || focused ? theme.colors.foreground : labelColor} /> : null}
+    {values.display !== "labels" ? reading.id === "connection" ? <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: reading.text.endsWith(": online") ? theme.colors.statusSuccess : reading.text.endsWith(": connecting") ? theme.colors.statusWarning : theme.colors.statusDanger }} /> : <Icon name={reading.icon ?? icons[reading.id]} size={values.iconSize} color={reading.active ? theme.colors.accent : hovered || focused ? theme.colors.foreground : labelColor} /> : null}
     {values.display !== "icons" ? <Text numberOfLines={1} style={{ flexShrink: 1, minWidth: 0, fontSize: textSize, color: hovered || focused ? theme.colors.foreground : labelColor }}>{count ? <><Text style={{ color: valueColor, fontWeight: "500", fontVariant: ["tabular-nums"] }}>{count[1]}</Text>{` ${count[2]}`}</> : reading.id === "connection" && reading.text.endsWith(": online") ? reading.text.slice(0, -8) : reading.text}</Text> : null}
   </Pressable>;
 }
@@ -103,6 +105,33 @@ function PortRow({ row, busy, failure, onStop, theme, size }: { row: ListeningPo
       <Text numberOfLines={1} selectable style={{ color: failure ? theme.colors.statusDanger : theme.colors.foregroundMuted, fontSize: size - 1 }}>{failure ?? (row.workspace ? `${row.workspace} · ${row.command ?? portAddress(row)}` : row.command ?? portAddress(row))}</Text>
     </View>
     <Pressable accessibilityRole="button" accessibilityLabel={`Stop ${row.name} on port ${row.port}`} disabled={busy} onPress={onStop} style={{ width: 22, height: 22, borderRadius: 6, alignItems: "center", justifyContent: "center", opacity: hovered || busy ? 1 : 0 }}><Icon name="CircleStop" size={14} color={busy ? theme.colors.foregroundMuted : theme.colors.statusDanger} /></Pressable>
+  </Pressable>;
+}
+
+// The Keep awake popover: Caffeine and Cocaine as a choice, pressing the chosen one again lets the Mac sleep.
+function AwakeChoices({ state, busy, onPick, theme, textSize }: { state: AwakeState | null; busy: AwakeMode | null; onPick(mode: AwakeMode): void; theme: PluginSurfaceProps["theme"]; textSize: number }) {
+  const size = scaledFont(theme, "sm", textSize);
+  const mode = state?.mode ?? "off";
+  return <View style={{ gap: 2 }}>
+    <Text style={{ color: theme.colors.foreground, fontSize: size, fontWeight: "600", marginBottom: 4 }}>Keep awake <Text style={{ fontWeight: "400", color: theme.colors.foregroundMuted }}>{mode === "off" ? "off" : AWAKE_LABELS[mode]}</Text></Text>
+    {(["caffeine", "cocaine"] as const).map((choice) => {
+      const on = mode === choice;
+      return <AwakeOption key={choice} label={AWAKE_LABELS[choice]} detail={busy === choice ? (choice === "cocaine" ? "Waiting for your Mac password…" : "Turning on…") : AWAKE_DETAILS[choice]} icon={choice === "caffeine" ? "Coffee" : "Zap"} on={on} disabled={busy !== null} onPress={() => onPick(on ? "off" : choice)} theme={theme} size={size} />;
+    })}
+    {state?.note ? <Text accessibilityRole="alert" style={{ color: theme.colors.statusWarning, fontSize: size - 1, marginTop: 4 }}>{state.note}</Text> : null}
+    <Text style={{ color: theme.colors.foregroundMuted, fontSize: size - 1, marginTop: 4 }}>{mode === "off" ? "Pick one. Press it again to let the Mac sleep." : "Press the one that's on to let the Mac sleep again."}</Text>
+  </View>;
+}
+
+function AwakeOption({ label, detail, icon, on, disabled, onPress, theme, size }: { label: string; detail: string; icon: string; on: boolean; disabled: boolean; onPress(): void; theme: PluginSurfaceProps["theme"]; size: number }) {
+  const [hovered, setHovered] = useState(false);
+  return <Pressable accessibilityRole="radio" accessibilityState={{ checked: on, disabled }} aria-checked={on} accessibilityLabel={`${label}: ${detail}${on ? " On. Press to turn off." : ""}`} disabled={disabled} onHoverIn={() => setHovered(true)} onHoverOut={() => setHovered(false)} onPress={onPress} style={{ flexDirection: "row", alignItems: "flex-start", gap: 10, paddingVertical: 6, paddingHorizontal: 6, borderRadius: 6, backgroundColor: hovered || on ? theme.colors.surface2 : "transparent", opacity: disabled && !on ? 0.6 : 1 }}>
+    <View style={{ paddingTop: 1 }}><Icon name={icon} size={14} color={on ? theme.colors.accent : theme.colors.foregroundMuted} /></View>
+    <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+      <Text style={{ color: theme.colors.foreground, fontSize: size, fontWeight: on ? "600" : "500" }}>{label}</Text>
+      <Text style={{ color: theme.colors.foregroundMuted, fontSize: size - 1 }}>{detail}</Text>
+    </View>
+    {on ? <View style={{ paddingTop: 1 }}><Icon name="Check" size={14} color={theme.colors.accent} /></View> : null}
   </Pressable>;
 }
 
@@ -178,6 +207,25 @@ function ActiveStatusBar({ client, values, theme, host, layout }: PluginSidebarI
     await refreshPorts();
   };
   const portRows = ports?.host === host.id ? ports.list : [];
+  // Keep awake: the daemon's state, read on start, when the window shows again and after each change (Cocaine can end by itself).
+  const wantsAwake = values.items.some((item) => item.id === "awake" && item.visible);
+  const [awake, setAwake] = useState<(AwakeState & { host: string }) | null>(null);
+  const [awakeBusy, setAwakeBusy] = useState<AwakeMode | null>(null);
+  const refreshAwake = async () => { try { setAwake({ host: host.id, ...(await client.rpc(awakeState, {})) }); } catch { setAwake(null); } };
+  useEffect(() => {
+    if (!online || !wantsAwake) return;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const visibility = () => { clearInterval(timer); if (isWindowVisible()) { void refreshAwake(); timer = setInterval(() => void refreshAwake(), values.refreshSeconds * 1000); } };
+    visibility(); const stop = watchPageVisibility(visibility);
+    return () => { clearInterval(timer); stop(); };
+  }, [client, host.id, online, wantsAwake, values.refreshSeconds]);
+  const pickAwake = async (mode: AwakeMode) => {
+    setAwakeBusy(mode);
+    try { setAwake({ host: host.id, ...(await client.rpc(awakeSet, { mode })) }); }
+    catch (error) { setAwake((current) => current && { ...current, note: error instanceof Error ? error.message : String(error) }); }
+    finally { setAwakeBusy(null); }
+  };
+  const awakeNow = awake?.host === host.id ? awake : null;
   const wantsTokens = values.items.some((item) => item.id === "tokensToday" && item.visible);
   // Today's count starts again at local midnight, so the clock moves on its own while it shows.
   useEffect(() => {
@@ -209,6 +257,8 @@ function ActiveStatusBar({ client, values, theme, host, layout }: PluginSidebarI
   const readings: Reading[] = [
     { id: "usage", text: online && quota.text ? quota.text : "Usage unavailable", unavailable: !online || !quota.text, detail: `${source} ${!online ? "Host is offline." : fresh?.error ?? quota.detail} ${fresh ? `Last request ${new Date(fresh.at).toLocaleTimeString()}.` : "Waiting for the first report."}` },
     { id: "focus", text: "Focus mode", detail: "Hides the side panels so the chat fills the window, as Paseo's own focus mode (Cmd+Shift+F). Click again, or press the shortcut, to bring them back." },
+    // Only on a Mac daemon; the label says what is on, so a glance at the bar tells whether the Mac will sleep.
+    { id: "awake", text: awakeNow && awakeNow.mode !== "off" ? AWAKE_LABELS[awakeNow.mode] : "Keep awake", unavailable: !online || !awakeNow?.supported, icon: awakeNow?.mode === "cocaine" ? "Zap" : "Coffee", active: !!awakeNow && awakeNow.mode !== "off", detail: `${host.label}. ${awakeNow?.mode && awakeNow.mode !== "off" ? AWAKE_DETAILS[awakeNow.mode] : "Keeps this Mac awake: Caffeine while the lid is open, Cocaine even with the lid closed."}` },
     { id: "branch", text: workspace?.branch ? branchText(workspace.branch, info?.ahead ?? null, info?.behind ?? null) : "No branch", unavailable: !workspace?.branch, detail: workspace ? (workspace.branch ? `${workspace.title || workspace.name}: on branch ${workspace.branch}. ${info?.ahead === null || info?.ahead === undefined ? "No upstream to compare with." : `${info.ahead} commits to push, ${info.behind ?? 0} to pull.`}` : `${workspace.title || workspace.name} is not on a Git branch.`) : "Open a chat to see its branch." },
     { id: "pullRequest", text: prReading?.text ?? "No pull request", unavailable: !prReading, icon: pr ? PR_ICONS[pr.state] : undefined, detail: prReading ? `${prReading.detail} The newest pull request this workspace's chats opened or linked, else its branch's.` : "This workspace's chats have not opened or linked a pull request, and its branch has none." },
     { id: "ports", text: online && ports?.host === host.id && !ports.error ? `${portRows.length} ${portRows.length === 1 ? "port" : "ports"}` : "Ports unavailable", unavailable: !online || ports?.host !== host.id || !!ports.error, detail: ports?.error ?? `${host.label}: TCP ports opened by processes agents started, or running in a workspace folder.` },
@@ -234,7 +284,7 @@ function ActiveStatusBar({ client, values, theme, host, layout }: PluginSidebarI
     </View>
     {hidden.length ? <Pressable accessibilityRole="button" accessibilityLabel={`Show ${hidden.length} more status items`} onPress={(event) => { setMore(!more); setDetail(null); setAnchor(anchorOf(event)); }} style={{ minWidth: 24, height: values.height, alignItems: "center", justifyContent: "center" }}><Icon name="Ellipsis" size={values.iconSize} color={theme.colors.foregroundMuted} /></Pressable> : null}
     {detail || more ? <Modal transparent animationType="none" onRequestClose={close}><Pressable accessibilityRole="button" accessibilityLabel="Dismiss status details" onPress={close} style={{ flex: 1 }} /><View testID="morphise-status-popover" accessibilityRole="summary" style={{ position: "absolute", ...popoverPlace(anchor, width, windowHeight, values.height + STATUS_BAR_PAD * 2, detail?.id === "ports"), maxHeight: 320, paddingVertical: 10, paddingLeft: 12, paddingRight: 32, gap: 4, backgroundColor: popoverFill(theme.colors), borderWidth: 1, borderColor: popoverEdge(theme.colors), borderRadius: 8, shadowColor: "rgba(0, 0, 0, 0.20)", shadowOffset: { width: 0, height: 4 }, shadowRadius: 8 }}>
-      <ScrollView contentContainerStyle={{ gap: 4 }}>{detail?.id === "ports" ? <PortsList rows={portRows} error={ports?.error} stopping={stopping} onStop={(row) => void stopPort(row)} theme={theme} textSize={values.textSize} /> : detail ? <><Text style={{ color: theme.colors.foreground, fontSize: scaledFont(theme, "sm", values.textSize), fontWeight: "600" }}>{STATUS_LABELS[detail.id]} <Text style={{ fontWeight: "400", color: theme.colors.foregroundMuted }}>{detail.text}</Text></Text><Text selectable style={{ color: theme.colors.foregroundMuted, fontSize: scaledFont(theme, "sm", values.textSize), lineHeight: Math.round(scaledFont(theme, "sm", values.textSize) * 1.45) }}>{detail.detail}</Text></> : hidden.map((entry) => <StatusButton key={entry.item.id} reading={entry.reading} values={{ ...values, display: "both" }} theme={theme} onPress={(from) => press(entry, from ?? anchor)} />)}</ScrollView>
+      <ScrollView contentContainerStyle={{ gap: 4 }}>{detail?.id === "awake" ? <AwakeChoices state={awakeNow} busy={awakeBusy} onPick={(mode) => void pickAwake(mode)} theme={theme} textSize={values.textSize} /> : detail?.id === "ports" ? <PortsList rows={portRows} error={ports?.error} stopping={stopping} onStop={(row) => void stopPort(row)} theme={theme} textSize={values.textSize} /> : detail ? <><Text style={{ color: theme.colors.foreground, fontSize: scaledFont(theme, "sm", values.textSize), fontWeight: "600" }}>{STATUS_LABELS[detail.id]} <Text style={{ fontWeight: "400", color: theme.colors.foregroundMuted }}>{detail.text}</Text></Text><Text selectable style={{ color: theme.colors.foregroundMuted, fontSize: scaledFont(theme, "sm", values.textSize), lineHeight: Math.round(scaledFont(theme, "sm", values.textSize) * 1.45) }}>{detail.detail}</Text></> : hidden.map((entry) => <StatusButton key={entry.item.id} reading={entry.reading} values={{ ...values, display: "both" }} theme={theme} onPress={(from) => press(entry, from ?? anchor)} />)}</ScrollView>
       <Pressable accessibilityRole="button" accessibilityLabel="Close status details" onPress={close} style={{ position: "absolute", top: 6, right: 6, width: 22, height: 22, borderRadius: 6, alignItems: "center", justifyContent: "center" }}><Icon name="X" size={14} color={theme.colors.foregroundMuted} /></Pressable>
     </View></Modal> : null}
   </View>;

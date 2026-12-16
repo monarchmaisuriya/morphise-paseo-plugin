@@ -41,6 +41,7 @@ import { bookmarksWatch, profileWatch, tasksWatch } from "./shared/watch";
 import { MORPHISE_AGENT_TOOLS, toolPolicyRead } from "./shared/tool-policy";
 import { createToolPolicyNote } from "./server/open-capabilities";
 import { registerListeningPorts } from "./server/listening-ports";
+import { registerKeepAwake } from "./server/keep-awake";
 import { registerWorkspacePr } from "./server/workspace-pr.register";
 import { registerFileTab } from "./server/file-tab";
 import { registerFileIcons } from "./server/file-icons";
@@ -84,6 +85,8 @@ export default function contribute(server: PluginServerContext) {
   registerActivity(server);
   // The status bar's Ports item: listening TCP ports on this computer, and Stop for their process.
   registerListeningPorts(server);
+  // The status bar's Keep awake item (Mac): Caffeine, or Cocaine with the lid closed.
+  const stopKeepAwake = registerKeepAwake(server);
   const agentActions = registerAgentActions(server);
   // "Generate a title" on an agent card: a hidden helper agent writes it, the CLI applies it.
   const titlesSettings = server.registerSettings(titleSettings);
@@ -144,6 +147,7 @@ export default function contribute(server: PluginServerContext) {
     stopStats();
     stopShowTool();
     stopToolPolicy();
+    stopKeepAwake();
     windows.stop();
     stopRecap();
     stopPlanTools();
