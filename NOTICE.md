@@ -246,6 +246,7 @@ These are not part of Morphise's code; each keeps its own licence.
 - [pele](https://www.npmjs.com/package/pele) 1.7.0 (diagrams), MIT. Installed on the daemon by npm.
 - [sharp](https://sharp.pixelplumbing.com) 0.35.5 (thumbnails), Apache-2.0. Installed on the daemon by npm, with its prebuilt [libvips](https://www.libvips.org), LGPL-3.0-or-later, and its WebAssembly build `@img/sharp-wasm32` 0.35.5 (Apache-2.0 AND LGPL-3.0-or-later AND MIT, with `@emnapi/runtime`, MIT), used where the native one cannot load (Paseo's macOS app).
 - [node-pty](https://github.com/microsoft/node-pty), MIT. Morphise loads the copy Paseo ships for running commands in a terminal; it includes no copy of its own.
+- [material-icon-theme](https://github.com/material-extensions/vscode-material-icon-theme) 5.41.0 (file and folder icons in the Files panel and file tabs), MIT, Copyright (c) 2025 Material Extensions. Installed on the daemon by npm; Morphise reads its `dist/material-icons.json` and `icons/*.svg` unchanged.
 - The optional icon sets, downloaded from npm only when picked: Hugeicons (`@iconify-json/hugeicons`, MIT) and Untitled UI (`@untitledui/icons`, under the Untitled UI licence).
 # Service marks
 

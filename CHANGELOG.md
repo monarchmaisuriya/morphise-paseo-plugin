@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.184.0 - 2026-12-16
+
+- **File and folder icons.** Paseo's Files panel and file tabs show Material Icon Theme's icons (the VS Code set): about 1,200 file types and 4,500 folder names, with open and closed folders.
+- **Cmd+Shift+O** opens the system file browser and the picked file straight in Paseo's editor.
+- **Option+Cmd+N** makes a new `untitled.md` in the workspace and opens it in Paseo's editor.
+- Both shortcuts can be changed in Settings → Shortcuts and are in the Command Center.
+
 ## 0.183.0 - 2026-12-16
 
 - **Browse for a file.** The File tab has a folder button beside the path box (desktop app) that opens the Mac file browser, starting in the workspace's folder; the file you pick opens in Paseo's editor.

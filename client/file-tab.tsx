@@ -1,4 +1,4 @@
-import { useWorkspaceLayout, type PluginClientContext, type PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
+import { useWorkspaceLayout, type PluginClientContext, type PluginWorkspaceLayout, type PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
 import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { createFile, FILE_TAB_PANEL, lookUpPath } from "../shared/file-tab";
@@ -86,12 +86,53 @@ export function FileTabPanel({ workspaceId, theme, layout, tab }: PluginWorkspac
   );
 }
 
-/** The File item in each workspace's + menu, and a Command Center item that opens it. */
+type Layout = Pick<PluginWorkspaceLayout, "open">;
+const openInEditor = (layout: Layout, path: string) => { layout.open({ panelId: "paseo/file", params: { path } }, { intent: "reveal" }); };
+
+/** The next free name for a new file in `folder`: untitled.md, then untitled-2.md and so on. */
+export async function freeUntitled(look: (path: string) => Promise<"file" | "folder" | "missing" | null>, folder: string): Promise<string> {
+  for (let index = 1; index < 1000; index++) {
+    const path = `${folder.replace(/\/+$/, "")}/${index === 1 ? "untitled" : `untitled-${index}`}.md`;
+    if ((await look(path)) === "missing") return path;
+  }
+  throw new Error("Every untitled name up to untitled-999.md is taken in this workspace");
+}
+
+/** Cmd+Shift+O: the system file browser, then the picked file in Paseo's editor. Elsewhere than the desktop app, the File tab. */
+export async function browseAndOpen(workspaceId: string, layout: Layout) {
+  if (!desktopApp()) { layout.open({ panelId: FILE_TAB_PANEL }, { intent: "reveal" }); return; }
+  const base = rpc ? await rpc(lookUpPath, { workspaceId, path: "." }).catch(() => null) : null;
+  const picked = await pickFile(base?.ok ? base.path : undefined);
+  if (picked) openInEditor(layout, picked);
+}
+
+/** Option+Cmd+N: a new empty file (untitled.md, or the next free number) in the workspace's folder, open in Paseo's editor. */
+export async function newFileInEditor(workspaceId: string, layout: Layout) {
+  if (!rpc) throw new Error("Morphise is not connected to this host");
+  const call = rpc;
+  const base = await call(lookUpPath, { workspaceId, path: "." });
+  if (!base.ok) throw new Error(base.reason);
+  const path = await freeUntitled(async (candidate) => { const found = await call(lookUpPath, { workspaceId, path: candidate }); return found.ok ? found.kind : null; }, base.path);
+  const made = await call(createFile, { workspaceId, path });
+  if (!made.ok) throw new Error(made.reason);
+  openInEditor(layout, made.path);
+}
+
+export const BROWSE_ACTION = "file.browse-and-open";
+export const NEW_FILE_ACTION = "file.new";
+
+/** The File item in each workspace's + menu, a Command Center item that opens it, and the two file shortcuts (rebindable in Settings). */
 export function registerFileTab(client: PluginClientContext) {
   rpc = client.rpc.bind(client) as Rpc;
   const removers = [
     client.addWorkspacePanel({ id: FILE_TAB_PANEL, title: "File", icon: "FilePlus", Component: FileTabPanel }),
     client.addCommandCenterItem({ id: "file-open-or-create", title: "Open or create a file", icon: "FilePlus", context: "workspace", keywords: ["file", "new file", "create", "open", "edit", "editor", "path", "browse"], onSelect: ({ workspaceLayout }) => { workspaceLayout.open({ panelId: FILE_TAB_PANEL }, { intent: "reveal" }); } }),
+    client.addAction({ id: BROWSE_ACTION, title: "Open a file from the file browser", icon: "FolderOpen", context: "workspace", run: ({ workspace, workspaceLayout }) => browseAndOpen(workspace.id, workspaceLayout) }),
+    client.addKeybinding({ action: BROWSE_ACTION, combo: "Mod+Shift+O" }),
+    client.addCommandCenterItem({ id: "file-browse-and-open", action: BROWSE_ACTION, keywords: ["file", "open", "browse", "finder", "picker", "editor"] }),
+    client.addAction({ id: NEW_FILE_ACTION, title: "New file", icon: "FilePlus", context: "workspace", run: ({ workspace, workspaceLayout }) => newFileInEditor(workspace.id, workspaceLayout) }),
+    client.addKeybinding({ action: NEW_FILE_ACTION, combo: "Mod+Alt+N" }),
+    client.addCommandCenterItem({ id: "file-new", action: NEW_FILE_ACTION, keywords: ["file", "new", "untitled", "create", "editor"] }),
   ];
-  return () => { removers.forEach((remove) => remove()); rpc = null; };
+  return () => { [...removers].reverse().forEach((remove) => remove()); rpc = null; };
 }

@@ -117,6 +117,17 @@ Feature inspiration: [MCP Switchboard](https://github.com/john-lo7798/paseo-mcp-
 
 A workspace's **+** menu has a **File** item (and the Command Center has **Open or create a file**). In the desktop app, the folder button beside the path box opens the system file browser, starting in the workspace's folder; the file you pick opens. Or type the path of any file on the computer and press Enter or **Open**: a full path (`/Users/you/notes.md`), a path starting with `~`, or a path inside the workspace (`src/app.ts`). An existing file opens; a path that doesn't exist yet is created as an empty file, with any missing folders, then opens. Either way the file opens in Paseo's own file tab, which edits it (autosave, and a prompt when the file changed on disk; editing is on desktop and web, for files up to 1 MiB), and the File tab steps aside. An existing file is never overwritten.
 
+**Shortcuts** (desktop app; change them in Settings → Shortcuts):
+
+- **Cmd+Shift+O** (Ctrl+Shift+O elsewhere): opens the system file browser in the workspace's folder, and the file you pick opens straight in Paseo's editor. Where there is no file browser (the web app), it opens the File tab.
+- **Option+Cmd+N** (Ctrl+Alt+N elsewhere): makes a new empty `untitled.md` in the workspace's folder (`untitled-2.md` and so on if taken) and opens it in Paseo's editor. Rename it from the Files panel.
+
+Both are also in the Command Center.
+
+### File and folder icons
+
+Paseo's Files panel and its file tabs show the [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme) icons, the set VS Code users know: about 1,200 file types and 4,500 folder names (`src`, `tests`, `.github`, `node_modules` and so on), with an open and a closed icon for each folder. Icons are picked as VS Code picks them: the exact file name (`package.json`, `Dockerfile`), then the longest extension (`app.test.ts` before `ts`), then the language. The daemon reads each icon once from the package and the app keeps it for the session. Paseo's own icons stay underneath and come back if Morphise is turned off.
+
 ## Auto-fix pull requests
 
 Auto-fix is opt-in per agent. In a Git workspace, each chat has an **Auto-fix** pill under its message box; it shows the chat's Auto-fix status and opens an agent panel with status, the bound GitHub pull request, recent activity, an enable switch and Check now. `/autofix` enables the branch's PR, `/autofix <GitHub PR URL>` selects one, `/autofix now` checks, and `/autofix off` disables and revokes consent. The Command Center also has Toggle Auto-fix. Requires Paseo 0.21.1 or later on the daemon and app, plus an authenticated GitHub CLI on the daemon.
@@ -216,13 +227,13 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 Requires Paseo 0.21.1 or later.
 
 ```bash
-paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.183.0
+paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.184.0
 ```
 
 To update from an earlier version, keeping your settings:
 
 ```bash
-paseo plugin update morphise --ref v0.183.0
+paseo plugin update morphise --ref v0.184.0
 ```
 
 ## Credits and licences
