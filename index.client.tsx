@@ -5,6 +5,7 @@ import { registerSettingsTabs } from "./client/settings-pages";
 import { openSettingsPage, provideSettingsPage } from "./client/settings-navigation";
 import { registerPaneSplits } from "./client/pane-splits";
 import { registerWorkspaceBrowser, workspaceBrowserOpener } from "./client/workspace-browser";
+import { registerFileTab } from "./client/file-tab";
 import { setLinkOpener } from "./client/open-link";
 import { registerAutoFixClient } from "./client/auto-fix.register";
 import { registerQuickChatClient } from "./client/quick-chat";
@@ -82,6 +83,8 @@ export default function contribute(client: PluginClientContext) {
   const stopBranches = registerBranches(client);
   const stopPaneSplits = registerPaneSplits(client);
   const stopWorkspaceBrowser = registerWorkspaceBrowser(client);
+  // The File item in each workspace's + menu: open or create a file in Paseo's own file tab.
+  const stopFileTab = registerFileTab(client);
   setLinkOpener(workspaceBrowserOpener(client));
   // Sidebar source tiles ask the daemon for a chat's first message when its title names no source.
   setSourceClient(client);
@@ -489,6 +492,7 @@ export default function contribute(client: PluginClientContext) {
     stopBranches();
     stopPaneSplits();
     stopWorkspaceBrowser();
+    stopFileTab();
     stopQuickChat();
     stopStatusBar();
     stopAddProject();

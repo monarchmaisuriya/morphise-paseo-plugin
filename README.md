@@ -111,6 +111,12 @@ Servers created in Morphise 0.137 to 0.138 appear under **Servers saved by an ea
 
 Feature inspiration: [MCP Switchboard](https://github.com/john-lo7798/paseo-mcp-switchboard), inspected at commit `1f6c57c73c9189a379e2f5bb05c5cc52aadf937f`. This manager is independently implemented; no source, assets or tests from that plugin are included.
 
+## Open or create a file
+
+A workspace's **+** menu has a **File** item (and the Command Center has **Open or create a file**). Type to find any file in the workspace, best match first: name matches before path matches, shorter paths first. Click one, or press Enter on an exact path, to open it. Type a path that doesn't exist, such as `notes/today.md`, and press Enter or **Create**: Morphise makes it as an empty file, with any missing folders. Either way the file opens in Paseo's own file tab, which edits it (autosave, and a prompt when the file changed on disk; editing is on desktop and web, for files up to 1 MiB) and the File tab steps aside.
+
+The list is what git tracks plus untracked files it doesn't ignore; outside git, a walk that skips folders like `node_modules` and `dist`; at most 5,000 files. New files are only created inside the workspace's own folder: a path with `..`, an absolute path or a folder that links outside is refused, and an existing file is never overwritten.
+
 ## Auto-fix pull requests
 
 Auto-fix is opt-in per agent. In a Git workspace, each chat has an **Auto-fix** pill under its message box; it shows the chat's Auto-fix status and opens an agent panel with status, the bound GitHub pull request, recent activity, an enable switch and Check now. `/autofix` enables the branch's PR, `/autofix <GitHub PR URL>` selects one, `/autofix now` checks, and `/autofix off` disables and revokes consent. The Command Center also has Toggle Auto-fix. Requires Paseo 0.21.1 or later on the daemon and app, plus an authenticated GitHub CLI on the daemon.
@@ -210,13 +216,13 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 Requires Paseo 0.21.1 or later.
 
 ```bash
-paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.179.3
+paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.180.0
 ```
 
 To update from an earlier version, keeping your settings:
 
 ```bash
-paseo plugin update morphise --ref v0.179.3
+paseo plugin update morphise --ref v0.180.0
 ```
 
 ## Credits and licences

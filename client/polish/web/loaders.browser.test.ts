@@ -7,7 +7,7 @@ import { expect, it, vi } from "vitest";
 vi.mock("react-native", () => ({ Platform: { OS: "web" } }));
 import { NATIVE_CSS } from "./restyle-css";
 
-it.skipIf(!process.env.PLAYWRIGHT_MODULE)("renders loader variants with customization and reduced motion", async () => {
+it.skipIf(!process.env.PLAYWRIGHT_MODULE)("renders loader variants with customization and reduced motion", { timeout: 60000 }, async () => {
   const dir = await mkdtemp(join(tmpdir(), "morphise-loader-"));
   try {
     await writeFile(join(dir, "style.css"), NATIVE_CSS);

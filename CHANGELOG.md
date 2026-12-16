@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.180.0 - 2026-12-16
+
+- **Open or create a file from the + menu.** A workspace's + menu has a **File** item, and the Command Center has **Open or create a file**. Type to find any file in the workspace and open it, or type a new path and create it as an empty file (with any missing folders). Either way it opens in Paseo's own file tab, which edits and autosaves it. New files are only created inside the workspace's folder, and an existing file is never overwritten.
+
 ## 0.179.3 - 2026-12-16
 
 - **The branch line lines up with the text above it.** A workspace row's last line now starts at the same left edge as its title and message, whether or not the row shows a message, instead of starting under the source tile.
