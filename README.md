@@ -76,7 +76,9 @@ Press the sidebar's **Add project** button (or Cmd+O, Ctrl+O elsewhere). Morphis
 
 **Settings > Plugins > Morphise > General > Add project** turns Morphise's dialog off (Paseo's own opens instead), sets the default location for Clone and New folder, and lists independent projects to add or remove repositories later.
 
-Start a workspace in the project as usual. Its folder holds one link per repository, each a fresh worktree on the workspace's branch, started from that repository's default branch. One agent can work across all of them. Your own checkouts' files and branch are never changed; a repository added by path only gains the task branches. Local is refused for these projects in New workspace.
+Start a workspace in the project as usual. Its folder holds one folder per repository, each on the workspace's branch, started from that repository's default branch. One agent can work across all of them, and Paseo's Files panel, chat file links and search see every file. Each repository folder is its own clone that shares the source repository's stored history (no second download), and pushes to the source's own remote. Archiving the workspace copies each branch back into its source repository first, so no commit is lost. Your own checkouts' files and branch are never changed; a repository added by path only gains the task branches. Local is refused for these projects in New workspace.
+
+Workspaces made by earlier versions held links to worktrees stored elsewhere, which Paseo's Files panel and file links could not open. When the daemon starts, Morphise turns each into a folder inside the workspace, keeping uncommitted and ignored files (such as `.env.local`), and leaves a link at the old place so paths tools wrote down keep working.
 
 Archiving the workspace removes the repository worktrees and keeps their branches. If any repository has uncommitted changes, nothing is removed and Paseo shows which repository. Restore brings the worktrees back. Removing a repository from the project affects new workspaces only.
 
@@ -113,9 +115,7 @@ Feature inspiration: [MCP Switchboard](https://github.com/john-lo7798/paseo-mcp-
 
 ## Open or create a file
 
-A workspace's **+** menu has a **File** item (and the Command Center has **Open or create a file**). Type to find any file in the workspace, best match first: name matches before path matches, shorter paths first. Click one, or press Enter on an exact path, to open it. Type a path that doesn't exist, such as `notes/today.md`, and press Enter or **Create**: Morphise makes it as an empty file, with any missing folders. Either way the file opens in Paseo's own file tab, which edits it (autosave, and a prompt when the file changed on disk; editing is on desktop and web, for files up to 1 MiB) and the File tab steps aside.
-
-The list is what git tracks plus untracked files it doesn't ignore; outside git, a walk that skips folders like `node_modules` and `dist`; at most 50,000 files. A folder holding several repositories (an independent project, for example) lists each repository's own files the same way, including repositories its own git ignores. New files are only created inside the workspace's own folder: a path with `..`, an absolute path or a folder that links outside is refused, and an existing file is never overwritten.
+A workspace's **+** menu has a **File** item (and the Command Center has **Open or create a file**). Type the path of any file on the computer and press Enter or **Open**: a full path (`/Users/you/notes.md`), a path starting with `~`, or a path inside the workspace (`src/app.ts`). An existing file opens; a path that doesn't exist yet is created as an empty file, with any missing folders, then opens. Either way the file opens in Paseo's own file tab, which edits it (autosave, and a prompt when the file changed on disk; editing is on desktop and web, for files up to 1 MiB), and the File tab steps aside. An existing file is never overwritten.
 
 ## Auto-fix pull requests
 
@@ -216,13 +216,13 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 Requires Paseo 0.21.1 or later.
 
 ```bash
-paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.181.0
+paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.182.0
 ```
 
 To update from an earlier version, keeping your settings:
 
 ```bash
-paseo plugin update morphise --ref v0.181.0
+paseo plugin update morphise --ref v0.182.0
 ```
 
 ## Credits and licences
