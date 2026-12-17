@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.188.1 - 2026-12-17
+
+- **HTML pages keep to one type scale.** Agents are told to size text only with the page's scale (body, small and six heading sizes, all following Paseo's text size), and the layout check now sends back a page that sets its own sizes (such as 1.15rem or 0.85rem), naming each size and an example, for the agent to fix before you see it. Code and small text use the scale's small size.
+
 ## 0.188.0 - 2026-12-17
 
 - **HTML pages now show on iPhone and Android.** A page an agent draws in the chat runs on your phone, sandboxed in Paseo's own WebView, sized to its content, in your theme. Links open in the browser and the page's Ask buttons fill the message box. Before, phones showed only a note and the page's source. Show and copy source are still in the page's title row.

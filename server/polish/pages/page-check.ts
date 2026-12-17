@@ -29,6 +29,8 @@ interface Layout {
   cut: string[];
   truncated: string[];
   cramped: string[];
+  /** Text sizes outside the theme's scale (--text, --small, --h1 to --h6), each with an example of text drawn in it. */
+  offScale: string[];
 }
 
 /**
@@ -46,7 +48,7 @@ export interface PageCheck {
 const HEIGHT = `(() => { const root = document.documentElement; return Math.ceil(root.scrollHeight > root.clientHeight ? root.scrollHeight : root.getBoundingClientRect().height); })()`;
 // Runs in the page: what a reader would see wrong, as short descriptions.
 export const MEASURE = `(() => {
-  const W = innerWidth, out = { wide: [], overlaps: [], cut: [], truncated: [], cramped: [] }, root = document.documentElement;
+  const W = innerWidth, out = { wide: [], overlaps: [], cut: [], truncated: [], cramped: [], offScale: [] }, root = document.documentElement;
   const name = (el) => "<" + el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") + (typeof el.className === "string" && el.className.trim() ? "." + el.className.trim().split(/\\s+/).join(".") : "") + ">";
   const quote = (text) => JSON.stringify(text.trim().replace(/\\s+/g, " ").slice(0, 40));
   if (root.scrollWidth > W + 1) {
@@ -105,6 +107,16 @@ export const MEASURE = `(() => {
     const frame = owner.p.getBoundingClientRect(), left = frame.left + parseFloat(owner.st.borderLeftWidth), right = frame.right - parseFloat(owner.st.borderRightWidth);
     if (box.left - left < 3.5 || right - box.right < 3.5) out.cramped.push(quote(node.data));
   }
+  // Every size the page draws text in, against the theme's type scale. Chart and diagram text inside an SVG keeps its own size,
+  // and a size within half a pixel of the scale counts as on it.
+  const css = getComputedStyle(root), scale = ["--text", "--small", "--h1", "--h2", "--h3", "--h4", "--h5", "--h6"].map((v) => parseFloat(css.getPropertyValue(v))).filter((n) => n > 0);
+  const sizes = new Map();
+  for (const { node, el } of boxes) {
+    if (el instanceof SVGElement || el.closest(".stat .value")) continue;
+    const size = Math.round(parseFloat(getComputedStyle(el).fontSize) * 100) / 100;
+    if (scale.length && !scale.some((s) => Math.abs(s - size) <= 0.5) && !sizes.has(size)) sizes.set(size, quote(node.data));
+  }
+  for (const [size, example] of sizes) if (out.offScale.length < 4) out.offScale.push(size + "px (" + example + ")");
   const seen = boxes.filter((b) => b.seen.width > 1 && b.seen.height > 1);
   outer: for (let i = 0; i < seen.length; i++) {
     for (let j = i + 1; j < seen.length; j++) {
@@ -314,6 +326,7 @@ export function checkPage(html: string, folder: string | undefined): Promise<Pag
       if (layout.truncated.length) add(`text is cut off with an ellipsis; let it wrap or give it room: ${layout.truncated.join(", ")}`);
       if (layout.wide.length) add(`the page is wider than the column: ${layout.wide.join(", ")}`);
       if (layout.cramped.length) add(`text is cramped against the side of its box; give the box padding (a .card or .stat has it): ${layout.cramped.join(", ")}`);
+      if (layout.offScale.length) add(`text sizes are off the theme's type scale: ${layout.offScale.join(", ")}. Use var(--text) for body text, var(--small) for notes, table headers and code, and var(--h1) to var(--h6) for headings; a page can make text larger or smaller only through those`);
     }
     for (const [finding, widths] of found) problems.push(`At ${widths.join(" and ")}px wide, ${finding}`);
     const low = Math.min(...result.samples);
