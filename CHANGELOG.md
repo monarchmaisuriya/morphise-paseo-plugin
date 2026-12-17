@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.188.2 - 2026-12-17
+
+- **The page kit's own parts use the type scale too.** Table headers, stat labels, chips, buttons, inputs, legends, tooltips and player readouts now draw at the scale's body or small size (they were 13px and 14px), so a page built from the kit passes its own layout check.
+
 ## 0.188.1 - 2026-12-17
 
 - **HTML pages keep to one type scale.** Agents are told to size text only with the page's scale (body, small and six heading sizes, all following Paseo's text size), and the layout check now sends back a page that sets its own sizes (such as 1.15rem or 0.85rem), naming each size and an example, for the agent to fix before you see it. Code and small text use the scale's small size.

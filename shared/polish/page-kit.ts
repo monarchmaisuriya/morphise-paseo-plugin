@@ -28,7 +28,7 @@ export const KIT_CSS_LOOK = [
   "table.sortable th{cursor:pointer}table.sortable th:hover,table.sortable th:focus-visible{color:var(--fg)}",
   ".mk-table,.scroll:has(>table){border-radius:10px;border:1px solid color-mix(in srgb,var(--border) 70%,transparent)}.mk-table:has(>table.mk-stacked){border:0;border-radius:0}",
   "thead th{background:color-mix(in srgb,var(--fg) 3%,var(--bg))}",
-  ".gallery img{border-radius:8px;border:1px solid var(--border);background:var(--surface);cursor:zoom-in}.gallery figcaption{font-size:12px;line-height:16px;color:var(--muted)}",
+  ".gallery img{border-radius:8px;border:1px solid var(--border);background:var(--surface);cursor:zoom-in}.gallery figcaption{font-size:var(--small);line-height:16px;color:var(--muted)}",
   ".gallery img:focus-visible{outline:2px solid var(--accent);outline-offset:2px}",
 ].join("");
 
@@ -36,15 +36,15 @@ export const KIT_WIDGETS = [
   "table.sortable th[aria-sort]::after{content:'';display:inline-block;margin-left:4px;border:4px solid transparent;vertical-align:middle}",
   "table.sortable th[aria-sort=ascending]::after{border-bottom-color:var(--muted);margin-top:-4px}table.sortable th[aria-sort=descending]::after{border-top-color:var(--muted);margin-top:4px}",
   ".mk-chart{position:relative;width:100%}.mk-chart svg{display:block;overflow:visible}.mk-chart text{font:12px var(--font);fill:var(--muted)}",
-  ".mk-legend{display:flex;flex-wrap:wrap;gap:var(--report-legend-row,4px) var(--report-legend-column,12px);margin-bottom:var(--report-legend-bottom,8px);font-size:12px;color:var(--muted)}.mk-legend span{display:inline-flex;align-items:center;gap:5px}",
+  ".mk-legend{display:flex;flex-wrap:wrap;gap:var(--report-legend-row,4px) var(--report-legend-column,12px);margin-bottom:var(--report-legend-bottom,8px);font-size:var(--small);color:var(--muted)}.mk-legend span{display:inline-flex;align-items:center;gap:5px}",
   ".mk-legend i{display:inline-block;width:8px;height:8px;border-radius:2px}.mk-legend .mk-on{color:var(--fg)}",
   ".mk-legend .mk-legend-value{margin-left:6px;font-weight:400;font-variant-numeric:tabular-nums}",
   // Legend items are buttons that hide and show a series; reset so neither the kit's nor a page's own button style changes them.
-  ".mk-legend button{all:unset;display:inline-flex;align-items:center;gap:5px;cursor:pointer;color:var(--muted);border-radius:4px;padding:1px 3px;font-size:12px}",
+  ".mk-legend button{all:unset;display:inline-flex;align-items:center;gap:5px;cursor:pointer;color:var(--muted);border-radius:4px;padding:1px 3px;font-size:var(--small)}",
   ".mk-legend button:hover{color:var(--fg)}.mk-legend button[aria-pressed=false]{opacity:.45}.mk-legend button:focus-visible{outline:2px solid var(--accent)}",
   ".mk-chart svg:focus{outline:none}.mk-chart svg:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}",
   ".mk-chart rect,.mk-chart path,.mk-chart circle{transition:opacity .12s ease-out}.mk-chart .mk-dim{opacity:.4}.mk-chart text.mk-value{fill:var(--fg)}",
-  ".mk-tip{position:absolute;z-index:10;display:none;pointer-events:none;max-width:260px;padding:6px 9px;border-radius:8px;background:var(--surface);border:1px solid var(--border);color:var(--fg);font:12px/1.45 var(--font);box-shadow:0 4px 14px rgba(0,0,0,.28)}",
+  ".mk-tip{position:absolute;z-index:10;display:none;pointer-events:none;max-width:260px;padding:6px 9px;border-radius:8px;background:var(--surface);border:1px solid var(--border);color:var(--fg);font:var(--small)/1.45 var(--font);box-shadow:0 4px 14px rgba(0,0,0,.28)}",
   ".mk-tip-title{font-weight:600;overflow-wrap:anywhere}.mk-tip-row{display:flex;align-items:center;gap:6px}.mk-tip-row i{width:8px;height:8px;border-radius:2px;flex:none}",
   ".mk-tip-row span{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mk-tip-row b{margin-left:auto;padding-left:12px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}",
   ".mk-zoom{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px;background:var(--bg);border-radius:8px;cursor:zoom-out;outline:none}",
@@ -52,13 +52,13 @@ export const KIT_WIDGETS = [
   // The player: a fixed stage, a caption of exactly two lines and one row of fixed-width controls with a scrubber that takes the rest.
   ".mk-player{display:flex;flex-direction:column;gap:8px;border-radius:8px;outline:none}.mk-player:focus-visible{outline:2px solid var(--accent);outline-offset:4px}",
   ".mk-stage{position:relative;overflow:hidden;width:100%;border-radius:8px;background:var(--surface);border:1px solid var(--border)}.mk-stage>svg,.mk-stage>canvas{position:absolute;left:0;top:0}",
-  ".mk-caption{height:2.9em;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:14px;line-height:1.45;overflow-wrap:anywhere}.mk-caption.mk-error{color:var(--danger)}",
+  ".mk-caption{height:2.9em;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:var(--text);line-height:1.45;overflow-wrap:anywhere}.mk-caption.mk-error{color:var(--danger)}",
   ".mk-player-bar{display:flex;flex-wrap:nowrap;align-items:center;gap:4px;height:36px}",
   ".mk-player-bar button{all:unset;box-sizing:border-box;flex:none;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;color:var(--fg);cursor:pointer}",
   ".mk-player-bar button:hover{background:color-mix(in srgb,var(--fg) 8%,transparent)}.mk-player-bar button:focus-visible{outline:2px solid var(--accent)}",
   ".mk-player-bar .mk-play{background:var(--accent);color:var(--accent-fg)}.mk-player-bar .mk-play:hover{background:var(--accent);filter:brightness(1.08)}",
-  ".mk-player-bar input[type=range]{flex:1;min-width:48px;margin:0 6px;padding:0}.mk-count{flex:none;min-width:6ch;text-align:center;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}",
-  ".mk-player-bar .mk-speed{width:5ch;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}",
+  ".mk-player-bar input[type=range]{flex:1;min-width:48px;margin:0 6px;padding:0}.mk-count{flex:none;min-width:6ch;text-align:center;font-size:var(--small);color:var(--muted);font-variant-numeric:tabular-nums}",
+  ".mk-player-bar .mk-speed{width:5ch;font-size:var(--small);color:var(--muted);font-variant-numeric:tabular-nums}",
 ].join("");
 
 // Pure layout maths, no DOM: nice axis ticks, compact numbers, label spacing and truncation.
