@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.188.0 - 2026-12-17
+
+- **HTML pages now show on iPhone and Android.** A page an agent draws in the chat runs on your phone, sandboxed in Paseo's own WebView, sized to its content, in your theme. Links open in the browser and the page's Ask buttons fill the message box. Before, phones showed only a note and the page's source. Show and copy source are still in the page's title row.
+
 ## 0.187.1 - 2026-12-16
 
 - **Chat text no longer shows through the pills above the composer.** The pill row (subagents, Attach, Auto-fix, changes) floats over the chat, so a reply scrolled under it drew through the pills. The row now has the pane's background, with a short fade above it.
