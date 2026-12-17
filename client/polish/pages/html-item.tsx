@@ -1,7 +1,7 @@
 // Ported from Chat Polish (lthieu96/paseo-chat-polish, MIT, see NOTICE.md): client/views.tsx (HtmlItem and its helpers)
 import type { PluginTheme, RpcInput, RpcOutput } from "@getpaseo/plugin";
 import { type PluginClientContext, useAgent, useRpc, type PluginTimelineItemProps } from "@getpaseo/plugin/client";
-import { copyText, useToast } from "@getpaseo/plugin/client/ui";
+import { copyText, HtmlFrame as PaseoHtmlFrame, useToast } from "@getpaseo/plugin/client/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Modal, Platform, Text, View } from "react-native";
 import { inlineImages, keepPage, localImages, openHtml, storedPage } from "../../../shared/polish/html";
@@ -15,7 +15,7 @@ import { appendToComposer } from "../selection/actions";
 import { useReplaced } from "./replaced";
 import { useT } from "../i18n";
 import { usePrefs } from "../prefs";
-import { limitFrameHeight } from "./frame";
+import { frameAsk, frameLink, frameReport, limitFrameHeight } from "./frame";
 import type { HtmlData } from "./html-rows";
 import { HtmlFrame, lastFrameHeight, pageFootprint, presentPage, type SvgExporter, useEscapeKey, useHovered, useHtmlTheme, usePopoverRef, windowButtonsInset } from "./web/html-frame";
 import { fontSize } from "../../../shared/design/tokens";
@@ -45,21 +45,56 @@ export function createHtmlItem(actions: PageActions) {
   };
 }
 
-/** Web runs the isolated page; native offers non-executing source inspection. */
+/** Web runs the page in an isolated iframe; iOS and Android in Paseo's sandboxed WebView, with its source a tap away. */
 export function HtmlItem({ item, theme, layout, agentId, actions = null, preview = false }: PluginTimelineItemProps<HtmlData> & { actions?: ChatPageActions | null; preview?: boolean }) {
-  const t = useT();
   const compact = layout?.compact ?? false;
   if (Platform.OS === "web") return preview ? <HtmlPage {...item.data} agentId={agentId} theme={theme} compact={compact} actions={null} services={previewServices} /> : item.data.stored === undefined ? <HostHtmlPage {...item.data} agentId={agentId} theme={theme} compact={compact} actions={actions} /> : <StoredHtmlPage {...item.data} agentId={agentId} theme={theme} compact={compact} actions={actions} />;
-  return <NativePageSource data={item.data} theme={theme} compact={compact} preview={preview} />;
+  return <NativePageSource data={item.data} theme={theme} compact={compact} preview={preview} agentId={agentId} actions={actions} />;
 }
 
-export function NativePageSource({ data, theme, compact, preview }: { data: HtmlData; theme: PluginTheme; compact: boolean; preview: boolean }) {
+/** The page on a phone: shown live where the app has Paseo's HtmlFrame, the source (never run) where it doesn't or when the reader asks for it. */
+export function NativePageSource({ data, theme, compact, preview, agentId, actions = null }: { data: HtmlData; theme: PluginTheme; compact: boolean; preview: boolean; agentId?: string; actions?: ChatPageActions | null }) {
   const [shown, setShown] = useState(false);
   const tk = useTokens(theme, compact), toast = useToast();
-  if (!preview && data.stored !== undefined) return <NativeStoredPage data={data} theme={theme} compact={compact} />;
-  return <View style={{ gap: 8, paddingVertical: 8 }}><Text style={tk.text.body}>{data.title}</Text><Text style={tk.text.meta}>Interactive HTML is available on desktop/web. This device can inspect or copy the original source; scripts are not run.</Text><IconButton t={tk} icon="Code" label={shown ? "Hide page source" : "Show page source"} onPress={() => setShown(!shown)} /><IconButton t={tk} icon="Copy" label="Copy page source" onPress={() => void copyText(data.html).then(() => toast.show("Copied page source"), (error: unknown) => toast.error(String(error)))} />{shown ? <Text selectable style={tk.text.meta}>{data.html}</Text> : null}</View>;
+  if (!preview && data.stored !== undefined) return <NativeStoredPage data={data} theme={theme} compact={compact} agentId={agentId} actions={actions} />;
+  const live = typeof PaseoHtmlFrame === "function" || (typeof PaseoHtmlFrame === "object" && PaseoHtmlFrame !== null);
+  const copy = () => void copyText(data.html).then(() => toast.show("Copied page source"), (error: unknown) => toast.error(String(error)));
+  return (
+    <View style={{ gap: 8, paddingVertical: 8 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <Icon name="AppWindow" size={14} color={theme.colors.foregroundMuted} />
+        <Text style={[tk.text.meta, { flex: 1, minWidth: 0 }]} numberOfLines={1}>{data.title}</Text>
+        <IconButton t={tk} icon="Code" label={shown ? "Hide page source" : "Show page source"} onPress={() => setShown(!shown)} size="sm" />
+        <IconButton t={tk} icon="Copy" label="Copy page source" onPress={copy} size="sm" />
+      </View>
+      {live ? <NativeLivePage data={data} theme={theme} compact={compact} agentId={agentId} actions={actions} /> : <Text style={tk.text.meta}>This version of Paseo can't run pages on this device. Update Paseo, or open this chat on desktop or the web.</Text>}
+      {shown ? <Text selectable style={tk.text.meta}>{data.html}</Text> : null}
+    </View>
+  );
 }
-function NativeStoredPage({ data, theme, compact }: { data: HtmlData; theme: PluginTheme; compact: boolean }) {
+
+// Where the WebView starts before the page reports its height, and the most it grows to inside the chat.
+const NATIVE_START_HEIGHT = 160;
+const NATIVE_MAX_HEIGHT = 4000;
+
+/** The page in Paseo's sandboxed WebView: themed like the web frame, sized from the page's own reports, links to the system browser. */
+function NativeLivePage({ data, theme, compact, agentId, actions }: { data: HtmlData; theme: PluginTheme; compact: boolean; agentId?: string; actions: ChatPageActions | null }) {
+  const css = useHtmlTheme(theme.colors, compact);
+  const toast = useToast();
+  const document = useMemo(() => htmlPage(data.html, css), [data.html, css]);
+  const limit = usePrefs().pageHeight;
+  const [height, setHeight] = useState(() => limitFrameHeight(lastFrameHeight(data.html, data.heights), limit) || NATIVE_START_HEIGHT);
+  const onMessage = (message: unknown) => {
+    const report = frameReport(message);
+    if (report) return setHeight(Math.min(limitFrameHeight(report.height, limit), NATIVE_MAX_HEIGHT));
+    const url = frameLink(message);
+    if (url) return void openLink(url, { workspaceId: actions?.workspaceId ?? null }).catch(() => toast.error("Couldn't open the link"));
+    const ask = frameAsk(message);
+    if (ask && actions && agentId) void appendToComposer(actions.composers, agentId, ask).catch((error: unknown) => toast.error(error instanceof Error ? error.message : String(error)));
+  };
+  return <PaseoHtmlFrame html={document} autoHeight={false} height={height} scrollEnabled={height >= limitFrameHeight(NATIVE_MAX_HEIGHT, limit)} onMessage={onMessage} />;
+}
+function NativeStoredPage({ data, theme, compact, agentId, actions }: { data: HtmlData; theme: PluginTheme; compact: boolean; agentId?: string; actions: ChatPageActions | null }) {
   const load = useRpc(storedPage);
   const [result, setResult] = useState<{ id: string; load: typeof load; html?: string | null; error?: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -70,7 +105,7 @@ function NativeStoredPage({ data, theme, compact }: { data: HtmlData; theme: Plu
   if (current?.error) return <View><Text accessibilityRole="alert" style={tk.text.danger}>{current.error}</Text><IconButton t={tk} icon="RefreshCw" label="Retry native page source" onPress={() => { setResult(null); setAttempt((value) => value + 1); }} /></View>;
   if (current?.html === null) return <Text style={tk.text.meta}>The stored source for {data.title} is missing.</Text>;
   if (!current?.html) return <Text style={tk.text.meta}>Loading page source…</Text>;
-  return <NativePageSource data={{ ...data, html: current.html, stored: undefined }} theme={theme} compact={compact} preview />;
+  return <NativePageSource data={{ ...data, html: current.html, stored: undefined }} theme={theme} compact={compact} preview agentId={agentId} actions={actions} />;
 }
 
 /** A page Paseo cut to fit the timeline, loaded whole from where html_render stored it. */

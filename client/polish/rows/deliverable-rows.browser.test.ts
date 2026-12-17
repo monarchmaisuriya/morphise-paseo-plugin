@@ -64,7 +64,7 @@ window.render = () => app.render(<main style={{ background: colors.surface0, col
   </section>)}
 </main>);
 window.render();`;
-  const host = `import React from 'react';export { TextInput } from 'react-native';export const copyText = async () => {};export const useToast = () => ({ show: () => {}, error: () => {} });export const Markdown = ({children}) => <div data-prose="" style={{overflowWrap:'anywhere'}}>{children}</div>;export const Icon = ({size=14,color}) => <svg width={size} height={size}><circle cx="7" cy="7" r="5" stroke={color}/></svg>;`;
+  const host = `import React from 'react';export { TextInput } from 'react-native';export const HtmlFrame = () => null;export const copyText = async () => {};export const useToast = () => ({ show: () => {}, error: () => {} });export const Markdown = ({children}) => <div data-prose="" style={{overflowWrap:'anywhere'}}>{children}</div>;export const Icon = ({size=14,color}) => <svg width={size} height={size}><circle cx="7" cy="7" r="5" stroke={color}/></svg>;`;
   const client = `export const usePaseo = () => window.fixture.paseo;export const useAgent = (agentId, select) => select(window.fixture.agents[agentId]);export const openExternalUrl = async () => {};const rpc = async () => { throw Error('Unexpected RPC: synthetic pages and data images need no server'); };export const useRpc = () => rpc;`;
   const bundle = await build({ stdin: { contents: entry, loader: "tsx", resolveDir: root }, bundle: true, write: false, platform: "browser", format: "iife", jsx: "automatic", define: { "process.env.NODE_ENV": '"development"', __DEV__: "true" }, plugins: [{ name: "host", setup(b) {
     b.onResolve({ filter: /^(react|react-dom)(\/.*)?$/ }, (a) => ({ path: require.resolve(a.path, { paths: [runtime] }) }));
