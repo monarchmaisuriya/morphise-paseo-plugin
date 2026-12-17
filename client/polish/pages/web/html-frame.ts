@@ -60,12 +60,13 @@ export type SvgExporter = { current: (() => Promise<string | null>) | null };
 const SANS = '-apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif';
 const MONO = "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace";
 
-/** The CSS variables a page gets from the app's theme and fonts. */
+/** The CSS variables a page gets from the app's theme, fonts and text sizes (Settings > Appearance), read again on each render. */
 export function useHtmlTheme(colors: HtmlColors, compact = false) {
-  return useMemo(() => {
-    const a = readHostAppearance();
-    return themeCss(colors, { sans: a.uiFont ? `${a.uiFont}, ${SANS}` : SANS, mono: a.monoFont ? `${a.monoFont}, ${MONO}` : MONO }, chartPalette(colors.surface0), compact);
-  }, [colors, compact]);
+  const a = readHostAppearance();
+  return useMemo(
+    () => themeCss(colors, { sans: a.uiFont ? `${a.uiFont}, ${SANS}` : SANS, mono: a.monoFont ? `${a.monoFont}, ${MONO}` : MONO, text: a.contentSize, code: a.codeSize }, chartPalette(colors.surface0), compact),
+    [colors, compact, a.uiFont, a.monoFont, a.contentSize, a.codeSize],
+  );
 }
 
 /**

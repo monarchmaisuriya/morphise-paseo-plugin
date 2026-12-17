@@ -32,11 +32,14 @@ export const isLight = (hex: string) => {
 
 /**
  * The variables a page styles itself with; posted again when the app's theme changes. `series` are the chart colors mermaid and Pele use.
- * `compact` is Paseo's layout flag, which sets a reply's text size, so a page's text matches the replies around it.
+ * `fonts.text` and `fonts.code` are the reply and code sizes from Settings > Appearance; without them `compact` (Paseo's layout flag)
+ * picks the default reply size. Either way a page's text matches the replies around it.
  */
-export function themeCss(c: HtmlColors, fonts: { sans: string; mono: string }, series: readonly string[], compact = false) {
+export function themeCss(c: HtmlColors, fonts: { sans: string; mono: string; text?: number; code?: number }, series: readonly string[], compact = false) {
   const scheme = isLight(c.surface0) ? "light" : "dark";
-  const text = textSize(compact);
+  // Settings > Appearance text and code sizes when the app passes them, so a page reads at the size of the replies around it.
+  const text = fonts.text ?? textSize(compact);
+  const small = fonts.code ?? SMALL;
   const vars: Record<string, string> = {
     "--fg": c.foreground,
     "--muted": c.foregroundMuted,
@@ -53,7 +56,7 @@ export function themeCss(c: HtmlColors, fonts: { sans: string; mono: string }, s
     "--radius": "8px",
     "--text": `${text}px`,
     "--leading": `${lineHeight(text)}px`,
-    "--small": `${SMALL}px`,
+    "--small": `${small}px`,
     ...Object.fromEntries(
       Object.entries(heading).flatMap(([h, scale]) => {
         const size = Math.round(text * scale);

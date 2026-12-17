@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.188.3 - 2026-12-17
+
+- **HTML pages follow your text size.** A page's body, small and code text now use the sizes from Settings › Appearance (text and code size), and its headings scale from them, so a page reads at the same size as the replies around it. Before, pages always used 15px body text, larger than a chat set to 14px. A change in Settings reaches pages already open.
+
 ## 0.188.2 - 2026-12-17
 
 - **The page kit's own parts use the type scale too.** Table headers, stat labels, chips, buttons, inputs, legends, tooltips and player readouts now draw at the scale's body or small size (they were 13px and 14px), so a page built from the kit passes its own layout check.
