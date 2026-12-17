@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.190.0 - 2026-12-17
+
+- **Add and remove repositories from an independent project's menu.** The ⋯ menu on an independent project in the sidebar now has **Repositories**: it lists the project's repositories and folders, adds one by Git URL or path (with Browse in the desktop app), and removes one after a confirm. New workspaces get the change; existing ones keep the repositories they were made with. Settings › Projects still has the same controls.
+
 ## 0.189.0 - 2026-12-17
 
 - **Claude Artifacts (off by default).** Settings › Agents › Claude Artifacts gives Claude agents claude.ai's Artifacts tools: publish a page as an artifact, update it, read, list and delete your artifacts, and answer their comments. Artifacts go to claude.ai under the Claude provider's account and stay private until you share them. Needs a claude.ai sign-in; applies to Claude agents started or reopened after you turn it on. Adapted from alt3rn4t0r's Claude Artifacts plugin.

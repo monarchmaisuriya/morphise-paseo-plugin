@@ -23,6 +23,7 @@ import type { PluginAgentSnapshot, PluginWorkspaceSnapshot } from "@getpaseo/plu
 import { copyText, ProjectIcon, useToast } from "@getpaseo/plugin/client/ui";
 import { type ComponentProps, type ReactNode, type RefObject, createContext, useContext, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ProjectFolderIcon } from "./project-folder-icon";
+import { IndependentMembersPage, useIndependentProject } from "./independent-members-menu";
 import { projectFallback, projectIconSource } from "../shared/project-icons";
 import { isMainCheckout, MAIN_CHECKOUT_LABEL } from "../shared/checkout-kind";
 import { Animated, Platform, Pressable, ScrollView, Text as NativeText, View } from "react-native";
@@ -1674,9 +1675,11 @@ function ProjectHeading({ title, first, projectRef = null, count, collapsed, onT
   const chevron = collapsed || hovered;
   const anchor = useRef<View>(null);
   const focused = useFocusWithin(anchor);
-  const [menu, setMenu] = useState<"actions" | "move" | "decor" | "remove" | null>(null);
+  const [menu, setMenu] = useState<"actions" | "move" | "decor" | "remove" | "members" | null>(null);
   const toast = useToast();
   const [removing, setRemoving] = useState(false);
+  // An independent project's repositories, looked up when its menu opens; independent projects live on Morphise's own host.
+  const [independent, setIndependent] = useIndependentProject(project?.hostId === shared.taskHost ? project?.id ?? null : null, menu !== null);
   // Only after the confirm: Paseo deletes the project and its workspaces, and the worktrees it made with their ignored files.
   const remove = () => {
     if (!project || removing) return;
@@ -1748,8 +1751,10 @@ function ProjectHeading({ title, first, projectRef = null, count, collapsed, onT
       {project && (hovered || focused || TOUCH) ? <IconButton t={t} size="sm" icon="Plus" label={`New workspace in ${title}`} onPress={() => props.navigation.openProject(project)} /> : null}
       {project && (hovered || focused || TOUCH || menu) ? <IconButton t={t} size="sm" icon="Ellipsis" label={`Actions for the project ${title}`} onPress={() => setMenu(menu ? null : "actions")} /> : null}
       {project ? (
-        <Dropdown t={t} open={menu !== null} onClose={() => setMenu(null)} anchor={anchor} width={menu === "decor" ? 300 : 260}>
-          {menu === "remove" && project ? (
+        <Dropdown t={t} open={menu !== null} onClose={() => setMenu(null)} anchor={anchor} width={menu === "decor" || menu === "members" ? 300 : 260}>
+          {menu === "members" && independent ? (
+            <IndependentMembersPage t={t} project={independent} onChange={setIndependent} onBack={() => setMenu("actions")} />
+          ) : menu === "remove" && project ? (
             <View style={{ padding: 8, gap: 8 }}>
               <Text style={[t.text.body, { fontWeight: "600" }]}>Remove {title}?</Text>
               <Text style={t.text.small}>
@@ -1776,6 +1781,7 @@ function ProjectHeading({ title, first, projectRef = null, count, collapsed, onT
               {/* Groups arrange the list only while it is grouped by your groups. */}
               {custom ? <MenuItem t={t} icon="FolderInput" label="Move to group" expanded={false} onPress={() => setMenu("move")} /> : null}
               <MenuItem t={t} icon="Palette" label="Colour and icon" onPress={() => setMenu("decor")} />
+              {independent ? <MenuItem t={t} icon="Boxes" label="Repositories" hint={`${independent.members.length}`} expanded={false} onPress={() => setMenu("members")} /> : null}
               <MenuItem
                 t={t}
                 icon="Plus"
