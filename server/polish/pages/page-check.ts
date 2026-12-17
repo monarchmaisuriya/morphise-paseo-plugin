@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Readable, Writable } from "node:stream";
-import { inlineImages, localImages } from "../../../shared/polish/html";
+import { inlineImages, localImages, pageMode } from "../../../shared/polish/html";
 import { htmlPage, themeCss } from "../../../shared/polish/page";
 import { chartPalette } from "../../../shared/polish/palette";
 import { openInFolder } from "../media/image";
@@ -31,6 +31,12 @@ interface Layout {
   cramped: string[];
   /** Text sizes outside the theme's scale (--text, --small, --h1 to --h6), each with an example of text drawn in it. */
   offScale: string[];
+  /** Images that didn't load, by their source. */
+  broken: string[];
+  /** Shown charts and drawings (canvas, svg) laid out with no width or height. */
+  collapsed: string[];
+  /** A solid background on the page itself (html, body or its only wrapper), where it should sit on the chat. */
+  backdrop: string[];
 }
 
 /**
@@ -48,8 +54,11 @@ export interface PageCheck {
 const HEIGHT = `(() => { const root = document.documentElement; return Math.ceil(root.scrollHeight > root.clientHeight ? root.scrollHeight : root.getBoundingClientRect().height); })()`;
 // Runs in the page: what a reader would see wrong, as short descriptions.
 export const MEASURE = `(() => {
-  const W = innerWidth, out = { wide: [], overlaps: [], cut: [], truncated: [], cramped: [], offScale: [] }, root = document.documentElement;
+  const W = innerWidth, out = { wide: [], overlaps: [], cut: [], truncated: [], cramped: [], offScale: [], broken: [], collapsed: [], backdrop: [] }, root = document.documentElement;
   const name = (el) => "<" + el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") + (typeof el.className === "string" && el.className.trim() ? "." + el.className.trim().split(/\\s+/).join(".") : "") + ">";
+  // Whether a computed colour paints anything: rgb() always does, rgba() and color() only above zero opacity. (Its ending in ", 0)" says
+  // nothing: solid black is rgb(0, 0, 0).)
+  const paints = (color) => { if (!color || color === "transparent") return false; const alpha = /^rgba\\(.*,\\s*([\\d.]+)\\)$/.exec(color) || /\\/\\s*([\\d.]+)\\)$/.exec(color); return !alpha || parseFloat(alpha[1]) > 0; };
   const quote = (text) => JSON.stringify(text.trim().replace(/\\s+/g, " ").slice(0, 40));
   if (root.scrollWidth > W + 1) {
     for (const el of document.body.querySelectorAll("*")) {
@@ -95,7 +104,7 @@ export const MEASURE = `(() => {
   const boxOf = (el) => {
     for (let p = el; p && p !== document.body && p !== root; p = p.parentElement) {
       const st = getComputedStyle(p), bg = st.backgroundColor;
-      if ((bg && bg !== "transparent" && !/,\\s*0\\)$/.test(bg)) || parseFloat(st.borderLeftWidth) > 0 || parseFloat(st.borderRightWidth) > 0) return { p, st };
+      if (paints(bg) || parseFloat(st.borderLeftWidth) > 0 || parseFloat(st.borderRightWidth) > 0) return { p, st };
     }
     return null;
   };
@@ -117,6 +126,21 @@ export const MEASURE = `(() => {
     if (scale.length && !scale.some((s) => Math.abs(s - size) <= 0.5) && !sizes.has(size)) sizes.set(size, quote(node.data));
   }
   for (const [size, example] of sizes) if (out.offScale.length < 4) out.offScale.push(size + "px (" + example + ")");
+  // Checks adapted from Visual Replies (hansnow/paseo-visual-replies, MIT, see NOTICE.md): broken images, collapsed charts, a page background.
+  for (const img of document.images) {
+    if (out.broken.length < 3 && img.checkVisibility() && (!img.complete || img.naturalWidth === 0)) out.broken.push(JSON.stringify((img.getAttribute("src") || "(no src)").slice(0, 80)));
+  }
+  for (const el of document.body.querySelectorAll("canvas, svg")) {
+    if (out.collapsed.length >= 3 || el.parentElement?.closest("svg") || !el.checkVisibility()) continue;
+    const box = el.getBoundingClientRect();
+    if (box.width < 2 || box.height < 2) out.collapsed.push(name(el) + " is " + Math.round(box.width) + "x" + Math.round(box.height) + "px");
+  }
+  const only = document.body.children.length === 1 ? document.body.firstElementChild : null;
+  for (const el of [root, document.body, only]) {
+    if (!el) continue;
+    const bg = getComputedStyle(el).backgroundColor;
+    if (paints(bg)) { out.backdrop.push(name(el)); break; }
+  }
   const seen = boxes.filter((b) => b.seen.width > 1 && b.seen.height > 1);
   outer: for (let i = 0; i < seen.length; i++) {
     for (let j = i + 1; j < seen.length; j++) {
@@ -319,6 +343,8 @@ export function checkPage(html: string, folder: string | undefined): Promise<Pag
     const problems = [...new Set(result.errors)].slice(0, 3).map((error) => `Script error: ${error}`);
     // The same finding at both widths is reported once, with both.
     const found = new Map<string, number[]>();
+    // A mock-up draws another product's interface, its own background and type included.
+    const mockup = pageMode(html) === "mockup";
     for (const [width, layout] of result.layouts) {
       const add = (finding: string) => found.set(finding, [...(found.get(finding) ?? []), width]);
       if (layout.overlaps.length) add(`text overlaps: ${layout.overlaps.join("; ")}`);
@@ -326,7 +352,10 @@ export function checkPage(html: string, folder: string | undefined): Promise<Pag
       if (layout.truncated.length) add(`text is cut off with an ellipsis; let it wrap or give it room: ${layout.truncated.join(", ")}`);
       if (layout.wide.length) add(`the page is wider than the column: ${layout.wide.join(", ")}`);
       if (layout.cramped.length) add(`text is cramped against the side of its box; give the box padding (a .card or .stat has it): ${layout.cramped.join(", ")}`);
-      if (layout.offScale.length) add(`text sizes are off the theme's type scale: ${layout.offScale.join(", ")}. Use var(--text) for body text, var(--small) for notes, table headers and code, and var(--h1) to var(--h6) for headings; a page can make text larger or smaller only through those`);
+      if (layout.broken.length) add(`images didn't load: ${layout.broken.join(", ")}. Use a local image by its absolute path inside your folder, or a data: URL`);
+      if (layout.collapsed.length) add(`a chart or drawing has no size: ${layout.collapsed.join(", ")}. Give its box a fixed pixel height (Morphise.chart sizes itself)`);
+      if (layout.backdrop.length && !mockup) add(`the page draws its own background on ${layout.backdrop.join(", ")}; leave the page's background unset so it sits on the chat, and colour cards inside it instead`);
+      if (layout.offScale.length && !mockup) add(`text sizes are off the theme's type scale: ${layout.offScale.join(", ")}. Use var(--text) for body text, var(--small) for notes, table headers and code, and var(--h1) to var(--h6) for headings; a page can make text larger or smaller only through those`);
     }
     for (const [finding, widths] of found) problems.push(`At ${widths.join(" and ")}px wide, ${finding}`);
     const low = Math.min(...result.samples);

@@ -353,3 +353,59 @@ The header counts in `client/section-status.tsx` and the reduced-motion handling
 ## Panel Split
 
 https://github.com/donghakang/paseo-panel-split (commit 950526bade1312102949f3b606123272a3188e63) inspired Morphise's Workspace splits, the Command Center split actions in `client/pane-splits.ts`. That repository publishes no licence, so none of its code, text or media is used; the actions are written for Morphise on Paseo's public workspace layout API.
+
+## Visual Replies
+
+https://github.com/hansnow/paseo-visual-replies (npm `paseo-visual-replies@0.1.0`)
+
+Three checks in the html_render layout check (`server/polish/pages/page-check.ts`) adapt Visual Replies' layout lint (`server/headless-chrome.ts`, `LAYOUT_LINT_EXPRESSION`): images that didn't load, charts or drawings laid out with no size, and a background on the page itself. Adaptations: they run inside Morphise's existing measuring script and report through its findings; the background check also looks at a lone wrapper and at any colour, not only solid black or white; mock-up pages are exempt from it.
+
+MIT License
+
+Copyright (c) 2026 hansnow
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+## Claude Artifacts
+
+https://github.com/alt3rn4t0r/paseo-claude-artifacts (commit f71ee35747e4a63c521305a37b6bf3a3bed57a42)
+
+Morphise's Claude Artifacts switch (`server/claude-artifacts.ts`, `shared/claude-artifacts.ts`) adapts that plugin's `agent.open.before` hook: it sets `CLAUDE_CODE_ARTIFACT=1` for Claude providers and leaves a value set elsewhere alone. Adaptations: off by default behind a Settings switch, and history reads are left alone.
+
+MIT License
+
+Copyright (c) 2026 Jan Kucera
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
