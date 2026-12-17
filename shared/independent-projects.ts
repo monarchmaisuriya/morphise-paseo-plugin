@@ -45,5 +45,7 @@ const result = <T extends z.ZodRawShape>(shape: T) => z.discriminatedUnion("ok",
 
 export const listIndependentProjects = defineRpc({ name: "morphise.independent-projects.list", input: z.object({}), output: z.object({ projects: z.array(project) }) });
 export const createIndependentProject = defineRpc({ name: "morphise.independent-projects.create", input: z.object({ name: z.string().max(200) }), output: result({ project }) });
-export const addIndependentMember = defineRpc({ name: "morphise.independent-projects.add-member", input: z.object({ id: z.string().max(64), source: z.string().max(2000), name: z.string().max(80).optional() }), output: result({ project }) });
-export const removeIndependentMember = defineRpc({ name: "morphise.independent-projects.remove-member", input: z.object({ id: z.string().max(64), name: z.string().max(80) }), output: result({ project }) });
+// `skipped` and `kept`: open workspaces (by their folder name) the change didn't reach, and why is in the daemon log. Optional, as older
+// daemons don't send them.
+export const addIndependentMember = defineRpc({ name: "morphise.independent-projects.add-member", input: z.object({ id: z.string().max(64), source: z.string().max(2000), name: z.string().max(80).optional() }), output: result({ project, skipped: z.array(z.string()).optional() }) });
+export const removeIndependentMember = defineRpc({ name: "morphise.independent-projects.remove-member", input: z.object({ id: z.string().max(64), name: z.string().max(80) }), output: result({ project, kept: z.array(z.string()).optional() }) });

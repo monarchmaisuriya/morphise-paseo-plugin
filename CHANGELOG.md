@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.191.0 - 2026-12-17
+
+- **Adding or removing a repository reaches open workspaces too.** A repository added to an independent project now appears as a folder in every open workspace, on that workspace's branch, and shows in its Files pane. Removing one takes its folder out of every open workspace after saving its branch back to the repository; a workspace with uncommitted changes in it keeps the folder, and Morphise says which. Workspaces that missed a repository (such as one added before this version) get it when Morphise starts.
+- **A cleaner, wider Repositories page.** Each repository shows its name, a short path (`~/…`) and its own remove button; adding has one row with the field, Browse and Add.
+
 ## 0.190.0 - 2026-12-17
 
 - **Add and remove repositories from an independent project's menu.** The ⋯ menu on an independent project in the sidebar now has **Repositories**: it lists the project's repositories and folders, adds one by Git URL or path (with Browse in the desktop app), and removes one after a confirm. New workspaces get the change; existing ones keep the repositories they were made with. Settings › Projects still has the same controls.
