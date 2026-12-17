@@ -71,7 +71,7 @@ describe("independent projects", () => {
     const underHome = await realpath(await mkdtemp(join(homedir(), "morphise-ip-home-")));
     try {
       await runGit(underHome, ["init", "-q", "-b", "main"]);
-      expect(await projects.addMember(id, `~/${underHome.slice(homedir().length + 1)}`, "home-repo")).toEqual({ ok: true });
+      expect(await projects.addMember(id, `~/${underHome.slice(homedir().length + 1)}`, "home-repo")).toEqual({ ok: true, skipped: [] });
       expect((await projects.list([]))[0]!.members.find((member) => member.name === "home-repo")!.source).toBe(underHome);
     } finally {
       const { rm } = await import("node:fs/promises");
@@ -162,6 +162,69 @@ describe("independent projects", () => {
     expect((await runGit(join(path, "repo0"), ["rev-parse", "--abbrev-ref", "HEAD"])).trim()).toBe("task");
   });
 
+  it("adds a new member to open workspaces on their branch, and skips one where the folder name is taken", async () => {
+    const { projects, anchor, root, id } = await project(1);
+    const open = join(root, "wt-open"), crowded = join(root, "wt-crowded");
+    await projects.createWorktree(branchOff(anchor, open, "open-task"));
+    await projects.createWorktree(branchOff(anchor, crowded, "crowded-task"));
+    await writeFile(join(crowded, "extra"), "taken\n");
+    const extra = await upstream("extra");
+    const added = await projects.addMember(id, extra, "extra");
+    expect(added).toEqual({ ok: true, skipped: ["crowded-task"] });
+    expect((await runGit(join(open, "extra"), ["rev-parse", "--abbrev-ref", "HEAD"])).trim()).toBe("open-task");
+    expect(await readFile(join(open, "extra", "README.md"), "utf8")).toBe("extra\n");
+    expect(JSON.parse(await readFile(join(root, id, "tasks", "open-task", "task.json"), "utf8")).members.map((member: { name: string }) => member.name)).toEqual(["repo0", "extra"]);
+    expect(JSON.parse(await readFile(join(root, id, "tasks", "crowded-task", "task.json"), "utf8")).members.map((member: { name: string }) => member.name)).toEqual(["repo0"]);
+    // The user's checkout is not touched: still on main, with the task's branch added for the clone to start from.
+    expect((await runGit(extra, ["rev-parse", "--abbrev-ref", "HEAD"])).trim()).toBe("main");
+    expect((await runGit(open, ["status", "--porcelain"])).trim()).toBe("");
+    // A workspace made afterwards gets it as any member.
+    const later = join(root, "wt-later");
+    await projects.createWorktree(branchOff(anchor, later, "later"));
+    expect(existsSync(join(later, "extra", "README.md"))).toBe(true);
+  });
+
+  it("catches open workspaces up with the project's members when the daemon starts", async () => {
+    const { projects, anchor, root, id } = await project(1);
+    const open = join(root, "wt-behind");
+    await projects.createWorktree(branchOff(anchor, open, "behind"));
+    // A member added before members reached open tasks: in the project's list, missing from the task.
+    const late = await upstream("late");
+    const manifestPath = join(anchor, "morphise-project.json");
+    const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+    await writeFile(manifestPath, JSON.stringify({ ...manifest, members: [...manifest.members, { name: "late", kind: "path", source: late }] }));
+    expect(existsSync(join(open, "late"))).toBe(false);
+    await projects.migrateAll();
+    expect((await runGit(join(open, "late"), ["rev-parse", "--abbrev-ref", "HEAD"])).trim()).toBe("behind");
+    expect(JSON.parse(await readFile(join(root, id, "tasks", "behind", "task.json"), "utf8")).members.map((member: { name: string }) => member.name)).toEqual(["repo0", "late"]);
+    // Nothing left to add: a second start changes nothing.
+    await projects.migrateAll();
+    expect(JSON.parse(await readFile(join(root, id, "tasks", "behind", "task.json"), "utf8")).members.length).toBe(2);
+  });
+
+  it("takes a removed member out of open workspaces, saving its branch, and keeps it where there is uncommitted work", async () => {
+    const { projects, anchor, root, id, sources } = await project(2);
+    const clean = join(root, "wt-clean"), busy = join(root, "wt-busy");
+    await projects.createWorktree(branchOff(anchor, clean, "clean-task"));
+    await projects.createWorktree(branchOff(anchor, busy, "busy-task"));
+    await writeFile(join(clean, "repo1", "done.txt"), "committed\n");
+    await runGit(join(clean, "repo1"), ["add", "done.txt"]);
+    await runGit(join(clean, "repo1"), [...COMMIT, "commit", "-q", "-m", "Work in the clean task"]);
+    await writeFile(join(busy, "repo1", "draft.txt"), "unsaved\n");
+    expect(await projects.removeMember(id, "repo1")).toEqual({ ok: true, kept: ["busy-task"] });
+    expect(existsSync(join(clean, "repo1"))).toBe(false);
+    expect(await readFile(join(busy, "repo1", "draft.txt"), "utf8")).toBe("unsaved\n");
+    // The clean task's commit went back to the repository on its branch.
+    expect((await runGit(sources[1]!, ["log", "-1", "--format=%s", "clean-task"])).trim()).toBe("Work in the clean task");
+    expect(JSON.parse(await readFile(join(root, id, "tasks", "clean-task", "task.json"), "utf8")).members.map((member: { name: string }) => member.name)).toEqual(["repo0"]);
+    expect(JSON.parse(await readFile(join(root, id, "tasks", "busy-task", "task.json"), "utf8")).members.map((member: { name: string }) => member.name)).toEqual(["repo0", "repo1"]);
+    expect((await runGit(clean, ["status", "--porcelain"])).trim()).toBe("");
+    // Archiving the busy task later still handles its kept folder.
+    await runGit(join(busy, "repo1"), ["add", "draft.txt"]);
+    await runGit(join(busy, "repo1"), [...COMMIT, "commit", "-q", "-m", "Draft"]);
+    expect(await projects.removeWorktree({ repoRoot: anchor, path: busy, branch: "busy-task", reason: "archive", force: false, untrusted: false })).toEqual({ type: "removed" });
+  });
+
   it("keeps hiding what a member's repository hides through its own .git/info/exclude", async () => {
     const { projects, anchor, root, sources } = await project(2);
     await writeFile(join(sources[1]!, ".git", "info", "exclude"), "local.yml\n");
@@ -221,11 +284,13 @@ describe("independent projects", () => {
     await expect(projects.removeWorktree({ repoRoot: anchor, path: join(root, "unknown"), branch: null, reason: "archive", force: false, untrusted: false })).rejects.toThrow("Morphise has no record of the task");
   });
 
-  it("removes a member from new tasks while open tasks keep it", async () => {
+  it("removes a member from open and new tasks, and deletes its clone once nothing uses it", async () => {
     const { projects, anchor, root, id } = await project(1);
-    await projects.createWorktree(branchOff(anchor, join(root, "wt-open"), "open"));
-    expect(await projects.removeMember(id, "repo0")).toEqual({ ok: true });
-    expect(existsSync(join(root, id, "repos", "repo0"))).toBe(true);
+    const open = join(root, "wt-open");
+    await projects.createWorktree(branchOff(anchor, open, "open"));
+    expect(await projects.removeMember(id, "repo0")).toEqual({ ok: true, kept: [] });
+    expect(existsSync(join(open, "repo0"))).toBe(false);
+    expect(existsSync(join(root, id, "repos", "repo0"))).toBe(false);
     const path = join(root, "wt-new");
     await projects.createWorktree(branchOff(anchor, path, "new"));
     expect(existsSync(join(path, "repo0"))).toBe(false);

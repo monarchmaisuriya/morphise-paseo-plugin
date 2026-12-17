@@ -159,11 +159,12 @@ export function createIndependentProjects({ root, registerProject }: { root: () 
           const top = (await runGit(local, ["rev-parse", "--show-toplevel"]).catch(() => "")).trim();
           if (!top) return { ok: false as const, error: `${trimmed} is not a Git repository` };
         }
-        const members = [...manifest.members, { name, kind, source: kind === "url" ? trimmed : (await realpath(local)) }];
-        await saveManifest(id, { ...manifest, members }, `Add ${name}`);
-        // The member links inside each task's anchor worktree are never anchor changes.
+        const member: IndependentMember = { name, kind, source: kind === "url" ? trimmed : (await realpath(local)) };
+        await saveManifest(id, { ...manifest, members: [...manifest.members, member] }, `Add ${name}`);
+        // The member folders inside each task's anchor worktree are never anchor changes.
         await appendFile(join(anchorOf(id), ".git", "info", "exclude"), `/${name}\n`);
-        return { ok: true as const };
+        const skipped = await serial(`task:${id}`, () => addToTasks(id, member));
+        return { ok: true as const, skipped };
       } catch (error) {
         if (kind === "url") await rm(clone, { recursive: true, force: true });
         return { ok: false as const, error: message(error) };
@@ -177,10 +178,11 @@ export function createIndependentProjects({ root, registerProject }: { root: () 
       const manifest = await readManifest(id);
       if (!manifest.members.some((item) => item.name === name)) return { ok: false as const, error: `${name} is not in this project` };
       await saveManifest(id, { ...manifest, members: manifest.members.filter((item) => item.name !== name) }, `Remove ${name}`);
-      // Open tasks keep their worktree of it (their record names it) until they are archived; the clone stays while one does.
+      const kept = await serial(`task:${id}`, () => removeFromTasks(id, name));
+      // A task that kept its folder (uncommitted work) still needs the project's clone until it is archived.
       const inUse = (await tasks(id)).some((task) => task.members.some((item) => item.name === name));
       if (!inUse) await rm(join(projectDir(id), "repos", name), { recursive: true, force: true });
-      return { ok: true as const };
+      return { ok: true as const, kept };
     });
   }
 
@@ -331,10 +333,78 @@ export function createIndependentProjects({ root, registerProject }: { root: () 
   }
 
   async function migrateAll() {
-    for (const id of await ids()) for (const task of await tasks(id)) {
-      if (!existsSync(task.anchorPath)) continue;
-      await serial(`task:${id}`, () => migrateTask(id, task)).catch((error: unknown) => console.warn(`[morphise] independent project ${id} task ${task.slug} was left as it was: ${message(error)}`));
+    for (const id of await ids()) {
+      for (const task of await tasks(id)) {
+        if (!existsSync(task.anchorPath)) continue;
+        await serial(`task:${id}`, () => migrateTask(id, task)).catch((error: unknown) => console.warn(`[morphise] independent project ${id} task ${task.slug} was left as it was: ${message(error)}`));
+      }
+      // Open tasks catch up with the project: a member added while they couldn't get it (or before members reached open tasks) is added now.
+      const manifest = await readManifest(id).catch(() => null);
+      for (const member of manifest?.members ?? []) await serial(`task:${id}`, () => addToTasks(id, member)).catch((error: unknown) => console.warn(`[morphise] independent project ${id}: ${member.name} was not added to open tasks: ${message(error)}`));
     }
+  }
+
+  async function saveTask(id: string, task: Task) {
+    await writeAtomic(join(projectDir(id), "tasks", task.slug, TASK), `${JSON.stringify(task, null, 2)}\n`);
+  }
+
+  /**
+   * A member added to the project goes into every open task too: a clone on the task's branch, branched from the member's default
+   * branch, at the same place a new task would put it. A task whose folder is gone (archived elsewhere), or where the member's
+   * folder name is taken or the branch already exists in its repository, is left as it was; those tasks' names come back.
+   */
+  async function addToTasks(id: string, member: IndependentMember): Promise<string[]> {
+    const repo = repoOf(id, member);
+    const skipped: string[] = [];
+    const missing = (await tasks(id)).filter((task) => existsSync(task.anchorPath) && !task.members.some((item) => item.name === member.name));
+    if (!missing.length) return skipped;
+    if (await hasOrigin(repo).catch(() => false)) await runGit(repo, ["fetch", "-q", "origin"], FETCH_MS).catch(() => "");
+    for (const task of missing) {
+      const path = join(task.anchorPath, member.name);
+      try {
+        if (existsSync(path)) throw new Error(`${path} already exists`);
+        if (await runGit(repo, ["show-ref", "--verify", "--quiet", `refs/heads/${task.branch}`]).then(() => true, () => false)) throw new Error(`${member.name} already has a branch named ${task.branch}`);
+        const base = await baseOf(repo);
+        await withRollback(async (undo) => {
+          await runGit(repo, ["branch", "--no-track", "--", task.branch, base]);
+          undo(() => runGit(repo, ["branch", "-D", "--", task.branch]));
+          await cloneMember(repo, path, task.branch, undo);
+          await saveTask(id, { ...task, members: [...task.members, { name: member.name, repo, path, base }] });
+        });
+        console.log(`[morphise] independent project ${id} task ${task.slug}: added ${member.name}`);
+      } catch (error) {
+        skipped.push(task.slug);
+        console.warn(`[morphise] independent project ${id} task ${task.slug}: ${member.name} was not added: ${message(error)}`);
+      }
+    }
+    return skipped;
+  }
+
+  /**
+   * A member removed from the project leaves every open task where its folder has nothing uncommitted: its branch goes back to the
+   * repository it came from (so no commit is lost), then the folder is deleted. A task with uncommitted work in it keeps the folder
+   * until it is archived; those tasks' names come back.
+   */
+  async function removeFromTasks(id: string, name: string): Promise<string[]> {
+    const kept: string[] = [];
+    for (const task of await tasks(id)) {
+      const member = task.members.find((item) => item.name === name);
+      if (!member) continue;
+      try {
+        if (existsSync(member.path)) {
+          const status = await runGit(member.path, ["status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none"]);
+          if (status.trim()) throw new Error("it has uncommitted changes");
+          await handBack(member, task.branch);
+          await rm(member.path, { recursive: true, force: true });
+        }
+        await saveTask(id, { ...task, members: task.members.filter((item) => item.name !== name) });
+        console.log(`[morphise] independent project ${id} task ${task.slug}: removed ${name}`);
+      } catch (error) {
+        kept.push(task.slug);
+        console.warn(`[morphise] independent project ${id} task ${task.slug}: kept ${name}: ${message(error)}`);
+      }
+    }
+    return kept;
   }
 
   async function createWorktree(request: PluginWorktreeCreateInput, signal?: AbortSignal) {
@@ -513,11 +583,11 @@ export function registerIndependentProjects(server: PluginServerContext, project
   });
   server.handle(addIndependentMember, async ({ id, source, name }, { paseo }) => {
     const added = await projects.addMember(id, source, name);
-    return added.ok ? { ok: true as const, project: await found(paseo, id) } : added;
+    return added.ok ? { ok: true as const, project: await found(paseo, id), skipped: added.skipped } : added;
   });
   server.handle(removeIndependentMember, async ({ id, name }, { paseo }) => {
     const removed = await projects.removeMember(id, name);
-    return removed.ok ? { ok: true as const, project: await found(paseo, id) } : removed;
+    return removed.ok ? { ok: true as const, project: await found(paseo, id), kept: removed.kept } : removed;
   });
   return () => { stop?.(); stop = null; };
 }

@@ -1751,7 +1751,7 @@ function ProjectHeading({ title, first, projectRef = null, count, collapsed, onT
       {project && (hovered || focused || TOUCH) ? <IconButton t={t} size="sm" icon="Plus" label={`New workspace in ${title}`} onPress={() => props.navigation.openProject(project)} /> : null}
       {project && (hovered || focused || TOUCH || menu) ? <IconButton t={t} size="sm" icon="Ellipsis" label={`Actions for the project ${title}`} onPress={() => setMenu(menu ? null : "actions")} /> : null}
       {project ? (
-        <Dropdown t={t} open={menu !== null} onClose={() => setMenu(null)} anchor={anchor} width={menu === "decor" || menu === "members" ? 300 : 260}>
+        <Dropdown t={t} open={menu !== null} onClose={() => setMenu(null)} anchor={anchor} width={menu === "members" ? 420 : menu === "decor" ? 300 : 260}>
           {menu === "members" && independent ? (
             <IndependentMembersPage t={t} project={independent} onChange={setIndependent} onBack={() => setMenu("actions")} />
           ) : menu === "remove" && project ? (
