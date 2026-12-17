@@ -137,24 +137,24 @@ export const KIT_LOOK = [
   ".card{padding:16px;border-radius:12px;background:var(--surface);border:1px solid color-mix(in srgb,var(--border) 70%,transparent)}",
   // A stat is a tile of its own (label, then value, both from the left); inside a card it is just its text, so cards never nest.
   ".stat{padding:14px 16px;border-radius:10px;background:color-mix(in srgb,var(--fg) 3%,var(--bg));border:1px solid color-mix(in srgb,var(--border) 60%,transparent)}.card.stat{padding:16px}.card .stat{padding:0;background:none;border:0}",
-  ".stat .label{color:var(--muted);font-size:13px;line-height:18px}.stat .value{font-size:clamp(22px,4vw,28px);font-weight:650;letter-spacing:-0.02em;line-height:1.15;font-variant-numeric:tabular-nums}",
+  ".stat .label{color:var(--muted);font-size:var(--small);line-height:18px}.stat .value{font-size:clamp(22px,4vw,28px);font-weight:650;letter-spacing:-0.02em;line-height:1.15;font-variant-numeric:tabular-nums}",
   // A chip is Paseo's tag: a 22px pill (20px line and its border); a tone adds a coloured dot, and the word carries the meaning.
-  ".chip{padding:0 9px;border-radius:9999px;font-size:12px;font-weight:500;line-height:22px;background:color-mix(in srgb,var(--fg) 7%,transparent);border:0;color:var(--fg)}",
+  ".chip{padding:0 9px;border-radius:9999px;font-size:var(--small);font-weight:500;line-height:22px;background:color-mix(in srgb,var(--fg) 7%,transparent);border:0;color:var(--fg)}",
   ".chip.good{background:color-mix(in srgb,var(--success) 16%,transparent)}.chip.warn{background:color-mix(in srgb,var(--warning) 18%,transparent)}.chip.bad{background:color-mix(in srgb,var(--danger) 16%,transparent)}.chip.info{background:color-mix(in srgb,var(--accent) 16%,transparent)}",
   ".chip.good::before{border-radius:9999px;background:var(--success)}.chip.warn::before{border-radius:9999px;background:var(--warning)}",
   ".chip.bad::before{border-radius:9999px;background:var(--danger)}.chip.info::before{border-radius:9999px;background:var(--accent)}",
-  "button{font:inherit;font-size:14px;line-height:20px;color:var(--fg);padding:5px 12px;min-height:32px;border-radius:6px;border:1px solid var(--border);background:var(--surface);cursor:pointer;transition:border-color .15s ease-out,background-color .15s ease-out}",
+  "button{font:inherit;font-size:var(--text);line-height:20px;color:var(--fg);padding:5px 12px;min-height:32px;border-radius:6px;border:1px solid var(--border);background:var(--surface);cursor:pointer;transition:border-color .15s ease-out,background-color .15s ease-out}",
   "button:hover{border-color:var(--muted)}button:disabled{opacity:.5;cursor:default}",
   "button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}button.primary:hover{filter:brightness(1.08)}",
   // A selected toggle or tab, which a mock-up marks with ARIA (or .active).
   "button[aria-pressed=true],button.active,button[aria-current],[role=tab][aria-selected=true],[role=tab].active{background:var(--surface-2);border-color:var(--muted);color:var(--fg)}",
-  "input,select,textarea{font:inherit;font-size:14px;line-height:20px;color:var(--fg);background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:5px 8px;min-height:32px}::placeholder{color:var(--muted)}",
+  "input,select,textarea{font:inherit;font-size:var(--text);line-height:20px;color:var(--fg);background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:5px 8px;min-height:32px}::placeholder{color:var(--muted)}",
   "input[type=range],input[type=checkbox],input[type=radio]{accent-color:var(--accent);padding:0;min-height:0;border:0;background:none}",
   // Tables as Paseo draws them in a reply: a line round the table and every cell, a bold header on the third surface, rows shaded from
   // the page background; hover lays a tint over the shade, and an inline cell background (a heatmap) still wins.
   "table{border:0;font-variant-numeric:tabular-nums}",
   "th,td{padding:9px 14px;border:0;border-bottom:1px solid color-mix(in srgb,var(--border) 70%,transparent)}",
-  "th{font-weight:600;font-size:13px;color:var(--muted);background:none;border-bottom-color:var(--border)}",
+  "th{font-weight:600;font-size:var(--small);color:var(--muted);background:none;border-bottom-color:var(--border)}",
   "tbody tr:last-child>td{border-bottom:0}",
   "tbody tr:hover>td{background:color-mix(in srgb,var(--fg) 4%,transparent)}",
   // Stacked table cards: a card per row with the row's title in bold; labels muted; no inner grid lines.

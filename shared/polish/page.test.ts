@@ -79,7 +79,7 @@ describe("the document a published page runs in", () => {
     const page = htmlPage("<table><tr><td>a</td></tr></table>", "");
     expect(page).toMatch(/table\{border-collapse:collapse;width:100%\}/);
     expect(page).toMatch(/th,td\{padding:9px 14px;border:0;border-bottom:1px solid/);
-    expect(page).toMatch(/th\{font-weight:600;font-size:13px;color:var\(--muted\)/);
+    expect(page).toMatch(/th\{font-weight:600;font-size:var\(--small\);color:var\(--muted\)/);
   });
   it("draws status chips as tinted pills in their tone, in cells too", () => {
     const page = htmlPage("<p>hi</p>", "");

@@ -26,3 +26,11 @@ it.skipIf(!process.env.PLAYWRIGHT_MODULE)("names text sizes off the theme's type
     <p class="small muted">Checked just now.</p><svg width="100" height="20"><text x="0" y="14" style="font-size:9px">chart label</text></svg>`);
   expect(on.offScale).toEqual([]);
 });
+
+it.skipIf(!process.env.PLAYWRIGHT_MODULE)("draws the kit's own parts on the type scale", { timeout: 60000 }, async () => {
+  const kit = await measure(`<div class="grid"><div class="stat"><span class="label">Merged</span><span class="value">3</span></div></div>
+    <span class="chip good">Live</span><button>Run</button><input value="text"><select><option>One</option></select>
+    <table><thead><tr><th>Name</th></tr></thead><tbody><tr><td>Row</td></tr></tbody></table>
+    <details><summary>More</summary><p>Inside</p></details><p class="small">Note</p><code>npm test</code><figure class="gallery"><figcaption>Caption</figcaption></figure>`);
+  expect(kit.offScale).toEqual([]);
+});
