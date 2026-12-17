@@ -13,7 +13,7 @@ export const DESIGN_RULES = `Design
 - Reports have no h1 (the chat shows the page's title above it): h2 for sections, h3 inside them. No small label above a heading; number sections only when the order matters.
 - Say each number once. A table under a chart adds what the chart can't (more columns, more items), not the same values again.
 - A number is shown with its unit (1,006; 92%; 3 to 4 h) and a label that gives its context. A yes, no or short phrase goes in a sentence, not a big number. Show the few numbers that answer the question, not a row of tiles for every figure.
-- Design for this content: a clear type scale (one display size, one heading size, body, small), generous spacing between groups and tight spacing within them, one accent used with intent. Not same-size cards for everything, not a big-number-small-label template by default, no label above a heading, no gradient text, no thick coloured side borders, no emoji as icons.
+- Design for this content: the theme's type scale, with every font-size one of var(--h1) to var(--h6), var(--text) or var(--small) (never a px, rem or em of your own), generous spacing between groups and tight spacing within them, one accent used with intent. Not same-size cards for everything, not a big-number-small-label template by default, no label above a heading, no gradient text, no thick coloured side borders, no emoji as icons.
 - Every state the page has: empty, hover, focus (visible), selected.
 - Colour carries meaning only: --success, --warning and --danger for state, the accent for actions, selection and information. Words say it too; never colour alone.
 - Write cells and labels in words the reader knows: no private codes (nf, ?, y/p/n) that need a key.

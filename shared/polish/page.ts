@@ -1,5 +1,8 @@
 // Ported from Chat Polish (lthieu96/paseo-chat-polish, MIT, see NOTICE.md): shared/page.ts
-import { heading, headingLineHeight, lineHeight, textSize } from "../design/tokens";
+import { fontSize, heading, headingLineHeight, lineHeight, textSize } from "../design/tokens";
+
+/** The small size of a page's type scale: captions, notes, table headers and code. */
+const SMALL = fontSize.sm;
 import { KIT_CSS_BASE, KIT_CSS_LOOK, KIT_SCRIPT, KIT_WIDGETS } from "./page-kit";
 import { pageMode } from "./html";
 import { resourcePolicy } from "./page-policy";
@@ -50,6 +53,7 @@ export function themeCss(c: HtmlColors, fonts: { sans: string; mono: string }, s
     "--radius": "8px",
     "--text": `${text}px`,
     "--leading": `${lineHeight(text)}px`,
+    "--small": `${SMALL}px`,
     ...Object.fromEntries(
       Object.entries(heading).flatMap(([h, scale]) => {
         const size = Math.round(text * scale);
@@ -116,12 +120,12 @@ export const KIT_LOOK = [
   "h1,h2,h3,h4,h5,h6{font-weight:650;color:var(--fg);letter-spacing:-0.011em}h6{color:var(--muted)}",
   "h1{font-size:var(--h1);line-height:var(--h1-leading)}h2{font-size:var(--h2);line-height:var(--h2-leading)}h3{font-size:var(--h3);line-height:var(--h3-leading)}",
   "h4{font-size:var(--h4);line-height:var(--h4-leading)}h5{font-size:var(--h5);line-height:var(--h5-leading)}h6{font-size:var(--h6);line-height:var(--h6-leading)}",
-  ".muted{color:var(--muted)}.small,.small :where(p,li,dd,dt,td,th,figcaption,blockquote,label,summary,legend){font-size:12px;line-height:18px}",
+  ".muted{color:var(--muted)}.small,.small :where(p,li,dd,dt,td,th,figcaption,blockquote,label,summary,legend){font-size:var(--small);line-height:18px}",
   "a{color:var(--accent);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--accent) 35%,transparent);text-underline-offset:3px;transition:text-decoration-color .15s ease-out}a:hover{text-decoration-color:currentColor}",
   "li::marker{color:var(--muted)}li+li{padding-top:4px}",
   "blockquote{padding:12px;background:var(--surface);border-left:3px solid var(--surface-2);color:color-mix(in srgb,var(--fg) 80%,transparent)}",
   "hr{border:0;border-top:1px solid var(--border)}",
-  "code,kbd,pre,samp{font-family:var(--mono);font-size:12px}",
+  "code,kbd,pre,samp{font-family:var(--mono);font-size:var(--small)}",
   ":not(pre)>code,kbd,samp{padding:1px 5px;border-radius:4px;background:var(--surface-2);border:0}kbd{border:1px solid var(--border)}",
   "pre{padding:12px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);line-height:1.5}",
   "mark{background:color-mix(in srgb,var(--warning) 33%,transparent);color:inherit;padding:0 4px;border-radius:4px}",
