@@ -13,6 +13,10 @@ describe("the theme a page is drawn in", () => {
   it("sets the text size Paseo's replies use: 15px, or 14px in a compact layout", () => {
     expect(themeCss(COLORS, FONTS, [], false)).toContain("--text:15px;--leading:21px;");
     expect(themeCss(COLORS, FONTS, [], true)).toContain("--text:14px;--leading:20px;");
+    // Settings > Appearance sizes win over the layout default: body, small and code follow them, headings scale from the body.
+    const set = themeCss(COLORS, { ...FONTS, text: 14, code: 13 }, [], false);
+    expect(set).toContain("--text:14px;--leading:20px;--small:13px;");
+    expect(set).toContain("--h1:22px;");
   });
   it("sizes headings from the text size, as Paseo's markdown does", () => {
     expect(themeCss(COLORS, FONTS, [], false)).toContain("--h1:24px;--h1-leading:31px;--h2:21px;--h2-leading:27px;--h3:18px;--h3-leading:23px;--h4:17px;--h4-leading:22px;");
