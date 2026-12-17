@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.189.0 - 2026-12-17
+
+- **Claude Artifacts (off by default).** Settings › Agents › Claude Artifacts gives Claude agents claude.ai's Artifacts tools: publish a page as an artifact, update it, read, list and delete your artifacts, and answer their comments. Artifacts go to claude.ai under the Claude provider's account and stay private until you share them. Needs a claude.ai sign-in; applies to Claude agents started or reopened after you turn it on. Adapted from alt3rn4t0r's Claude Artifacts plugin.
+- **HTML pages: three more checks before you see a page.** The layout check now sends a page back when an image didn't load, when a chart or drawing has no size, or when the page paints its own background instead of sitting on the chat. Adapted from hansnow's Visual Replies.
+- **Fixed:** the layout check's "text is cramped against its box" warning missed text in solid black boxes.
+
 ## 0.188.3 - 2026-12-17
 
 - **HTML pages follow your text size.** A page's body, small and code text now use the sizes from Settings › Appearance (text and code size), and its headings scale from them, so a page reads at the same size as the replies around it. Before, pages always used 15px body text, larger than a chat set to 14px. A change in Settings reaches pages already open.

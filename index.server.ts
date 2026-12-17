@@ -3,6 +3,7 @@ import { registerMcpManagerServer } from "./server/mcp-manager/register";
 import { registerBranches } from "./server/branches";
 import { registerAgentTreeNotifications } from "./server/agent-tree-notifications/register";
 import { registerWorkspaceBrowserServer } from "./server/workspace-browser";
+import { registerClaudeArtifactsServer } from "./server/claude-artifacts";
 import { registerSiteIcons } from "./server/site-icons";
 import { registerAutoFixServer } from "./server/auto-fix.register";
 import { readImageFile, readTextFile, revealPath } from "./server/files";
@@ -53,6 +54,7 @@ export default function contribute(server: PluginServerContext) {
   registerBranches(server);
   const stopAgentTreeNotifications = registerAgentTreeNotifications(server);
   const stopBrowserCheck = registerWorkspaceBrowserServer(server);
+  const stopClaudeArtifacts = registerClaudeArtifactsServer(server);
   registerSiteIcons(server);
   const stopAutoFix = registerAutoFixServer(server);
   registerConnections(server);
@@ -139,7 +141,7 @@ export default function contribute(server: PluginServerContext) {
   server.handle(toolPolicyRead, () => toolPolicy.read());
   return () => {
     stopMcpManager();
-    stopProviderChecks(); stopAgentTreeNotifications(); stopBrowserCheck();
+    stopProviderChecks(); stopAgentTreeNotifications(); stopBrowserCheck(); stopClaudeArtifacts();
     stopQuickChat();
     stopIndependentProjects();
     stopWork();

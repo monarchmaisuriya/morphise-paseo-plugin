@@ -9,6 +9,7 @@ import { type SettingsLook, SwitchField } from "./fields";
 import { ProviderCheckPreferences } from "./provider-checks";
 import { AgentTreeNotificationPreferences } from "./agent-tree-notifications";
 import { BrowserCheckPreferences } from "./browser-check";
+import { ClaudeArtifactsPreferences } from "./claude-artifacts";
 
 // Settings, Agents: whether the Workbench lists the Agents view. A separate host record ("agents-board"), so it saves on its
 // own. What its cards show and which agents its lanes hold are fixed (shared/agents-board.ts).
@@ -41,6 +42,7 @@ export function AgentsBoardTab(form: SettingsLook): ReactNode {
     <View style={{ gap: 12 }}>
       <AgentTreeNotificationPreferences form={form} />
       <BrowserCheckPreferences form={form} />
+      <ClaudeArtifactsPreferences form={form} />
       <AgentsBoardSettingsForm form={form} />
       <ProviderCheckPreferences form={form} />
     </View>
