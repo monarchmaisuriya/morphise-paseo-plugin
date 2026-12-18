@@ -111,29 +111,31 @@ import { SidebarSectionHeader } from "./sidebar-section-header";
 import { externalSidebarSections } from "./sidebar-section-registry";
 import { noteShownWorkspace, openLink, setOwnLinkHost } from "./open-link";
 
-const MutedContent = createContext<number | null>(null);
+// How a muted row draws its parts: how far they fade, and whether they also go grey (this device's "Monochrome muted rows").
+type Muting = { opacity: number; monochrome: boolean };
+const MutedContent = createContext<Muting | null>(null);
 // `keepColour`: a status (spinner, or the source tile carrying one) only fades; a status colour is never taken away.
-function mutedStyle(opacity: number | null, keepColour = false) {
-  return opacity === null ? undefined : { opacity, ...(Platform.OS === "web" && !keepColour ? { filter: "grayscale(1)" } : {}) };
+function mutedStyle(muting: Muting | null, keepColour = false) {
+  return muting === null ? undefined : { opacity: muting.opacity, ...(Platform.OS === "web" && muting.monochrome && !keepColour ? { filter: "grayscale(1)" } : {}) };
 }
 function Text(props: ComponentProps<typeof NativeText>) {
-  const opacity = useContext(MutedContent);
+  const muting = useContext(MutedContent);
   const unread = props.accessibilityLabel === "New unread result" || props.children === "New";
-  return <NativeText {...props} style={[props.style, unread ? undefined : mutedStyle(opacity)]}><MutedContent.Provider value={null}>{props.children}</MutedContent.Provider></NativeText>;
+  return <NativeText {...props} style={[props.style, unread ? undefined : mutedStyle(muting)]}><MutedContent.Provider value={null}>{props.children}</MutedContent.Provider></NativeText>;
 }
 // A row's marks (status spinner, source tile, provider icons) are drawn by their own components, outside the muted Text and
 // Icon wrappers; on a muted row they fade with the rest of it, and all but status marks also go monochrome.
 function MutedMark({ children, status = false }: { children: ReactNode; status?: boolean }) {
-  const opacity = useContext(MutedContent);
-  return opacity === null ? <>{children}</> : <View style={mutedStyle(opacity, status)}>{children}</View>;
+  const muting = useContext(MutedContent);
+  return muting === null ? <>{children}</> : <View style={mutedStyle(muting, status)}>{children}</View>;
 }
 // What still asks for the user's attention on a muted row (a reminder) keeps its full colour.
 function Unmuted({ children }: { children: ReactNode }) {
   return <MutedContent.Provider value={null}>{children}</MutedContent.Provider>;
 }
 function Icon(props: ComponentProps<typeof KitIcon>) {
-  const opacity = useContext(MutedContent);
-  return <View style={mutedStyle(opacity)}><KitIcon {...props} /></View>;
+  const muting = useContext(MutedContent);
+  return <View style={mutedStyle(muting)}><KitIcon {...props} /></View>;
 }
 // Paseo's provider artwork, muted with the row like every other icon: a muted row's provider mark is grey and faded too.
 // A small, thin pencil after a row's name while a message box holds text not sent yet: the chat's own, or for a workspace row any
@@ -243,7 +245,7 @@ function viewStyles(theme: Theme, config: ViewConfig, look: ReturnType<typeof si
     projectIcons: look.projectIcons,
     githubAvatars: look.githubAvatars,
     muteInactive: look.muteInactive,
-    mutedRowOpacity: look.mutedRowOpacity,
+    muting: { opacity: look.mutedRowOpacity, monochrome: look.mutedMonochrome },
     tileText: { fontSize: size("sm"), fontWeight: "600" as const },
     projectText: { color: c.foregroundMuted, fontSize: size("base"), flexShrink: 1 },
     row: { minHeight: height, marginHorizontal: 8, paddingLeft: rowPad, paddingRight: 6, borderRadius: radius.lg, flexDirection: "row" as const, alignItems: "center" as const, gap: 2 },
@@ -410,7 +412,7 @@ export function RowShell({ selected, checked, child, grandchild, twoLine, action
   return (
     // A plain View, not a Pressable: on web a Pressable becomes a Tab stop even when told not to.
     <View ref={root} onPointerMove={() => shared.hover.mark(key)} style={[styles.row, child ? styles.child : null, grandchild ? styles.grandchild : null, stableHeight ? { minHeight: stableHeight } : null, selected ? styles.selected : hovered ? styles.hovered : null]}>
-      <Pressable accessibilityRole={disabled ? "text" : checked !== undefined ? "checkbox" : "button"} accessibilityState={checked !== undefined ? { checked } : { selected }} accessibilityLabel={label} disabled={disabled} onPress={onPress} onLongPress={onLongPress} style={[styles.rowMain, child || grandchild ? styles.childMain : null, twoLine ? styles.twoLine : null, stableHeight ? { minHeight: stableHeight } : null]} {...contextMenu}><MutedContent.Provider value={dim && !hovered && !focused ? styles.mutedRowOpacity : null}>
+      <Pressable accessibilityRole={disabled ? "text" : checked !== undefined ? "checkbox" : "button"} accessibilityState={checked !== undefined ? { checked } : { selected }} accessibilityLabel={label} disabled={disabled} onPress={onPress} onLongPress={onLongPress} style={[styles.rowMain, child || grandchild ? styles.childMain : null, twoLine ? styles.twoLine : null, stableHeight ? { minHeight: stableHeight } : null]} {...contextMenu}><MutedContent.Provider value={dim && !hovered && !focused ? styles.muting : null}>
         {main}
         {actionsShown && !keepTrailing ? null : trailing}
       </MutedContent.Provider></Pressable>

@@ -23,6 +23,8 @@ export const viewStateSettings = defineSettings({
     showBackground: z.boolean().default(false),
     // Done workspaces that are not open draw their title in the muted colour, so active ones stand out.
     muteInactive: z.boolean().default(true),
+    // Muted rows also lose their colour (web and desktop only; native rows only fade).
+    mutedMonochrome: z.boolean().default(true),
     // Morphise's sidebar view has been on screen on this device. Paseo tells plugins nothing about which sidebar view it
     // shows, and a plugin reload forgets what this session saw, so Settings' "still showing its own sidebar" note reads this.
     viewShown: z.boolean().default(false),
@@ -31,10 +33,11 @@ export const viewStateSettings = defineSettings({
 
 export type ViewState = z.infer<typeof viewStateSettings.schema>;
 
-// The sidebar view's sizes and look are fixed; only muting inactive rows is this device's choice. Touch screens keep rows
+// The sidebar view's sizes and look are fixed; only muting inactive rows, and whether muted rows go monochrome, are this
+// device's choice. Touch screens keep rows
 // tall enough for a finger. `childHeight`: the rows that hang off a workspace (chats, sub-agents), 8 shorter than its own
 // row so the tree reads tight; 40 on touch screens. Older rows saved a text size, spacing and the like; they are ignored.
-export function sidebarLook(look: Pick<ViewState, "muteInactive">, touch: boolean) {
+export function sidebarLook(look: Pick<ViewState, "muteInactive" | "mutedMonochrome">, touch: boolean) {
   const height = 44;
   return {
     height,
@@ -47,6 +50,7 @@ export function sidebarLook(look: Pick<ViewState, "muteInactive">, touch: boolea
     githubAvatars: true,
     muteInactive: look.muteInactive,
     mutedRowOpacity: 0.6,
+    mutedMonochrome: look.mutedMonochrome,
     branchLines: false,
     branchRadius: 0,
     branchMark: "dot" as const,

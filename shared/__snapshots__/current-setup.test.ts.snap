@@ -286,6 +286,7 @@ exports[`draws the owner's current setup exactly as recorded 1`] = `
     "focusTab": "all",
     "hideDone": false,
     "muteInactive": true,
+    "mutedMonochrome": true,
     "pinnedOnly": false,
     "projectFilter": [],
     "showBackground": false,
