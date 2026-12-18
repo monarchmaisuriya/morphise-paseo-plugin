@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.192.0 - 2026-12-18
+
+- **Muted rows can keep their colour.** A new switch, Monochrome muted rows (Settings → Sidebar → On this device, under Mute inactive rows), chooses whether muted rows also turn grey. On, the default, looks as before. Off, muted rows only fade, keeping their branch, diff and provider colours. Status marks keep their colour either way. Web and desktop only: native rows only ever fade.
+
 ## 0.191.1 - 2026-12-18
 
 - **Stacked provider icons.** When a workspace row shows three chats' provider icons, they now stack: they overlap by 5px instead of 3px, and each icon behind has a small round notch where the one in front sits. The notch is cut out of the icon rather than painted, so it matches the row when hovered or selected, in any theme. Rows with two icons look as before.

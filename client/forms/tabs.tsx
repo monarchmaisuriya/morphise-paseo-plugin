@@ -442,12 +442,14 @@ function SidebarDesignSetting() {
 function SidebarLookSetting() {
   const stored = useSettings(viewStateSettings);
   const [muteInactive, setMuteInactive, , muteInactiveFailed] = useDeviceValue(stored, "muteInactive", true);
+  const [mutedMonochrome, setMutedMonochrome, , mutedMonochromeFailed] = useDeviceValue(stored, "mutedMonochrome", true);
   const [showBackground, setShowBackground, , showBackgroundFailed] = useDeviceValue(stored, "showBackground", false);
   if (stored.status !== "ready") return <StoredSettingStatus title="On this device" label="Sidebar on this device" stored={stored} />;
   return (
     <SettingsSection title="On this device" info="Kept on this device only, so each app can have its own.">
       <SettingsCard>
         <SwitchField label="Mute inactive rows" hint="Only the workspace or chat selected on screen stays emphasized. Background running and unread rows are muted too. Hover or keyboard focus temporarily restores them." value={muteInactive} onChange={setMuteInactive} error={muteInactiveFailed} />
+        {muteInactive ? <SwitchField label="Monochrome muted rows" hint="Muted rows also turn grey, including branch, diff and provider colours. Off: they only fade. Status marks keep their colour either way. Web and desktop only." value={mutedMonochrome} onChange={setMutedMonochrome} error={mutedMonochromeFailed} /> : null}
         <SwitchField label="Show background workspaces" hint="Workspaces an agent runs without a tab, as Paseo's Show background." value={showBackground} onChange={setShowBackground} error={showBackgroundFailed} />
       </SettingsCard>
     </SettingsSection>
