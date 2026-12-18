@@ -612,6 +612,17 @@ export function SectionLabel({ t, title, trailing }: { t: Tokens; title: string;
   );
 }
 
+// The content of a header-button or pill popover. Paseo hands a plugin popover a bare canvas (at most 420 wide and 440
+// tall) with no padding and no scrolling of its own, so every Morphise popover sits in this: an inset on every side,
+// and a scroll when the content runs taller than the popover.
+export function PopoverBody({ t, width, gap = t.space.md, children }: { t: Tokens; width: number; gap?: number; children: ReactNode }) {
+  return (
+    <ScrollView style={{ flexGrow: 0, flexShrink: 1, width, maxWidth: "100%" }} contentContainerStyle={{ padding: t.inset, gap }} showsVerticalScrollIndicator={false}>
+      {children}
+    </ScrollView>
+  );
+}
+
 // A titled card for dashboards (the Workbench's Activity tab, the Stats panel), so both share one spacing: 16 inside,
 // a 12 radius, a hairline border and a title row of 24. `side`: one of several cards in a row, which share its width.
 export function Card({ t, title, icon, right, side = false, children }: { t: Tokens; title?: string; icon?: string; right?: ReactNode; side?: boolean; children: ReactNode }) {

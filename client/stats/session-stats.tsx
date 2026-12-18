@@ -14,7 +14,7 @@ import { formatElapsed } from "../../shared/time-text";
 import { type Chats, chatForWorkspace } from "../chats";
 import { createValueStore, type ValueStore, useValue } from "../profile-store";
 import { createStatsCache } from "./cache";
-import { Button, Card, Icon, STAT_ROW_GAP, StatTile, Tag, type Tokens, useTokens } from "../ui/kit";
+import { Button, Card, Icon, PopoverBody, STAT_ROW_GAP, StatTile, Tag, type Tokens, useTokens } from "../ui/kit";
 import { radius } from "../../shared/design/tokens";
 
 export const STATS_PANEL_ID = "stats";
@@ -331,14 +331,14 @@ function StatsGlance({ t, result }: { t: Tokens; result: StatsReadResult | null 
   const time = timeLine(stats);
   const uses = rankedUses(tools).slice(0, GLANCE_TOOLS);
   return (
-    <View style={{ gap: 12 }}>
+    <View style={{ gap: 16 }}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", gap: 12 }}>
         <Figure t={t} size="hero" label="Total tokens" value={formatTokens(totalTokens(stats))} />
         <Figure t={t} size="hero" label="Cache hit" value={formatShare(hit)} tone={hitColor(t, hit)} align="right" />
       </View>
-      <View style={{ gap: 6 }}>
+      <View style={{ gap: 8 }}>
         <StackedBar t={t} height={8} label={parts.map((part) => `${part.label} ${formatTokens(part.tokens)}`).join(", ")} parts={parts.map((part) => ({ share: part.share, color: partColor[part.key] }))} />
-        <View style={{ flexDirection: "row", gap: 12 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 12, rowGap: 4 }}>
           {topTokenParts(stats, 2).map((part) => (
             <View key={part.key} style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
               <View style={{ width: 7, height: 7, borderRadius: radius.sm, backgroundColor: partColor[part.key] }} />
@@ -348,7 +348,7 @@ function StatsGlance({ t, result }: { t: Tokens; result: StatsReadResult | null 
           ))}
         </View>
       </View>
-      <View style={{ gap: 2 }}>
+      <View style={{ gap: 4 }}>
         <Text style={[t.text.small, { color: t.c.foregroundMuted, fontVariant: ["tabular-nums"] }]} numberOfLines={1}>
           {paceLine(stats)}
         </Text>
@@ -359,10 +359,9 @@ function StatsGlance({ t, result }: { t: Tokens; result: StatsReadResult | null 
         ) : null}
       </View>
       {uses.length ? (
-        <>
-          <Divider t={t} />
+        <View style={{ gap: 8, paddingTop: 16, borderTopWidth: 1, borderTopColor: t.c.border }}>
+          <Text style={t.text.meta}>Most used</Text>
           <View style={{ gap: 6 }}>
-            <Text style={t.text.meta}>Most used</Text>
             {uses.map((use) => (
               <View key={`${use.kind}:${use.name}`} accessibilityLabel={`${use.name}, ${use.kind === "skill" ? "skill" : "MCP tool"}, used ${use.count} times`} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                 <Text style={[t.text.body, { flex: 1 }]} numberOfLines={1} ellipsizeMode="middle">
@@ -370,11 +369,11 @@ function StatsGlance({ t, result }: { t: Tokens; result: StatsReadResult | null 
                   {use.kind === "skill" ? <Text style={[t.text.small, { color: t.c.foregroundMuted }]}>  skill</Text> : null}
                 </Text>
                 {use.failures ? <Text style={[t.text.small, { color: t.c.statusDanger }]}>{use.failures} failed</Text> : null}
-                <Text style={[t.text.body, { fontVariant: ["tabular-nums"] }]}>{use.count}</Text>
+                <Text style={[t.text.small, { color: t.c.foregroundMuted, fontVariant: ["tabular-nums"] }]}>{use.count}</Text>
               </View>
             ))}
           </View>
-        </>
+        </View>
       ) : null}
       {result.partial ? <Text style={t.text.small}>Still reading a long log; the numbers grow as it goes.</Text> : null}
     </View>
@@ -526,8 +525,7 @@ export function addStatsHeaderButton(client: PluginClientContext, read: StatsRea
     const chatId = picked && list.has(picked) ? picked : fallback;
     const result = useSessionStats(read, chatId);
     return (
-      // Paseo's popover pads its content; the parts here add no padding of their own.
-      <View style={{ width: 420, maxWidth: "100%", gap: 12 }}>
+      <PopoverBody t={t} width={420} gap={16}>
         {open.length > 1 ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
             {open.map(([id, chat]) => (
@@ -537,7 +535,9 @@ export function addStatsHeaderButton(client: PluginClientContext, read: StatsRea
         ) : null}
         {chatId ? <StatsGlance t={t} result={result} /> : <Text style={t.text.small}>Open a chat in this workspace to see its stats.</Text>}
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8, borderTopWidth: 1, borderTopColor: t.c.border, paddingTop: 8 }}>
-          <Text style={[t.text.small, { flex: 1, color: t.c.foregroundMuted }]}>From the chat's own log; times are estimates.</Text>
+          <Text style={[t.text.small, { flex: 1, color: t.c.foregroundMuted }]} numberOfLines={1}>
+            From the chat's own log; times are estimates.
+          </Text>
           {chatId ? (
             <Button
               t={t}
@@ -551,7 +551,7 @@ export function addStatsHeaderButton(client: PluginClientContext, read: StatsRea
             />
           ) : null}
         </View>
-      </View>
+      </PopoverBody>
     );
   }
   registration = client.addHeaderButton({ id: "morphise-stats", workspaceId, button: { title: "Session stats", label: "Stats", icon: StatsButtonIcon, behavior: { kind: "popover", Content: StatsPopover } } });

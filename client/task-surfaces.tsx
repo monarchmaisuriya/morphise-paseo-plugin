@@ -20,7 +20,7 @@ import { type ValueStore, useValue } from "./profile-store";
 import type { AlertEntry } from "./reminder-alerts";
 import { ReminderPicker } from "./reminder-picker";
 import { tasksOf } from "./task-store";
-import { Button, Icon, MenuItem, useTokens } from "./ui/kit";
+import { Button, Icon, MenuItem, PopoverBody, useTokens } from "./ui/kit";
 import { requestNotifications } from "./web";
 import { radius } from "../shared/design/tokens";
 
@@ -119,8 +119,7 @@ export function createChatPopover(deps: BoardDeps) {
         (error: unknown) => toast.error(`Could not add the task: ${message(error)}`),
       );
     return (
-      <View style={{ width: 340, maxWidth: "100%", gap: 8 }}>
-        {/* Paseo's popover pads its content; these parts add no padding of their own and sit 8 apart, as Paseo spaces its own. */}
+      <PopoverBody t={t} width={340} gap={8}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
           <View style={{ width: 28, height: 28, borderRadius: radius.lg, alignItems: "center", justifyContent: "center", backgroundColor: t.c.surface2 }}>
             <Icon name="AlarmClock" size={15} color={t.c.statusWarning} />
@@ -136,7 +135,7 @@ export function createChatPopover(deps: BoardDeps) {
         <View style={{ borderTopWidth: 1, borderTopColor: t.c.border, paddingTop: 8 }}>
           <MenuItem t={t} icon="ListPlus" label="Add this chat to your tasks" onPress={addTask} />
         </View>
-      </View>
+      </PopoverBody>
     );
   };
 }

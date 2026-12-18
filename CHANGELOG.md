@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.192.1 - 2026-12-19
+
+- **Stats and Remind me popovers have room again.** Since Paseo stopped padding plugin popovers, both drew their text against the popover's edges. They now keep a 16px margin on every side and scroll when taller than the popover. The Stats popover is also tidier: even spacing between its parts, quieter counts under Most used, and a one-line footer. Every reading it showed is still there.
+
 ## 0.192.0 - 2026-12-18
 
 - **Muted rows can keep their colour.** A new switch, Monochrome muted rows (Settings → Sidebar → On this device, under Mute inactive rows), chooses whether muted rows also turn grey. On, the default, looks as before. Off, muted rows only fade, keeping their branch, diff and provider colours. Status marks keep their colour either way. Web and desktop only: native rows only ever fade.
