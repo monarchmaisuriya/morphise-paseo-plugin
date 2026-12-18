@@ -41,7 +41,7 @@ import { setCurrentTheme } from "./polish/theme-registry";
 import { extraOn } from "../shared/extras";
 import registerProjectArtifacts from "./project-artifacts/register";
 import registerA2ui from "./a2ui/register";
-import registerFolder from "../extras/folder/index.client";
+import registerFolder from "./folder/register";
 import { chosenTheme, THEME_ID } from "../shared/polish/theme";
 import { installClawdGlassStyles } from "./clawd-glass/web";
 import { addStatsHeaderButton, createStatsPanel, STATS_PANEL_ID, statsReader } from "./stats/session-stats";
@@ -163,7 +163,7 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
       },
     },
     {
-      // Folder's file explorer (extras/folder, MIT, see NOTICE.md), while its switch in Settings is on.
+      // Folder's file explorer (client/folder and server/folder, MIT, see NOTICE.md), while its switch in Settings is on.
       name: "extras.folder",
       key: ({ profile }) => String(extraOn(profile.chat, "folder")),
       register({ profile }, track) {

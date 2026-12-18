@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.193.1 - 2026-12-19
+
+- **v0.193.0 installs again.** Paseo builds plugin code only from `client/`, `server/` and `shared/`, and Folder sat in `extras/folder/`, so the install build failed. Folder now lives in `client/folder/`, `server/folder/` and `shared/folder/`, and each file names its source in its first comment. A test now applies Paseo's folder rule, type-only imports included, so a misplaced module fails the tests instead of the install.
+
 ## 0.193.0 - 2026-12-19
 
 - **Theme picker.** Settings → General → Theme chooses Morphise (the current look), Clawd Glass Light, Clawd Glass Dark, or Auto (follows the device). The Clawd Glass styling is ported from Clawd Glass by CtriXin (MIT).

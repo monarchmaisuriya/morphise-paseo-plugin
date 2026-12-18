@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
 // Paseo builds an installed plugin without its node_modules and supplies only `@getpaseo/plugin`
@@ -32,6 +32,26 @@ describe("plugin imports", () => {
       .filter((path) => relative(ROOT, path) !== join("client", "ui", "kit.tsx"))
       .filter((path) => /import\s*\{[^}]*\bIcon\b[^}]*\}\s*from\s*"@getpaseo\/plugin\/client\/ui"/.test(readFileSync(path, "utf8")))
       .map((path) => relative(ROOT, path));
+    expect(offenders).toEqual([]);
+  });
+
+  // Mirrors directoryTarget and moduleBoundaryError in Paseo's packages/server/src/server/plugins/compiler-build.ts,
+  // which also checks type-only imports: a plugin module must sit in client/, server/ or shared/ (or be an index
+  // entry), and client and server modules may import only their own side and shared/.
+  it("stay in the folders Paseo's compiler builds, each side importing only itself and shared/", () => {
+    const side = (path: string) => {
+      const file = relative(ROOT, path).split("\\").join("/");
+      if (/^index\.client\.tsx?$/.test(file)) return "client";
+      if (/^index\.server\.tsx?$/.test(file)) return "server";
+      const top = file.split("/")[0];
+      return top === "client" || top === "server" || top === "shared" ? top : "invalid";
+    };
+    const offenders = sources(ROOT).filter((path) => side(path) !== "invalid").flatMap((path) =>
+      [...readFileSync(path, "utf8").matchAll(/(?:from|import)\s*\(?\s*["'](\.{1,2}\/[^"']+)["']/g)]
+        .map((match) => [match[1], side(join(dirname(path), match[1]))] as const)
+        .filter(([, target]) => target === "invalid" || (target !== "shared" && target !== side(path)))
+        .map(([specifier, target]) => `${relative(ROOT, path)}: ${specifier} (${target})`),
+    );
     expect(offenders).toEqual([]);
   });
 });

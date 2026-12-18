@@ -472,7 +472,7 @@ SOFTWARE.
 
 https://github.com/jjayjackie/Folder (commit d5ef6fd05c77f30a179f75edc5242e72eab63dd5)
 
-`extras/folder/` is copied from that plugin's entry files, `client/`, `server/` and `shared/`. Its changes are listed in `extras/folder/README.md`. Its panels show only while the Folder switch is on.
+`client/folder/`, `server/folder/` and `shared/folder/` are copied from that plugin's entry files, `client/`, `server/` and `shared/`. Its changes are listed in `third-party/folder/README.md`. Its panels show only while the Folder switch is on.
 
 MIT License
 
