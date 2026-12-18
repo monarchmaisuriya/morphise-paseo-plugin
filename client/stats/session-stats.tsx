@@ -402,22 +402,28 @@ function TurnsCard({ t, turns, wide }: { t: Tokens; turns: readonly TurnReading[
   const visible = all ? rows : rows.slice(0, TURN_ROWS);
   return (
     <Card t={t} title={turns[0].turn > 1 ? `Turns (the last ${turns.length})` : "Turns"} icon="ListOrdered" right={<Text style={t.text.meta}>{`${turns.length} ${turns.length === 1 ? "turn" : "turns"}`}</Text>}>
-      <Text style={[t.text.meta, { fontVariant: ["tabular-nums"] }]} numberOfLines={1}>
-        {`Turn ${shown.turn} · started ${clock(shown.startAt)} · took ${shown.took} · ${shown.steps} steps · ${shown.tokens} tokens · ${shown.cacheHit} cache hit`}
-      </Text>
-      <View style={{ flexDirection: "row", alignItems: "flex-end", gap: turns.length > 60 ? 1 : 3, height }}>
-        {turns.map((turn) => {
-          const total = totalTokens(turn);
-          const on = turn.turn === shown.turn;
-          return (
-            <Pressable key={turn.turn} accessibilityRole="button" accessibilityLabel={`Turn ${turn.turn}: ${formatTokens(total)} tokens, took ${formatDuration(turn.endAt > turn.startAt ? turn.endAt - turn.startAt : null)}`} onPress={() => setPicked(turn.turn)} style={{ flex: 1, maxWidth: 28, height, justifyContent: "flex-end" }}>
-              <View style={{ height: Math.max(2, (total / max) * height), borderRadius: radius.sm, overflow: "hidden", opacity: on ? 1 : 0.55, flexDirection: "column-reverse", backgroundColor: t.c.surface2 }}>
-                {tokenParts(turn).map((part) => (part.share > 0 ? <View key={part.key} style={{ height: `${part.share * 100}%`, minHeight: 1, backgroundColor: partColor[part.key] }} /> : null))}
-              </View>
-            </Pressable>
-          );
-        })}
-      </View>
+      {/* The picked turn's line and the bars compare turns, so one turn shows only its row (with the line too when
+          the narrow table leaves out its start and steps). */}
+      {turns.length > 1 || !wide ? (
+        <Text style={[t.text.meta, { fontVariant: ["tabular-nums"] }]} numberOfLines={1}>
+          {`Turn ${shown.turn} · started ${clock(shown.startAt)} · took ${shown.took} · ${shown.steps} steps · ${shown.tokens} tokens · ${shown.cacheHit} cache hit`}
+        </Text>
+      ) : null}
+      {turns.length > 1 ? (
+        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: turns.length > 60 ? 1 : 3, height }}>
+          {turns.map((turn) => {
+            const total = totalTokens(turn);
+            const on = turn.turn === shown.turn;
+            return (
+              <Pressable key={turn.turn} accessibilityRole="button" accessibilityLabel={`Turn ${turn.turn}: ${formatTokens(total)} tokens, took ${formatDuration(turn.endAt > turn.startAt ? turn.endAt - turn.startAt : null)}`} onPress={() => setPicked(turn.turn)} style={{ flex: 1, maxWidth: 28, height, justifyContent: "flex-end" }}>
+                <View style={{ height: Math.max(2, (total / max) * height), borderRadius: radius.sm, overflow: "hidden", opacity: on ? 1 : 0.55, flexDirection: "column-reverse", backgroundColor: t.c.surface2 }}>
+                  {tokenParts(turn).map((part) => (part.share > 0 ? <View key={part.key} style={{ height: `${part.share * 100}%`, minHeight: 1, backgroundColor: partColor[part.key] }} /> : null))}
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
       <View style={{ gap: 2 }}>
         <View style={{ flexDirection: "row", gap: 8, paddingHorizontal: 8, paddingBottom: 4, borderBottomWidth: 1, borderBottomColor: t.c.border }}>
           <Text style={[t.text.meta, { width: 56 }]}>Turn</Text>
@@ -567,7 +573,7 @@ export function createStatsPanel(read: StatsReader) {
     const [width, setWidth] = useState(0);
     const wide = !props.layout.compact && width >= PANEL_WIDE;
     return (
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: t.inset, gap: 12, width: "100%", maxWidth: 1400 }} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: t.inset, gap: 12, width: "100%" }} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
         <StatsTiles t={t} result={result} wide={wide}>
           <TurnsCard t={t} turns={result?.status === "ready" ? result.turns : undefined} wide={wide} />
           <SubAgentsCard t={t} read={read} agentId={props.params.agentId} />

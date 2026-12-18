@@ -3,6 +3,7 @@
 ## 0.192.1 - 2026-12-19
 
 - **Stats and Remind me popovers have room again.** Since Paseo stopped padding plugin popovers, both drew their text against the popover's edges. They now keep a 16px margin on every side and scroll when taller than the popover. The Stats popover is also tidier: even spacing between its parts, quieter counts under Most used, and a one-line footer. Every reading it showed is still there.
+- **The Stats panel fills its pane.** It no longer stops at 1400px wide with an empty strip on the right. With a single turn, the Turns card shows just that turn's row; the bar chart and the picked-turn line appear from two turns on.
 
 ## 0.192.0 - 2026-12-18
 
