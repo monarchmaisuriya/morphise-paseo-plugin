@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.191.1 - 2026-12-18
+
+- **Stacked provider icons.** When a workspace row shows three chats' provider icons, they now stack: they overlap by 5px instead of 3px, and each icon behind has a small round notch where the one in front sits. The notch is cut out of the icon rather than painted, so it matches the row when hovered or selected, in any theme. Rows with two icons look as before.
+
 ## 0.191.0 - 2026-12-17
 
 - **Adding or removing a repository reaches open workspaces too.** A repository added to an independent project now appears as a folder in every open workspace, on that workspace's branch, and shows in its Files pane. Removing one takes its folder out of every open workspace after saving its branch back to the repository; a workspace with uncommitted changes in it keeps the folder, and Morphise says which. Workspaces that missed a repository (such as one added before this version) get it when Morphise starts.
