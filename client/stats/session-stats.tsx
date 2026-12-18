@@ -527,7 +527,8 @@ export function addStatsHeaderButton(client: PluginClientContext, read: StatsRea
     return (
       <PopoverBody t={t} width={420} gap={16}>
         {open.length > 1 ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+          // Pulled out by the tabs' own padding, so their text lines up with the readings below.
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -8 }} contentContainerStyle={{ gap: 6 }}>
             {open.map(([id, chat]) => (
               <Tag key={id} t={t} label={chat.title} on={id === chatId} onPress={() => setPicked(id)} />
             ))}
@@ -536,7 +537,7 @@ export function addStatsHeaderButton(client: PluginClientContext, read: StatsRea
         {chatId ? <StatsGlance t={t} result={result} /> : <Text style={t.text.small}>Open a chat in this workspace to see its stats.</Text>}
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8, borderTopWidth: 1, borderTopColor: t.c.border, paddingTop: 8 }}>
           <Text style={[t.text.small, { flex: 1, color: t.c.foregroundMuted }]} numberOfLines={1}>
-            From the chat's own log; times are estimates.
+            From the chat's log · times are estimated
           </Text>
           {chatId ? (
             <Button
