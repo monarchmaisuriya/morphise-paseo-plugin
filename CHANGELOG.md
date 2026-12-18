@@ -2,7 +2,7 @@
 
 ## 0.191.1 - 2026-12-18
 
-- **Tighter provider icons.** When a workspace row shows three chats' provider icons, they overlap a little more (5px instead of 3px), so the stack stays compact. Two icons look as before.
+- **Stacked provider icons.** When a workspace row shows three chats' provider icons, they now stack: they overlap by 5px instead of 3px, and each icon behind has a small round notch where the one in front sits. The notch is cut out of the icon rather than painted, so it matches the row when hovered or selected, in any theme. Rows with two icons look as before.
 
 ## 0.191.0 - 2026-12-17
 
