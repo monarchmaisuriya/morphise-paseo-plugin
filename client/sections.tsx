@@ -34,11 +34,16 @@ import { stepsOptions, stepsPlace, stepsRowsInChat, tasksPillCss } from "../shar
 import { applyStyleSheet } from "./web";
 import { jumpToPrompt } from "./polish/web/prompts";
 import { copyText } from "@getpaseo/plugin/client/ui";
-import { Platform } from "react-native";
+import { Appearance, Platform } from "react-native";
 import { POLISH_DEFAULTS, type PolishSettings, type Prefs, polishPrefs } from "../shared/polish/prefs";
 import { setPrefs } from "./polish/prefs";
 import { setCurrentTheme } from "./polish/theme-registry";
-import { MORPHISE_THEME, THEME_ID } from "../shared/polish/theme";
+import { extraOn } from "../shared/extras";
+import registerProjectArtifacts from "./project-artifacts/register";
+import registerA2ui from "./a2ui/register";
+import registerFolder from "../extras/folder/index.client";
+import { chosenTheme, THEME_ID } from "../shared/polish/theme";
+import { installClawdGlassStyles } from "./clawd-glass/web";
 import { addStatsHeaderButton, createStatsPanel, STATS_PANEL_ID, statsReader } from "./stats/session-stats";
 import { startStatsStrip } from "./stats/strip";
 import { SIDEBAR_VIEW_ID, sidebarToggleItem, sidebarViewOf } from "./sidebar-view-choice";
@@ -150,11 +155,55 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
   const remindButton: PluginButton = { title: "Remind me", icon: "AlarmClock", behavior: { kind: "popover", Content: ChatPopover } };
   return [
     {
-      name: "theme",
+      // Project artifacts (client/project-artifacts, MIT, see NOTICE.md), while its switch in Settings is on.
+      name: "extras.artifacts",
+      key: ({ profile }) => String(extraOn(profile.chat, "artifacts")),
+      register({ profile }, track) {
+        if (extraOn(profile.chat, "artifacts")) track(registerProjectArtifacts(client));
+      },
+    },
+    {
+      // Folder's file explorer (extras/folder, MIT, see NOTICE.md), while its switch in Settings is on.
+      name: "extras.folder",
+      key: ({ profile }) => String(extraOn(profile.chat, "folder")),
+      register({ profile }, track) {
+        if (extraOn(profile.chat, "folder")) track(registerFolder(client));
+      },
+    },
+    {
+      // Agent UI cards (client/a2ui, Apache-2.0, see NOTICE.md). The cards stay drawable while the switch is off, so earlier
+      // chats still read; the switch decides whether new agents get the a2ui_render tool (server/a2ui).
+      name: "extras.a2ui",
       key: () => "always",
       register(_input, track) {
-        // Paseo takes a theme's name, appearance and colours; the sidebar colour is Morphise's own.
-        track(client.addTheme({ id: THEME_ID, name: MORPHISE_THEME.name, appearance: MORPHISE_THEME.appearance, colors: MORPHISE_THEME.colors }));
+        track(registerA2ui(client));
+      },
+    },
+    {
+      // The Theme setting picks the colours of Morphise's one theme in Paseo's Appearance list. Clawd Glass's choices also add
+      // its styling (client/clawd-glass, MIT, see NOTICE.md), which applies only while its sidebar colour is in use.
+      name: "theme",
+      key: ({ profile }) => profile.chat?.polish?.theme ?? "morphise",
+      register({ profile }, track) {
+        const prefs = polishPrefs(profile.chat);
+        let removeTheme = () => {};
+        const apply = (deviceDark: boolean) => {
+          const theme = chosenTheme(prefs.theme, deviceDark);
+          removeTheme();
+          // Paseo takes a theme's name, appearance and colours; the sidebar colour is painted by Morphise.
+          removeTheme = client.addTheme({ id: THEME_ID, name: theme.name, appearance: theme.appearance, colors: theme.colors });
+          setCurrentTheme(theme, prefs.syntax);
+        };
+        let deviceDark = Appearance.getColorScheme?.() === "dark";
+        apply(deviceDark);
+        track(() => removeTheme());
+        if (prefs.theme === "clawd-auto") {
+          const subscription = Appearance.addChangeListener?.(({ colorScheme }) => {
+            if ((colorScheme === "dark") !== deviceDark) apply((deviceDark = colorScheme === "dark"));
+          });
+          track(() => subscription?.remove?.());
+        }
+        if (prefs.theme !== "morphise") track(installClawdGlassStyles());
       },
     },
     {
@@ -200,7 +249,6 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
       register({ profile }) {
         const prefs = polishPrefs(profile.chat);
         setPrefs(prefs);
-        setCurrentTheme(MORPHISE_THEME, prefs.syntax);
       },
     },
     {

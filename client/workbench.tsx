@@ -7,7 +7,6 @@ import { dueCount, dueOrDueTodayCount } from "../shared/board";
 import { agentsBoardSettings } from "../shared/agents-board";
 import { activitySettings } from "../shared/activity";
 import { ActivityView } from "./activity/view";
-import { WorkCalendar } from "./work-calendar";
 import { inboxSettings } from "../shared/inbox";
 import { AgentsBoardView } from "./agents-board/board";
 import { TASKS_SCREEN_ID, tasksRoute, workbenchLast } from "../shared/task-navigation";
@@ -23,7 +22,7 @@ import { StackViewerHost } from "./polish/media/views";
 import { FOCUS_SCOPE, useTooltip } from "./web";
 import { fontSize, radius } from "../shared/design/tokens";
 
-// Workbench: Activity, Calendar, Agents and bookmarked answers. Tasks has its own screen; older links redirect there.
+// Workbench: Activity, Agents and bookmarked answers. Tasks has its own screen; older links redirect there.
 // Tabs along the top, or a list at the side on wide screens when picked in Settings.
 
 export const WORKBENCH_SCREEN_ID = "workbench";
@@ -31,8 +30,8 @@ export const WORKBENCH_SCREEN_ID = "workbench";
 export const LEGACY_SCREENS = { tasks: "board", inbox: "waiting" } as const;
 
 // Tasks is separate; old "board" links redirect to task-hub.
-export type WorkbenchView = "agents" | "bookmarks" | "activity" | "calendar";
-const VIEWS: readonly WorkbenchView[] = ["agents", "bookmarks", "activity", "calendar"];
+export type WorkbenchView = "agents" | "bookmarks" | "activity";
+const VIEWS: readonly WorkbenchView[] = ["agents", "bookmarks", "activity"];
 // Below this width the views sit in a row of tabs instead of a list.
 const RAIL_FROM = 720;
 const RAIL_WIDTH = 176;
@@ -78,7 +77,6 @@ function useWorkbenchCounts(deps: SurfaceDeps) {
 // One list, without group headings, in this order.
 const ENTRIES: readonly { view: WorkbenchView; label: string; icon: string }[] = [
   { view: "activity", label: "Activity", icon: "Activity" },
-  { view: "calendar", label: "Calendar", icon: "CalendarDays" },
   { view: "agents", label: "Agents", icon: "Bot" },
   { view: "bookmarks", label: "Bookmarks", icon: "Bookmark" },
 ];
@@ -194,13 +192,10 @@ export function createWorkbenchScreen(deps: SurfaceDeps, fallback: string | null
     }, [shown]);
     const openChat = navigation ? (agentId: string) => navigation.openAgent({ agentId }) : null;
     const workspaces = useValue(deps.workspaces);
-    const calendarChats = useValue(deps.chats);
     // Agents and Tasks wait for the settings and counts, so neither shows for a moment before the opening view is known.
     const ready = countsReady;
     const content =
-      view === "calendar" ? (
-        <WorkCalendar client={deps.client} theme={theme} compact={layout.compact} workspaces={workspaces} chats={calendarChats} openChat={openChat} />
-      ) : view === "bookmarks" ? (
+      view === "bookmarks" ? (
         <Bookmarks t={t} deps={deps} workspaces={workspaces} open={openChat} />
       ) : view === "activity" ? (
         <ActivityView client={deps.client} theme={theme} compact={layout.compact} workspaces={deps.workspaces} />

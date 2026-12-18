@@ -5,7 +5,9 @@ import { statsSettings } from "../../shared/stats";
 import { activitySettings } from "../../shared/activity";
 import { groupOrderSettings } from "../../shared/project-groups";
 import { showEnabled, showSettings } from "../../shared/show";
-import { SettingsCard, SettingsRow } from "@getpaseo/plugin/client/ui";
+import { SettingsAction, SettingsCard, SettingsRow } from "@getpaseo/plugin/client/ui";
+import { EXTRAS, extraOn } from "../../shared/extras";
+import { phoneNotifyTest } from "../../shared/phone-notify";
 import { SettingsSection } from "../settings-section";
 import { type ReactNode, useState } from "react";
 import { Text, View } from "react-native";
@@ -26,7 +28,8 @@ import { viewStateSettings } from "../../shared/view-state";
 import { bottomSectionSettings } from "../../shared/sidebar-sections";
 import { ActionFields, type Form, ICON_HINT, ListEditor, multiline, SelectField, StoredSettingStatus, SwitchField, TextField } from "./fields";
 import { parseMetadataText, uniqueId } from "./form-values";
-import { UpdateSection } from "./polish-tabs";
+import { polishEditor, UpdateSection } from "./polish-tabs";
+import { THEME_STYLES } from "../../shared/polish/theme";
 import { fontSize, radius } from "../../shared/design/tokens";
 import { SidebarPreview } from "./previews/settings-preview";
 
@@ -270,12 +273,48 @@ export function GeneralTab(form: Form): ReactNode {
   return (
     <>
       <UpdateSection form={form} />
+      <ThemeSection form={form} />
+      <ExtrasSection form={form} />
       <ActivityTabSetting />
       <SettingsSection title="Steps card" info="A chat's plan as a card at the end of the chat, folded to the current step, for as long as the chat has a plan. While it is on, Claude agents start with Claude Code's task-list tools, and each new Claude chat is asked to keep its task list with them, so it publishes a plan.">
         <SettingsCard>{VIEW_SECTIONS.steps.map((key) => view[key])}</SettingsCard>
       </SettingsSection>
       <CreditsSection form={form} />
     </>
+  );
+}
+
+// The colours of Morphise's theme in Paseo's Appearance list (THEME_STYLES).
+function ThemeSection({ form }: { form: Form }) {
+  const { prefs, set } = polishEditor(form);
+  return (
+    <SettingsSection title="Theme" info="The colours of the Morphise theme. Choose Morphise in Paseo's Settings, Appearance, for them to show. The Clawd Glass choices also give headers, the message box and replies a frosted look on desktop and web.">
+      <SettingsCard>
+        <SelectField label="Colours" value={prefs.theme} options={THEME_STYLES} onChange={(value) => set("theme", value)} />
+      </SettingsCard>
+    </SettingsSection>
+  );
+}
+
+// Features ported from other plugins, each with its own switch (shared/extras.ts).
+function ExtrasSection({ form }: { form: Form }) {
+  const { set } = polishEditor(form);
+  const test = useRpc(phoneNotifyTest);
+  const [result, setResult] = useState<{ busy: boolean; text?: string; error?: string }>({ busy: false });
+  const sendTest = () => {
+    setResult({ busy: true });
+    void test({}).then(
+      ({ phones, error }) => setResult(error ? { busy: false, error } : { busy: false, text: phones ? `Sent to ${phones} phone${phones === 1 ? "" : "s"}.` : undefined, error: phones ? undefined : "No phone is registered. Connect the Paseo phone app to this host first." }),
+      (reason: unknown) => setResult({ busy: false, error: String(reason) }),
+    );
+  };
+  return (
+    <SettingsSection title="Extras" info="Features from other Paseo plugins, built into Morphise. Each one can be turned off.">
+      <SettingsCard>
+        {EXTRAS.map((extra) => <SwitchField key={extra.key} label={extra.title} hint={extra.info} value={extraOn(form.profile.chat, extra.key)} onChange={(value) => set(extra.key, value)} />)}
+        {extraOn(form.profile.chat, "phoneNotify") ? <SettingsAction label="Test phone notification" hint={result.text ?? "Sends one fixed sentence to each registered phone."} error={result.error} actionLabel={result.busy ? "Sending" : "Send"} disabled={result.busy} onPress={sendTest} /> : null}
+      </SettingsCard>
+    </SettingsSection>
   );
 }
 
@@ -288,12 +327,17 @@ const CREDITS: readonly { name: string; author: string; uses: string }[] = [
   { name: "Project Groups", author: "topar12", uses: "your own groups of projects in the sidebar" },
   { name: "Harness Stats", author: "kogekiplay", uses: "session stats from each chat's log" },
   { name: "Activity", author: "koinzhang", uses: "the Activity tab and the Tools counts in Stats" },
+  { name: "Clawd Glass", author: "CtriXin", uses: "the Clawd Glass theme colours and frosted styling" },
+  { name: "Project artifacts", author: "Wojciech Lecki", uses: "the Project artifacts tab and its agent tools" },
+  { name: "Folder", author: "jjayjackie", uses: "the Folder file explorer" },
+  { name: "A2UI", author: "Joe Hutchinson", uses: "agent UI cards (Apache-2.0)" },
+  { name: "Phone notify", author: "opennavo", uses: "the idea for phone notifications; no code is copied" },
 ];
 
 // One row per plugin, as Paseo draws its settings rows, so the card's padding matches every other card.
 function CreditsSection(_props: { form: Form }) {
   return (
-    <SettingsSection title="Credits" info="Morphise includes code from these MIT-licensed Paseo plugins. Their licences are in NOTICE.md in Morphise's repository.">
+    <SettingsSection title="Credits" info="Morphise includes code or ideas from these Paseo plugins. Their licences (MIT, and Apache-2.0 for A2UI) are in NOTICE.md in Morphise's repository.">
       <SettingsCard>
         {CREDITS.map((credit) => (
           <SettingsRow key={credit.name} label={credit.name} hint={`By ${credit.author}: ${credit.uses}.`} />

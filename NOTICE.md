@@ -8,6 +8,8 @@ The MCP server manager was independently implemented with feature inspiration fr
 
 Morphise's Quick Chat was independently implemented. Its project-free conversation and later project-handoff workflow was inspired by [Quick Chat](https://github.com/5h0ov/paseo-quick-chat) by Shuvadipta Das (@5h0ov). The reference project's source is MIT-licensed, with Copyright (c) 2026 Shuvadipta Das; no code, assets, tests or prompt templates from that plugin are included in Morphise. This credit does not place independently written Morphise code under the reference project's license.
 
+Morphise's phone notifications (`server/phone-notify.ts`, `shared/phone-notify.ts`) were independently implemented from the public description of [Phone notify](https://github.com/opennavo/paseo-phone-notify) by opennavo (commit 316cf990ace20bd5f87b67835e67b0a163a8eba7) and from Paseo's own push code (`packages/server/src/server/push/`, Apache-2.0). That plugin publishes no licence, so no code, text or assets from it are included in Morphise.
+
 The Quick Chat interface refinements and device preferences reuse Morphise's existing components and Paseo-provided runtime APIs. Its native provider artwork is incorporated as described below; it adds no executable dependency.
 
 ## Cursor Dark palette
@@ -409,3 +411,99 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Clawd Glass
+
+https://github.com/CtriXin/paseo-clawd-glass (v1.1.0, commit 008c449b350c978d31c7a84f04ca061a89efd784)
+
+`shared/polish/clawd-glass-palette.ts`, `client/clawd-glass/thinking-markdown.ts` and `client/clawd-glass/web.ts` are copied from that plugin's `client/palette.ts`, `client/thinking-markdown.ts` and `client/web.ts`. Changes: import paths, and local DOM type declarations in `web.ts`. The Theme setting picks its light or dark palette, or follows the device.
+
+MIT License
+
+Copyright (c) 2026 CtriXin
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+## Project artifacts
+
+https://github.com/wlecki/paseo-project-artifacts (commit 2e577bee3299931efdf6a51bb6723af24752e5d3)
+
+`client/project-artifacts/`, `server/project-artifacts/` and `shared/project-artifacts/` are copied from that plugin's `client/`, `server/`, `shared/` and entry files. Changes: import paths, Paseo's API type taken from `@getpaseo/plugin/server`, icons from Morphise's kit, the settings screen id, and its hooks run only while the Project artifacts switch is on.
+
+MIT License
+
+Copyright (c) 2026 Wojciech Lecki
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+## Folder
+
+https://github.com/jjayjackie/Folder (commit d5ef6fd05c77f30a179f75edc5242e72eab63dd5)
+
+`extras/folder/` is copied from that plugin's entry files, `client/`, `server/` and `shared/`. Its changes are listed in `extras/folder/README.md`. Its panels show only while the Folder switch is on.
+
+MIT License
+
+Copyright (c) 2026 jjayjackie
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+## A2UI for Paseo
+
+https://github.com/joehutchinson/paseo-a2ui (commit 82f3a2be3f3323ab701bb192ea002c7c64cbdda0)
+
+`client/a2ui/`, `server/a2ui/` and `shared/a2ui/` are copied from that plugin's `client/`, `server/`, `shared/` and entry files, under the Apache License 2.0. Modifications: import paths, icons from Morphise's kit, and its hooks run only while the Agent UI cards switch is on. Each modified file says so in its first line. The full licence and the project's NOTICE file are in [third-party/a2ui/LICENSE](third-party/a2ui/LICENSE) and [third-party/a2ui/NOTICE](third-party/a2ui/NOTICE). The NOTICE reads:
+
+paseo-a2ui
+Copyright 2026 Joe Hutchinson
+
+This product renders A2UI (https://a2ui.org), an Apache-2.0 project, and is a plugin for
+Paseo (https://paseo.sh). It does not include their source code.

@@ -46,6 +46,11 @@ import { registerKeepAwake } from "./server/keep-awake";
 import { registerWorkspacePr } from "./server/workspace-pr.register";
 import { registerFileTab } from "./server/file-tab";
 import { registerFileIcons } from "./server/file-icons";
+import { extraEnabled, gatedServer } from "./server/extras-gate";
+import registerProjectArtifacts from "./server/project-artifacts/register";
+import registerA2ui from "./server/a2ui/register";
+import registerFolder from "./extras/folder/index.server";
+import { registerPhoneNotify } from "./server/phone-notify";
 
 export default function contribute(server: PluginServerContext) {
   const stopMcpManager = registerMcpManagerServer(server);
@@ -67,6 +72,12 @@ export default function contribute(server: PluginServerContext) {
   registerFileIcons(server);
   const profile = server.registerSettings(profileSettings);
   server.handle(profileWatch, watchSettings(profile));
+  // Ported features: each one's hooks run only while its switch in Settings is on.
+  const stopArtifacts = registerProjectArtifacts(gatedServer(server, extraEnabled(profile, "artifacts")));
+  const stopA2ui = registerA2ui(gatedServer(server, extraEnabled(profile, "a2ui")));
+  // Folder adds no hooks, only RPCs its panels call; its switch hides the panels (client/sections.tsx).
+  const stopFolder = registerFolder(server);
+  const stopPhoneNotify = registerPhoneNotify(server, gatedServer(server, extraEnabled(profile, "phoneNotify")));
   const tasks = server.registerSettings(taskSettings);
   server.handle(tasksWatch, watchSettings(tasks));
   const bookmarks = server.registerSettings(bookmarkSettings);
@@ -149,6 +160,10 @@ export default function contribute(server: PluginServerContext) {
     stopStats();
     stopShowTool();
     stopToolPolicy();
+    stopArtifacts();
+    stopA2ui();
+    stopFolder();
+    stopPhoneNotify();
     stopKeepAwake();
     windows.stop();
     stopRecap();
