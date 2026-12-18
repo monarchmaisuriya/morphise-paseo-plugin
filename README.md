@@ -144,7 +144,7 @@ Run controls appear on nonempty unlabeled and plain-text code blocks as well as 
 
 ## Tasks, GitHub and Jira
 
-Open **Tasks** from its own sidebar button or the Command Center. It is separate from Workbench, which keeps Activity, Calendar, Agents and Bookmarks. Existing Workbench Tasks, Today and Archived links still open the corresponding list in Tasks; reminder links retain their one-use editor behaviour. Workspace Tasks panels are unchanged.
+Open **Tasks** from its own sidebar button or the Command Center. It is separate from Workbench, which keeps Activity, Agents and Bookmarks. Existing Workbench Tasks, Today and Archived links still open the corresponding list in Tasks; reminder links retain their one-use editor behaviour. Workspace Tasks panels are unchanged.
 
 The header contains search, a Tasks/GitHub/Jira switcher and **New**. Remote lists use compact rows with an inline trailing action menu, service marks and aligned status columns on wide screens. Narrow screens wrap titles and supporting metadata instead of creating a second action strip. The header stacks search above source/New when available content width is narrow. Local search filters task titles and descriptions. Filter, Display and Customise remain beneath the header; New → Task opens the existing full task form. Workspace panels retain quick-add.
 
@@ -222,6 +222,19 @@ What each section does and its limits: [OVERVIEW.md](OVERVIEW.md).
 
 Botwise is optional. With Botwise installed, split and tile navigation ignore the empty anchor left when Botwise moves its chat section above workspaces. This works with the existing Botwise registration and the explicit anchor in Botwise 2.7.1; Morphise does not move or render the bot chats itself.
 
+## Theme and Extras
+
+**Theme** (Settings → General → Theme) picks the app's colours: Morphise (the current look), Clawd Glass Light, Clawd Glass Dark, or Auto, which follows the device's light or dark mode.
+
+**Extras** (Settings → General → Extras) are switches for features ported from other plugins:
+
+- **Project artifacts** (on by default): agents save files they make for a project with `artifacts_save`, and a panel lists them.
+- **Folder** (on by default): a file browser with compare and copy between folders.
+- **Agent UI cards** (on by default): agents can show interactive cards with `a2ui_render`. Cards already in a chat keep rendering when it is off.
+- **Phone notifications** (off by default): sends a push to the Paseo phone app when an agent finishes, fails or needs permission. It uses the phones already paired with Paseo and Expo's push service. A Test button sends one now.
+
+The Workbench Calendar was removed in v0.193.0.
+
 ## Install
 
 Requires Paseo 0.21.1 or later.
@@ -238,7 +251,7 @@ paseo plugin update morphise --ref v0.191.0
 
 ## Credits and licences
 
-Morphise includes code ported from eleven MIT-licensed Paseo plugins. Each ported file names its source in its first comment, and [NOTICE.md](NOTICE.md) holds each licence in full.
+Morphise includes code ported from fourteen MIT-licensed Paseo plugins and one Apache-2.0 plugin. Each ported file names its source in its first comment, and [NOTICE.md](NOTICE.md) holds each licence in full.
 
 Quick Chat is separately credited above as feature inspiration, not an incorporated code port. Its independent implementation, UI refinements and device preferences add no third-party dependency. See [NOTICE.md](NOTICE.md#feature-inspiration-not-incorporated-code) for that distinction.
 
@@ -254,8 +267,14 @@ Quick Chat is separately credited above as feature inspiration, not an incorpora
 | [Auto-fix](https://github.com/RoryDotGG/paseo-auto-fix) | RoryDotGG | Opt-in PR watcher, event detection, agent follow-ups and status surfaces | MIT |
 | [Workspace defaults](https://github.com/seeARMS/paseo-workspace-defaults) | Colin Armstrong | New workspace defaults for New workspace | MIT |
 | [Knock](https://github.com/PengDeng-Cyber/paseo-knock) | Peng Deng | Agent tree notifications: the notifier and its tests | MIT |
+| [Clawd Glass](https://github.com/CtriXin/paseo-clawd-glass) | CtriXin | The Clawd Glass Light and Dark colours and glass styling behind Settings → General → Theme | MIT |
+| [Project artifacts](https://github.com/wlecki/paseo-project-artifacts) | Wojciech Lecki | Project artifacts: the store, the agent tools, the panel and its settings | MIT |
+| [Folder](https://github.com/jjayjackie/Folder) | jjayjackie | Folder: the file browser, compare view and transfers, kept whole under `extras/folder/` | MIT |
+| [A2UI for Paseo](https://github.com/joehutchinson/paseo-a2ui) | Joe Hutchinson | Agent UI cards: the `a2ui_render` tool and the card renderer (modified; see `third-party/a2ui/`) | Apache-2.0 |
 
 Workspace splits were inspired by [Panel Split](https://github.com/donghakang/paseo-panel-split) by donghakang. That repository publishes no licence, so no code from it is used.
+
+Phone notifications were inspired by [Phone notify](https://paseo.sh/plugins/opennavo/phone-notify) by opennavo. It publishes no licence, so no code from it is used.
 
 Packages Morphise installs on the daemon when their option is used: [pele](https://www.npmjs.com/package/pele) (diagrams, MIT) and [sharp](https://sharp.pixelplumbing.com) (thumbnails, Apache-2.0; its prebuilt libvips is LGPL-3.0-or-later). The optional icon sets are downloaded from npm when picked: Hugeicons (MIT) and Untitled UI (its own licence). Commands that run in a terminal use the `node-pty` that Paseo itself ships (MIT); Morphise does not include a copy.
 
@@ -313,9 +332,9 @@ Open a workspace's **Checkpoint** panel for Goal, Last verified result, Blocked 
 
 Interactive top-level agents receive a `workspace_checkpoint` tool when their provider session opens. It reads or updates only that agent's verified own workspace; updates require the revision returned by a read. Subagents and background helpers cannot write shared checkpoint cards. Existing sessions may need to reopen to receive the tool. Other workspace Notes and titles are untouched.
 
-### Agent work calendar
+### Agent work recording
 
-**Workbench → Calendar** offers Day/Week, date navigation, provider/workspace/project filtering and links back to chats. Times display in the viewing device's timezone. It records turn-start/end observations from when this plugin version begins observing; there is **no historical backfill** and no claim that an observation covers periods when the plugin was not running. Refresh updates the snapshot; running duration is as of that refresh.
+Morphise records turn-start and turn-end observations on the daemon. The sidebar's recorded-runtime label reads them. There is no calendar view: the Workbench Calendar was removed in v0.193.0, and stored records are kept.
 
 Summed agent time includes each parallel agent separately; elapsed coverage merges overlapping intervals. Neither is human labor time or a bill. Null-ID, interrupted, overlapping/restarted observations are labelled uncertain and excluded from totals. A plugin restart cannot credit downtime: unfinished intervals become uncertain at their last recorded observation. Hidden background helpers are excluded when the host reports them; older hosts may not expose every helper flag. Terminal history older than 90 days is hidden and pruned on the next recorded event; storage caps at 20,000 intervals, preserving active records. The view discloses recording start and pruning. Agent-turn wall time can include waits for tools or user input; it is not pure CPU/model time.
 
@@ -330,8 +349,6 @@ Quota is advisory provider-level data, not a guarantee of the account a future s
 ### Workflow clarity and safe editing
 
 Checkpoint drafts are kept by workspace while navigating within the same plugin client session, together with the baseline revision. Save is explicit; status shows Unsaved/Saving/Saved. Dirty Reload and save conflicts show Your draft alongside Latest saved. **Keep my draft** explicitly rebases for the next save; **Use latest and discard draft** explicitly replaces it. An older in-flight save cannot clear a newer navigation draft. Reloading/quitting the plugin client ends session-only protection: save to persist on the host. Draft text is not copied into browser storage.
-
-Calendar groups intervals by local day and splits cross-midnight durations at each boundary. Last refreshed identifies the snapshot time; counts do not advance merely because a filter redraws. Old-range data is hidden while fetching. Empty states distinguish filters with no matches, a range before recording began, no recorded work and errors. Coverage details disclose recording start, pruning and uncertain intervals; a local-day section is not evidence that observation was continuous.
 
 Dispatch shows a selection-time provider quota summary before Start and still performs mandatory preflight at launch. Checking/unavailable remain explicit. High-usage confirmations show the exact immutable model, project/source, destination, mode and selected prompts. Changing choices removes the stale confirmation. The newest preflight replaces older preview data; no model/account change is automatic.
 
@@ -353,19 +370,13 @@ Hover details remain available. The row's Info action and **Actions → Workspac
 
 Compatibility: current clients can read pre-tab preferences. Rolling back to an older plugin version and saving device settings can discard the new tab preferences because the older schema drops unknown fields; returning to this version then restores defaults. No stored workspace/checkpoint data is deleted by these UI changes.
 
-### Quieter sidebar and calendar time grid
+### Quieter sidebar
 
 Sidebar indicators now stay centered within Paseo's title-line slot, including multi-line rows. Vertical-alignment controls are removed; legacy saved alignment remains readable but has no rendering effect. The sidebar no longer adds Working or No active work filler sentences or their empty lines. Actual permission/error and checkpoint context remain. Focus tabs retain filled selected pills and equal-width blocks with tighter spacing and height.
 
-Workbench Calendar now uses a Day/Week time grid with compact date navigation, Today, range selection and refresh. Filters open as a single expandable group; coverage details stay collapsed by default. Durations read in seconds, minutes and hours rather than decimal hours. Narrow surfaces default to Day; Week remains available through horizontal scrolling within the grid. Select an event for full metadata, exact local timestamps/offsets, uncertainty/outcome, recorded duration and Open chat. Close event details explicitly when done.
-
-Parallel work is laid out side by side. Short and zero-duration uncertain observations use minimum-size selectable blocks; this does not add runtime. Day boundaries and daylight-saving changes use actual elapsed hours, including 23- and 25-hour days; clock-change weeks show local labels in each column. Show all hours reveals the full local day, while Focus working hours fits the observed range. Neither mode changes recorded intervals or totals. Empty history, no matching filters, loading and read failures remain distinct; Retry calendar makes a new explicit read. Running work remains clipped at Last refreshed, not a live estimate. Historical coverage remains incomplete and is disclosed.
-
-### Restored second-line context and Calendar titles
+### Restored second-line context
 
 Workspace second lines again follow v0.55.0: show latest chat context when it is not already listed underneath, retain configured technical metadata on the same second line, and fall back to branch/project where appropriate. Pull-request badges return to the title row. This restores only second-line presentation, not the old tabs, Calendar or time/indicator behavior.
-
-Calendar entries recorded before a chat was named resolve placeholder titles using the current matching chat name, then workspace name, then provider session label. Existing meaningful recorded titles stay unchanged. When a turn completes with a newly available title, its placeholder is filled while timestamps/outcome accounting remain unchanged. No chat titles are rewritten.
 
 ### Latest-message sidebar previews
 
@@ -389,7 +400,7 @@ Two-line workspace rows show the latest chat's provider icon below the state mar
 
 Below the time, a compact line shows the last24hours of **summed recorded agent runtime** in hourly samples, newest at the right. Parallel agents add independently, uncertain intervals are excluded, and durations are clipped to the actual fetched snapshot. The vertical shape is scaled per workspace, not an absolute comparison between workspaces. Hover/accessibility text gives total, snapshot time and coverage limits. Incomplete coverage with no confirmed runtime is unavailable, not a flat zero; observation gaps may still exist even for recorded-zero samples. This is not human work time.
 
-One shared Calendar read refreshes per minute while the sidebar is mounted; rows do not each read history. Same-host in-flight reads finish before another refresh; old snapshots retain their actual cutoff. Host switches ignore old results. Remote workspace history is unavailable from this installation rather than looking up a local workspace with the same ID. Loading/read errors show an unavailable mark. No new recording, transcript reads, title writes or server data formats are added.
+One shared work-record read refreshes per minute while the sidebar is mounted; rows do not each read history. Same-host in-flight reads finish before another refresh; old snapshots retain their actual cutoff. Host switches ignore old results. Remote workspace history is unavailable from this installation rather than looking up a local workspace with the same ID. Loading/read errors show an unavailable mark. No new recording, transcript reads, title writes or server data formats are added.
 
 Quick Chat list titles use a single line with a trailing ellipsis only when the available width truncates them. The stored title and accessible Open label remain complete; Chat info continues to show the full title.
 

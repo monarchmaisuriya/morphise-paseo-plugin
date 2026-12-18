@@ -13,6 +13,9 @@ export function pagesOn(polish: { html?: boolean } | undefined): boolean {
   return polish?.html !== false;
 }
 
+// The Theme setting's stored values; labels and colours are in ./theme (THEME_STYLES, chosenTheme).
+export const THEME_STYLE_VALUES = ["morphise", "clawd-light", "clawd-dark", "clawd-auto"] as const;
+
 export const HIDEABLE = ["read", "search", "fetch", "task", "todo"] as const;
 export type Hideable = (typeof HIDEABLE)[number];
 export const RICH_TEXT = ["quote", "table", "code", "inline", "heading", "list", "callout", "rule"] as const;
@@ -53,12 +56,19 @@ export const polishSchema = tolerant({
   tableCopy: z.boolean().optional(),
   // Web: a Run button beside Copy code on shell code blocks in replies (on unless turned off).
   runButtons: z.boolean().optional(),
+  // The colours of Morphise's theme (THEME_STYLES in ./theme).
+  theme: z.enum(THEME_STYLE_VALUES).optional(),
+  // Features ported from other plugins, each with its own switch (EXTRAS in ../extras).
+  artifacts: z.boolean().optional(),
+  folder: z.boolean().optional(),
+  a2ui: z.boolean().optional(),
+  phoneNotify: z.boolean().optional(),
 });
 export type PolishSettings = z.output<typeof polishSchema>;
 
 // Each switch's default; a saved value equal to it is removed (older Morphise versions reject keys
 // they do not know, so an unchanged profile carries none).
-export const POLISH_DEFAULTS: Partial<Record<keyof PolishSettings, unknown>> = { restyle: false, selection: true, imageStacks: false, html: true, linkIcons: true, hoverPreviews: false, tableCopy: false, runButtons: true };
+export const POLISH_DEFAULTS: Partial<Record<keyof PolishSettings, unknown>> = { restyle: false, selection: true, imageStacks: false, html: true, linkIcons: true, hoverPreviews: false, tableCopy: false, runButtons: true, theme: "morphise", artifacts: true, folder: true, a2ui: true, phoneNotify: false };
 
 // What the restyle's sub-options and the other fixed choices resolve to; read by code that compares a choice with its
 // unchanged value.
@@ -105,6 +115,7 @@ export interface Prefs {
   recap: "on" | "off";
   diagrams: "pele" | "mermaid";
   html: "on" | "off";
+  theme: (typeof THEME_STYLE_VALUES)[number];
   images: "small" | "large" | "xlarge" | "native";
   imageStacks: "on" | "off";
   imageStackOpen: "hover" | "click";
@@ -192,6 +203,7 @@ export function polishPrefs(chat: ChatSettings | undefined): Prefs {
     recap: recapOn(chat) ? "on" : "off",
     diagrams: "mermaid",
     html: pagesOn(polish) ? "on" : "off",
+    theme: polish.theme ?? "morphise",
     images: "small",
     imageStacks: polish.imageStacks === true ? "on" : "off",
     imageStackOpen: "hover",

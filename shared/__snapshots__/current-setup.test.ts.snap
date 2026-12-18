@@ -201,6 +201,7 @@ exports[`draws the owner's current setup exactly as recorded 1`] = `
     "syntax": "one-dark-darker-mariana",
     "tableCopy": false,
     "textPx": null,
+    "theme": "morphise",
     "thoughtFirstLine": false,
     "thumbCorners": "rounded",
     "uiFont": "paseo",

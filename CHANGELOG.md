@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.193.0 - 2026-12-19
+
+- **Theme picker.** Settings → General → Theme chooses Morphise (the current look), Clawd Glass Light, Clawd Glass Dark, or Auto (follows the device). The Clawd Glass styling is ported from Clawd Glass by CtriXin (MIT).
+- **Extras switches.** Settings → General → Extras turns each of these on or off:
+  - **Project artifacts** (on): agents save project files with `artifacts_save`, `artifacts_list` and `artifacts_read`, and a panel lists them. Ported from Project artifacts by Wojciech Lecki (MIT).
+  - **Folder** (on): a file browser with compare and copy between folders. Ported from Folder by jjayjackie (MIT).
+  - **Agent UI cards** (on): agents can show interactive cards with `a2ui_render`. Ported and modified from A2UI for Paseo by Joe Hutchinson (Apache-2.0).
+  - **Phone notifications** (off): pushes to phones paired with Paseo when an agent finishes, fails or asks for permission, through Expo's push service, with a Test button. Written for Morphise; the idea comes from Phone notify by opennavo.
+- **Workbench Calendar removed.** Workbench keeps Activity, Agents and Bookmarks. A saved Calendar tab opens one of those instead. Agent work is still recorded for the sidebar's runtime label, and stored records are kept.
+
 ## 0.192.1 - 2026-12-19
 
 - **Stats and Remind me popovers have room again.** Since Paseo stopped padding plugin popovers, both drew their text against the popover's edges. They now keep a 16px margin on every side and scroll when taller than the popover. The Stats popover is also tidier: even spacing between its parts, quieter counts under Most used, and a one-line footer. Every reading it showed is still there.

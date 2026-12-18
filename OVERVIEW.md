@@ -120,7 +120,7 @@ Requires Paseo 0.21.1 or later, on both the daemon and the app.
 
 ## Credits and licences
 
-Morphise includes code ported from eleven MIT-licensed Paseo plugins. Each ported file names its source in its first comment, and [NOTICE.md](NOTICE.md) holds each licence in full.
+Morphise includes code ported from fourteen MIT-licensed Paseo plugins and one Apache-2.0 plugin. Each ported file names its source in its first comment, and [NOTICE.md](NOTICE.md) holds each licence in full.
 
 | Plugin | Author | What Morphise uses | Licence |
 | --- | --- | --- | --- |
@@ -133,8 +133,14 @@ Morphise includes code ported from eleven MIT-licensed Paseo plugins. Each porte
 | [Activity](https://github.com/koinzhang/paseo-plugins/tree/main/activity) | koinzhang | The Activity tab (metrics, rankings, insights, terminals) and the Tools counts in Stats: the counting rules, read from logs instead of timelines | MIT |
 | [Workspace defaults](https://github.com/seeARMS/paseo-workspace-defaults) | Colin Armstrong | New workspace defaults for New workspace | MIT |
 | [Knock](https://github.com/PengDeng-Cyber/paseo-knock) | Peng Deng | Agent tree notifications: the notifier and its tests | MIT |
+| [Clawd Glass](https://github.com/CtriXin/paseo-clawd-glass) | CtriXin | The Clawd Glass Light and Dark colours and glass styling behind Settings → General → Theme | MIT |
+| [Project artifacts](https://github.com/wlecki/paseo-project-artifacts) | Wojciech Lecki | Project artifacts: the store, the agent tools, the panel and its settings | MIT |
+| [Folder](https://github.com/jjayjackie/Folder) | jjayjackie | Folder: the file browser, compare view and transfers, kept whole under `extras/folder/` | MIT |
+| [A2UI for Paseo](https://github.com/joehutchinson/paseo-a2ui) | Joe Hutchinson | Agent UI cards: the `a2ui_render` tool and the card renderer (modified; see `third-party/a2ui/`) | Apache-2.0 |
 
 Workspace splits were inspired by [Panel Split](https://github.com/donghakang/paseo-panel-split) by donghakang. That repository publishes no licence, so no code from it is used.
+
+Phone notifications were inspired by [Phone notify](https://paseo.sh/plugins/opennavo/phone-notify) by opennavo. It publishes no licence, so no code from it is used.
 
 Packages: pele (MIT) and sharp (Apache-2.0, with LGPL-3.0-or-later libvips) are installed on the daemon; the Hugeicons (MIT) and Untitled UI icon sets are downloaded only when picked; terminal commands use the `node-pty` Paseo ships (MIT).
 
