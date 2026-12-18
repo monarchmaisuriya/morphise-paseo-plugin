@@ -269,7 +269,7 @@ Quick Chat is separately credited above as feature inspiration, not an incorpora
 | [Knock](https://github.com/PengDeng-Cyber/paseo-knock) | Peng Deng | Agent tree notifications: the notifier and its tests | MIT |
 | [Clawd Glass](https://github.com/CtriXin/paseo-clawd-glass) | CtriXin | The Clawd Glass Light and Dark colours and glass styling behind Settings → General → Theme | MIT |
 | [Project artifacts](https://github.com/wlecki/paseo-project-artifacts) | Wojciech Lecki | Project artifacts: the store, the agent tools, the panel and its settings | MIT |
-| [Folder](https://github.com/jjayjackie/Folder) | jjayjackie | Folder: the file browser, compare view and transfers, kept whole under `extras/folder/` | MIT |
+| [Folder](https://github.com/jjayjackie/Folder) | jjayjackie | Folder: the file browser, compare view and transfers, kept whole under `client/folder/`, `server/folder/` and `shared/folder/` | MIT |
 | [A2UI for Paseo](https://github.com/joehutchinson/paseo-a2ui) | Joe Hutchinson | Agent UI cards: the `a2ui_render` tool and the card renderer (modified; see `third-party/a2ui/`) | Apache-2.0 |
 
 Workspace splits were inspired by [Panel Split](https://github.com/donghakang/paseo-panel-split) by donghakang. That repository publishes no licence, so no code from it is used.

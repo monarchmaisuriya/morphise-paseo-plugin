@@ -49,7 +49,7 @@ import { registerFileIcons } from "./server/file-icons";
 import { extraEnabled, gatedServer } from "./server/extras-gate";
 import registerProjectArtifacts from "./server/project-artifacts/register";
 import registerA2ui from "./server/a2ui/register";
-import registerFolder from "./extras/folder/index.server";
+import registerFolder from "./server/folder/register";
 import { registerPhoneNotify } from "./server/phone-notify";
 
 export default function contribute(server: PluginServerContext) {
