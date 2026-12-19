@@ -144,7 +144,7 @@ Run controls appear on nonempty unlabeled and plain-text code blocks as well as 
 
 ## Tasks, GitHub and Jira
 
-Open **Tasks** from its own sidebar button or the Command Center. It is separate from Workbench, which keeps Activity, Agents and Bookmarks. Existing Workbench Tasks, Today and Archived links still open the corresponding list in Tasks; reminder links retain their one-use editor behaviour. Workspace Tasks panels are unchanged.
+**Tasks** is the Workbench's first tab, beside Activity and Bookmarks; open it from the Workbench row in the sidebar or the Command Center. The Workbench row shows how many tasks are due. Drag a tab to reorder the tabs; the order is kept on each device. Older Tasks, Today and Archived links open the Workbench on that list, and reminder links keep their one-use editor behaviour. Workspace Tasks panels are unchanged. The Workbench's Agents view and the sidebar's separate Tasks row were removed in v0.196.0; links to Agents open the view used last.
 
 The header contains search, a Tasks/GitHub/Jira switcher and **New**. Remote lists use compact rows with an inline trailing action menu, service marks and aligned status columns on wide screens. Narrow screens wrap titles and supporting metadata instead of creating a second action strip. The header stacks search above source/New when available content width is narrow. Local search filters task titles and descriptions. Filter, Display and Customise remain beneath the header; New → Task opens the existing full task form. Workspace panels retain quick-add.
 
@@ -260,7 +260,7 @@ Quick Chat is separately credited above as feature inspiration, not an incorpora
 | [Chat Polish](https://github.com/lthieu96/paseo-chat-polish) | Hieu Le | Chat rows, merged steps, pictures, HTML pages, diagrams, the optional restyle of Paseo's own items | MIT |
 | [Shell Yeah](https://github.com/stevecastaneda/paseo-plugins/tree/main/shell-yeah) | Steve Castaneda | The command runner behind `/run` and the Run buttons, and its output cards | MIT |
 | [Quote](https://github.com/keefeere/paseo-quote) | Chechulin Serhii | The bar over selected text in a chat | MIT |
-| [Better Paseo](https://github.com/RoundRedDot/better-paseo) | ABorakati | The Agents view, generated titles (the approach) and the matching rules of conversation search | MIT |
+| [Better Paseo](https://github.com/RoundRedDot/better-paseo) | ABorakati | Generated titles (the approach) and the matching rules of conversation search; the Agents view until v0.196.0 | MIT |
 | [Project Groups](https://github.com/topar12/paseo-project-groups) | topar12 | "Your groups": the groups model, colours and icons, Remove project | MIT |
 | [Harness Stats](https://github.com/kogekiplay/paseo-harness-stats) | kogekiplay | Session stats: the log reader and fold, the pills and the strip (with CC Switch's time-to-first-token approach) | MIT |
 | [Activity](https://github.com/koinzhang/paseo-plugins/tree/main/activity) | koinzhang | The Activity tab (metrics, rankings, insights, terminals) and the Tools counts in Stats: the counting rules, read from logs instead of timelines | MIT |
@@ -519,7 +519,7 @@ Workspace action popovers group details, copying, organisation, follow-up and ex
 
 Command Center actions in a workspace: **Split right** and **Split down** open the focused tab again beside or below it; **Move tab to a new split on the right** and **Move tab to a new split below** move the focused tab into a new split; **Focus next split** cycles through splits; **Close split** closes the focused split (never the last one). They use Paseo's public workspace layout API. Panels from other workspaces are not offered.
 
-These six actions, **Open Tasks**, **Open today's tasks and reminders** and **Open Workbench: agents waiting on you** can be assigned keys in Paseo's **Settings → Shortcuts → Morphise**. No default shortcuts are assigned. Their existing Command Center entries run the same registered actions.
+These actions, **Open Tasks** and **Open today's tasks and reminders**, can be assigned keys in Paseo's **Settings → Shortcuts → Morphise**. No default shortcuts are assigned. Their existing Command Center entries run the same registered actions.
 
 ## Back and Forward
 

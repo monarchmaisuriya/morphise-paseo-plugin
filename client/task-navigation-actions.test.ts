@@ -11,21 +11,18 @@ it("links existing task and Workbench rows to rebindable actions and releases al
     addCommandCenterItem(item: PluginCommandCenterActionItem) { items.set(item.id, item); return () => { items.delete(item.id); }; },
   } as unknown as PluginClientContext;
   const stop = registerTaskNavigationActions(client, "workbench");
-  expect([...actions.keys()]).toEqual(["workbench.agents.open", "tasks.open", "tasks.today.open"]);
-  expect([...actions.values()].map((action) => action.context)).toEqual(["global", "global", "global"]);
+  expect([...actions.keys()]).toEqual(["tasks.open", "tasks.today.open"]);
+  expect([...actions.values()].map((action) => action.context)).toEqual(["global", "global"]);
   expect([...items.values()]).toEqual([
-    { id: "morphise-inbox", action: "workbench.agents.open", keywords: ["workbench", "inbox", "waiting", "permission", "failed", "finished", "attention"] },
     { id: "morphise-tasks", action: "tasks.open", keywords: ["workbench", "tasks", "board", "kanban", "todo", "reminders"] },
     { id: "morphise-tasks-today", action: "tasks.today.open", keywords: ["workbench", "tasks", "board", "kanban", "todo", "reminders"] },
   ]);
   const context = { openScreen: (input: unknown) => { opened.push(input); } };
-  actions.get("workbench.agents.open")!.run!(context as never);
   actions.get("tasks.open")!.run!(context as never);
   actions.get("tasks.today.open")!.run!(context as never);
   expect(opened).toEqual([
-    { screenId: "workbench", params: { view: "agents" } },
-    { screenId: "task-hub", params: { view: "board" } },
-    { screenId: "task-hub", params: { view: "today" } },
+    { screenId: "workbench", params: { view: "board" } },
+    { screenId: "workbench", params: { view: "today" } },
   ]);
   stop();
   expect(actions.size).toBe(0);
