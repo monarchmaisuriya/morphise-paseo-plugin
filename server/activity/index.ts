@@ -46,7 +46,7 @@ export interface ListedAgent {
 }
 export interface ActivityPaseo {
   agents: { list(options: { filter: { includeArchived: boolean }; page: { limit: number; cursor?: string } }): Promise<{ entries: { agent: ListedAgent }[]; pageInfo: { hasMore: boolean; nextCursor?: string | null } }> };
-  workspaces: { list(options: { page?: { limit: number; cursor?: string } }): Promise<{ entries: { id: string; projectDisplayName: string; projectCustomName?: string | null }[]; pageInfo: { hasMore: boolean; nextCursor?: string | null } }> };
+  workspaces: { list(options: { page?: { limit: number; cursor?: string } }): Promise<{ entries: { id: string; projectDisplayName: string | null; projectCustomName?: string | null }[]; pageInfo: { hasMore: boolean; nextCursor?: string | null } }> };
 }
 
 interface IndexedAgent {
@@ -170,7 +170,7 @@ export class ActivityIndex {
     cursor = undefined;
     do {
       const page: Awaited<ReturnType<ActivityPaseo["workspaces"]["list"]>> = await withTimeout(paseo.workspaces.list({ page: { limit: PAGE, ...(cursor ? { cursor } : {}) } }), "Paseo's workspace list");
-      for (const workspace of page.entries) this.projects.set(workspace.id, workspace.projectCustomName || workspace.projectDisplayName);
+      for (const workspace of page.entries) { const project = workspace.projectCustomName || workspace.projectDisplayName; if (project) this.projects.set(workspace.id, project); }
       cursor = page.pageInfo.hasMore && page.pageInfo.nextCursor ? page.pageInfo.nextCursor : undefined;
     } while (cursor);
     this.listedAt = this.now();

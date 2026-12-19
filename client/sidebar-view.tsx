@@ -21,6 +21,7 @@ import {
 } from "@getpaseo/plugin/client";
 import type { PluginAgentSnapshot, PluginWorkspaceSnapshot } from "@getpaseo/plugin";
 import { copyText, ProjectIcon, useToast } from "@getpaseo/plugin/client/ui";
+import { archiveOutcome } from "./archive-result";
 import { type ComponentProps, type ReactNode, type RefObject, createContext, useContext, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ProjectFolderIcon } from "./project-folder-icon";
 import { IndependentMembersPage, useIndependentProject } from "./independent-members-menu";
@@ -45,6 +46,8 @@ import {
   orderProjectsByLastUsed,
   underOwnProject,
   orderGroups,
+  projectKeyOf,
+  projectTitleOf,
   STATUS_TITLES,
   workspaceName,
 } from "../shared/arrange";
@@ -345,7 +348,7 @@ interface Shared {
   // "Your groups" in the workspace list: dragging projects between groups, and groups up and down (null while groups
   // are ordered by last use); null otherwise.
   drag: { projects: DragApi; groups: DragApi | null } | null;
-  removeProject(projectId: string): Promise<RemoveProjectResult>;
+  removeProject(projectId: string, force?: boolean): Promise<RemoveProjectResult>;
 }
 
 // The drag column for Ungrouped, which has no group id.
@@ -721,15 +724,30 @@ function BulkBar({ shown, shared }: { shown: ReadonlyMap<string, WorkspaceRef>; 
   const markable = selected.filter((reference) => markableDone(shared.infoOf(reference)));
   const labels = shared.labels;
   const allHave = (label: string) => selected.length > 0 && selected.every((reference) => known(reference)?.labels.includes(label));
+  // Workspaces Paseo kept open because archiving would lose work: they stay selected, and the bar offers Archive anyway.
+  const [blocked, setBlocked] = useState<readonly WorkspaceRef[]>([]);
+  const runArchive = (references: readonly WorkspaceRef[], force: boolean) => {
+    const kept: WorkspaceRef[] = [];
+    void each("archive", references, (workspace, reference) =>
+      workspace.archive({ force }).then((result) => {
+        const outcome = archiveOutcome(result);
+        if (outcome.kind === "failed") throw new Error(outcome.error);
+        if (outcome.kind === "blocked") kept.push(reference);
+      }),
+    ).then((ok) => {
+      setBlocked(kept);
+      if (kept.length) {
+        viewUi.set({ ...viewUi.get(), selected: kept.map((reference) => reference.key) });
+        toast.show(`Paseo kept ${kept.length} of ${references.length} open: archiving would lose work. Archive anyway, or archive one from its menu to see why.`, { variant: "warning" });
+      } else if (ok) finish();
+    });
+  };
   const archive = () => {
     if (!confirmArchive) return setConfirmArchive(true);
     setConfirmArchive(false);
-    void each("archive", selected, (workspace) =>
-      workspace.archive().then((result) => {
-        if (result.error) throw new Error(result.error);
-      }),
-    ).then((ok) => ok && finish());
+    runArchive(selected, false);
   };
+  const keptSelected = blocked.length > 0 && selected.length > 0 && selected.every((reference) => blocked.some((kept) => kept.key === reference.key));
   const markDone = () => {
     const skipped = selected.length - markable.length;
     void each("mark", markable, (workspace, reference) => workspace.setMetadata({ [MARK_KEY]: { kind: "done", at: new Date().toISOString(), since: known(reference)?.statusEnteredAt ?? null } })).then((ok) => {
@@ -754,7 +772,9 @@ function BulkBar({ shown, shared }: { shown: ReadonlyMap<string, WorkspaceRef>; 
       <IconButton t={t} size="sm" icon={allPinned ? "PinOff" : "Pin"} label={allPinned ? "Unpin the selected workspaces" : "Pin the selected workspaces"} disabled={!selected.length} onPress={() => void each(allPinned ? "unpin" : "pin", selected, (workspace) => workspace.setPinned(!allPinned))} />
       <IconButton t={t} size="sm" icon="CircleCheck" label="Mark the selected workspaces done" disabled={!markable.length} onPress={markDone} />
       <IconButton t={t} size="sm" icon="Tag" label="Label the selected workspaces" disabled={!selected.length} onPress={() => setLabelsOpen(!labelsOpen)} />
-      {confirmArchive ? (
+      {keptSelected ? (
+        <Button t={t} variant="danger" label={`Archive ${selected.length} anyway`} accessibilityLabel={`Archive ${selected.length} workspaces anyway; Paseo kept them open because archiving loses work`} onPress={() => runArchive(selected, true)} size="sm" />
+      ) : confirmArchive ? (
         <Button
           t={t}
           variant="danger"
@@ -1007,7 +1027,9 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   const [checkpointRefresh, refreshCheckpoint] = useState(0);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [confirmArchive, setConfirmArchive] = useState(false);
-  const [menu, setMenu] = useState<"actions" | "labels" | "colour" | null>(null);
+  const [menu, setMenu] = useState<"actions" | "labels" | "colour" | "blocked" | null>(null);
+  // Why Paseo's archive checks kept this workspace open, shown in the menu with Archive anyway.
+  const [blockedReasons, setBlockedReasons] = useState<string[]>([]);
   const workspaceDecor: Decoration = shared.groups.doc.decorations.workspaces[reference.key] ?? { color: null, icon: null };
   const [newLabel, setNewLabel] = useState("");
   const [reminding, setReminding] = useState(false);
@@ -1032,8 +1054,8 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
     title: rowTitle(config, item),
     indicator: item.indicator,
     branch: item.branch,
-    project: item.projectDisplayName,
-    projectKey: item.project.key,
+    project: projectTitleOf(item),
+    projectKey: projectKeyOf(item),
     diff: item.diffStat,
     since: item.statusEnteredAt,
     lastPrompt: item.lastPromptAt,
@@ -1054,7 +1076,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   const agents = useAgents({ hosts: [reference.hostId], where: inWorkspace, orderBy: ["lastActivityAt", "desc"] });
   const rootAgents = useAgents({ hosts: [reference.hostId], where: (agent) => inWorkspace(agent) && agent.parentAgentId === null });
   const childAgents = useAgents({ hosts: [reference.hostId], where: (agent) => inWorkspace(agent) && agent.parentAgentId !== null });
-  const projectWorkspaces = useWorkspaces({ hosts: [reference.hostId], where: (item) => item.hostId === reference.hostId && item.project.key === workspace?.projectKey && item.archivingAt === null });
+  const projectWorkspaces = useWorkspaces({ hosts: [reference.hostId], where: (item) => item.hostId === reference.hostId && projectKeyOf(item) === workspace?.projectKey && item.archivingAt === null });
   const byParent = useAgents({ hosts: [reference.hostId], where: inWorkspace, groupBy: (agent) => agent.parentAgentId ?? TOP_LEVEL });
   const matching = useAgents({ hosts: [reference.hostId], where: (agent) => inWorkspace(agent) && chatMatches(permissionSnapshot(agent, shared.attentionOf), { statuses: shared.statuses, search: "" }) });
   const running = useAgents({ hosts: [reference.hostId], where: (agent) => inWorkspace(agent) && chatIndicator(agent) === "running" });
@@ -1120,15 +1142,28 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
     void handle().setTitle(title || null).catch(report(toast, "rename the workspace"));
   };
   // Archiving asks twice: the first press turns the button (or menu item) into "Press again to archive".
+  // Paseo may keep it open when archiving would lose work; the menu then lists why and offers Archive anyway.
+  const runArchive = (force: boolean) => {
+    void handle()
+      .archive({ force })
+      .then((result) => {
+        const outcome = archiveOutcome(result);
+        if (outcome.kind === "failed") toast.error(`Could not archive ${workspace.name}: ${outcome.error}`);
+        if (outcome.kind === "blocked") {
+          setBlockedReasons(outcome.reasons);
+          setMenu("blocked");
+        }
+      }, report(toast, "archive the workspace"));
+  };
   const archive = () => {
     if (!confirmArchive) return setConfirmArchive(true);
     setConfirmArchive(false);
     closeMenu();
-    void handle()
-      .archive()
-      .then((result) => {
-        if (result.error) toast.error(`Could not archive ${workspace.name}: ${result.error}`);
-      }, report(toast, "archive the workspace"));
+    runArchive(false);
+  };
+  const archiveAnyway = () => {
+    closeMenu();
+    runArchive(true);
   };
   const togglePin = () => {
     closeMenu();
@@ -1332,7 +1367,17 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
         </>}
       </Dropdown>
       <Dropdown t={t} open={menu !== null} onClose={closeMenu} anchor={rowRef} width={menu === "colour" ? 300 : 280}>
-        {menu === "colour" ? (
+        {menu === "blocked" ? (
+          <View style={{ padding: 8, gap: 8 }}>
+            <Text style={[t.text.body, { fontWeight: "600" }]}>Paseo kept {workspace.name} open</Text>
+            {blockedReasons.map((reason) => (
+              <Text key={reason} style={t.text.small}>{reason}</Text>
+            ))}
+            <Text style={t.text.small}>Archive anyway loses what is listed above.</Text>
+            <MenuItem t={t} icon="Archive" tone={t.c.statusDanger} label="Archive anyway" spokenLabel={`Archive ${workspace.name} anyway`} onPress={archiveAnyway} />
+            <MenuItem t={t} icon="X" label="Cancel" onPress={closeMenu} />
+          </View>
+        ) : menu === "colour" ? (
           <>
             <MenuItem t={t} icon="ChevronLeft" label="Back" hint="Set colour" onPress={() => setMenu("actions")} />
             <DecorPicker t={t} value={workspaceDecor} withIcon={false} onApplyColor={(color) => shared.groups.apply((doc) => setDecoration(doc, "workspaces", reference.key, { icon: doc.decorations.workspaces[reference.key]?.icon ?? null, color }))} onChange={(next) => shared.groups.change((doc) => setDecoration(doc, "workspaces", reference.key, next))} />
@@ -1680,16 +1725,21 @@ function ProjectHeading({ title, first, projectRef = null, count, collapsed, onT
   const [menu, setMenu] = useState<"actions" | "move" | "decor" | "remove" | "members" | null>(null);
   const toast = useToast();
   const [removing, setRemoving] = useState(false);
+  // Why Paseo kept the project when its archive checks stopped the delete; Remove anyway then forces it.
+  const [removeBlocked, setRemoveBlocked] = useState<readonly string[] | null>(null);
   // An independent project's repositories, looked up when its menu opens; independent projects live on Morphise's own host.
   const [independent, setIndependent] = useIndependentProject(project?.hostId === shared.taskHost ? project?.id ?? null : null, menu !== null);
   // Only after the confirm: Paseo deletes the project and its workspaces, and the worktrees it made with their ignored files.
   const remove = () => {
     if (!project || removing) return;
     setRemoving(true);
-    void shared.removeProject(project.id).then(
+    const force = removeBlocked !== null;
+    void shared.removeProject(project.id, force).then(
       (result) => {
         setRemoving(false);
+        if (!result.ok && result.blocked && !force) return void setRemoveBlocked(result.reasons ?? []);
         if (!result.ok) return void toast.error(`Could not remove ${title}: ${result.error}`);
+        setRemoveBlocked(null);
         setMenu(null);
         toast.show(`Removed ${title}${result.removedWorkspaceIds.length ? ` and ${result.removedWorkspaceIds.length} workspaces` : ""}`);
         shared.groups.change((doc) => setDecoration(moveProject(doc, project.key, null, 0), "projects", project.key, { color: null, icon: null }));
@@ -1753,17 +1803,23 @@ function ProjectHeading({ title, first, projectRef = null, count, collapsed, onT
       {project && (hovered || focused || TOUCH) ? <IconButton t={t} size="sm" icon="Plus" label={`New workspace in ${title}`} onPress={() => props.navigation.openProject(project)} /> : null}
       {project && (hovered || focused || TOUCH || menu) ? <IconButton t={t} size="sm" icon="Ellipsis" label={`Actions for the project ${title}`} onPress={() => setMenu(menu ? null : "actions")} /> : null}
       {project ? (
-        <Dropdown t={t} open={menu !== null} onClose={() => setMenu(null)} anchor={anchor} width={menu === "members" ? 420 : menu === "decor" ? 300 : 260}>
+        <Dropdown t={t} open={menu !== null} onClose={() => { setRemoveBlocked(null); setMenu(null); }} anchor={anchor} width={menu === "members" ? 420 : menu === "decor" ? 300 : 260}>
           {menu === "members" && independent ? (
             <IndependentMembersPage t={t} project={independent} onChange={setIndependent} onBack={() => setMenu("actions")} />
           ) : menu === "remove" && project ? (
             <View style={{ padding: 8, gap: 8 }}>
-              <Text style={[t.text.body, { fontWeight: "600" }]}>Remove {title}?</Text>
+              <Text style={[t.text.body, { fontWeight: "600" }]}>{removeBlocked ? `Paseo kept ${title}` : `Remove ${title}?`}</Text>
+              {removeBlocked ? (
+                <>
+                  {removeBlocked.length ? removeBlocked.map((reason) => <Text key={reason} style={t.text.small}>{reason}</Text>) : <Text style={t.text.small}>Archiving its workspaces would lose work.</Text>}
+                  <Text style={t.text.small}>Remove anyway loses what is listed above.</Text>
+                </>
+              ) : null}
               <Text style={t.text.small}>
                 Paseo deletes the project and archives its workspaces{count ? ` (${count} shown here)` : ""}. Worktrees Paseo made are deleted with their folders, including files git ignores there. The project folder stays on disk. This cannot be undone.
               </Text>
-              <MenuItem t={t} icon="Trash2" tone={t.c.statusDanger} label={removing ? "Removing…" : `Remove ${title}`} disabled={removing} onPress={remove} />
-              <MenuItem t={t} icon="X" label="Cancel" onPress={() => setMenu("actions")} />
+              <MenuItem t={t} icon="Trash2" tone={t.c.statusDanger} label={removing ? "Removing…" : removeBlocked ? "Remove anyway" : `Remove ${title}`} spokenLabel={removeBlocked ? `Remove ${title} anyway` : undefined} disabled={removing} onPress={remove} />
+              <MenuItem t={t} icon="X" label="Cancel" onPress={() => { setRemoveBlocked(null); setMenu("actions"); }} />
             </View>
           ) : menu === "decor" && project ? (
             <>
@@ -1794,7 +1850,7 @@ function ProjectHeading({ title, first, projectRef = null, count, collapsed, onT
                 }}
               />
               {project ? <CopyPathItem project={project} onDone={() => setMenu(null)} t={t} /> : null}
-              <MenuItem t={t} icon="Trash2" tone={t.c.statusDanger} label="Remove project…" onPress={() => setMenu("remove")} />
+              <MenuItem t={t} icon="Trash2" tone={t.c.statusDanger} label="Remove project…" onPress={() => { setRemoveBlocked(null); setMenu("remove"); }} />
             </>
           )}
         </Dropdown>
@@ -1918,7 +1974,7 @@ export interface ViewDeps extends PickerDeps {
   // Changes the user's project groups ("Your groups").
   changeGroups(operation: (doc: ProjectGroups) => ProjectGroups): Promise<void>;
   // Removes a project and its workspaces (Paseo's CLI on the daemon).
-  removeProject(projectId: string): Promise<RemoveProjectResult>;
+  removeProject(projectId: string, force?: boolean): Promise<RemoveProjectResult>;
   // Opens Settings, Sidebar on the layout in use (the Display menu's "All sidebar settings").
   openSidebarSettings(): void;
   // Opens Workbench, Tasks with this task's editor.
@@ -1988,7 +2044,7 @@ function withMark(workspace: PluginWorkspaceSnapshot, infoOf: Shared["infoOf"]):
 // inside each group by last use only once that setting is read and on (`projects`).
 function useRecentProjects(showBackground: boolean): { keys: readonly string[]; on: boolean; projects: boolean } {
   const order = useSettings(groupOrderSettings);
-  const keys = useWorkspaces({ where: (workspace) => isVisible(workspace, showBackground), orderBy: byLastUsed, groupBy: (workspace) => ({ key: workspace.project.key }) }).map((group) => group.key);
+  const keys = useWorkspaces({ where: (workspace) => isVisible(workspace, showBackground), orderBy: byLastUsed, groupBy: (workspace) => ({ key: projectKeyOf(workspace) }) }).map((group) => group.key);
   return { keys, on: order.status !== "ready" || order.values.lastUsedFirst, projects: order.status === "ready" && order.values.projectsLastUsedFirst };
 }
 function orderUserGroups<Ref>(nested: NestedGroup<Ref>[], recent: { keys: readonly string[]; on: boolean; projects: boolean }): NestedGroup<Ref>[] {
@@ -2032,7 +2088,7 @@ function workspaceRows(config: ViewConfig) {
     const inner = grouped.map((group) => ({ key: group.key, title: group.title ?? "", items: group.items, project: group.key.slice("project:".length) }));
     const listed = new Set(inner.map((section) => section.project));
     // Projects whose unarchived workspaces are all hidden as background; called always, so the hook order never changes.
-    const hiddenProjects = new Set(useWorkspaces({ where: (workspace) => workspace.archivingAt === null && !isVisible(workspace, showBackground), groupBy: (workspace) => ({ key: workspace.project.key }) }).map((group) => group.key));
+    const hiddenProjects = new Set(useWorkspaces({ where: (workspace) => workspace.archivingAt === null && !isVisible(workspace, showBackground), groupBy: (workspace) => ({ key: projectKeyOf(workspace) }) }).map((group) => group.key));
     const emptyProjects = custom && !filtering(filter) ? emptyProjectsToList(allProjects, listed, hiddenProjects).map((group) => ({ key: group.key, title: group.title ?? "" })) : [];
     const recentProjects = useRecentProjects(showBackground);
     const nested = custom ? orderUserGroups(nestInGroups(inner, groups.groups, emptyProjects), recentProjects) : null;
@@ -2078,7 +2134,7 @@ function chatRows(config: ViewConfig) {
     const normalizedStatuses = useAgents({ where: shown, orderBy: compare, groupBy: (chat) => ({ key: statusDesign ? statusLayoutKey(chatIndicator(normalized(chat))) : `status:${chatIndicator(normalized(chat))}`, title: STATUS_TITLES[chatIndicator(normalized(chat))] }) });
     const grouped = config.groupBy === "status" ? orderGroups<Group<AgentRef>>(normalizedStatuses, config) : groupedBase;
     // "Your groups": chats are grouped by workspace, and each workspace goes under its project's group.
-    const byProject = useWorkspaces({ groupBy: (workspace) => ({ key: workspace.project.key, title: workspace.projectDisplayName }) });
+    const byProject = useWorkspaces({ groupBy: (workspace) => ({ key: projectKeyOf(workspace), title: projectTitleOf(workspace) }) });
     const projectOf = new Map(byProject.flatMap((group) => group.items.map((ref) => [ref.key, group.key] as const)));
     const recentProjects = useRecentProjects(showBackground);
     const nested = custom ? orderUserGroups(nestInGroups(grouped.map((group) => ({ key: group.key, title: group.title ?? "", items: group.items, project: projectOf.get(group.key.slice("workspace:".length)) ?? "" })), groups.groups, []), recentProjects) : null;
@@ -2232,7 +2288,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     const setMenu = (next: Menu) => setUi({ menu: next });
     const setExpanded = (next: ReadonlySet<string>) => setUi({ expanded: [...next] });
     // Project names for the Projects filter, from the same visible workspaces.
-    const projects = useWorkspaces({ where: (workspace) => isVisible(workspace, state.showBackground), groupBy: (workspace) => ({ key: workspace.project.key, title: workspace.projectDisplayName }) }).map((group) => ({ key: group.key, title: group.title ?? "Project" }));
+    const projects = useWorkspaces({ where: (workspace) => isVisible(workspace, state.showBackground), groupBy: (workspace) => ({ key: projectKeyOf(workspace), title: projectTitleOf(workspace) }) }).map((group) => ({ key: group.key, title: group.title ?? "Project" }));
     const toast = useToast();
     const headerRef = useRef<View>(null);
     const openScreen = useValue(screenOpener);
@@ -2324,12 +2380,12 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     const recentKeys = new Set(config.list === "chats" ? recentAgentRefs.map((ref) => ref.key) : [...recentWorkspaceRefs.map((ref) => ref.key), ...recentWorkspacesFromAgents.map((group) => group.key)]);
     const recentProtectedKeys = new Set([...source.protectedKeys, ...(config.list === "chats" ? runningAgentRefs : runningWorkspaceRefs).map((ref) => ref.key), ...(props.active.workspace ? [props.active.workspace.key] : []), ...(props.active.agent ? [props.active.agent.key] : [])]);
     const baseFilter = { ...filter, statuses: [] };
-    const workspaceStates = useWorkspaces({ where: (item) => config.list === "workspaces" && isVisible(item, state.showBackground) && matchesFilter(withMark(item, infoOf), baseFilter), groupBy: (item) => ({ key: JSON.stringify([item.project.key, withMark(item, infoOf).indicator]) }) });
+    const workspaceStates = useWorkspaces({ where: (item) => config.list === "workspaces" && isVisible(item, state.showBackground) && matchesFilter(withMark(item, infoOf), baseFilter), groupBy: (item) => ({ key: JSON.stringify([projectKeyOf(item), withMark(item, infoOf).indicator]) }) });
     const chatStates = useAgents({ where: (item) => {
       const info = infoOf(item.workspace);
       return config.list === "chats" && isSidebarChat(item) && (!info || info === "loading" || info.open || (state.showBackground && info.background)) && chatMatches(permissionSnapshot(item, attentionOf), baseFilter);
     }, groupBy: (item) => ({ key: JSON.stringify([item.workspace.key, chatIndicator(permissionSnapshot(item, attentionOf))]) }) });
-    const workspaceProjects = useWorkspaces({ groupBy: (item) => ({ key: item.project.key }) });
+    const workspaceProjects = useWorkspaces({ groupBy: (item) => ({ key: projectKeyOf(item) }) });
     const projectByWorkspace = new Map(workspaceProjects.flatMap((group) => group.items.map((item) => [item.key, group.key] as const)));
     const scopedStates: Indicator[] = [];
     const projectStates = new Map<string, Indicator[]>();

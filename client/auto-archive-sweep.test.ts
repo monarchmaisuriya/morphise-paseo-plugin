@@ -22,10 +22,11 @@ function record(id: string, change: { dirty?: boolean; status?: string } = {}) {
 
 // A fake host: the list this app holds, what a fresh read returns (a null entry is gone), how many
 // fresh reads were made, and every archive call.
-function fakeHost(list: ReturnType<typeof record>[], options: { fresh?: Record<string, ReturnType<typeof record> | null>; readRejects?: boolean; archiveError?: string; archiveRejects?: boolean } = {}) {
+function fakeHost(list: ReturnType<typeof record>[], options: { fresh?: Record<string, ReturnType<typeof record> | null>; readRejects?: boolean; archiveError?: string; archiveRejects?: boolean; blockedBy?: string } = {}) {
   const archived: string[] = [];
   let reads = 0;
   const errors: string[] = [];
+  const infos: string[] = [];
   const sweep = createArchiveSweep({
     workspaces: () => reduceWorkspaceInfo(new Map(), { snapshot: list }).values(),
     fetchWorkspace: async (id) => {
@@ -37,11 +38,12 @@ function fakeHost(list: ReturnType<typeof record>[], options: { fresh?: Record<s
     archive: async (id) => {
       archived.push(id);
       if (options.archiveRejects) throw new Error("connection lost");
-      return { error: options.archiveError ?? null };
+      if (options.blockedBy) return { archivedAt: null, error: null, warnings: [{ message: options.blockedBy }] };
+      return { archivedAt: options.archiveError ? null : "2026-11-20T12:00:00Z", error: options.archiveError ?? null };
     },
-    log: { info: () => {}, error: (message: string) => void errors.push(message) },
+    log: { info: (message: string) => void infos.push(message), error: (message: string) => void errors.push(message) },
   });
-  return { sweep, archived, reads: () => reads, errors };
+  return { sweep, archived, reads: () => reads, errors, infos };
 }
 
 describe("createArchiveSweep", () => {
@@ -65,6 +67,15 @@ describe("createArchiveSweep", () => {
     await host.sweep(rule, now);
     expect(host.archived).toEqual(["due"]);
     expect(host.errors).toEqual(["[morphise] Could not auto-archive due: worktree busy"]);
+  });
+
+  it("leaves a workspace Paseo's archive checks block open, says why, and never forces it", async () => {
+    const host = fakeHost([record("due")], { blockedBy: "The worktree has uncommitted changes." });
+    await host.sweep(rule, now);
+    await host.sweep(rule, now);
+    expect(host.archived).toEqual(["due"]);
+    expect(host.infos).toEqual(["[morphise] Did not auto-archive due: Paseo kept due open: The worktree has uncommitted changes."]);
+    expect(host.errors).toEqual([]);
   });
 
   it("logs an archive call that throws and does not try it again", async () => {

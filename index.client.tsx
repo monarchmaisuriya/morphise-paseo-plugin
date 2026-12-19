@@ -219,7 +219,7 @@ export default function contribute(client: PluginClientContext) {
     announcements,
     updateView,
     changeGroups,
-    removeProject: (projectId) => client.rpc(removeProjectRpc, { projectId }),
+    removeProject: (projectId, force) => client.rpc(removeProjectRpc, { projectId, ...(force ? { force } : {}) }),
     updateChat,
     openSidebarSettings: () => openSettings(EDITOR_SCREEN_ID),
     openTask: (taskId) => client.openScreen({ screenId: TASKS_SCREEN_ID, params: taskLinkParams(taskId, nextLinkToken()) }),

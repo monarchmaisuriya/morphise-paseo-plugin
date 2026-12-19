@@ -12,6 +12,23 @@ const LIST_MS = 12_000;
 
 const withHome = (args: string[], home: string | undefined) => (home ? [...args, "--home", home] : args);
 
+type BlockedWarning = { message?: unknown; plugin?: { name?: unknown } };
+
+// The CLI's --json error for a delete Paseo's archive checks stopped (PROJECT_REMOVE_BLOCKED), or null for any other output.
+function removeBlocked(stderr: string): RemoveProjectResult | null {
+  let parsed: unknown;
+  try { parsed = JSON.parse(stderr); } catch { return null; }
+  const error = (parsed as { error?: { code?: unknown; details?: { blocked?: unknown; removedWorkspaceIds?: unknown } } }).error;
+  if (error?.code !== "PROJECT_REMOVE_BLOCKED") return null;
+  const blocked = Array.isArray(error.details?.blocked) ? (error.details.blocked as { warnings?: BlockedWarning[] }[]) : [];
+  const reasons = blocked.flatMap((workspace) => (workspace.warnings ?? []).flatMap((warning) => {
+    if (typeof warning.message !== "string") return [];
+    return [typeof warning.plugin?.name === "string" ? `${warning.plugin.name}: ${warning.message}` : warning.message];
+  }));
+  const removed = Array.isArray(error.details?.removedWorkspaceIds) ? error.details.removedWorkspaceIds.filter((id): id is string => typeof id === "string") : [];
+  return { ok: false, blocked: true, reasons, removedWorkspaceIds: removed, error: "Paseo kept the project: archiving its workspaces would lose work" };
+}
+
 export function createProjectActions({ run, cli, home }: { run: CliRunner; cli: () => string | null; home: string | undefined }) {
   async function listed(path: string, projectId: string): Promise<boolean | string> {
     const outcome = await run(path, withHome(["project", "ls", "--json"], home), LIST_MS);
@@ -20,7 +37,7 @@ export function createProjectActions({ run, cli, home }: { run: CliRunner; cli: 
     return Array.isArray(projects) && projects.some((project) => (project as { projectId?: unknown }).projectId === projectId);
   }
 
-  async function remove({ projectId }: { projectId: string }): Promise<RemoveProjectResult> {
+  async function remove({ projectId, force = false }: { projectId: string; force?: boolean }): Promise<RemoveProjectResult> {
     const problem = checkProjectId(projectId);
     if (problem) return { ok: false, error: problem };
     const path = cli();
@@ -30,13 +47,13 @@ export function createProjectActions({ run, cli, home }: { run: CliRunner; cli: 
       if (typeof before === "string") return { ok: false, error: before };
       if (!before) return { ok: false, error: "This project is not on the daemon Morphise runs on, so it was not removed" };
       console.log(`[morphise] project remove ${projectId}`);
-      const outcome = await run(path, withHome(["project", "delete", projectId, "--json"], home), DELETE_MS);
+      const outcome = await run(path, withHome(["project", "delete", projectId, "--json", ...(force ? ["--force"] : [])], home), DELETE_MS);
       if (outcome.timedOut) {
         // The delete may still finish on the daemon: report what is true now, not a bare timeout.
         const after = await listed(path, projectId);
         return after === false ? { ok: true, removedWorkspaceIds: [] } : { ok: false, error: "Paseo is still removing this project; it will leave the sidebar when it is done" };
       }
-      if (outcome.code !== 0) return { ok: false, error: outcome.stderr.trim() || outcome.stdout.trim() || `paseo project delete exited with code ${outcome.code}` };
+      if (outcome.code !== 0) return removeBlocked(outcome.stderr) ?? { ok: false, error: outcome.stderr.trim() || outcome.stdout.trim() || `paseo project delete exited with code ${outcome.code}` };
       const removed = (JSON.parse(outcome.stdout) as { removedWorkspaceIds?: unknown }).removedWorkspaceIds;
       return { ok: true, removedWorkspaceIds: Array.isArray(removed) ? removed.filter((id): id is string => typeof id === "string") : [] };
     } catch (error) {

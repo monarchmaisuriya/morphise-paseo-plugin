@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.195.0 - 2026-12-19
+
+Requires Paseo 0.22.0 or later.
+
+- **Workspaces with no project.** Paseo 0.22.0 can start a workspace without a project. Morphise's sidebar view threw on one; it now lists such workspaces under **No project** when grouped by project, under Ungrouped in Your groups, and finds them by search. Quick Chat offers them by their folder, and project artifacts for one are kept by its own folder.
+- **Archive checks.** Paseo 0.22.0 keeps a workspace open when archiving it would lose work (uncommitted changes, a running agent, a plugin's warning). Morphise used to count that as archived. Now:
+  - Archive from a row's menu opens a page listing Paseo's reasons, with **Archive anyway** and Cancel.
+  - Bulk archive keeps the blocked workspaces selected and offers **Archive N anyway**.
+  - Auto-archive leaves them open, never forces, and logs why.
+  - **Remove project** lists the reasons when Paseo keeps the project, and offers **Remove anyway**.
+- **Running commands warn before archive.** A workspace with a command still running from /run or a Run button now gets a warning in Paseo's archive check naming the command, since archiving stops it.
+- Agent tree notifications' settings text said "Off by default"; it has been on by default since an earlier release. It now also says that Paseo 0.22 holds its own Agent finished notification while an agent waits on subagents it subscribed to.
+- Built against Paseo plugin SDK 0.22.0.
+
 ## 0.194.0 - 2026-12-19
 
 - **Morphise Glass replaces Clawd Glass.** Settings → General → Theme now offers Morphise and Morphise Glass. Glass paints a soft dark backdrop with a faint green and blue glow behind the window, and draws the sidebar, header, message box and menus as frosted, curved glass with a bright edge. In Paseo desktop the glass also bends what is behind it slightly (an SVG filter that only Chromium runs); browsers without it show frosted glass. A saved Clawd Glass choice opens as Morphise Glass. Clawd Glass's code and its credit are removed.

@@ -8,8 +8,10 @@ const PROJECT_LIST_TTL_MS = 30_000;
 const LOOKUP_TIMEOUT_MS = 5_000;
 
 interface WorkspaceInfo {
-  projectId: string;
+  /** Null when the workspace belongs to no project. */
+  projectId: string | null;
   projectName: string;
+  /** The project's root, or the workspace's own folder when it belongs to no project. */
   rootPath: string;
   workspaceName: string;
 }
@@ -61,8 +63,8 @@ async function workspaceInfo(paseo: PaseoApi, workspaceId: string, timeoutMs: nu
     const info = {
       // projectId never changes for a workspace, so keep the first one we saw.
       projectId: cached?.info.projectId ?? workspace.projectId,
-      projectName: workspace.projectCustomName || workspace.projectDisplayName,
-      rootPath: workspace.projectRootPath,
+      projectName: workspace.projectCustomName || workspace.projectDisplayName || workspace.title || workspace.name,
+      rootPath: workspace.projectRootPath ?? workspace.workspaceDirectory,
       workspaceName: workspace.title || workspace.name,
     };
     workspaceCache.set(workspaceId, { at: Date.now(), info });
@@ -101,6 +103,11 @@ export async function resolveProject(
   timeoutMs = LOOKUP_TIMEOUT_MS,
 ): Promise<ProjectRef> {
   const info = await workspaceInfo(paseo, workspaceId, timeoutMs);
+  // A workspace with no project keeps its artifacts by its own folder; it has no project to follow.
+  if (info.projectId === null) {
+    const key = `path:${info.rootPath}`;
+    return { key, slug: slugFor(key), name: info.projectName, workspaceName: info.workspaceName };
+  }
   const key = (await projectKey(paseo, info.projectId, timeoutMs)) ?? `path:${info.rootPath}`;
   const slug = await followProjectSlug(info.projectId, slugFor(key));
   return { key, slug, name: info.projectName, workspaceName: info.workspaceName };
