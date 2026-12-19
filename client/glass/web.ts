@@ -19,7 +19,8 @@ interface Canvas {
 //   itself stays a calm, solid surface ("don't use Liquid Glass in the content layer").
 // - Each piece of glass is a thick lens: a light tint, a small blur with extra saturation, a lit top rim brighter than its
 //   bottom rim, a soft sheen, a shadow lifting it off the page. A large blur turns it back into frosted glassmorphism.
-// - On a dark page glass needs light to catch, so the window behind it carries a few soft coloured glows.
+// - On a dark page glass needs light to catch, so the window behind it carries two soft, colourless glows: the glass
+//   stays neutral and translucent, and only its rim and sheen catch the light.
 // - In Chromium the backdrop bends at the rim only, through a displacement map drawn for each pane's size and corner
 //   radius (flat grey in the middle, pushing pixels along the edge normal near it). Other browsers keep the CSS glass.
 // - Reduced transparency turns every pane solid.
@@ -36,7 +37,7 @@ const menus = ':is([data-menu-surface="true"], [data-testid="combobox-desktop-co
 const headerButtons = '[data-testid="composer-dock-header"] :is([role="button"], button):not([data-testid^="workspace-tab-"])';
 
 // The glass recipe, one token each (liquidglassdesign.com/blog/liquid-glass-theme's token set, tuned for a dark page).
-const TINT = "rgba(255, 255, 255, 0.055)";
+const TINT = "rgba(255, 255, 255, 0.04)";
 const TINT_STRONG = "rgba(28, 30, 34, 0.62)";
 // The chat sheet: Morphise's page colour, a touch cooler so it sits with the glass.
 const CONTENT = "#121317";
@@ -60,10 +61,9 @@ const glass = (tint: string) => `
 export const GLASS_CSS = `
 html[${ROOT}] body {
   background:
-    radial-gradient(42vw 38vh at 6% -4%, color-mix(in srgb, ${GLASS.accent} 30%, transparent), transparent 72%),
-    radial-gradient(38vw 44vh at 2% 78%, rgba(64, 132, 255, 0.20), transparent 72%),
-    radial-gradient(30vw 30vh at 22% 46%, rgba(168, 96, 255, 0.12), transparent 72%),
-    #0c0d10 fixed !important;
+    radial-gradient(40vw 36vh at 4% -6%, rgba(255, 255, 255, 0.075), transparent 70%),
+    radial-gradient(34vw 40vh at 0% 92%, rgba(255, 255, 255, 0.04), transparent 70%),
+    #0b0b0c fixed !important;
 }
 /* The window's own layers (the sidebar slot's ancestors, marked by markShell) let the backdrop through. */
 html[${ROOT}] [${SHELL}] { background-color: transparent !important; }
@@ -125,7 +125,7 @@ html[${ROOT}] ${menus} {
     backdrop-filter: none !important;
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22) !important;
   }
-  html[${ROOT}] body { background: #0c0d10 !important; }
+  html[${ROOT}] body { background: #0b0b0c !important; }
 }
 `;
 
