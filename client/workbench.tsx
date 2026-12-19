@@ -2,156 +2,196 @@ import type { PluginScreenProps, PluginSidebarItemProps } from "@getpaseo/plugin
 import { useSettings } from "@getpaseo/plugin/client";
 import { SidebarRow, useToast } from "@getpaseo/plugin/client/ui";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
-import { dueCount, dueOrDueTodayCount } from "../shared/board";
-import { agentsBoardSettings } from "../shared/agents-board";
+import { PanResponder, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { dueCount } from "../shared/board";
 import { activitySettings } from "../shared/activity";
 import { ActivityView } from "./activity/view";
-import { inboxSettings } from "../shared/inbox";
-import { AgentsBoardView } from "./agents-board/board";
-import { TASKS_SCREEN_ID, tasksRoute, workbenchLast } from "../shared/task-navigation";
+import { dropIndex, moveTab, tabOrder, workbenchLast, type WorkbenchView, workbenchViewParam } from "../shared/workbench-tabs";
 import { useDeviceChoice, WORKBENCH_NAVIGATION, workbenchSettings } from "./device-choices";
-import { Bookmarks, waitingItems } from "./inbox";
+import { Bookmarks } from "./inbox";
 import { useValue } from "./profile-store";
 import { useReminderClock } from "./reminder-clock";
 import type { SurfaceDeps } from "./task-surfaces";
 import { tasksOf } from "./task-store";
+import { TASKS_SCREEN_ID } from "../shared/task-navigation";
+import { createTasksScreen } from "./task-hub";
 import { lendScreenOpener } from "./dispatch";
 import { Icon, type Tokens, useTokens } from "./ui/kit";
 import { StackViewerHost } from "./polish/media/views";
 import { FOCUS_SCOPE, useTooltip } from "./web";
 import { fontSize, radius } from "../shared/design/tokens";
 
-// Workbench: Activity, Agents and bookmarked answers. Tasks has its own screen; older links redirect there.
-// Tabs along the top, or a list at the side on wide screens when picked in Settings.
+// Workbench: Tasks, Activity and bookmarked answers, as tabs the user can reorder by dragging (the order is kept on this
+// device). Tabs along the top, or a list at the side on wide screens when picked in Settings.
 
 export const WORKBENCH_SCREEN_ID = "workbench";
 // Earlier versions opened these two; they still open the Workbench, on the view that now holds what they showed.
-export const LEGACY_SCREENS = { tasks: "board", inbox: "waiting" } as const;
+export const LEGACY_SCREENS = { tasks: "tasks", inbox: "tasks" } as const;
 
-// Tasks is separate; old "board" links redirect to task-hub.
-export type WorkbenchView = "agents" | "bookmarks" | "activity";
-const VIEWS: readonly WorkbenchView[] = ["agents", "bookmarks", "activity"];
 // Below this width the views sit in a row of tabs instead of a list.
 const RAIL_FROM = 720;
 const RAIL_WIDTH = 176;
 const RAIL_FOLDED = 52;
 
-
 const askedName = (params: PluginScreenProps["params"]) => (typeof params.view === "string" ? params.view : typeof params.tab === "string" ? params.tab : null);
 
-// The view a link or an old screen asks for. "waiting" (the Inbox, before 0.20) opens Agents, which lists what waits
-// on the user first; "tasks" opens Tasks, and "today" and "archived" (views of their own before 0.20.2) open Tasks showing
-// that list (Filter, Show).
 function viewParam(params: PluginScreenProps["params"]): WorkbenchView | null {
-  const asked = askedName(params);
-  if (asked === "waiting" || asked === "inbox") return "agents";
-  return VIEWS.find((item) => item === asked) ?? null;
+  return workbenchViewParam(askedName(params));
 }
 
-// What waits on the user and what is due, kept current: they decide the opening view and the sidebar item's label.
-function useWorkbenchCounts(deps: SurfaceDeps) {
-  const taskState = useValue(deps.tasks);
-  const document = tasksOf(taskState);
+// What is due on the task board, kept current: the sidebar item's count.
+function useDueCount(deps: SurfaceDeps) {
+  const document = tasksOf(useValue(deps.tasks));
   const now = useReminderClock(document.tasks.flatMap((task) => (task.reminder ? [task.reminder] : [])), true);
-  const list = useValue(deps.attention);
-  const workspaces = useValue(deps.workspaces);
-  const settings = useSettings(inboxSettings);
-  const attentionReady = useValue(deps.attentionReady);
-  // The task document has arrived, or its stream failed (then it never will).
-  const tasksReady = taskState.event !== null || taskState.connectionError !== null;
-  const cleared = new Set(settings.status === "ready" ? settings.values.cleared : []);
-  const waiting = waitingItems(list, workspaces, cleared);
+  return dueCount(document, now);
+}
+
+// Each view's tab.
+const ENTRIES: Record<WorkbenchView, { label: string; icon: string }> = {
+  tasks: { label: "Tasks", icon: "ListTodo" },
+  activity: { label: "Activity", icon: "Activity" },
+  bookmarks: { label: "Bookmarks", icon: "Bookmark" },
+};
+
+// A tab's place along its row, and how it is dragged. The web lifts a tab once the mouse has moved a few pixels with the button
+// held; a phone after a long press, so a swipe still scrolls the row. A tab dropped elsewhere in the row moves there.
+interface TabDrag {
+  dragged: WorkbenchView | null;
+  shift: number;
+  handlers(view: WorkbenchView): object;
+  place(view: WorkbenchView): (node: View | null) => void;
+}
+
+function useTabDrag(order: readonly WorkbenchView[], vertical: boolean, reorder: (next: WorkbenchView[]) => void): TabDrag {
+  const [dragged, setDragged] = useState<WorkbenchView | null>(null);
+  const [shift, setShift] = useState(0);
+  // Each tab's view, measured when a drag starts: a tab that only moves gets no layout event, so places are never kept.
+  const nodes = useRef(new Map<WorkbenchView, View>());
+  const spans = useRef(new Map<WorkbenchView, { start: number; size: number }>());
+  const live = useRef({ order, vertical, reorder });
+  live.current = { order, vertical, reorder };
+  const armed = useRef<WorkbenchView | null>(null);
+  const responders = useRef(new Map<WorkbenchView, ReturnType<typeof PanResponder.create>>());
+  const responder = (view: WorkbenchView) => {
+    const existing = responders.current.get(view);
+    if (existing) return existing;
+    const along = (gesture: { dx: number; dy: number }) => (live.current.vertical ? gesture.dy : gesture.dx);
+    const created = PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_event, gesture) => (Platform.OS === "web" ? Math.abs(along(gesture)) > 6 : armed.current === view),
+      onPanResponderGrant: () => {
+        setDragged(view);
+        setShift(0);
+        spans.current = new Map();
+        for (const [name, node] of nodes.current)
+          node.measureInWindow((x, y, width, height) => spans.current.set(name, live.current.vertical ? { start: y, size: height } : { start: x, size: width }));
+      },
+      onPanResponderMove: (_event, gesture) => setShift(along(gesture)),
+      onPanResponderRelease: (_event, gesture) => {
+        armed.current = null;
+        const span = spans.current.get(view);
+        const { order: current, reorder: save } = live.current;
+        if (span) {
+          const placed = current.flatMap((name) => { const s = spans.current.get(name); return s ? [{ view: name, ...s }] : []; });
+          const next = moveTab(current, view, dropIndex(placed, view, span.start + span.size / 2 + along(gesture)));
+          if (next.join() !== current.join()) save(next);
+        }
+        setDragged(null);
+        setShift(0);
+      },
+      onPanResponderTerminate: () => { armed.current = null; setDragged(null); setShift(0); },
+      onPanResponderTerminationRequest: () => false,
+    });
+    responders.current.set(view, created);
+    return created;
+  };
   return {
-    // Null until the agents and this device's cleared list have loaded, so nothing is decided on an empty or
-    // uncleared count.
-    waiting: settings.status === "loading" || !attentionReady ? null : waiting.length,
-    // Null until the task document arrives, for the same reason.
-    tasksLoaded: tasksReady,
-    permission: waiting.some((item) => item.reason === "permission"),
-    due: dueCount(document, now),
-    dueOrDueToday: dueOrDueTodayCount(document, now),
+    dragged,
+    shift,
+    handlers: (view) => ({ ...responder(view).panHandlers, onLongPress: Platform.OS === "web" ? undefined : () => { armed.current = view; }, onTouchEnd: () => { armed.current = null; } }),
+    place: (view) => (node) => {
+      if (node) nodes.current.set(view, node);
+      else nodes.current.delete(view);
+    },
   };
 }
 
-// One list, without group headings, in this order.
-const ENTRIES: readonly { view: WorkbenchView; label: string; icon: string }[] = [
-  { view: "activity", label: "Activity", icon: "Activity" },
-  { view: "agents", label: "Agents", icon: "Bot" },
-  { view: "bookmarks", label: "Bookmarks", icon: "Bookmark" },
-];
+// The dragged tab follows the pointer above the others.
+const lifted = (drag: TabDrag, view: WorkbenchView, vertical: boolean) =>
+  drag.dragged === view ? { zIndex: 1, opacity: 0.9, transform: [vertical ? { translateY: drag.shift } : { translateX: drag.shift }] } : null;
 
 // One view as a tab along the top, drawn as Paseo draws its chat tabs: a 28 pt chip with a 14 pt icon and a muted
 // label; the chosen one filled and in the text colour, a hovered one lightly filled.
-function WorkbenchTab({ t, label, icon, selected, onPress }: { t: Tokens; label: string; icon: string; selected: boolean; onPress(): void }) {
+function WorkbenchTab({ t, view, selected, onPress, drag }: { t: Tokens; view: WorkbenchView; selected: boolean; onPress(): void; drag: TabDrag }) {
+  const { label, icon } = ENTRIES[view];
   const [hovered, setHovered] = useState(false);
-  const lit = selected || hovered;
+  const lit = selected || hovered || drag.dragged === view;
   return (
-    <Pressable
-      accessibilityRole="tab"
-      accessibilityState={{ selected }}
-      accessibilityLabel={label}
-      onPress={onPress}
-      onHoverIn={() => setHovered(true)}
-      onHoverOut={() => setHovered(false)}
-      style={{ flexDirection: "row", alignItems: "center", gap: 4, height: t.compact ? 32 : 28, paddingHorizontal: 8, marginHorizontal: 2, borderRadius: radius.md, backgroundColor: selected ? t.c.surface2 : hovered ? t.c.surface1 : "transparent" }}
-    >
-      <Icon name={icon} size={14} color={lit ? t.c.foreground : t.c.foregroundMuted} />
-      <Text style={{ fontSize: fontSize.base, color: lit ? t.c.foreground : t.c.foregroundMuted }} numberOfLines={1}>
-        {label}
-      </Text>
-    </Pressable>
+    <View ref={drag.place(view)} style={lifted(drag, view, false)} {...drag.handlers(view)}>
+      <Pressable
+        accessibilityRole="tab"
+        accessibilityState={{ selected }}
+        accessibilityLabel={label}
+        accessibilityHint="Drag to reorder"
+        onPress={onPress}
+        onHoverIn={() => setHovered(true)}
+        onHoverOut={() => setHovered(false)}
+        testID={`workbench-tab-${view}`}
+        style={{ flexDirection: "row", alignItems: "center", gap: 4, height: t.compact ? 32 : 28, paddingHorizontal: 8, marginHorizontal: 2, borderRadius: radius.md, backgroundColor: selected || drag.dragged === view ? t.c.surface2 : hovered ? t.c.surface1 : "transparent" }}
+      >
+        <Icon name={icon} size={14} color={lit ? t.c.foreground : t.c.foregroundMuted} />
+        <Text style={{ fontSize: fontSize.base, color: lit ? t.c.foreground : t.c.foregroundMuted }} numberOfLines={1}>
+          {label}
+        </Text>
+      </Pressable>
+    </View>
   );
 }
 
-function RailRow({ t, view, label, icon, selected, folded, onPress }: { t: Tokens; view: WorkbenchView; label: string; icon: string; selected: boolean; folded: boolean; onPress(): void }) {
+function RailRow({ t, view, selected, folded, onPress, drag }: { t: Tokens; view: WorkbenchView; selected: boolean; folded: boolean; onPress(): void; drag: TabDrag }) {
+  const { label, icon } = ENTRIES[view];
   // Folded to an icon, the view's name shows on hover.
   const tooltip = useTooltip(folded ? label : undefined, t.c);
   return (
-    <Pressable
-      ref={tooltip}
-      accessibilityRole="tab"
-      accessibilityState={{ selected }}
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 8,
-        height: t.row,
-        paddingHorizontal: 10,
-        justifyContent: folded ? "center" : "flex-start",
-        borderRadius: t.radius.row,
-        backgroundColor: selected ? t.c.surface2 : pressed || hovered ? t.c.surface1 : "transparent",
-      })}
-      testID={`workbench-view-${view}`}
-    >
-      <Icon name={icon} size={15} color={selected ? t.c.foreground : t.c.foregroundMuted} />
-      {folded ? null : (
-        <>
+    <View ref={drag.place(view)} style={lifted(drag, view, true)} {...drag.handlers(view)}>
+      <Pressable
+        ref={tooltip}
+        accessibilityRole="tab"
+        accessibilityState={{ selected }}
+        accessibilityLabel={label}
+        accessibilityHint="Drag to reorder"
+        onPress={onPress}
+        style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 8,
+          height: t.row,
+          paddingHorizontal: 10,
+          justifyContent: folded ? "center" : "flex-start",
+          borderRadius: t.radius.row,
+          backgroundColor: selected || drag.dragged === view ? t.c.surface2 : pressed || hovered ? t.c.surface1 : "transparent",
+        })}
+        testID={`workbench-view-${view}`}
+      >
+        <Icon name={icon} size={15} color={selected ? t.c.foreground : t.c.foregroundMuted} />
+        {folded ? null : (
           <Text style={{ flex: 1, fontSize: fontSize.base, color: t.c.foreground, fontWeight: selected ? "600" : "400" }} numberOfLines={1}>
             {label}
           </Text>
-        </>
-      )}
-    </Pressable>
+        )}
+      </Pressable>
+    </View>
   );
 }
 
 export function createWorkbenchScreen(deps: SurfaceDeps, fallback: string | null = null) {
-  const fallbackView = fallback ? viewParam({ view: fallback }) : null;
-  return function WorkbenchScreen({ theme, layout, params, navigation }: PluginScreenProps) {
+  const fallbackView = fallback ? workbenchViewParam(fallback) : null;
+  // Tasks is the board's own screen, drawn inside the Workbench; it reads its list (board, today, archived) from the params.
+  const TasksScreen = createTasksScreen(deps, fallback === "tasks" ? null : fallback);
+  return function WorkbenchScreen(props: PluginScreenProps) {
+    const { theme, layout, params } = props;
     const t = useTokens(theme, layout.compact);
-    const counts = useWorkbenchCounts(deps);
-    // The view picked here or asked for when opened. Until then, decided once when the counts load: the view open last on
-    // this device, or, if this device chose to open on what needs the user (Settings, General), Agents while something
-    // waits on the user, else Tasks when something is due (on its open cards, or Today if chosen so), else the view open
-    // last. It holds for this opening, even as the user clears what waited.
+    // The view picked here or asked for when opened, else the view open last on this device.
     const [picked, setView] = useState<WorkbenchView | null>(null);
-    // The Agents view is listed unless its setting turns it off; it still opens when something waits on the user or
-    // a link asks for it, since it is the only place to answer those agents.
-    const boardSettings = useSettings(agentsBoardSettings);
-    const agentsShown = boardSettings.status !== "ready" || boardSettings.values.enabled;
     // The Activity tab is listed unless Settings, General turns it off (and still opens when a link asks for it).
     const activitySetting = useSettings(activitySettings);
     const activityShown = activitySetting.status !== "ready" || activitySetting.values.enabled;
@@ -161,69 +201,41 @@ export function createWorkbenchScreen(deps: SurfaceDeps, fallback: string | null
     const railSettings = useSettings(workbenchSettings);
     const rail = WORKBENCH_NAVIGATION.workbenchNav === "rail" && !layout.compact && width >= RAIL_FROM;
     const [folded, setFolded] = useDeviceChoice(railSettings, "railFolded");
-    const toggleFolded = () => setFolded(!folded);
-    const [lastBoard, saveLastBoard] = useDeviceChoice(railSettings, "boardTab");
-    // Picked in Settings, General.
-    const [agentsLayout, setAgentsLayout, , agentsLayoutError] = useDeviceChoice(railSettings, "agentsLayout");
-    const lastOpened: WorkbenchView = workbenchLast(lastBoard, activityShown, agentsShown);
-    const countsReady = counts.waiting !== null && counts.tasksLoaded && railSettings.status !== "loading" && boardSettings.status !== "loading";
-    const opening = useRef<WorkbenchView | null>(null);
-    const { openOn, dueOpensOn } = WORKBENCH_NAVIGATION;
-    const openedForDue = useRef(false);
-    if (opening.current === null && countsReady) {
-      const waits = openOn === "needs" && (counts.waiting ?? 0) > 0;
-      openedForDue.current = openOn === "needs" && !waits && counts.dueOrDueToday > 0;
-      opening.current = waits ? "agents" : lastOpened;
-    }
-    const view: WorkbenchView = picked ?? asked ?? fallbackView ?? opening.current ?? lastOpened;
-    // No entry looks chosen until the view is known, so the selection does not jump once the counts load.
-    const decided = picked !== null || asked !== null || fallbackView !== null || opening.current !== null;
-    const entries = ENTRIES.filter((entry) => (entry.view === "agents" ? agentsShown || (counts.waiting ?? 0) > 0 || view === "agents" : entry.view === "activity" ? activityShown || view === "activity" : true));
-    const pick = (next: WorkbenchView) => {
-      setView(next);
-    };
-    // A view the user reached (a press, a link, an old screen's address) is the one the next opening returns to. One the
-    // opening chose for what needs the user is not, so it does not replace the view used last.
+    const [lastBoard, saveLastBoard, lastLoading] = useDeviceChoice(railSettings, "boardTab");
+    const [savedOrder, saveOrder] = useDeviceChoice(railSettings, "tabOrder");
+    const order = tabOrder(savedOrder);
+    const view: WorkbenchView = picked ?? asked ?? fallbackView ?? workbenchLast(lastBoard, activityShown);
+    const decided = picked !== null || asked !== null || fallbackView !== null || !lastLoading;
+    const shownViews = order.filter((entry) => entry !== "activity" || activityShown || view === "activity");
+    const drag = useTabDrag(shownViews, rail, (next) => saveOrder(tabOrder([...next, ...order.filter((entry) => !next.includes(entry))])));
+    // A view the user reached (a press, a link, an old screen's address) is the one the next opening returns to.
     const chosen = picked ?? asked ?? fallbackView;
-    const shown = chosen;
     useEffect(() => {
-      if (shown) saveLastBoard(shown);
+      if (chosen) saveLastBoard(chosen);
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [shown]);
-    const openChat = navigation ? (agentId: string) => navigation.openAgent({ agentId }) : null;
+    }, [chosen]);
+    const openChat = props.navigation ? (agentId: string) => props.navigation!.openAgent({ agentId }) : null;
     const workspaces = useValue(deps.workspaces);
-    // Agents and Tasks wait for the settings and counts, so neither shows for a moment before the opening view is known.
-    const ready = countsReady;
-    const content =
-      view === "bookmarks" ? (
-        <Bookmarks t={t} deps={deps} workspaces={workspaces} open={openChat} />
-      ) : view === "activity" ? (
-        <ActivityView client={deps.client} theme={theme} compact={layout.compact} workspaces={deps.workspaces} />
-      ) : view === "agents" && !ready ? null : view === "agents" ? (
-        <AgentsBoardView client={deps.client} workspaces={deps.workspaces} theme={theme} compact={layout.compact} navigation={navigation} layout={agentsLayout} onLayoutChange={setAgentsLayout} layoutError={agentsLayoutError} bookmarkLastAnswer={deps.bookmarkLastAnswer} />
-      ) : null;
-    const redirect = tasksRoute(params, fallback);
-    const redirected = useRef<string | null>(null);
-    useEffect(() => {
-      if (!redirect && !(decided && openedForDue.current && picked === null && asked === null && fallbackView === null)) return;
-      const key = JSON.stringify([params, fallback, redirect, openedForDue.current]);
-      if (redirected.current === key) return;
-      redirected.current = key;
-      void deps.client.openScreen({ screenId: TASKS_SCREEN_ID, params: { ...params, view: redirect ?? dueOpensOn, ...(redirect ? {} : { due: "true" }) } });
-    }, [params, redirect, decided, picked, dueOpensOn]);
+    const content = !decided ? null : view === "bookmarks" ? (
+      <Bookmarks t={t} deps={deps} workspaces={workspaces} open={openChat} />
+    ) : view === "activity" ? (
+      <ActivityView client={deps.client} theme={theme} compact={layout.compact} workspaces={deps.workspaces} />
+    ) : (
+      <TasksScreen {...props} />
+    );
 
     return (
       <View {...FOCUS_SCOPE} style={{ flex: 1, flexDirection: rail ? "row" : "column", backgroundColor: theme.colors.surface0 }} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
         {rail ? (
           <View accessibilityRole="tablist" style={{ width: folded ? RAIL_FOLDED : RAIL_WIDTH, padding: folded ? 6 : 8, gap: 2, borderRightWidth: 1, borderRightColor: t.c.border }}>
-            {entries.map((entry) => (
-              <RailRow key={entry.view} t={t} view={entry.view} label={entry.label} icon={entry.icon} selected={decided && view === entry.view} folded={folded} onPress={() => pick(entry.view)} />
+            {shownViews.map((entry) => (
+              <RailRow key={entry} t={t} view={entry} selected={decided && view === entry} folded={folded} onPress={() => setView(entry)} drag={drag} />
             ))}
             <View style={{ flex: 1 }} />
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={folded ? "Show the list of views" : "Fold the list of views to icons"}
-              onPress={toggleFolded}
+              onPress={() => setFolded(!folded)}
               style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({ flexDirection: "row", alignItems: "center", justifyContent: folded ? "center" : "flex-start", gap: 8, height: t.control, paddingHorizontal: 10, borderRadius: t.radius.row, backgroundColor: pressed || hovered ? t.c.surface1 : "transparent" })}
             >
               <Icon name={folded ? "PanelLeftOpen" : "PanelLeftClose"} size={15} color={t.c.foregroundMuted} />
@@ -231,9 +243,9 @@ export function createWorkbenchScreen(deps: SurfaceDeps, fallback: string | null
             </Pressable>
           </View>
         ) : (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, borderBottomWidth: 1, borderBottomColor: t.c.border, backgroundColor: t.c.surface0 }} contentContainerStyle={{ height: t.compact ? 44 : 36, alignItems: "center", paddingHorizontal: 4 }} accessibilityRole="tablist">
-            {entries.map((entry) => (
-              <WorkbenchTab key={entry.view} t={t} label={entry.label} icon={entry.icon} selected={decided && view === entry.view} onPress={() => pick(entry.view)} />
+          <ScrollView horizontal scrollEnabled={drag.dragged === null} showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, borderBottomWidth: 1, borderBottomColor: t.c.border, backgroundColor: t.c.surface0 }} contentContainerStyle={{ height: t.compact ? 44 : 36, alignItems: "center", paddingHorizontal: 4 }} accessibilityRole="tablist">
+            {shownViews.map((entry) => (
+              <WorkbenchTab key={entry} t={t} view={entry} selected={decided && view === entry} onPress={() => setView(entry)} drag={drag} />
             ))}
           </ScrollView>
         )}
@@ -243,11 +255,11 @@ export function createWorkbenchScreen(deps: SurfaceDeps, fallback: string | null
   };
 }
 
-// Workbench keeps waiting-agent counts, reminder toasts, Dispatch navigation and the image-stack viewer.
-// The standalone Tasks row owns the due count.
+// Workbench's sidebar row: the due-task count (Tasks is a Workbench tab now), reminder toasts, Dispatch navigation and the
+// image-stack viewer.
 export function createWorkbenchSidebarItem(deps: SurfaceDeps) {
   return function WorkbenchSidebarItem({ currentScreen, openScreen, theme }: PluginSidebarItemProps) {
-    const counts = useWorkbenchCounts(deps);
+    const due = useDueCount(deps);
     const announcement = useValue(deps.announcements);
     const toast = useToast();
     // A remount (drawer reopened, view switched) must not replay toasts already shown.
@@ -259,7 +271,7 @@ export function createWorkbenchSidebarItem(deps: SurfaceDeps) {
     }, [announcement.seq]);
     // Lend this row's screen opener to the sidebar view's Dispatch button (see screenOpener).
     useEffect(() => lendScreenOpener(openScreen), [openScreen]);
-    const active = currentScreen !== null && (currentScreen.screenId === WORKBENCH_SCREEN_ID || currentScreen.screenId === "inbox");
+    const active = currentScreen !== null && ([WORKBENCH_SCREEN_ID, TASKS_SCREEN_ID, "tasks", "inbox"].includes(currentScreen.screenId));
     return (
       <>
         <SidebarRow
@@ -267,7 +279,7 @@ export function createWorkbenchSidebarItem(deps: SurfaceDeps) {
           label="Workbench"
           active={active}
           onPress={() => openScreen({ screenId: WORKBENCH_SCREEN_ID })}
-          trailing={counts.waiting ? <Text testID="workbench-state-count" style={{ fontSize: fontSize.sm, color: counts.permission ? theme.colors.statusWarning : theme.colors.foregroundMuted, paddingRight: 8 }}>{counts.waiting}</Text> : null}
+          trailing={due ? <Text testID="workbench-state-count" style={{ fontSize: fontSize.sm, color: theme.colors.foregroundMuted, paddingRight: 8 }}>{due}</Text> : null}
         />
         {/* Always mounted with this row, so it shows the viewer for image stacks in Paseo's own replies. */}
         <StackViewerHost />

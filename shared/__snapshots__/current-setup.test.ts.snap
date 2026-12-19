@@ -298,6 +298,7 @@ exports[`draws the owner's current setup exactly as recorded 1`] = `
     "agentsLayout": "list",
     "boardTab": "agents",
     "railFolded": true,
+    "tabOrder": [],
     "tasksLayout": "list",
   },
 }

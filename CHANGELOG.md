@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.196.0 - 2026-12-19
+
+- **Tasks moves into the Workbench.** The Workbench's tabs are now Tasks, Activity and Bookmarks, with Tasks where Agents was. The sidebar's separate Tasks row is gone; the Workbench row shows the due-task count instead. Tasks, Today and Archived links, the Open Tasks actions and reminder links open the Workbench on that list.
+- **Agents view removed.** The Workbench's Agents tab, and its "Show the Agents view" switch in Settings → Agents, are gone, with the "Open Workbench: agents waiting on you" action. Links to Agents open the view used last. The other Agents settings are unchanged. Its "Preview a title" button moves to the Command Center as **Generate a title for this chat**, which writes the title directly.
+- **Reorder the Workbench tabs by dragging.** Drag a tab along the row (or a row in the side list) to move it; a long press starts the drag on phones. The order is kept on each device.
+
 ## 0.195.0 - 2026-12-19
 
 Requires Paseo 0.22.0 or later.

@@ -32,7 +32,7 @@ const showFields = z.object({
     terminalId: id.optional().describe("terminal: the terminal to open."),
     workspaceId: id.optional().describe("workspace and pin: the workspace; leave out for your own workspace."),
     screen: z.enum(["workbench", "dispatch"]).optional().describe("screen: which Morphise screen."),
-    view: z.enum(["agents", "board", "bookmarks"]).optional().describe("screen workbench: which view to open."),
+    view: z.enum(["board", "today", "activity", "bookmarks"]).optional().describe("screen workbench: which view to open (board and today are Tasks' lists)."),
     text: z.string().min(1).max(DRAFT_MAX).optional().describe("draft: the text to place, for the user to read and send. Never a slash command."),
     pinned: z.boolean().optional().describe("pin: true to pin, false to unpin."),
 });

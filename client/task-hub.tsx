@@ -212,12 +212,3 @@ export function createTasksScreen(deps: SurfaceDeps, fallback: string | null = n
     </PopoverHost></View>;
   };
 }
-
-export function createTasksSidebarItem(deps: SurfaceDeps) {
-  return function TasksSidebarItem({ currentScreen, openScreen, theme }: PluginSidebarItemProps) {
-    const document = tasksOf(useValue(deps.tasks));
-    const now = useReminderClock(document.tasks.flatMap((task) => task.reminder ? [task.reminder] : []), true);
-    const due = dueCount(document, now);
-    return <SidebarRow icon="ListTodo" label="Tasks" active={currentScreen?.screenId === TASKS_SCREEN_ID || currentScreen?.screenId === "tasks"} onPress={() => openScreen({ screenId: TASKS_SCREEN_ID })} trailing={due ? <Text testID="tasks-state-count" style={{ color: theme.colors.foregroundMuted, fontSize: 12, paddingRight: 8 }}>{due}</Text> : null} />;
-  };
-}

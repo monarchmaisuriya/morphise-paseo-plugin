@@ -21,7 +21,7 @@ import { createPromptPicker } from "./prompt-picker";
 import { createChecksPanel } from "./checks-panel";
 import { createDispatchScreen, DISPATCH_ICON, DISPATCH_SCREEN_ID } from "./dispatch";
 import { createWorkbenchScreen, createWorkbenchSidebarItem, WORKBENCH_SCREEN_ID, LEGACY_SCREENS } from "./workbench";
-import { createTasksScreen, createTasksSidebarItem } from "./task-hub";
+import { registerTitleCommand } from "./title-command";
 import { TASKS_SCREEN_ID } from "../shared/task-navigation";
 import { registerTaskNavigationActions } from "./task-navigation-actions";
 import { createSidebarView } from "./sidebar-view";
@@ -300,9 +300,10 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
       key: () => "always",
       register(_input, track) {
         track(client.addScreen({ id: WORKBENCH_SCREEN_ID, title: "Workbench", Component: createWorkbenchScreen(tasks) }));
-        track(client.addScreen({ id: TASKS_SCREEN_ID, title: "Tasks", Component: createTasksScreen(tasks) }));
-        // Earlier versions' Tasks and Inbox screens, so links and open tabs from them still work.
-        for (const [id, view] of Object.entries(LEGACY_SCREENS)) track(client.addScreen({ id, title: id === "tasks" ? "Tasks" : "Workbench", Component: id === "tasks" ? createTasksScreen(tasks, view) : createWorkbenchScreen(tasks, view) }));
+        // Tasks is a Workbench tab; its own screen and earlier versions' Tasks and Inbox screens open the Workbench on it, so
+        // links and open tabs from them still work.
+        track(client.addScreen({ id: TASKS_SCREEN_ID, title: "Workbench", Component: createWorkbenchScreen(tasks, "tasks") }));
+        for (const [id, view] of Object.entries(LEGACY_SCREENS)) track(client.addScreen({ id, title: "Workbench", Component: createWorkbenchScreen(tasks, view) }));
         track(client.addWorkspacePanel({ id: "tasks", title: "Tasks", icon: "ListTodo", context: "workspace", Component: createWorkspaceTasksPanel(tasks) }));
         track(client.addWorkspacePanel({ id: DETAILS_PANEL_ID, title: "Details", icon: "PanelRight", context: "workspace", Component: createDetailsPanel(client) }));
         track(client.addWorkspacePanel({ id: "checks", title: "Checks", icon: "GitPullRequest", context: "workspace", Component: createChecksPanel(tasks) }));
@@ -318,7 +319,6 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
           }),
         );
         track(client.addSidebarHeaderItem({ id: "workbench", title: "Workbench", Component: createWorkbenchSidebarItem(tasks) }));
-        track(client.addSidebarHeaderItem({ id: "tasks", title: "Tasks", Component: createTasksSidebarItem(tasks) }));
         track(registerTaskNavigationActions(client, WORKBENCH_SCREEN_ID));
         track(client.addScreen({ id: DISPATCH_SCREEN_ID, title: "Dispatch", Component: createDispatchScreen(tasks) }));
         track(
@@ -365,6 +365,7 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
       key: () => "always",
       register(_input, track) {
         track(client.addAgentPanel({ id: "notes", title: "Notes", icon: "NotebookPen", Component: NotesPanel }));
+        track(registerTitleCommand(client));
         track(
           client.addCommandCenterItem({
             id: "morphise-notes",

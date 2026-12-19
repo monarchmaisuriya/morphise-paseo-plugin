@@ -330,7 +330,7 @@ const CREDITS: readonly { name: string; author: string; uses: string }[] = [
   { name: "Chat Polish", author: "Hieu Le", uses: "chat rows, merged steps, pictures, pages, diagrams and the restyle" },
   { name: "Shell Yeah", author: "Steve Castaneda", uses: "the command runner behind /run and the Run buttons" },
   { name: "Quote", author: "Chechulin Serhii", uses: "the bar over selected text" },
-  { name: "Better Paseo", author: "ABorakati", uses: "the Agents view and generated titles" },
+  { name: "Better Paseo", author: "ABorakati", uses: "generated titles and conversation search" },
   { name: "Project Groups", author: "topar12", uses: "your own groups of projects in the sidebar" },
   { name: "Harness Stats", author: "kogekiplay", uses: "session stats from each chat's log" },
   { name: "Activity", author: "koinzhang", uses: "the Activity tab and the Tools counts in Stats" },

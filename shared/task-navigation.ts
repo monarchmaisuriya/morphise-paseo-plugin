@@ -5,6 +5,3 @@ export function tasksRoute(params: Record<string, unknown>, fallback: string | n
   const name = typeof params.view === "string" ? params.view : typeof params.tab === "string" ? params.tab : fallback;
   return name === "today" || name === "archived" ? name : name === "tasks" || name === "board" ? "board" : null;
 }
-export function workbenchLast(view: string, activity: boolean, agents: boolean): "agents" | "activity" | "bookmarks" {
-  return view === "bookmarks" ? view : view === "activity" && activity ? "activity" : agents ? "agents" : activity ? "activity" : "bookmarks";
-}

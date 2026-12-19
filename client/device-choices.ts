@@ -12,6 +12,8 @@ const workbenchSchema = z.object({
   boardTab: z.enum(["tasks", "agents", "bookmarks", "activity", "calendar"]).catch("agents").default("agents"),
   agentsLayout: z.enum(VIEW_LAYOUTS).catch("list").default("list"),
   tasksLayout: z.enum(VIEW_LAYOUTS).catch("list").default("list"),
+  // The Workbench's tabs in the order the user dragged them to (shared/workbench-tabs.ts reads it); empty keeps the default.
+  tabOrder: z.array(z.string().max(40)).max(20).catch([]).default([]),
 });
 // The Workbench lists its views as tabs along the top and opens on the view used last; when something is due, Tasks opens
 // on its open cards.

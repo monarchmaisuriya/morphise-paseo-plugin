@@ -30,7 +30,7 @@ import { createFormScreen, createSeparateScreen } from "./client/forms/fields";
 import { ButtonsTab, ChatTab, CommandsTab, GeneralTab, PromptsTab, SidebarTab } from "./client/forms/tabs";
 import { MessagesTab, PagesTab } from "./client/forms/polish-tabs";
 import { AgentsBoardTab } from "./client/forms/agents-tab";
-import { AGENTS_SETTINGS_TAB } from "./client/agents-board/board";
+
 import { type ActionDeps, EDITOR_SCREEN_ID } from "./client/run-action";
 import { createRowActions, createSections } from "./client/sections";
 import { sidebarViewControl, sidebarViewOf } from "./client/sidebar-view-choice";
@@ -345,7 +345,7 @@ export default function contribute(client: PluginClientContext) {
     { id: "general", Component: createFormScreen(drafts, GeneralTab, { editsProfile: true }) },
     { id: "connections", Component: createSeparateScreen(ConnectionsSettings) },
     { id: EDITOR_SCREEN_ID, Component: createFormScreen(drafts, SidebarTab, { editsProfile: true }) },
-    { id: AGENTS_SETTINGS_TAB, Component: createSeparateScreen(AgentsBoardTab) },
+    { id: "agents", Component: createSeparateScreen(AgentsBoardTab) },
     { id: "chat", Component: createFormScreen(drafts, ChatTab, { editsProfile: true }) },
     { id: "messages", Component: createFormScreen(drafts, MessagesTab, { editsProfile: true }) },
     { id: "pages", Component: createFormScreen(drafts, PagesTab, { editsProfile: true }) },
