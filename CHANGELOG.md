@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.197.1 - 2026-12-19
+
+- **Morphise Glass: neutral sidebar.** The green, blue and violet glows behind the window are gone. The page behind the glass is near-black with two faint white glows, and the sidebar is clear, colourless translucent glass (a lighter tint, 4% white), with its rim, sheen and edge bend unchanged.
+
 ## 0.197.0 - 2026-12-19
 
 - **Morphise Glass, redesigned.** Rebuilt after Apple's Liquid Glass as described by [Liquid Glass Design](https://liquidglassdesign.com) (its CSS and SVG, background and glassmorphism guides):
