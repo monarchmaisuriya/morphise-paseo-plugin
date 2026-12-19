@@ -132,7 +132,7 @@ export const MORPHISE_THEME = {
 };
 // Morphise Glass: Morphise's colours over a soft backdrop, with the sidebar, header, message box and menus drawn as glass
 // (client/glass/web.ts), which tints them with these.
-export const GLASS = { accent: MORPHISE_THEME.colors.accent, sidebarTint: "rgba(16, 18, 20, 0.42)" };
+export const GLASS = { accent: MORPHISE_THEME.colors.accent };
 
 // The Theme setting's choices. Each is drawn as the one "Morphise" theme in Paseo's Appearance list, since a plugin cannot
 // pick Paseo's active theme.

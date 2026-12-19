@@ -12,15 +12,15 @@ const page = "<!doctype html><style>:root{--colors-surface0:#141414;--colors-sur
 const runner = `const{chromium}=require(process.env.PLAYWRIGHT_MODULE);const assert=require('node:assert/strict');const fs=require('node:fs');const http=require('node:http');
 const html=${JSON.stringify(page)}+'<script src="/app.js"></script>';
 (async()=>{const server=http.createServer((req,res)=>res.end(req.url==='/app.js'?fs.readFileSync(process.argv[2]):html));await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch();try{const p=await browser.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));
-await p.goto('http://127.0.0.1:'+server.address().port+'/');await p.evaluate(()=>{window.off=G.installGlass()});
-const read=()=>p.evaluate(()=>{const s=e=>getComputedStyle(document.querySelector(e));const pane=document.querySelector('[data-testid="leading-region-slot"]>*');return{shell:s('[data-testid="wide-shell"]').backgroundColor,pane:getComputedStyle(pane).backgroundColor,paneFilter:getComputedStyle(pane).backdropFilter,card:getComputedStyle(document.querySelector('[data-testid="message-input-root"]>div>div>div')).backdropFilter,body:getComputedStyle(document.body).backgroundImage}});
+await p.goto('http://127.0.0.1:'+server.address().port+'/');await p.evaluate(()=>{window.off=G.installGlass()});await p.waitForFunction(()=>document.querySelector('[data-morphise-glass-lens]'));
+const read=()=>p.evaluate(()=>{const s=e=>getComputedStyle(document.querySelector(e));const pane=document.querySelector('[data-testid="leading-region-slot"]>*');return{shell:s('[data-testid="wide-shell"]').backgroundColor,pane:getComputedStyle(pane).backgroundColor,sheen:getComputedStyle(pane).backgroundImage,paneFilter:getComputedStyle(pane).backdropFilter,card:getComputedStyle(document.querySelector('[data-testid="message-input-root"]>div>div>div')).backdropFilter,body:getComputedStyle(document.body).backgroundImage}});
 const on=await read();
 assert.equal(on.shell,'rgba(0, 0, 0, 0)','the window shell lets the backdrop through');assert.match(on.body,/radial-gradient/,'the backdrop is painted');
-assert.equal(on.pane,'rgba(16, 18, 20, 0.42)','the sidebar is a translucent tint');assert.match(on.paneFilter,/morphise-glass-bend.*blur/,'Chromium bends and blurs behind the sidebar');
+assert.equal(on.pane,'rgba(255, 255, 255, 0.055)','the sidebar is a light translucent tint');assert.match(on.sheen,/radial-gradient/,'with a sheen from the light');assert.match(on.paneFilter,/morphise-glass-lens-\\d+.*blur/,'Chromium bends the sidebar backdrop through its own lens map');
 assert.match(on.card,/blur/,'the message box is frosted');
 await p.evaluate(()=>window.off());const off=await read();
 assert.notEqual(off.shell,'rgba(0, 0, 0, 0)','turning Glass off restores the shell colour');assert.equal(off.paneFilter,'none','and removes the glass');
-assert.equal(await p.evaluate(()=>document.querySelectorAll('[data-morphise-glass-shell], #morphise-glass-bend').length),0,'and leaves no marks or filter behind');
+assert.equal(await p.evaluate(()=>document.querySelectorAll('[data-morphise-glass-shell]').length),0,'and leaves no marks or filter behind');assert.equal(await p.evaluate(()=>document.querySelectorAll('[data-morphise-glass-lens], filter').length),0,'and no lens');
 assert.deepEqual(errors,[]);console.log('PASS glass')}finally{await browser.close();server.close()}})().catch(e=>{console.error(e);process.exitCode=1});`;
 
 it.skipIf(!process.env.MORPHISE_UI_RUNTIME || !process.env.PLAYWRIGHT_MODULE)("draws Morphise Glass over a painted backdrop and removes it cleanly", { timeout: 60000 }, async () => {
