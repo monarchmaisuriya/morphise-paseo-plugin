@@ -15,6 +15,8 @@ import {
   underOwnProject,
   byLastUsed,
   orderGroups,
+  NO_PROJECT_KEY,
+  projectKeyOf,
 } from "./arrange";
 import { profileSchema } from "./profile";
 
@@ -185,6 +187,23 @@ describe("groupKeys", () => {
       { key: "label:ui", title: "ui" },
     ]);
     expect(groupKeys(view({ groupBy: "label" }), workspace({ id: "x" }))).toEqual({ key: "label:", title: "Unlabelled" });
+  });
+});
+
+describe("a workspace that belongs to no project", () => {
+  const loose = workspace({ id: "loose", project: null, projectDisplayName: null });
+
+  it("has its own project key and groups under No project", () => {
+    expect(projectKeyOf(loose)).toBe(NO_PROJECT_KEY);
+    expect(groupKeys(view({ groupBy: "project" }), loose)).toEqual({ key: `project:${NO_PROJECT_KEY}`, title: "No project" });
+    expect(groupKeys(view({ groupBy: "custom" }), loose, new Date(), new Map())).toEqual({ key: "group:", title: "Ungrouped" });
+  });
+
+  it("is filtered and searched without a project", () => {
+    expect(matchesFilter(loose, { statuses: [], search: "loose" })).toBe(true);
+    expect(matchesFilter(loose, { statuses: [], search: "no project" })).toBe(true);
+    expect(matchesFilter(loose, { statuses: [], search: "", projects: ["project:app"] })).toBe(false);
+    expect(matchesFilter(loose, { statuses: [], search: "", projects: [NO_PROJECT_KEY] })).toBe(true);
   });
 });
 

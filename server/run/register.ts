@@ -10,6 +10,12 @@ import { polishPrefs } from "../../shared/polish/prefs";
 import type { ProfileReader } from "../polish/profile-reader";
 import { agentOf, sendToAgent, sendVia } from "./send";
 
+// A command as a warning names it: one line, at most 80 characters.
+const shortCommand = (command: string) => {
+  const line = command.trim().split("\n")[0] ?? "";
+  return line.length > 80 ? `${line.slice(0, 79)}…` : line;
+};
+type WorkspaceLookup = { agents: { ref(agentId: string): { refresh(): Promise<{ agent: { workspaceId?: string | null } } | null> } } };
 type AgentLookup = { agents: { ref(agentId: string): { refresh(): Promise<{ agent: { cwd: string | null } } | null> } } };
 
 // The folder a run starts in is always the agent's own, read from the daemon here; the client
@@ -88,9 +94,23 @@ export function registerRun(server: PluginServerContext, profile?: ProfileReader
     runs.stopAgent(agent.id);
     await logs.forget(agent.id);
   });
+  // Before Paseo archives a workspace, each command still running in one of its chats is named: archiving stops it.
+  const stopArchiveCheck = server.addHook("workspace.archive.before", async ({ workspace }, context) => {
+    const running = runs.running();
+    if (running.length === 0) return undefined;
+    const lookup = context.paseo as unknown as WorkspaceLookup;
+    const warnings = [];
+    for (const run of running) {
+      const found = await lookup.agents.ref(run.agentId).refresh().catch(() => null);
+      if (found?.agent.workspaceId !== workspace.id) continue;
+      warnings.push({ code: "morphise.run.running", message: `The command \`${shortCommand(run.command)}\` is still running in a chat here and will be stopped.` });
+    }
+    return warnings.length ? { warnings } : undefined;
+  });
 
   return async () => {
     stopArchive();
+    stopArchiveCheck();
     await runs.shutdown();
   };
 }

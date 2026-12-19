@@ -57,6 +57,17 @@ describe("remove project", () => {
     expect(await gone.remove({ projectId: "prj_abc" })).toEqual({ ok: false, error: "Paseo is still removing this project; it will leave the sidebar when it is done" });
   });
 
+  it("reports what Paseo's archive checks found when they block the delete, and removes it only when forced", async () => {
+    const blockedJson = JSON.stringify({ error: { code: "PROJECT_REMOVE_BLOCKED", message: "ws-dirty: 2 files have uncommitted changes that will be deleted.", details: { projectId: "prj_abc", blocked: [{ workspaceId: "ws-dirty", warnings: [{ code: "worktree.uncommitted_changes", message: "2 files have uncommitted changes that will be deleted." }, { message: "Preview is still running.", plugin: { id: "p", name: "Preview Guard" } }] }], removedWorkspaceIds: ["ws-clean"] } } });
+    const calls: Call[] = [];
+    const blocked = createProjectActions({ run: runner({ "project ls": { code: 0, stdout: listed }, "project delete": { code: 1, stderr: blockedJson } }, calls), cli: () => "/bin/paseo", home: undefined });
+    expect(await blocked.remove({ projectId: "prj_abc" })).toEqual({ ok: false, blocked: true, reasons: ["2 files have uncommitted changes that will be deleted.", "Preview Guard: Preview is still running."], removedWorkspaceIds: ["ws-clean"], error: "Paseo kept the project: archiving its workspaces would lose work" });
+    const forcedCalls: Call[] = [];
+    const forced = createProjectActions({ run: runner({ "project ls": { code: 0, stdout: listed }, "project delete": { code: 0, stdout: JSON.stringify({ removedWorkspaceIds: ["ws-dirty"] }) } }, forcedCalls), cli: () => "/bin/paseo", home: undefined });
+    expect(await forced.remove({ projectId: "prj_abc", force: true })).toEqual({ ok: true, removedWorkspaceIds: ["ws-dirty"] });
+    expect(forcedCalls[1]?.args).toEqual(["project", "delete", "prj_abc", "--json", "--force"]);
+  });
+
   it("says so when the CLI is missing", async () => {
     const actions = createProjectActions({ run: runner({}, []), cli: () => null, home: undefined });
     expect(await actions.remove({ projectId: "prj_abc" })).toEqual({ ok: false, error: "The paseo command was not found on the daemon's machine" });

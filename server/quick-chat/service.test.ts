@@ -74,6 +74,12 @@ describe("independent Quick Chat handoff", () => {
     expect(await f.service.targets(api)).toEqual([{ id: "first", title: "Unrelated task", directory: base.workspaceDirectory, projectName: base.projectDisplayName, projectRoot: base.projectRootPath }, { id: "second", title: "Unrelated task", directory: base.workspaceDirectory, projectName: base.projectDisplayName, projectRoot: base.projectRootPath }]);
     expect(await f.service.readiness(f.api, "source")).toBeNull();
   });
+  it("offers a workspace that belongs to no project by its own folder, with no project", async () => {
+    const f = await fixture();
+    const loose = { id: "loose", title: null, name: "scratch", projectDisplayName: null, workspaceDirectory: "/synthetic/scratch", projectRootPath: null, background: false, internal: false, archivingAt: null };
+    const api = { workspaces: { list: async () => ({ entries: [loose], pageInfo: { hasMore: false } }) } } as unknown as PluginHandlerContext["paseo"];
+    expect(await f.service.targets(api)).toEqual([{ id: "loose", title: "scratch", directory: "/synthetic/scratch" }]);
+  });
   it("leaves new agent titles to Paseo and names exact save locations", async () => {
     const f = await fixture();
     let input: Record<string, unknown> = {};

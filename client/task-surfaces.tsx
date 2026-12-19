@@ -35,7 +35,7 @@ export interface SurfaceDeps extends BoardDeps {
   // Changes the user's project groups ("Your groups"), on the newest saved document (see index.client.tsx).
   changeGroups(operation: (doc: ProjectGroups) => ProjectGroups): Promise<void>;
   // Removes a project and its workspaces through Paseo's CLI on the daemon.
-  removeProject(projectId: string): Promise<RemoveProjectResult>;
+  removeProject(projectId: string, force?: boolean): Promise<RemoveProjectResult>;
   // Changes the active layout's chat settings in place (see index.client.tsx).
   updateChat(change: (chat: Record<string, unknown>) => void): Promise<void>;
   // False until the first workspace list arrives.

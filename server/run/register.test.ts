@@ -194,3 +194,25 @@ describe("sending a finished run to its agent automatically", () => {
     expect((await finish("sleep 30", true, true)).sent).toEqual([]);
   });
 });
+
+describe("warning before a workspace is archived", () => {
+  posix("names each command still running in one of the workspace's chats, and only those", async () => {
+    const cwd = mkdtempSync(join(tmpdir(), "morphise-run-archive-"));
+    const { paseo } = fakePaseo({ "agent-1": cwd, "agent-2": cwd });
+    const workspaceOf: Record<string, string> = { "agent-1": "ws-1", "agent-2": "ws-2" };
+    const lookup = { agents: { ref: (id: string) => ({ ...paseo.agents.ref(id), refresh: async () => ({ agent: { id, cwd, workspaceId: workspaceOf[id] ?? null } }) }) } };
+    const { server, handlers, hooks } = fakeServer();
+    const stop = registerRun(server);
+    try {
+      await handlers.get(start.name)!(start.input.parse({ agentId: "agent-1", command: "sleep 30" }), { paseo });
+      await handlers.get(start.name)!(start.input.parse({ agentId: "agent-2", command: "sleep 31" }), { paseo });
+      const check = hooks.get("workspace.archive.before")!;
+      await expect(check({ workspace: { id: "ws-1", projectId: null, cwd, name: null, archivedAt: null } }, { paseo: lookup })).resolves.toEqual({
+        warnings: [{ code: "morphise.run.running", message: "The command `sleep 30` is still running in a chat here and will be stopped." }],
+      });
+      await expect(check({ workspace: { id: "ws-3", projectId: null, cwd, name: null, archivedAt: null } }, { paseo: lookup })).resolves.toBeUndefined();
+    } finally {
+      await stop();
+    }
+  });
+});

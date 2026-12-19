@@ -40,6 +40,8 @@ export interface RunRegistry {
   stop(runId: string, force: boolean): void;
   // Stops every running command of one agent, as Stop does (an archived chat's commands end with it).
   stopAgent(agentId: string): void;
+  // The commands still running, with their agent: what archiving a workspace would stop.
+  running(): { agentId: string; command: string }[];
   // Types a line into a running command's terminal, then Enter. Throws when it can't take typing.
   // Keys as the terminal gets them: "\r" is Enter, "\x7f" Backspace.
   input(runId: string, keys: string): void;
@@ -434,6 +436,10 @@ export function createRunRegistry(deps: RunsDeps): RunRegistry {
           run.escalation = [];
         }),
       ];
+    },
+
+    running() {
+      return [...runs.values()].filter((run) => run.phase.kind === "running").map((run) => ({ agentId: run.agentId, command: run.command }));
     },
 
     stopAgent(agentId) {

@@ -16,8 +16,9 @@ export interface ArrangeWorkspace {
   readonly lastPromptAt: string | null;
   readonly branch: string | null;
   readonly labels: readonly string[];
-  readonly projectDisplayName: string;
-  readonly project: { readonly key: string };
+  // Both null when the workspace belongs to no project.
+  readonly projectDisplayName: string | null;
+  readonly project: { readonly key: string } | null;
   readonly archivingAt: string | null;
   readonly background: boolean;
   readonly createdAt: string | null;
@@ -36,6 +37,13 @@ export interface Filter {
   changedOnly?: boolean;
   pinnedOnly?: boolean;
 }
+
+// Workspaces that belong to no project share one project key and the name Paseo's own sidebar gives them.
+// The key cannot be a real ProjectRef key, which is JSON.
+export const NO_PROJECT_KEY = "no-project";
+export const NO_PROJECT_TITLE = "No project";
+export const projectKeyOf = (workspace: Pick<ArrangeWorkspace, "project">): string => workspace.project?.key ?? NO_PROJECT_KEY;
+export const projectTitleOf = (workspace: Pick<ArrangeWorkspace, "projectDisplayName">): string => workspace.projectDisplayName ?? NO_PROJECT_TITLE;
 
 const changedLines = (workspace: Pick<ArrangeWorkspace, "diffStat">) => (workspace.diffStat ? workspace.diffStat.additions + workspace.diffStat.deletions : 0);
 
@@ -74,13 +82,13 @@ export function isProtected(workspace: Pick<ArrangeWorkspace, "indicator">): boo
 
 export function matchesFilter(workspace: ArrangeWorkspace, filter: Filter): boolean {
   if (filter.statuses.length > 0 && !filter.statuses.includes(workspace.indicator)) return false;
-  if (filter.projects?.length && !filter.projects.includes(workspace.project.key)) return false;
+  if (filter.projects?.length && !filter.projects.includes(projectKeyOf(workspace))) return false;
   if (filter.hideDone && workspace.indicator === "done") return false;
   if (filter.changedOnly && changedLines(workspace) === 0) return false;
   if (filter.pinnedOnly && workspace.pinnedAt === null) return false;
   const query = filter.search.trim().toLowerCase();
   if (query === "") return true;
-  return [workspaceName(workspace), workspace.branch ?? "", workspace.projectDisplayName].some((text) => text.toLowerCase().includes(query));
+  return [workspaceName(workspace), workspace.branch ?? "", projectTitleOf(workspace)].some((text) => text.toLowerCase().includes(query));
 }
 
 type Compare = (left: ArrangeWorkspace, right: ArrangeWorkspace) => number;
@@ -145,7 +153,7 @@ export const UNGROUPED: GroupDescriptor = { key: "group:", title: "Ungrouped" };
 
 export function groupKeys(config: View, workspace: ArrangeWorkspace, now: Date = new Date(), groups?: ReadonlyMap<string, { id: string; name: string }>): GroupDescriptor | GroupDescriptor[] {
   if (config.groupBy === "custom") {
-    const group = groups?.get(workspace.project.key);
+    const group = groups?.get(projectKeyOf(workspace));
     return group ? { key: `group:${group.id}`, title: group.name } : UNGROUPED;
   }
   if (config.groupBy === "activity") {
@@ -159,7 +167,7 @@ export function groupKeys(config: View, workspace: ArrangeWorkspace, now: Date =
     if (workspace.labels.length === 0) return { key: "label:", title: "Unlabelled" };
     return workspace.labels.map((label) => ({ key: `label:${label}`, title: label }));
   }
-  return { key: `project:${workspace.project.key}`, title: workspace.projectDisplayName };
+  return { key: `project:${projectKeyOf(workspace)}`, title: projectTitleOf(workspace) };
 }
 
 // Paseo returns groups in the order their first workspace appears; status groups instead follow

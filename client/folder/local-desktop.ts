@@ -151,7 +151,8 @@ interface ListedWorkspaceEntry {
   name?: string;
   title?: string | null;
   workspaceDirectory?: string;
-  projectRootPath?: string;
+  // Null for a workspace that belongs to no project.
+  projectRootPath?: string | null;
 }
 
 interface CachedHostInspect {

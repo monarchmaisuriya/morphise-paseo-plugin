@@ -1,4 +1,5 @@
 import { type ArchiveRule, dueForArchive } from "../shared/auto-archive";
+import { type ArchiveAnswer, archiveOutcome, blockedMessage } from "./archive-result";
 import { reduceWorkspaceInfo, type WorkspaceInfo } from "./workspaces";
 
 export interface ArchiveSweepCalls {
@@ -6,7 +7,8 @@ export interface ArchiveSweepCalls {
   workspaces(): Iterable<WorkspaceInfo>;
   // A fresh read of one workspace record from the host; null when it is gone.
   fetchWorkspace(id: string): Promise<unknown | null>;
-  archive(id: string): Promise<{ error: string | null }>;
+  // Never forced: a workspace Paseo's archive checks block stays open.
+  archive(id: string): Promise<ArchiveAnswer>;
   log: Pick<Console, "info" | "error">;
 }
 
@@ -28,7 +30,9 @@ export function createArchiveSweep(calls: ArchiveSweepCalls) {
           const current = record === null ? undefined : reduceWorkspaceInfo(new Map(), { snapshot: [record] }).get(workspace.id);
           if (current === undefined || !dueForArchive(current, rule, now)) return void tried.delete(workspace.id);
           return calls.archive(workspace.id).then((result) => {
-            if (result.error) calls.log.error(`[morphise] Could not auto-archive ${workspace.name}: ${result.error}`);
+            const outcome = archiveOutcome(result);
+            if (outcome.kind === "failed") calls.log.error(`[morphise] Could not auto-archive ${workspace.name}: ${outcome.error}`);
+            else if (outcome.kind === "blocked") calls.log.info(`[morphise] Did not auto-archive ${workspace.name}: ${blockedMessage(workspace.name, outcome.reasons)}`);
             else calls.log.info(`[morphise] Auto-archived ${workspace.name}`);
           });
         })

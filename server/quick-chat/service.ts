@@ -109,11 +109,16 @@ export class QuickChatService {
     });
   }
   async targets(paseo: Paseo) {
-    const targets: { id: string; title: string; directory: string; projectName: string; projectRoot: string }[] = [];
+    const targets: { id: string; title: string; directory: string; projectName?: string; projectRoot?: string }[] = [];
     let cursor: string | undefined;
     for (let page = 0; page < 20; page++) {
       const result = await paseo.workspaces.list({ page: { limit: 200, ...(cursor ? { cursor } : {}) } });
-      for (const workspace of result.entries) if (!workspace.archivingAt && !workspace.background && !workspace.internal) targets.push({ id: workspace.id, title: workspace.title || workspace.name || workspace.projectDisplayName, directory: workspace.workspaceDirectory || workspace.projectRootPath, projectName: workspace.projectDisplayName, projectRoot: workspace.projectRootPath });
+      for (const workspace of result.entries) {
+        if (workspace.archivingAt || workspace.background || workspace.internal) continue;
+        // A workspace that belongs to no project has no project name or root: it is offered by its own folder.
+        const project = workspace.projectDisplayName !== null && workspace.projectRootPath !== null ? { projectName: workspace.projectDisplayName, projectRoot: workspace.projectRootPath } : {};
+        targets.push({ id: workspace.id, title: workspace.title || workspace.name || workspace.projectDisplayName || workspace.workspaceDirectory, directory: workspace.workspaceDirectory || workspace.projectRootPath || "", ...project });
+      }
       if (!result.pageInfo.hasMore) return targets;
       cursor = result.pageInfo.nextCursor ?? undefined;
       if (!cursor) throw new Error("Paseo returned an incomplete project page.");
