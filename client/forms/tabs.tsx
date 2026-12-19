@@ -288,7 +288,7 @@ export function GeneralTab(form: Form): ReactNode {
 function ThemeSection({ form }: { form: Form }) {
   const { prefs, set } = polishEditor(form);
   return (
-    <SettingsSection title="Theme" info="The look of the Morphise theme. Choose Morphise in Paseo's Settings, Appearance, for it to show. Morphise Glass paints a soft backdrop behind the window and draws the sidebar, header, message box and menus as glass, on desktop and web.">
+    <SettingsSection title="Theme" info="The look of the Morphise theme. Choose Morphise in Paseo's Settings, Appearance, for it to show. Morphise Glass floats the sidebar as a pane of glass over a softly lit page, with the message box and menus as glass too; the chat stays solid. Desktop and web.">
       <SettingsCard>
         <SelectField label="Colours" value={prefs.theme} options={THEME_STYLES} onChange={(value) => set("theme", value)} />
       </SettingsCard>

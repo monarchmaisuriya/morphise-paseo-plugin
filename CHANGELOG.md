@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.197.0 - 2026-12-19
+
+- **Morphise Glass, redesigned.** Rebuilt after Apple's Liquid Glass as described by [Liquid Glass Design](https://liquidglassdesign.com) (its CSS and SVG, background and glassmorphism guides):
+  - The sidebar floats as one rounded pane of glass, inset from the window, over a near-black page with soft green, blue and violet glows. Glass on a flat dark page has nothing to catch, so the glows give it light.
+  - Each pane is a thin lens, not frosted film: a light tint, a small blur (10px, was 28px) with more saturation, a top rim brighter than the bottom, a sheen from the top left, and a shadow lifting it off the page.
+  - In Paseo desktop the backdrop bends only at each pane's rim, through a displacement map drawn for that pane's size and corners. It replaces the noise ripple across the whole pane. Other browsers keep the glass without the bend.
+  - The chat is a solid sheet again (glass stays out of the content layer), so replies read on one colour. Section headings in the sidebar are dense enough that rows scrolling under them stay hidden.
+  - The message box is a glass capsule with a green glow while typing; menus and header buttons share the glass.
+  - Reduced transparency or increased contrast turns every pane solid with a clear edge.
+
 ## 0.196.0 - 2026-12-19
 
 - **Tasks moves into the Workbench.** The Workbench's tabs are now Tasks, Activity and Bookmarks, with Tasks where Agents was. The sidebar's separate Tasks row is gone; the Workbench row shows the due-task count instead. Tasks, Today and Archived links, the Open Tasks actions and reminder links open the Workbench on that list.
