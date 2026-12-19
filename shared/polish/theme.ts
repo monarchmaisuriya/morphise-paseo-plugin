@@ -1,7 +1,6 @@
 // Ported from Chat Polish (lthieu96/paseo-chat-polish, MIT, see NOTICE.md): shared/theme.ts, without its own settings document
 import type { PluginThemeContribution } from "@getpaseo/plugin";
 import { z } from "zod";
-import { clawdDarkPalette, clawdLightPalette } from "./clawd-glass-palette";
 import type { THEME_STYLE_VALUES } from "./prefs";
 
 type Colors = PluginThemeContribution["colors"];
@@ -131,24 +130,17 @@ export const MORPHISE_THEME = {
   colors: { background: "#141414", foreground: "#FFFFFF", raised: "#212121", control: "#1b1b1b", border: "#202020", accent: "#51CD99", mutedForeground: "#a1a1a1", ring: "#a1a1a1" },
   sidebar: "#0E0E0E",
 };
-// The Theme setting's choices: Morphise's own colours, or Clawd Glass's (CtriXin/paseo-clawd-glass, MIT, see NOTICE.md) light,
-// dark, or the one matching the device's light or dark mode. Every choice is drawn as the one "Morphise" theme in Paseo's
-// Appearance list, since a plugin cannot pick Paseo's active theme.
+// Morphise Glass: Morphise's colours over a soft backdrop, with the sidebar, header, message box and menus drawn as glass
+// (client/glass/web.ts), which tints them with these.
+export const GLASS = { accent: MORPHISE_THEME.colors.accent, sidebarTint: "rgba(16, 18, 20, 0.42)" };
+
+// The Theme setting's choices. Each is drawn as the one "Morphise" theme in Paseo's Appearance list, since a plugin cannot
+// pick Paseo's active theme.
 export const THEME_STYLES: readonly { value: ThemeStyle; label: string }[] = [
   { value: "morphise", label: "Morphise" },
-  { value: "clawd-light", label: "Clawd Glass Light" },
-  { value: "clawd-dark", label: "Clawd Glass Dark" },
-  { value: "clawd-auto", label: "Clawd Glass, follow the device" },
+  { value: "glass", label: "Morphise Glass" },
 ];
 export type ThemeStyle = (typeof THEME_STYLE_VALUES)[number];
-
-/** The theme a Theme setting draws; `deviceDark` matters only for "clawd-auto". */
-export function chosenTheme(style: ThemeStyle, deviceDark: boolean): { name: string; appearance: "light" | "dark"; colors: PluginThemeContribution["colors"]; sidebar: string } {
-  if (style === "morphise") return MORPHISE_THEME;
-  const dark = style === "clawd-dark" || (style === "clawd-auto" && deviceDark);
-  const colors = dark ? clawdDarkPalette : clawdLightPalette;
-  return { name: MORPHISE_THEME.name, appearance: dark ? "dark" : "light", colors, sidebar: colors.sidebar };
-}
 
 /** Paseo's catalog id for Morphise's theme: `<plugin id>/theme/<theme id>`. */
 export const THEME_CATALOG_ID = `morphise/theme/${THEME_ID}`;

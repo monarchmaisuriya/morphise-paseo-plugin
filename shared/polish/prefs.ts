@@ -14,7 +14,12 @@ export function pagesOn(polish: { html?: boolean } | undefined): boolean {
 }
 
 // The Theme setting's stored values; labels and colours are in ./theme (THEME_STYLES, chosenTheme).
-export const THEME_STYLE_VALUES = ["morphise", "clawd-light", "clawd-dark", "clawd-auto"] as const;
+export const THEME_STYLE_VALUES = ["morphise", "glass"] as const;
+// Clawd Glass's three choices (Morphise 0.193) were replaced by Morphise Glass, which a saved one now reads as.
+const RETIRED_THEMES = new Set(["clawd-light", "clawd-dark", "clawd-auto"]);
+function themeStyle(value: unknown) {
+  return typeof value === "string" && RETIRED_THEMES.has(value) ? "glass" : value;
+}
 
 export const HIDEABLE = ["read", "search", "fetch", "task", "todo"] as const;
 export type Hideable = (typeof HIDEABLE)[number];
@@ -57,18 +62,21 @@ export const polishSchema = tolerant({
   // Web: a Run button beside Copy code on shell code blocks in replies (on unless turned off).
   runButtons: z.boolean().optional(),
   // The colours of Morphise's theme (THEME_STYLES in ./theme).
-  theme: z.enum(THEME_STYLE_VALUES).optional(),
+  theme: z.preprocess(themeStyle, z.enum(THEME_STYLE_VALUES).optional()),
   // Features ported from other plugins, each with its own switch (EXTRAS in ../extras).
   artifacts: z.boolean().optional(),
   folder: z.boolean().optional(),
   a2ui: z.boolean().optional(),
   phoneNotify: z.boolean().optional(),
+  // Phone notifications' options: subagents' events, and canceled turns.
+  phoneNotifySubagents: z.boolean().optional(),
+  phoneNotifyCanceled: z.boolean().optional(),
 });
 export type PolishSettings = z.output<typeof polishSchema>;
 
 // Each switch's default; a saved value equal to it is removed (older Morphise versions reject keys
 // they do not know, so an unchanged profile carries none).
-export const POLISH_DEFAULTS: Partial<Record<keyof PolishSettings, unknown>> = { restyle: false, selection: true, imageStacks: false, html: true, linkIcons: true, hoverPreviews: false, tableCopy: false, runButtons: true, theme: "morphise", artifacts: true, folder: true, a2ui: true, phoneNotify: false };
+export const POLISH_DEFAULTS: Partial<Record<keyof PolishSettings, unknown>> = { restyle: false, selection: true, imageStacks: false, html: true, linkIcons: true, hoverPreviews: false, tableCopy: false, runButtons: true, theme: "morphise", artifacts: true, folder: true, a2ui: true, phoneNotify: false, phoneNotifySubagents: false, phoneNotifyCanceled: false };
 
 // What the restyle's sub-options and the other fixed choices resolve to; read by code that compares a choice with its
 // unchanged value.
@@ -203,7 +211,7 @@ export function polishPrefs(chat: ChatSettings | undefined): Prefs {
     recap: recapOn(chat) ? "on" : "off",
     diagrams: "mermaid",
     html: pagesOn(polish) ? "on" : "off",
-    theme: polish.theme ?? "morphise",
+    theme: polishSchema.shape.theme.parse(themeStyle(polish.theme)) ?? "morphise",
     images: "small",
     imageStacks: polish.imageStacks === true ? "on" : "off",
     imageStackOpen: "hover",

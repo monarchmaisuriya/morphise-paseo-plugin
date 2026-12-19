@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BODY_LIMIT, pushBody, pushTokens } from "./phone-notify";
+import { BODY_LIMIT, pushBody, pushesFor, pushTokens } from "./phone-notify";
 
 const now = Date.parse("2026-12-19T00:00:00Z");
 const phone = (token: string, extra: Record<string, unknown> = {}) => ({ token, expiresAt: "2026-12-20T00:00:00Z", ...extra });
@@ -27,5 +27,18 @@ describe("phone notification body", () => {
     const long = pushBody("x".repeat(500));
     expect(long.length).toBe(BODY_LIMIT);
     expect(long.endsWith("…")).toBe(true);
+  });
+});
+
+describe("which agents push", () => {
+  const off = { subagents: false, canceled: false };
+  it("skips background helpers always, and subagents and canceled turns unless their option is on", () => {
+    expect(pushesFor({ background: true }, { subagents: true, canceled: true }, "completed")).toBe(false);
+    expect(pushesFor({ parentAgentId: "p" }, off, "completed")).toBe(false);
+    expect(pushesFor({ parentAgentId: "p" }, { ...off, subagents: true }, "completed")).toBe(true);
+    expect(pushesFor({}, off, "canceled")).toBe(false);
+    expect(pushesFor({}, { ...off, canceled: true }, "canceled")).toBe(true);
+    expect(pushesFor({}, off, "failed")).toBe(true);
+    expect(pushesFor({}, off)).toBe(true);
   });
 });

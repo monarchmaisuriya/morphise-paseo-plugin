@@ -224,14 +224,14 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 
 ## Theme and Extras
 
-**Theme** (Settings → General → Theme) picks the app's colours: Morphise (the current look), Clawd Glass Light, Clawd Glass Dark, or Auto, which follows the device's light or dark mode.
+**Theme** (Settings → General → Theme) picks the app's look: Morphise (the current look) or Morphise Glass. Glass paints a soft dark backdrop with a faint green and blue glow behind the window, and draws the sidebar, header, message box and menus as frosted, curved glass over it. In Paseo desktop (Chromium) the glass also bends what is behind it slightly; other browsers show it frosted only. Phones keep the plain Morphise look. A saved Clawd Glass choice from v0.193 opens as Morphise Glass.
 
 **Extras** (Settings → General → Extras) are switches for features ported from other plugins:
 
 - **Project artifacts** (on by default): agents save files they make for a project with `artifacts_save`, and a panel lists them.
 - **Folder** (on by default): a file browser with compare and copy between folders.
 - **Agent UI cards** (on by default): agents can show interactive cards with `a2ui_render`. Cards already in a chat keep rendering when it is off.
-- **Phone notifications** (off by default): sends a push to the Paseo phone app when an agent finishes, fails or needs permission. It uses the phones already paired with Paseo and Expo's push service. A Test button sends one now.
+- **Phone notifications** (off by default): sends a push to the Paseo phone app when an agent finishes, fails or needs permission. It uses the phones already paired with Paseo and Expo's push service. Two options, both off: **Include subagents** and **Canceled turns**. A Test button sends one now.
 
 The Workbench Calendar was removed in v0.193.0.
 
@@ -267,14 +267,13 @@ Quick Chat is separately credited above as feature inspiration, not an incorpora
 | [Auto-fix](https://github.com/RoryDotGG/paseo-auto-fix) | RoryDotGG | Opt-in PR watcher, event detection, agent follow-ups and status surfaces | MIT |
 | [Workspace defaults](https://github.com/seeARMS/paseo-workspace-defaults) | Colin Armstrong | New workspace defaults for New workspace | MIT |
 | [Knock](https://github.com/PengDeng-Cyber/paseo-knock) | Peng Deng | Agent tree notifications: the notifier and its tests | MIT |
-| [Clawd Glass](https://github.com/CtriXin/paseo-clawd-glass) | CtriXin | The Clawd Glass Light and Dark colours and glass styling behind Settings → General → Theme | MIT |
 | [Project artifacts](https://github.com/wlecki/paseo-project-artifacts) | Wojciech Lecki | Project artifacts: the store, the agent tools, the panel and its settings | MIT |
 | [Folder](https://github.com/jjayjackie/Folder) | jjayjackie | Folder: the file browser, compare view and transfers, kept whole under `client/folder/`, `server/folder/` and `shared/folder/` | MIT |
 | [A2UI for Paseo](https://github.com/joehutchinson/paseo-a2ui) | Joe Hutchinson | Agent UI cards: the `a2ui_render` tool and the card renderer (modified; see `third-party/a2ui/`) | Apache-2.0 |
 
 Workspace splits were inspired by [Panel Split](https://github.com/donghakang/paseo-panel-split) by donghakang. That repository publishes no licence, so no code from it is used.
 
-Phone notifications were inspired by [Phone notify](https://paseo.sh/plugins/opennavo/phone-notify) by opennavo. It publishes no licence, so no code from it is used.
+Phone notifications, and their Include subagents and Canceled turns options, were inspired by [Phone notify](https://paseo.sh/plugins/opennavo/phone-notify) by opennavo. It publishes no licence, so no code from it is used.
 
 Packages Morphise installs on the daemon when their option is used: [pele](https://www.npmjs.com/package/pele) (diagrams, MIT) and [sharp](https://sharp.pixelplumbing.com) (thumbnails, Apache-2.0; its prebuilt libvips is LGPL-3.0-or-later). The optional icon sets are downloaded from npm when picked: Hugeicons (MIT) and Untitled UI (its own licence). Commands that run in a terminal use the `node-pty` that Paseo itself ships (MIT); Morphise does not include a copy.
 

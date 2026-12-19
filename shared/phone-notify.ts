@@ -8,6 +8,16 @@ import { z } from "zod";
 export const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
 export const BODY_LIMIT = 220;
 
+/** Phone notifications' two options (Settings > General > Extras), both off unless turned on, as in Phone notify. */
+export interface PhoneNotifyOptions { subagents: boolean; canceled: boolean }
+
+/** Whether an agent's event pushes: background helpers never do; subagents and canceled turns only when their option is on. */
+export function pushesFor(agent: { background?: boolean; parentAgentId?: string | null }, options: PhoneNotifyOptions, outcome?: "completed" | "failed" | "canceled"): boolean {
+  if (agent.background) return false;
+  if (agent.parentAgentId && !options.subagents) return false;
+  return outcome !== "canceled" || options.canceled;
+}
+
 export type PushReason = "finished" | "error" | "permission";
 
 // One phone, as Paseo stores it in push-tokens.json (packages/server/src/server/push/token-store.ts).

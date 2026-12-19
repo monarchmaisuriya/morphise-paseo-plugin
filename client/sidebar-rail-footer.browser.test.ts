@@ -58,6 +58,8 @@ for(const [n,b] of [['settings',bs],['add',ba]])assert.ok(b.x>=0&&b.x+b.width<=5
 assert.equal(Math.round(bs.x+bs.width/2),Math.round(bu.x+bu.width/2),'buttons and items share one centred column');
 await p.getByTestId('sidebar-settings').click();assert.equal(await p.evaluate(()=>window.pressed),'sidebar-settings','a placed footer button runs its own action');
 await p.evaluate(()=>window.rail(false));await p.waitForFunction(()=>!document.querySelector('[data-morphise-rail]'));assert.equal(await vis('sidebar-hosts-trigger'),true,'rail off restores every footer button');
+await p.goto(base+'buttonsOnly');await p.evaluate(()=>{window.listButtons(true);window.rail(true)});await p.waitForFunction(()=>document.querySelector('[data-morphise-rail="footer-button"]'));await p.waitForTimeout(150);
+assert.equal(await vis('sidebar-settings'),true,'with Usage off, the footer buttons listed in Settings > Sidebar > Footer still show');assert.equal(await vis('sidebar-add-project'),true,'Add project shows with Usage off');assert.equal(await vis('sidebar-hosts-trigger'),false,'unlisted buttons stay hidden with Usage off');
 assert.deepEqual(errors,[]);console.log('PASS rail footer')}finally{await browser.close();server.close()}})().catch(e=>{console.error(e);process.exitCode=1});`;
 
 it.skipIf(!process.env.MORPHISE_UI_RUNTIME || !process.env.PLAYWRIGHT_MODULE)("puts the Settings > Sidebar footer items in the app rail in their order, and moves Search into the rail", { timeout: 60000 }, async () => {
@@ -68,7 +70,7 @@ it.skipIf(!process.env.MORPHISE_UI_RUNTIME || !process.env.PLAYWRIGHT_MODULE)("p
       b.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({ contents: `export const Platform={OS:'web'};`, loader: "ts" }));
     } }] });
     await writeFile(join(temp, "app.js"), result.outputFiles[0]!.text);
-    await writeFile(join(temp, "run.cjs"), runner({ main: sidebar(["usage", "tags", "empty"]), reordered: sidebar(["tags", "usage", "status"]), none: sidebar([]), buttons: sidebar(["btn:sidebar-settings", "usage", "btn:sidebar-add-project"]) }));
+    await writeFile(join(temp, "run.cjs"), runner({ main: sidebar(["usage", "tags", "empty"]), reordered: sidebar(["tags", "usage", "status"]), none: sidebar([]), buttons: sidebar(["btn:sidebar-settings", "usage", "btn:sidebar-add-project"]), buttonsOnly: sidebar(["btn:sidebar-settings", "btn:sidebar-add-project"]) }));
     const { stdout } = await promisify(execFile)(process.execPath, [join(temp, "run.cjs"), join(temp, "app.js")], { timeout: 45000, env: process.env });
     expect(stdout).toContain("PASS rail footer");
   } finally { await rm(temp, { recursive: true, force: true }); }

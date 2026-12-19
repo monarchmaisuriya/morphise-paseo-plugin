@@ -349,11 +349,13 @@ export function installSidebarRail() {
         for (const child of Array.from(line.children))
           if (!child.matches('[role="button"]') && !child.querySelector('[role="button"]') && !(child.textContent ?? "").trim()) put(nextAttributes, child, HIDE, "");
         for (let element = line.parentElement; element && element !== box; element = element.parentElement) put(nextAttributes, element, STATIC, "");
+        // The list is found by what it holds: a button, a test id, or Morphise's footer button markers, which have neither
+        // (with Usage off they can be all it holds).
         // Paseo draws the footer items the user keeps on (Settings > Sidebar > Footer, in that order) in one view above the
         // icon line (left-sidebar.tsx, SidebarFooterRows), then a hairline spacer. Each item that is a row moves into the rail
         // as an icon, stacked above the icon line in the same order; any other item stays under the list.
         const lineChild = childOf(footer, line);
-        const rowsView = Array.from(footer.children).find((child) => child !== lineChild && child.children.length > 0 && child.querySelector('[role="button"], [data-testid]')) ?? null;
+        const rowsView = Array.from(footer.children).find((child) => child !== lineChild && child.children.length > 0 && child.querySelector(`[role="button"], [data-testid], [${BUTTON_MARKER}]`)) ?? null;
         // An item that draws nothing (Morphise's Add project dialog until it opens) takes no place in either column.
         const items = rowsView ? Array.from(rowsView.children).filter((child) => child.getBoundingClientRect().height > 0 || child.querySelector(`[role="button"], [${BUTTON_MARKER}]`)) : [];
         const moved: DomElement[] = [];

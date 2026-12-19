@@ -42,8 +42,8 @@ import { extraOn } from "../shared/extras";
 import registerProjectArtifacts from "./project-artifacts/register";
 import registerA2ui from "./a2ui/register";
 import registerFolder from "./folder/register";
-import { chosenTheme, THEME_ID } from "../shared/polish/theme";
-import { installClawdGlassStyles } from "./clawd-glass/web";
+import { MORPHISE_THEME, THEME_ID } from "../shared/polish/theme";
+import { installGlass } from "./glass/web";
 import { addStatsHeaderButton, createStatsPanel, STATS_PANEL_ID, statsReader } from "./stats/session-stats";
 import { startStatsStrip } from "./stats/strip";
 import { SIDEBAR_VIEW_ID, sidebarToggleItem, sidebarViewOf } from "./sidebar-view-choice";
@@ -180,30 +180,15 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
       },
     },
     {
-      // The Theme setting picks the colours of Morphise's one theme in Paseo's Appearance list. Clawd Glass's choices also add
-      // its styling (client/clawd-glass, MIT, see NOTICE.md), which applies only while its sidebar colour is in use.
+      // Morphise's one theme in Paseo's Appearance list. The Glass choice adds its styling (client/glass) on web and desktop.
       name: "theme",
-      key: ({ profile }) => profile.chat?.polish?.theme ?? "morphise",
+      key: ({ profile }) => polishPrefs(profile.chat).theme,
       register({ profile }, track) {
         const prefs = polishPrefs(profile.chat);
-        let removeTheme = () => {};
-        const apply = (deviceDark: boolean) => {
-          const theme = chosenTheme(prefs.theme, deviceDark);
-          removeTheme();
-          // Paseo takes a theme's name, appearance and colours; the sidebar colour is painted by Morphise.
-          removeTheme = client.addTheme({ id: THEME_ID, name: theme.name, appearance: theme.appearance, colors: theme.colors });
-          setCurrentTheme(theme, prefs.syntax);
-        };
-        let deviceDark = Appearance.getColorScheme?.() === "dark";
-        apply(deviceDark);
-        track(() => removeTheme());
-        if (prefs.theme === "clawd-auto") {
-          const subscription = Appearance.addChangeListener?.(({ colorScheme }) => {
-            if ((colorScheme === "dark") !== deviceDark) apply((deviceDark = colorScheme === "dark"));
-          });
-          track(() => subscription?.remove?.());
-        }
-        if (prefs.theme !== "morphise") track(installClawdGlassStyles());
+        // Paseo takes a theme's name, appearance and colours; the sidebar colour is painted by Morphise.
+        track(client.addTheme({ id: THEME_ID, name: MORPHISE_THEME.name, appearance: MORPHISE_THEME.appearance, colors: MORPHISE_THEME.colors }));
+        setCurrentTheme(MORPHISE_THEME, prefs.syntax);
+        if (prefs.theme === "glass") track(installGlass());
       },
     },
     {

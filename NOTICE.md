@@ -412,34 +412,6 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-## Clawd Glass
-
-https://github.com/CtriXin/paseo-clawd-glass (v1.1.0, commit 008c449b350c978d31c7a84f04ca061a89efd784)
-
-`shared/polish/clawd-glass-palette.ts`, `client/clawd-glass/thinking-markdown.ts` and `client/clawd-glass/web.ts` are copied from that plugin's `client/palette.ts`, `client/thinking-markdown.ts` and `client/web.ts`. Changes: import paths, and local DOM type declarations in `web.ts`. The Theme setting picks its light or dark palette, or follows the device.
-
-MIT License
-
-Copyright (c) 2026 CtriXin
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
 ## Project artifacts
 
 https://github.com/wlecki/paseo-project-artifacts (commit 2e577bee3299931efdf6a51bb6723af24752e5d3)

@@ -29,8 +29,6 @@ it("names the product Morphise in source outside credits, provenance and legacy 
     /name: "Chat Polish", author: "Hieu Le"/,
     /^export const LEGACY_HTML_SERVER = "chat_polish"/,
     /^const LEGACY_KEY = "chat-polish\.phoneChat"/,
-    // A comment inside Clawd Glass's copied stylesheet (client/clawd-glass/web.ts), kept as written upstream.
-    /^\/\* Guard against generic combobox padding from chat-polish on the two-pane wrapper \*\/$/,
   ]
   const files = (dir: string): string[] => readdirSync(join(root, dir), { withFileTypes: true }).flatMap((entry) => entry.isDirectory() ? files(join(dir, entry.name)) : /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name) ? [join(dir, entry.name)] : [])
   const offenders = ["client", "server", "shared", "index.client.tsx", "index.server.ts"].flatMap((path) => path.includes(".") ? [path] : files(path)).flatMap((file) =>

@@ -288,7 +288,7 @@ export function GeneralTab(form: Form): ReactNode {
 function ThemeSection({ form }: { form: Form }) {
   const { prefs, set } = polishEditor(form);
   return (
-    <SettingsSection title="Theme" info="The colours of the Morphise theme. Choose Morphise in Paseo's Settings, Appearance, for them to show. The Clawd Glass choices also give headers, the message box and replies a frosted look on desktop and web.">
+    <SettingsSection title="Theme" info="The look of the Morphise theme. Choose Morphise in Paseo's Settings, Appearance, for it to show. Morphise Glass paints a soft backdrop behind the window and draws the sidebar, header, message box and menus as glass, on desktop and web.">
       <SettingsCard>
         <SelectField label="Colours" value={prefs.theme} options={THEME_STYLES} onChange={(value) => set("theme", value)} />
       </SettingsCard>
@@ -299,6 +299,7 @@ function ThemeSection({ form }: { form: Form }) {
 // Features ported from other plugins, each with its own switch (shared/extras.ts).
 function ExtrasSection({ form }: { form: Form }) {
   const { set } = polishEditor(form);
+  const prefsOn = (key: "phoneNotifySubagents" | "phoneNotifyCanceled") => form.profile.chat?.polish?.[key] === true;
   const test = useRpc(phoneNotifyTest);
   const [result, setResult] = useState<{ busy: boolean; text?: string; error?: string }>({ busy: false });
   const sendTest = () => {
@@ -312,6 +313,12 @@ function ExtrasSection({ form }: { form: Form }) {
     <SettingsSection title="Extras" info="Features from other Paseo plugins, built into Morphise. Each one can be turned off.">
       <SettingsCard>
         {EXTRAS.map((extra) => <SwitchField key={extra.key} label={extra.title} hint={extra.info} value={extraOn(form.profile.chat, extra.key)} onChange={(value) => set(extra.key, value)} />)}
+        {extraOn(form.profile.chat, "phoneNotify") ? (
+          <>
+            <SwitchField label="Include subagents" hint="Subagents' finished turns, failures and permission requests push too." value={prefsOn("phoneNotifySubagents")} onChange={(value) => set("phoneNotifySubagents", value)} />
+            <SwitchField label="Canceled turns" hint="A turn you stop pushes too." value={prefsOn("phoneNotifyCanceled")} onChange={(value) => set("phoneNotifyCanceled", value)} />
+          </>
+        ) : null}
         {extraOn(form.profile.chat, "phoneNotify") ? <SettingsAction label="Test phone notification" hint={result.text ?? "Sends one fixed sentence to each registered phone."} error={result.error} actionLabel={result.busy ? "Sending" : "Send"} disabled={result.busy} onPress={sendTest} /> : null}
       </SettingsCard>
     </SettingsSection>
@@ -327,11 +334,10 @@ const CREDITS: readonly { name: string; author: string; uses: string }[] = [
   { name: "Project Groups", author: "topar12", uses: "your own groups of projects in the sidebar" },
   { name: "Harness Stats", author: "kogekiplay", uses: "session stats from each chat's log" },
   { name: "Activity", author: "koinzhang", uses: "the Activity tab and the Tools counts in Stats" },
-  { name: "Clawd Glass", author: "CtriXin", uses: "the Clawd Glass theme colours and frosted styling" },
   { name: "Project artifacts", author: "Wojciech Lecki", uses: "the Project artifacts tab and its agent tools" },
   { name: "Folder", author: "jjayjackie", uses: "the Folder file explorer" },
   { name: "A2UI", author: "Joe Hutchinson", uses: "agent UI cards (Apache-2.0)" },
-  { name: "Phone notify", author: "opennavo", uses: "the idea for phone notifications; no code is copied" },
+  { name: "Phone notify", author: "opennavo", uses: "phone notifications and their subagent and canceled-turn options, as ideas; no code is copied" },
 ];
 
 // One row per plugin, as Paseo draws its settings rows, so the card's padding matches every other card.
