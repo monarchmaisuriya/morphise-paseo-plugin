@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { PluginHookContext, PluginServerContext } from "@getpaseo/plugin/server";
-import { EXPO_PUSH_URL, phoneNotifyTest, pushBody, type PushReason, pushTokens } from "../shared/phone-notify";
+import { EXPO_PUSH_URL, type PhoneNotifyOptions, phoneNotifyTest, pushBody, pushesFor, type PushReason, pushTokens } from "../shared/phone-notify";
 
 type Paseo = PluginHookContext["paseo"];
 interface Push { title: string; body: string; data: Record<string, string> }
@@ -42,22 +42,24 @@ function route(agent: { id: string; workspaceId: string | null }, reason: PushRe
 }
 
 /**
- * Pushes finished turns, failures and permission requests. Background helpers and subagents are skipped, and so are
- * canceled turns; one permission push per agent until that request is answered. Hooks arrive through the switch's gate.
+ * Pushes finished turns, failures and permission requests. Background helpers are skipped; subagents and canceled turns
+ * follow their options (pushesFor). One permission push per agent until that request is answered. Hooks arrive through
+ * the switch's gate.
  */
-export function registerPhoneNotify(server: PluginServerContext, gated: PluginServerContext): () => void {
+export function registerPhoneNotify(server: PluginServerContext, gated: PluginServerContext, options: () => Promise<PhoneNotifyOptions>): () => void {
   const waiting = new Set<string>();
   const report = (error: unknown) => console.error("[morphise] Phone notification failed", error);
   const removers = [
     gated.addHook("agent.turn.after", async ({ agent, turnId, outcome }, { paseo }) => {
-      if (agent.background || agent.parentAgentId || outcome.kind === "canceled") return;
+      if (!pushesFor(agent, await options(), outcome.kind)) return;
       const title = agent.title || "Agent";
       if (outcome.kind === "failed") return void sendPush("error", { title, body: pushBody(outcome.error.message) || "The turn failed.", data: route(agent, "error") }).catch(report);
+      if (outcome.kind === "canceled") return void sendPush("finished", { title, body: "Stopped.", data: route(agent, "finished") }).catch(report);
       const reply = await lastReply(paseo, agent.id, turnId).catch(() => "");
       await sendPush("finished", { title, body: pushBody(reply) || "Finished.", data: route(agent, "finished") }).catch(report);
     }),
     gated.addHook("agent.permission.before", async ({ agent, request }) => {
-      if (agent.background || agent.parentAgentId || waiting.has(agent.id)) return;
+      if (waiting.has(agent.id) || !pushesFor(agent, await options())) return;
       waiting.add(agent.id);
       const body = pushBody([request.title ?? request.name, request.description].filter(Boolean).join(": ")) || "Needs your permission.";
       await sendPush("permission", { title: agent.title || "Agent", body, data: route(agent, "permission") }).catch(report);

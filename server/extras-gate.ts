@@ -2,6 +2,7 @@ import type { PluginServerContext } from "@getpaseo/plugin/server";
 import type { SettingsState } from "./settings-watch";
 import { activeProfile, type ProfileDocument } from "../shared/document";
 import { type ExtraKey, extraOn } from "../shared/extras";
+import type { PhoneNotifyOptions } from "../shared/phone-notify";
 
 interface ProfileReader {
   read(): Promise<SettingsState<ProfileDocument>>;
@@ -34,4 +35,13 @@ export function gatedServer(server: PluginServerContext, on: () => Promise<boole
       return typeof value === "function" ? value.bind(target) : value;
     },
   });
+}
+
+/** Phone notifications' options from the profile; an unreadable profile turns both off. */
+export function phoneNotifyOptions(profile: ProfileReader): () => Promise<PhoneNotifyOptions> {
+  return async () => {
+    const state = await profile.read().catch(() => null);
+    const polish = state?.status === "ready" ? activeProfile(state.values).chat?.polish : undefined;
+    return { subagents: polish?.phoneNotifySubagents === true, canceled: polish?.phoneNotifyCanceled === true };
+  };
 }

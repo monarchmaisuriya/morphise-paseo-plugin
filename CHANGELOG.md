@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.194.0 - 2026-12-19
+
+- **Morphise Glass replaces Clawd Glass.** Settings → General → Theme now offers Morphise and Morphise Glass. Glass paints a soft dark backdrop with a faint green and blue glow behind the window, and draws the sidebar, header, message box and menus as frosted, curved glass with a bright edge. In Paseo desktop the glass also bends what is behind it slightly (an SVG filter that only Chromium runs); browsers without it show frosted glass. A saved Clawd Glass choice opens as Morphise Glass. Clawd Glass's code and its credit are removed.
+- **Phone notifications: two options.** Include subagents and Canceled turns, both off, as in Phone notify by opennavo (credited; no code copied).
+- **App rail footer follows Settings > Sidebar > Footer with Usage off.** Turning off Usage's "Summary in sidebar" used to bring back every footer icon (Add project, Hosts, Schedules, Help, Settings) in the rail, ignoring the footer list. The rail found the footer list only by a button or test id inside it, and Morphise's footer-button markers have neither, so with Usage off the list went unseen. It now looks for the markers too.
+
 ## 0.193.1 - 2026-12-19
 
 - **v0.193.0 installs again.** Paseo builds plugin code only from `client/`, `server/` and `shared/`, and Folder sat in `extras/folder/`, so the install build failed. Folder now lives in `client/folder/`, `server/folder/` and `shared/folder/`, and each file names its source in its first comment. A test now applies Paseo's folder rule, type-only imports included, so a misplaced module fails the tests instead of the install.

@@ -46,7 +46,7 @@ import { registerKeepAwake } from "./server/keep-awake";
 import { registerWorkspacePr } from "./server/workspace-pr.register";
 import { registerFileTab } from "./server/file-tab";
 import { registerFileIcons } from "./server/file-icons";
-import { extraEnabled, gatedServer } from "./server/extras-gate";
+import { extraEnabled, gatedServer, phoneNotifyOptions } from "./server/extras-gate";
 import registerProjectArtifacts from "./server/project-artifacts/register";
 import registerA2ui from "./server/a2ui/register";
 import registerFolder from "./server/folder/register";
@@ -77,7 +77,7 @@ export default function contribute(server: PluginServerContext) {
   const stopA2ui = registerA2ui(gatedServer(server, extraEnabled(profile, "a2ui")));
   // Folder adds no hooks, only RPCs its panels call; its switch hides the panels (client/sections.tsx).
   const stopFolder = registerFolder(server);
-  const stopPhoneNotify = registerPhoneNotify(server, gatedServer(server, extraEnabled(profile, "phoneNotify")));
+  const stopPhoneNotify = registerPhoneNotify(server, gatedServer(server, extraEnabled(profile, "phoneNotify")), phoneNotifyOptions(profile));
   const tasks = server.registerSettings(taskSettings);
   server.handle(tasksWatch, watchSettings(tasks));
   const bookmarks = server.registerSettings(bookmarkSettings);
