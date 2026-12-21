@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.200.1 - 2026-12-21
+
+- **Sidebar order follows the time each row shows.** Ordering by activity (the default) sorted workspaces, and with them their project groups, by when you last typed in a workspace, while each row's time ("1m") shows the newest of that and its agents' own last activity. A workspace whose agent had just worked could sort below one you had prompted more recently but that was idle since. Both now use the same time: the newest of your last message and the agents' last activity. "Your groups" ordered by last use follows it too.
+- **Notes: no highlight on the line being edited.** The line you are typing in has no box or background, and rendered lines no longer light up on hover (the pointer shows a text cursor instead), so the note reads as one page.
+
 ## 0.200.0 - 2026-12-21
 
 - **Notes edit in place, line by line.** The Write and Preview switch is gone. The whole note shows rendered, and the line you are on shows its Markdown text instead, in the same place and font, so nothing jumps. Click any line to edit it; the rest stays rendered.

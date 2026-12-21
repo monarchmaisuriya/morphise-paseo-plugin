@@ -407,3 +407,20 @@ describe("underOwnProject", () => {
     expect(underOwnProject({ groupBy: "project" }, true)).toBe(false);
   });
 });
+
+describe("ordering by activity follows the time a row shows", () => {
+  it("puts a workspace whose agent just worked above one prompted more recently but idle since", () => {
+    // Misa: last prompted yesterday, its agent active a minute ago; forms: prompted this morning, idle since.
+    const misa = workspace({ id: "misa", name: "Misa", lastPromptAt: "2026-12-20T14:00:00Z", lastActivityAt: "2026-12-21T08:46:00Z" });
+    const forms = workspace({ id: "forms", name: "forms", lastPromptAt: "2026-12-21T08:25:00Z" });
+    const sorted = [forms, misa].sort(compareWorkspaces(view({ orderBy: "activity" })));
+    expect(sorted.map((item) => item.id)).toEqual(["misa", "forms"]);
+    expect([forms, misa].sort(byLastUsed).map((item) => item.id)).toEqual(["misa", "forms"]);
+  });
+
+  it("uses the last prompt when no activity time is known, or when the prompt is newer", () => {
+    const a = workspace({ id: "a", name: "a", lastPromptAt: "2026-12-21T09:00:00Z", lastActivityAt: "2026-12-21T08:00:00Z" });
+    const b = workspace({ id: "b", name: "b", lastPromptAt: "2026-12-21T08:30:00Z" });
+    expect([b, a].sort(compareWorkspaces(view({ orderBy: "activity" }))).map((item) => item.id)).toEqual(["a", "b"]);
+  });
+});

@@ -14,6 +14,9 @@ export interface ArrangeWorkspace {
   readonly indicator: Indicator;
   readonly pinnedAt: string | null;
   readonly lastPromptAt: string | null;
+  // The newest of the last prompt and the agents' own last activity, when known: what a row's time shows, so ordering
+  // by activity matches it. Without it, the last prompt.
+  readonly lastActivityAt?: string | null;
   readonly branch: string | null;
   readonly labels: readonly string[];
   // Both null when the workspace belongs to no project.
@@ -93,8 +96,15 @@ export function matchesFilter(workspace: ArrangeWorkspace, filter: Filter): bool
 
 type Compare = (left: ArrangeWorkspace, right: ArrangeWorkspace) => number;
 
-// Newest prompt first; never-prompted workspaces last.
-const byActivity: Compare = (left, right) => (right.lastPromptAt ?? "").localeCompare(left.lastPromptAt ?? "");
+// When a workspace was last active: the newest of its last prompt and its agents' own last activity (the time its row
+// shows), else its last prompt.
+export const lastActiveAt = (workspace: Pick<ArrangeWorkspace, "lastPromptAt" | "lastActivityAt">): string => {
+  const prompt = workspace.lastPromptAt ?? "";
+  const activity = workspace.lastActivityAt ?? "";
+  return activity > prompt ? activity : prompt;
+};
+// Most recently active first; never-active workspaces last.
+const byActivity: Compare = (left, right) => lastActiveAt(right).localeCompare(lastActiveAt(left));
 const byName: Compare = (left, right) => workspaceName(left).localeCompare(workspaceName(right));
 const byId: Compare = (left, right) => left.id.localeCompare(right.id);
 // Newest first; missing times last.
@@ -203,11 +213,13 @@ export function emptyProjectsToList<Project extends { key: string }>(projects: r
   return projects.filter((project) => !listed.has(project.key) && !hidden.has(project.key));
 }
 
-// When a workspace was last used, as the "Last used" grouping reads it: its last prompt, else its creation.
-export const lastUsedAt = (workspace: Pick<ArrangeWorkspace, "lastPromptAt" | "createdAt">) => workspace.lastPromptAt ?? workspace.createdAt ?? "";
+// When a workspace was last used, as the "Last used" grouping reads it: its last activity (prompt or agent), else its
+// creation.
+export const lastUsedAt = (workspace: Pick<ArrangeWorkspace, "lastPromptAt" | "lastActivityAt" | "createdAt">) => lastActiveAt(workspace) || workspace.createdAt || "";
 
 // Most recently used first.
-export const byLastUsed = (left: Pick<ArrangeWorkspace, "lastPromptAt" | "createdAt">, right: Pick<ArrangeWorkspace, "lastPromptAt" | "createdAt">) => lastUsedAt(right).localeCompare(lastUsedAt(left));
+type Used = Pick<ArrangeWorkspace, "lastPromptAt" | "lastActivityAt" | "createdAt">;
+export const byLastUsed = (left: Used, right: Used) => lastUsedAt(right).localeCompare(lastUsedAt(left));
 
 // "Your groups" with the most recently used group first: each group ranks by its most recently used project
 // (`recentProjects`: project keys, most recent first). Groups with no ranked project keep their saved order after the
