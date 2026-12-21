@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.201.1 - 2026-12-21
+
+- **The edited line now matches the rendered note.** Opening a line for editing made its text larger (15 px against the rendered 14 px) and drew it in a different font, so the whole paragraph rewrapped and jumped. The edited line now uses the content text size from Settings > Appearance, as Paseo's Markdown does, and Paseo's interface font.
+
 ## 0.201.0 - 2026-12-21
 
 - **Scope dropdown beside the Notes title.** The Project, Workspace and Chat tabs are gone. The dialog's header reads "Notes" with a dropdown beside it showing the note in view (for example "Workspace · This workspace"); its menu lists all three, each with what it belongs to and whether it has a note.
