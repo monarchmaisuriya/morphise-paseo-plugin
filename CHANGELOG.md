@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.199.0 - 2026-12-21
+
+- **Notes open in a large dialog.** The Notes pill now opens a dialog in the middle of the window (up to 1,080 px wide on desktop and web; a bottom sheet on phones), drawn like Morphise's other dialogs, with Project, Workspace and Chat tabs that show what each belongs to and a dot on the ones that have a note.
+- **Markdown with a live preview.** Each tab shows a Markdown text box beside its rendered preview, which follows as you type. On a phone, Write and Preview switch between the two.
+- **Saves every second.** While you type, the note is saved once a second, never twice at once; switching tabs or closing the dialog saves what is left. The status line shows the last save time, or why a save failed (your text is kept).
+
 ## 0.198.0 - 2026-12-21
 
 - **Notes pill.** A **Notes** pill above each chat's message box opens the notes for that chat's **Project**, **Workspace** and **Chat**, one tab each. Notes are Markdown: read rendered, edited as text, saved a second after typing stops (and when you press Done or close). It opens on the narrowest tab that has a note, and its label counts the notes with text ("Notes · 2"). A workspace with no project says so on the Project tab. Turn it off in Settings → General → Extras.
