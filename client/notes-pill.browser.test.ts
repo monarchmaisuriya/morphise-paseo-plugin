@@ -48,7 +48,7 @@ assert.equal(await line(3).inputValue(),'- [ ] ','Enter on a task continues the 
 await line(3).pressSequentially('ship');
 await p.waitForFunction(()=>window.fixture.saves.some(s=>s[0]==='workspace'),null,{timeout:3000});
 const first=await p.evaluate(()=>window.fixture.saves.find(s=>s[0]==='workspace'));
-assert.ok(first[2]-typedAt<=2500,'autosave writes within about a second of typing pausing: '+(first[2]-typedAt)+' ms');
+assert.ok(first[2]-typedAt<=2500,'the note saves shortly after typing pauses: '+(first[2]-typedAt)+' ms');
 await p.waitForFunction(()=>window.fixture.workspaceMeta['morphise.note']==='# Goal\\n- [ ] write tests\\n- [ ] ship',null,{timeout:3000});
 assert.equal(await dialog.getByRole('textbox').count(),1,'only the line being typed in is a text box; the rest stays rendered');
 await line(3).press('ArrowUp');await line(2).waitFor();assert.equal(await line(2).inputValue(),'- [ ] write tests','Up moves the editing line to the line above');
@@ -61,6 +61,10 @@ assert.equal(await dialog.getByRole('checkbox',{name:'write tests'}).getAttribut
 await dialog.getByRole('button',{name:'Edit: - [ ] ship'}).click();
 assert.equal(await line(3).inputValue(),'- [ ] ship','clicking a rendered line turns that line, and only it, into Markdown text');
 await line(3).press('End');await line(3).pressSequentially(' it');
+const long=' and then '+'a long sentence that keeps going '.repeat(8);await line(3).pressSequentially(long);await p.waitForTimeout(100);
+const fit=await line(3).evaluate(e=>({client:e.clientHeight,scroll:e.scrollHeight,top:e.scrollTop}));assert.ok(fit.client>=fit.scroll-1&&fit.client>60&&fit.top===0,'the edited line grows to show all its wrapped text, nothing cut off or scrolled: '+JSON.stringify(fit));
+for(let i=0;i<long.length;i++)await line(3).press('Backspace');await p.waitForTimeout(100);
+const shrunk=await line(3).evaluate(e=>e.clientHeight);assert.ok(shrunk<40,'and shrinks again when the text is deleted: '+shrunk);
 await dialog.getByRole('tab',{name:/^Project note/}).click();
 await p.waitForFunction(()=>window.fixture.workspaceMeta['morphise.note']==='# Goal\\n- [x] write tests\\n- [ ] ship it',null,{timeout:2500});
 await dialog.getByText('Morphise',{exact:true}).waitFor();
