@@ -6,9 +6,10 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import { type PluginComposerPillItemProps, useAgent, usePaseo, useSettings, useWorkspace } from "@getpaseo/plugin/client";
 import { ComposerPill, Markdown, Modal, TextInput } from "@getpaseo/plugin/client/ui";
 import { useEffect, useRef, useState } from "react";
-import { Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { type NativeSyntheticEvent, Platform, Pressable, ScrollView, Text, type TextInput as NativeTextInput, type TextInputKeyPressEventData, View } from "react-native";
 import { MAX_NOTE_LENGTH, type NoteScope, NOTE_SCOPES, notePatch, notesLabel, openingScope, projectNotesSettings, readNote, withProjectNote } from "../shared/notes";
 import { fontSize } from "../shared/design/tokens";
+import { blockAt, headingLevel, type NoteBlock, noteBlocks, splitLine, taskLine, toggleTask } from "../shared/note-lines";
 import { Icon, type Tokens, useTokens } from "./ui/kit";
 import { applyStyleSheet } from "./web";
 
@@ -21,7 +22,11 @@ const SCOPE_ICON: Record<NoteScope, string> = { project: "FolderGit2", workspace
 // phone shows the dialog as a bottom sheet, full width already.
 const BODY_ID = "morphise-notes";
 const WIDE = "data-morphise-notes-wide";
-const WIDE_CSS = `[${WIDE}] { max-width: min(760px, 92vw) !important; }`;
+// Each line of a note renders on its own, so the renderer's space around a paragraph, a heading or a list would push
+// every line apart; the note's own blank lines space it instead, as they do in the Markdown text.
+const WIDE_CSS = `[${WIDE}] { max-width: min(760px, 92vw) !important; }
+[data-morphise-note] [data-morphise-note-line] * { margin-top: 0 !important; margin-bottom: 0 !important; }
+[data-morphise-note] [data-morphise-note-done] * { text-decoration: line-through; }`;
 declare const document: { querySelector(selector: string): DomNode | null } | undefined;
 declare function getComputedStyle(node: DomNode): { maxWidth: string };
 declare function requestAnimationFrame(callback: () => void): number;
@@ -152,19 +157,17 @@ function ScopeTabs({ t, value, notes, onChange }: { t: Tokens; value: NoteScope;
   );
 }
 
-// One scope's note on one sheet: rendered Markdown to read, a Markdown text box to write, switched with Preview and Write
-// (an empty note opens in Write). While typing, the change is saved every second; switching tabs or closing saves what is
-// left. A failed save keeps the text and says why.
+// One scope's note on one sheet, edited in place: every block of the note shows rendered, except the one being edited,
+// which shows its Markdown text. Clicking a block edits it; Enter starts the next line (continuing a list), Backspace at
+// the start of a line joins it to the line above, and the arrow keys move between lines at the first or last line of a
+// block. Task boxes tick with one click. While typing, the note is saved every second; switching tabs or closing saves
+// what is left. A failed save keeps the text and says why.
 function NoteEditor({ t, scope, owner, text, loaded, unavailable, save }: { t: Tokens; scope: NoteScope; owner: string; text: string; loaded: boolean; unavailable: string | null; save(text: string): Promise<void> }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
-  // Decided once when the tab opens (a note to read opens in Preview, an empty one in Write), then only by the person:
-  // the first autosave must not switch a note being written to Preview.
-  const [mode, setMode] = useState<"write" | "preview">(text.trim() ? "preview" : "write");
   const latest = useRef({ draft, text, save, saving: false, pending: false });
   latest.current = { ...latest.current, draft, text, save };
   const value = draft ?? text;
-  const view = mode;
 
   const flush = () => {
     const current = latest.current;
@@ -196,38 +199,14 @@ function NoteEditor({ t, scope, owner, text, loaded, unavailable, save }: { t: T
 
   const saveText =
     status.kind === "saving" ? "Saving…" : status.kind === "saved" ? `Saved ${pad(status.at.getHours())}:${pad(status.at.getMinutes())}:${pad(status.at.getSeconds())}` : status.kind === "failed" ? `Not saved: ${status.message}` : "Saved automatically";
-  const empty = !value.trim();
 
   return (
     <View style={{ flex: 1, minHeight: 0 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: t.inset, paddingTop: 12, paddingBottom: 8 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: t.inset, paddingTop: 12, paddingBottom: 4 }}>
         <Text numberOfLines={1} style={[t.text.meta, { flex: 1 }]}>{owner}</Text>
-        <ModeSwitch t={t} value={view} onChange={setMode} />
       </View>
-      <View style={{ flex: 1, minHeight: t.compact ? 280 : 0 }}>
-        {view === "write" ? (
-          <TextInput
-            accessibilityLabel={`${SCOPE_TITLE[scope]} note, in Markdown`}
-            placeholder={`Write the ${SCOPE_TITLE[scope].toLowerCase()} note in Markdown…`}
-            placeholderTextColor={t.c.foregroundMuted}
-            multiline
-            autoFocus
-            maxLength={MAX_NOTE_LENGTH}
-            value={value}
-            onChangeText={setDraft}
-            style={{ flex: 1, paddingHorizontal: t.inset + 4, paddingVertical: 8, fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: fontSize.base, lineHeight: 22, color: t.c.foreground, textAlignVertical: "top", outlineStyle: "none" } as object}
-          />
-        ) : empty ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={`Write a ${SCOPE_TITLE[scope].toLowerCase()} note`} onPress={() => setMode("write")} style={{ flex: 1 }}>
-            <Empty t={t} icon={SCOPE_ICON[scope]} title={`No ${SCOPE_TITLE[scope].toLowerCase()} note yet`} text="Click to write one in Markdown. It saves as you type." />
-          </Pressable>
-        ) : (
-          <ScrollView accessibilityLabel={`${SCOPE_TITLE[scope]} note`} style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: t.inset + 4, paddingTop: 4, paddingBottom: 24 }}>
-            <Markdown>{value}</Markdown>
-          </ScrollView>
-        )}
-      </View>
-      <View accessibilityRole="summary" style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: t.inset, paddingVertical: 10, borderTopWidth: 1, borderTopColor: t.c.border }}>
+      <LiveNote t={t} scope={scope} value={value} onChange={setDraft} />
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: t.inset, paddingVertical: 10, borderTopWidth: 1, borderTopColor: t.c.border }}>
         {status.kind === "failed" ? <Icon name="TriangleAlert" size={12} color={t.c.statusDanger} /> : status.kind === "saving" ? <Icon name="LoaderCircle" size={12} color={t.c.foregroundMuted} /> : <Icon name="Check" size={12} color={t.c.foregroundMuted} />}
         <Text {...({ role: "status" } as object)} numberOfLines={1} style={[status.kind === "failed" ? t.text.danger : t.text.small, { flex: 1 }]}>{saveText}</Text>
         <Text style={t.text.small}>Markdown · {value.length.toLocaleString()} / {MAX_NOTE_LENGTH.toLocaleString()}</Text>
@@ -236,21 +215,167 @@ function NoteEditor({ t, scope, owner, text, loaded, unavailable, save }: { t: T
   );
 }
 
-// Write and Preview, as a small two-part switch.
-function ModeSwitch({ t, value, onChange }: { t: Tokens; value: "write" | "preview"; onChange(mode: "write" | "preview"): void }) {
+type KeyEvent = NativeSyntheticEvent<TextInputKeyPressEventData & { shiftKey?: boolean; isComposing?: boolean }>;
+type Selection = { start: number; end: number };
+
+// The note as rendered blocks, one of which is a Markdown text box: the block that holds the cursor. Opening a block
+// places the cursor where asked (the end of its text for a click), so that line becomes the line being typed in.
+function LiveNote({ t, scope, value, onChange }: { t: Tokens; scope: NoteScope; value: string; onChange(next: string): void }) {
+  const lines = value === "" ? [""] : value.split("\n");
+  const blocks = noteBlocks(lines);
+  // The block being edited (by a line inside it), and where its cursor opens. An empty note opens ready to type.
+  const [editing, setEditing] = useState<number | null>(value.trim() === "" ? 0 : null);
+  const [selection, setSelection] = useState<Selection | undefined>(undefined);
+  const input = useRef<NativeTextInput | null>(null);
+  const editedIndex = editing === null ? -1 : blockAt(blocks, editing);
+  const edited = editedIndex === -1 ? null : blocks[editedIndex]!;
+  const blockText = edited ? lines.slice(edited.start, edited.end + 1).join("\n") : "";
+
+  const setLines = (next: string[]) => onChange(next.join("\n"));
+  const open = (line: number, cursor: number) => { setEditing(line); setSelection({ start: cursor, end: cursor }); };
+  useEffect(() => { if (editing !== null) input.current?.focus(); }, [editing]);
+  // The cursor is placed once when a block opens; after that the text box keeps its own.
+  useEffect(() => {
+    if (!selection) return;
+    const timer = setTimeout(() => setSelection(undefined), 0);
+    return () => clearTimeout(timer);
+  }, [selection]);
+
+  const replaceBlock = (text: string) => {
+    if (!edited) return;
+    setLines([...lines.slice(0, edited.start), ...text.split("\n"), ...lines.slice(edited.end + 1)]);
+  };
+
+  const onKeyPress = (event: KeyEvent) => {
+    if (!edited || Platform.OS !== "web") return;
+    const key = event.nativeEvent;
+    if (key.isComposing) return;
+    const node = input.current as unknown as { selectionStart?: number; selectionEnd?: number } | null;
+    const at = node?.selectionStart ?? blockText.length;
+    const collapsed = at === (node?.selectionEnd ?? at);
+    const oneLine = edited.start === edited.end;
+    const firstLineEnd = blockText.includes("\n") ? blockText.indexOf("\n") : blockText.length;
+    const lastLineStart = blockText.lastIndexOf("\n") + 1;
+    // Enter in a one-line block: this line ends and a new one starts below, continuing a list (Enter on an empty item
+    // ends the list). Inside a code block or a table, Enter is a new line in that block; Shift+Enter always is.
+    if (key.key === "Enter" && !key.shiftKey && oneLine && collapsed && edited.kind !== "fence" && edited.kind !== "table") {
+      event.preventDefault();
+      const [before, after] = splitLine(blockText, at);
+      if (before === "" && after === "" && blockText.trim() !== "") { replaceBlock(""); open(edited.start, 0); return; }
+      setLines([...lines.slice(0, edited.start), before, after, ...lines.slice(edited.end + 1)]);
+      open(edited.start + 1, after.length - blockText.slice(at).trimStart().length);
+      return;
+    }
+    // Backspace at the very start joins this line to the end of the one above.
+    if (key.key === "Backspace" && collapsed && at === 0 && edited.start > 0) {
+      event.preventDefault();
+      const above = lines[edited.start - 1]!;
+      setLines([...lines.slice(0, edited.start - 1), above + blockText, ...lines.slice(edited.end + 1)]);
+      open(edited.start - 1, above.length);
+      return;
+    }
+    // Up on the first line, Down on the last: the line above or below, at the same column where it fits.
+    if (key.key === "ArrowUp" && at <= firstLineEnd && edited.start > 0) {
+      event.preventDefault();
+      const target = blocks[blockAt(blocks, edited.start - 1)]!;
+      open(target.start, Math.min(at, lines[target.start]!.length));
+      return;
+    }
+    if (key.key === "ArrowDown" && at >= lastLineStart && edited.end < lines.length - 1) {
+      event.preventDefault();
+      open(edited.end + 1, Math.min(at - lastLineStart, lines[edited.end + 1]!.length));
+      return;
+    }
+    // Escape shows the line rendered again, without closing the dialog.
+    if (key.key === "Escape") {
+      event.preventDefault();
+      (event as unknown as { stopPropagation?(): void }).stopPropagation?.();
+      setEditing(null);
+    }
+  };
+
   return (
-    <View accessibilityRole="tablist" style={{ flexDirection: "row", padding: 2, gap: 2, borderRadius: t.radius.control + 2, backgroundColor: t.c.surface1 }}>
-      {(["preview", "write"] as const).map((mode) => {
-        const on = value === mode;
-        return (
-          <Pressable key={mode} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={mode === "write" ? "Write" : "Preview"} onPress={() => onChange(mode)}
-            style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => ({ flexDirection: "row", alignItems: "center", gap: 5, height: t.compact ? 32 : 26, paddingHorizontal: 9, borderRadius: t.radius.control, backgroundColor: on ? t.c.surface2 : hovered || pressed ? t.c.surface2 + "66" : "transparent" })}>
-            <Icon name={mode === "write" ? "Pencil" : "Eye"} size={12} color={on ? t.c.foreground : t.c.foregroundMuted} />
-            <Text style={{ color: on ? t.c.foreground : t.c.foregroundMuted, fontSize: fontSize.sm, fontWeight: on ? "500" : "400" }}>{mode === "write" ? "Write" : "Preview"}</Text>
-          </Pressable>
-        );
+    <ScrollView {...({ dataSet: { morphiseNote: "" } } as object)} style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: t.inset, paddingTop: 4, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
+      {blocks.map((block, index) => {
+        const source = lines.slice(block.start, block.end + 1).join("\n");
+        if (index === editedIndex)
+          return (
+            <TextInput
+              key={`edit-${block.start}`}
+              ref={input}
+              accessibilityLabel={`${SCOPE_TITLE[scope]} note, line ${block.start + 1}, in Markdown`}
+              placeholder={lines.length === 1 ? `Write the ${SCOPE_TITLE[scope].toLowerCase()} note… Markdown shows as you type` : "Type here, or start with # for a heading, - for a list, [ ] for a task"}
+              placeholderTextColor={t.c.foregroundMuted}
+              multiline
+              autoFocus
+              maxLength={MAX_NOTE_LENGTH - (value.length - source.length)}
+              value={source}
+              selection={selection}
+              onChangeText={replaceBlock}
+              onKeyPress={onKeyPress}
+              onBlur={() => setEditing((current) => (current === editing ? null : current))}
+              numberOfLines={block.end - block.start + 1}
+              style={{ minHeight: LINE, paddingHorizontal: PAD_X, paddingVertical: 3, borderRadius: t.radius.control, backgroundColor: t.c.surface1, ...(block.kind === "fence" || block.kind === "table" ? { fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: fontSize.sm } : { fontSize: fontSize.content }), lineHeight: 20, color: t.c.foreground, outlineStyle: "none" } as object}
+            />
+          );
+        return <RenderedBlock key={`view-${block.start}`} t={t} block={block} source={source} onEdit={(cursor) => open(block.start, cursor)} onToggle={() => { const next = [...lines]; next[block.start] = toggleTask(lines[block.start]!); setLines(next); }} />;
       })}
-    </View>
+      {editing === null ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Add a line to the ${SCOPE_TITLE[scope].toLowerCase()} note`}
+          onPress={() => {
+            if (lines[lines.length - 1]!.trim() === "") open(lines.length - 1, 0);
+            else { setLines([...lines, ""]); open(lines.length, 0); }
+          }}
+          style={{ minHeight: 120 }}
+        />
+      ) : null}
+    </ScrollView>
+  );
+}
+
+// A rendered line is a button (so it can be clicked to edit), and a browser centres a button's text; a note reads from the left.
+const LEFT = { textAlign: "left", alignItems: "stretch" } as object;
+// A line's height and side inset, shared by a rendered line and the line being edited, so nothing moves when it opens.
+const LINE = 26;
+const PAD_X = 6;
+
+// One block, rendered. A blank line keeps its height; a task gets a real checkbox that ticks with one click; everything
+// else goes through Paseo's Markdown renderer, so it reads as replies do. Clicking a block edits it, cursor at its end.
+function RenderedBlock({ t, block, source, onEdit, onToggle }: { t: Tokens; block: NoteBlock; source: string; onEdit(cursor: number): void; onToggle(): void }) {
+  const task = block.kind === "line" ? taskLine(source) : null;
+  const edit = () => onEdit(source.length);
+  if (block.kind === "blank") return <Pressable accessibilityRole="button" accessibilityLabel="Edit: empty line" onPress={edit} style={{ height: 12 }} />;
+  if (task)
+    return (
+      <View style={{ minHeight: LINE, flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: PAD_X + task.indent.length * 8, paddingRight: PAD_X, paddingVertical: 2 }}>
+        <Pressable
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: task.done }}
+          aria-checked={task.done}
+          accessibilityLabel={task.text || "Task"}
+          onPress={onToggle}
+          hitSlop={6}
+          style={{ width: 16, height: 16, alignItems: "center", justifyContent: "center", borderRadius: 4, borderWidth: 1.5, borderColor: task.done ? t.c.accent : t.c.foregroundMuted, backgroundColor: task.done ? t.c.accent : "transparent" }}
+        >
+          {task.done ? <Icon name="Check" size={11} color={t.c.surface0} /> : null}
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Edit: ${source.trim()}`} onPress={edit} {...({ dataSet: task.done ? { morphiseNoteLine: "", morphiseNoteDone: "" } : { morphiseNoteLine: "" } } as object)} style={{ flex: 1, minHeight: 20, justifyContent: "center", opacity: task.done ? 0.55 : 1, ...LEFT }}>
+          <Markdown>{task.text || " "}</Markdown>
+        </Pressable>
+      </View>
+    );
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Edit: ${source.trim().split("\n")[0]}`}
+      onPress={edit}
+      {...({ dataSet: { morphiseNoteLine: "" } } as object)}
+      style={({ hovered }: { hovered?: boolean; pressed: boolean }) => ({ minHeight: LINE, justifyContent: "center", paddingHorizontal: PAD_X, paddingTop: headingLevel(source) ? 6 : 2, paddingBottom: 2, borderRadius: t.radius.control, backgroundColor: hovered ? t.c.surface1 : "transparent", ...LEFT })}
+    >
+      <Markdown>{source}</Markdown>
+    </Pressable>
   );
 }
 
