@@ -16,12 +16,12 @@ import { applyStyleSheet } from "./web";
 export const AUTOSAVE_MS = 1000;
 const SCOPE_TITLE: Record<NoteScope, string> = { project: "Project", workspace: "Workspace", chat: "Chat" };
 const SCOPE_ICON: Record<NoteScope, string> = { project: "FolderGit2", workspace: "GitBranch", chat: "MessageSquare" };
-// Paseo's dialog card is at most 520 wide; notes want room for a text box and its preview, so on desktop and web this one
+// Paseo's dialog card is at most 520 wide; a note reads best at about 70 characters a line, so on desktop and web this one
 // card is widened: the nearest container above the notes body that Paseo caps at 520 is marked and given more room. A
 // phone shows the dialog as a bottom sheet, full width already.
 const BODY_ID = "morphise-notes";
 const WIDE = "data-morphise-notes-wide";
-const WIDE_CSS = `[${WIDE}] { max-width: min(1080px, 92vw) !important; }`;
+const WIDE_CSS = `[${WIDE}] { max-width: min(760px, 92vw) !important; }`;
 declare const document: { querySelector(selector: string): DomNode | null } | undefined;
 declare function getComputedStyle(node: DomNode): { maxWidth: string };
 declare function requestAnimationFrame(callback: () => void): number;
@@ -115,20 +115,20 @@ function NotesDialog({ workspaceId, agentId, theme, compact, close }: { workspac
   return (
     <Modal open title="Notes" icon={<Icon name="NotebookPen" size={16} color={t.c.foreground} />} onOpenChange={(next) => { if (!next) close(); }}>
       <Modal.Content scrollable={false} contentContainerStyle={{ padding: 0, gap: 0 }}>
-        <View testID={BODY_ID} style={{ height: compact ? undefined : 600, minHeight: 0, flex: 1, padding: compact ? 16 : 24, gap: 16 }}>
-          <ScopeTabs t={t} value={shown} notes={notes} subtitle={subtitle} onChange={setScope} />
-          <NoteEditor key={shown} t={t} scope={shown} text={notes[shown]} loaded={loaded[shown]} unavailable={unavailable[shown] ?? null} save={save[shown]} />
+        <View testID={BODY_ID} style={{ height: compact ? undefined : 560, minHeight: 0, flex: 1 }}>
+          <ScopeTabs t={t} value={shown} notes={notes} onChange={setScope} />
+          <NoteEditor key={shown} t={t} scope={shown} owner={subtitle[shown]} text={notes[shown]} loaded={loaded[shown]} unavailable={unavailable[shown] ?? null} save={save[shown]} />
         </View>
       </Modal.Content>
     </Modal>
   );
 }
 
-// The three scopes as one row of tabs, drawn like Morphise's other dialog tabs (Add project): each with its icon, its name,
-// what it belongs to, and a dot when it has a note.
-function ScopeTabs({ t, value, notes, subtitle, onChange }: { t: Tokens; value: NoteScope; notes: Record<NoteScope, string>; subtitle: Record<NoteScope, string>; onChange(scope: NoteScope): void }) {
+// The three scopes as an underlined tab row across the top of the sheet, as Paseo's own tab bars are drawn: the icon and
+// name, the chosen one in the text colour over a 2 pt accent line, and a small dot after a name that has a note.
+function ScopeTabs({ t, value, notes, onChange }: { t: Tokens; value: NoteScope; notes: Record<NoteScope, string>; onChange(scope: NoteScope): void }) {
   return (
-    <View accessibilityRole="tablist" style={{ flexDirection: "row", padding: 3, gap: 3, borderRadius: t.radius.panel, backgroundColor: t.c.surface1 }}>
+    <View accessibilityRole="tablist" style={{ flexDirection: "row", gap: 4, paddingHorizontal: t.inset, borderBottomWidth: 1, borderBottomColor: t.c.border }}>
       {NOTE_SCOPES.map((scope) => {
         const on = scope === value;
         const has = notes[scope].trim() !== "";
@@ -140,14 +140,11 @@ function ScopeTabs({ t, value, notes, subtitle, onChange }: { t: Tokens; value: 
             aria-selected={on}
             accessibilityLabel={`${SCOPE_TITLE[scope]} note${has ? ", has a note" : ""}`}
             onPress={() => onChange(scope)}
-            style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => ({ flex: 1, minWidth: 0, minHeight: t.compact ? 48 : 42, paddingHorizontal: 10, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: t.radius.row, backgroundColor: on ? t.c.surface2 : hovered || pressed ? t.c.surface2 + "80" : "transparent" })}
+            style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => ({ flexDirection: "row", alignItems: "center", gap: 6, height: t.compact ? 44 : 40, paddingHorizontal: 10, marginBottom: -1, borderBottomWidth: 2, borderBottomColor: on ? t.c.accent : "transparent", opacity: on || hovered || pressed ? 1 : 0.72 })}
           >
-            <Icon name={SCOPE_ICON[scope]} size={15} color={on ? t.c.foreground : t.c.foregroundMuted} />
-            <View style={{ minWidth: 0, flexShrink: 1 }}>
-              <Text numberOfLines={1} style={{ color: on ? t.c.foreground : t.c.foregroundMuted, fontSize: fontSize.base, fontWeight: on ? "500" : "400" }}>{SCOPE_TITLE[scope]}</Text>
-              {t.compact ? null : <Text numberOfLines={1} style={[t.text.small, { opacity: 0.8 }]}>{subtitle[scope]}</Text>}
-            </View>
-            {has ? <View accessibilityElementsHidden style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: t.c.accent }} /> : null}
+            <Icon name={SCOPE_ICON[scope]} size={14} color={on ? t.c.foreground : t.c.foregroundMuted} />
+            <Text style={{ color: on ? t.c.foreground : t.c.foregroundMuted, fontSize: fontSize.base, fontWeight: on ? "500" : "400" }}>{SCOPE_TITLE[scope]}</Text>
+            {has ? <View accessibilityElementsHidden style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: on ? t.c.accent : t.c.foregroundMuted }} /> : null}
           </Pressable>
         );
       })}
@@ -155,17 +152,19 @@ function ScopeTabs({ t, value, notes, subtitle, onChange }: { t: Tokens; value: 
   );
 }
 
-// One scope's note: a Markdown text box and its rendered preview side by side (one at a time on a phone, switched with
-// Write and Preview). While typing, the change is saved every second; leaving the tab or closing the dialog saves what is
+// One scope's note on one sheet: rendered Markdown to read, a Markdown text box to write, switched with Preview and Write
+// (an empty note opens in Write). While typing, the change is saved every second; switching tabs or closing saves what is
 // left. A failed save keeps the text and says why.
-function NoteEditor({ t, scope, text, loaded, unavailable, save }: { t: Tokens; scope: NoteScope; text: string; loaded: boolean; unavailable: string | null; save(text: string): Promise<void> }) {
+function NoteEditor({ t, scope, owner, text, loaded, unavailable, save }: { t: Tokens; scope: NoteScope; owner: string; text: string; loaded: boolean; unavailable: string | null; save(text: string): Promise<void> }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
-  const [view, setView] = useState<"write" | "preview">(text.trim() ? "preview" : "write");
-  const [focused, setFocused] = useState(false);
+  // Decided once when the tab opens (a note to read opens in Preview, an empty one in Write), then only by the person:
+  // the first autosave must not switch a note being written to Preview.
+  const [mode, setMode] = useState<"write" | "preview">(text.trim() ? "preview" : "write");
   const latest = useRef({ draft, text, save, saving: false, pending: false });
   latest.current = { ...latest.current, draft, text, save };
   const value = draft ?? text;
+  const view = mode;
 
   const flush = () => {
     const current = latest.current;
@@ -192,67 +191,75 @@ function NoteEditor({ t, scope, text, loaded, unavailable, save }: { t: Tokens; 
   // Once the stored note matches the draft, show the stored one, so later edits from other apps come through.
   useEffect(() => { if (draft !== null && draft === text) setDraft(null); }, [text]);
 
-  if (unavailable) return <Empty t={t} icon="FolderX" text={unavailable} />;
-  if (!loaded) return <Empty t={t} icon="LoaderCircle" text={`Loading the ${SCOPE_TITLE[scope].toLowerCase()} note…`} />;
+  if (unavailable) return <Empty t={t} icon="FolderX" title="No project" text={unavailable} />;
+  if (!loaded) return <Empty t={t} icon="LoaderCircle" title="Loading" text={`Loading the ${SCOPE_TITLE[scope].toLowerCase()} note…`} />;
 
-  const statusText =
-    status.kind === "saving" ? "Saving…" : status.kind === "saved" ? `Saved ${pad(status.at.getHours())}:${pad(status.at.getMinutes())}:${pad(status.at.getSeconds())}` : status.kind === "failed" ? `Not saved: ${status.message}` : "Saves every second as you type";
-  const box = { flex: 1, minHeight: t.compact ? 260 : 0, borderRadius: t.radius.row, borderWidth: 1, borderColor: t.c.border, backgroundColor: t.c.surface1 } as const;
-  // The text box's border takes the accent while it has focus, as Morphise's other fields do (ui/kit Field).
-  const editor = (
-    <TextInput
-      accessibilityLabel={`${SCOPE_TITLE[scope]} note, in Markdown`}
-      placeholder={"# A heading\n\n- a list item\n- [ ] a to-do\n\n`code`, **bold**, [a link](https://…)"}
-      placeholderTextColor={t.c.foregroundMuted}
-      multiline
-      autoFocus={!text.trim()}
-      maxLength={MAX_NOTE_LENGTH}
-      value={value}
-      onChangeText={setDraft}
-      style={[box, focused ? { borderColor: t.c.accent } : null, { padding: 16, fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: fontSize.sm, lineHeight: 20, color: t.c.foreground, textAlignVertical: "top", outlineStyle: "none" } as object]}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
-    />
-  );
-  const preview = (
-    <ScrollView accessibilityLabel={`${SCOPE_TITLE[scope]} note, rendered`} style={box} contentContainerStyle={{ padding: 16 }}>
-      {value.trim() ? <Markdown>{value}</Markdown> : <Text style={t.text.meta}>Nothing to preview yet. Write Markdown and it shows here as it will read.</Text>}
-    </ScrollView>
-  );
+  const saveText =
+    status.kind === "saving" ? "Saving…" : status.kind === "saved" ? `Saved ${pad(status.at.getHours())}:${pad(status.at.getMinutes())}:${pad(status.at.getSeconds())}` : status.kind === "failed" ? `Not saved: ${status.message}` : "Saved automatically";
+  const empty = !value.trim();
 
   return (
-    <View style={{ flex: 1, minHeight: 0, gap: 10 }}>
-      {t.compact ? (
-        <View style={{ flexDirection: "row", gap: 6 }}>
-          {(["write", "preview"] as const).map((mode) => (
-            <Pressable key={mode} accessibilityRole="tab" accessibilityState={{ selected: view === mode }} onPress={() => setView(mode)} style={{ height: 36, paddingHorizontal: 14, justifyContent: "center", borderRadius: t.radius.control, backgroundColor: view === mode ? t.c.surface2 : "transparent" }}>
-              <Text style={{ color: view === mode ? t.c.foreground : t.c.foregroundMuted, fontSize: fontSize.base }}>{mode === "write" ? "Write" : "Preview"}</Text>
-            </Pressable>
-          ))}
-        </View>
-      ) : (
-        <View style={{ flexDirection: "row", gap: 12 }}>
-          <Text style={[t.text.small, { flex: 1 }]}>Markdown</Text>
-          <Text style={[t.text.small, { flex: 1 }]}>Preview</Text>
-        </View>
-      )}
-      <View style={{ flex: 1, minHeight: 0, flexDirection: "row", gap: 12 }}>
-        {t.compact ? (view === "write" ? editor : preview) : <>{editor}{preview}</>}
+    <View style={{ flex: 1, minHeight: 0 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: t.inset, paddingTop: 12, paddingBottom: 8 }}>
+        <Text numberOfLines={1} style={[t.text.meta, { flex: 1 }]}>{owner}</Text>
+        <ModeSwitch t={t} value={view} onChange={setMode} />
       </View>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-        {status.kind === "idle" ? null : <Icon name={status.kind === "saving" ? "LoaderCircle" : status.kind === "failed" ? "TriangleAlert" : "Check"} size={12} color={status.kind === "failed" ? t.c.statusDanger : t.c.foregroundMuted} />}
-        <Text style={[status.kind === "failed" ? t.text.danger : t.text.small, { flex: 1 }]}>{statusText}</Text>
-        <Text style={t.text.small}>{value.length.toLocaleString()} / {MAX_NOTE_LENGTH.toLocaleString()}</Text>
+      <View style={{ flex: 1, minHeight: t.compact ? 280 : 0 }}>
+        {view === "write" ? (
+          <TextInput
+            accessibilityLabel={`${SCOPE_TITLE[scope]} note, in Markdown`}
+            placeholder={`Write the ${SCOPE_TITLE[scope].toLowerCase()} note in Markdown…`}
+            placeholderTextColor={t.c.foregroundMuted}
+            multiline
+            autoFocus
+            maxLength={MAX_NOTE_LENGTH}
+            value={value}
+            onChangeText={setDraft}
+            style={{ flex: 1, paddingHorizontal: t.inset + 4, paddingVertical: 8, fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: fontSize.base, lineHeight: 22, color: t.c.foreground, textAlignVertical: "top", outlineStyle: "none" } as object}
+          />
+        ) : empty ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={`Write a ${SCOPE_TITLE[scope].toLowerCase()} note`} onPress={() => setMode("write")} style={{ flex: 1 }}>
+            <Empty t={t} icon={SCOPE_ICON[scope]} title={`No ${SCOPE_TITLE[scope].toLowerCase()} note yet`} text="Click to write one in Markdown. It saves as you type." />
+          </Pressable>
+        ) : (
+          <ScrollView accessibilityLabel={`${SCOPE_TITLE[scope]} note`} style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: t.inset + 4, paddingTop: 4, paddingBottom: 24 }}>
+            <Markdown>{value}</Markdown>
+          </ScrollView>
+        )}
+      </View>
+      <View accessibilityRole="summary" style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: t.inset, paddingVertical: 10, borderTopWidth: 1, borderTopColor: t.c.border }}>
+        {status.kind === "failed" ? <Icon name="TriangleAlert" size={12} color={t.c.statusDanger} /> : status.kind === "saving" ? <Icon name="LoaderCircle" size={12} color={t.c.foregroundMuted} /> : <Icon name="Check" size={12} color={t.c.foregroundMuted} />}
+        <Text {...({ role: "status" } as object)} numberOfLines={1} style={[status.kind === "failed" ? t.text.danger : t.text.small, { flex: 1 }]}>{saveText}</Text>
+        <Text style={t.text.small}>Markdown · {value.length.toLocaleString()} / {MAX_NOTE_LENGTH.toLocaleString()}</Text>
       </View>
     </View>
   );
 }
 
-function Empty({ t, icon, text }: { t: Tokens; icon: string; text: string }) {
+// Write and Preview, as a small two-part switch.
+function ModeSwitch({ t, value, onChange }: { t: Tokens; value: "write" | "preview"; onChange(mode: "write" | "preview"): void }) {
   return (
-    <View style={{ flex: 1, minHeight: 200, alignItems: "center", justifyContent: "center", gap: 10, borderRadius: t.radius.row, borderWidth: 1, borderStyle: "dashed", borderColor: t.c.border }}>
-      <Icon name={icon} size={20} color={t.c.foregroundMuted} />
-      <Text style={[t.text.meta, { textAlign: "center", maxWidth: 360 }]}>{text}</Text>
+    <View accessibilityRole="tablist" style={{ flexDirection: "row", padding: 2, gap: 2, borderRadius: t.radius.control + 2, backgroundColor: t.c.surface1 }}>
+      {(["preview", "write"] as const).map((mode) => {
+        const on = value === mode;
+        return (
+          <Pressable key={mode} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={mode === "write" ? "Write" : "Preview"} onPress={() => onChange(mode)}
+            style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => ({ flexDirection: "row", alignItems: "center", gap: 5, height: t.compact ? 32 : 26, paddingHorizontal: 9, borderRadius: t.radius.control, backgroundColor: on ? t.c.surface2 : hovered || pressed ? t.c.surface2 + "66" : "transparent" })}>
+            <Icon name={mode === "write" ? "Pencil" : "Eye"} size={12} color={on ? t.c.foreground : t.c.foregroundMuted} />
+            <Text style={{ color: on ? t.c.foreground : t.c.foregroundMuted, fontSize: fontSize.sm, fontWeight: on ? "500" : "400" }}>{mode === "write" ? "Write" : "Preview"}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+function Empty({ t, icon, title, text }: { t: Tokens; icon: string; title: string; text: string }) {
+  return (
+    <View style={{ flex: 1, minHeight: 200, alignItems: "center", justifyContent: "center", gap: 8, padding: 24 }}>
+      <Icon name={icon} size={22} color={t.c.foregroundMuted} />
+      <Text style={t.text.heading}>{title}</Text>
+      <Text style={[t.text.meta, { textAlign: "center", maxWidth: 320 }]}>{text}</Text>
     </View>
   );
 }

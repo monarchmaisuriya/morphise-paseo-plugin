@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.199.1 - 2026-12-21
+
+- **Notes dialog redesigned.** One clean sheet instead of two boxed panes:
+  - Tabs are an underlined row across the top (Project, Workspace, Chat), as Paseo's own tab bars are drawn, with a small dot on a tab that has a note.
+  - A note reads rendered (**Preview**) and is written as Markdown (**Write**), one at a time on the full sheet, switched at the top right. A note with text opens to read; an empty one opens ready to write.
+  - The dialog is a reading width (up to 760 px), not the full screen; the editor has no box inside the box, and the rendered note is left-aligned.
+  - A footer line shows the save state ("Saved 13:42:07", or why a save failed) and the size. Saving is unchanged: every second while typing.
+
 ## 0.199.0 - 2026-12-21
 
 - **Notes open in a large dialog.** The Notes pill now opens a dialog in the middle of the window (up to 1,080 px wide on desktop and web; a bottom sheet on phones), drawn like Morphise's other dialogs, with Project, Workspace and Chat tabs that show what each belongs to and a dot on the ones that have a note.
