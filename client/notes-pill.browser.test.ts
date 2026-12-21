@@ -10,7 +10,7 @@ import { expect, it } from "vitest";
 // written by the older Notes panel); the workspace and project have none. Saves land in window.fixture, with their time.
 const entry = (root: string) => `import React from'react';import{createRoot}from'react-dom/client';import{NotesPill}from'${root}/client/notes-pill';
 const colors={surface0:'#141414',surface1:'#222',surface2:'#333',foreground:'#eee',foregroundMuted:'#aaa',border:'#555',accent:'#7af',accentForeground:'#111',statusSuccess:'#6b8',statusDanger:'#e66',statusWarning:'#eb4'};
-function App(){const props={theme:{colors},layout:{compact:false,platform:'web'},host:{id:'h',label:'h'},workspaceId:'w1',agentId:'a1'};
+function App(){const props={theme:{colors,fontSize:{sm:12,base:14,lg:16,xl:18,'2xl':20,'3xl':22,'4xl':24,content:14,code:12}},layout:{compact:false,platform:'web'},host:{id:'h',label:'h'},workspaceId:'w1',agentId:'a1'};
 return React.createElement(NotesPill,{...props,openScreen(){},openPopover(){}})}
 createRoot(document.getElementById('root')).render(React.createElement(App));`;
 
@@ -61,7 +61,7 @@ await box.click();
 await p.waitForFunction(()=>window.fixture.workspaceMeta['morphise.note']==='# Goal\\n- [x] write tests\\n- [ ] ship',null,{timeout:3000});
 assert.equal(await dialog.getByRole('checkbox',{name:'write tests'}).getAttribute('aria-checked'),'true','one click ticks the task and saves it');
 await dialog.getByRole('button',{name:'Edit: - [ ] ship'}).click();
-assert.equal(await line(3).inputValue(),'- [ ] ship','clicking a rendered line turns that line, and only it, into Markdown text');
+assert.equal(await line(3).inputValue(),'- [ ] ship','clicking a rendered line turns that line, and only it, into Markdown text');assert.equal(await line(3).evaluate(e=>getComputedStyle(e).fontSize),'14px','the edited line follows the content text size chosen in Paseo, as the rendered lines do');
 await line(3).press('End');await line(3).pressSequentially(' it');
 const long=' and then '+'a long sentence that keeps going '.repeat(8);await line(3).pressSequentially(long);await p.waitForFunction(v=>document.activeElement&&document.activeElement.value===v,'- [ ] ship it'+long,{timeout:3000});
 const fit=await line(3).evaluate(e=>({client:e.clientHeight,scroll:e.scrollHeight,top:e.scrollTop}));assert.ok(fit.client>=fit.scroll-1&&fit.client>60&&fit.top===0,'the edited line grows to show all its wrapped text, nothing cut off or scrolled: '+JSON.stringify(fit));

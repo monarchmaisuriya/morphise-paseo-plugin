@@ -330,7 +330,7 @@ function LiveNote({ t, scope, value, onChange }: { t: Tokens; scope: NoteScope; 
               onBlur={() => setEditing((current) => (current === editing ? null : current))}
               onContentSizeChange={Platform.OS === "web" ? undefined : (event) => setHeight(Math.max(LINE, event.nativeEvent.contentSize.height))}
               scrollEnabled={false}
-              style={{ ...(Platform.OS === "web" ? null : { height }), minHeight: LINE, paddingHorizontal: PAD_X, paddingTop: headingLevel(source) ? 6 : 2, paddingBottom: 2, overflow: "hidden", ...lineType(block, source, t.compact), color: t.c.foreground, outlineStyle: "none" } as object}
+              style={{ ...(Platform.OS === "web" ? null : { height }), minHeight: LINE, paddingHorizontal: PAD_X, paddingTop: headingLevel(source) ? 6 : 2, paddingBottom: 2, overflow: "hidden", ...lineType(block, source, t), color: t.c.foreground, outlineStyle: "none" } as object}
             />
           );
         return <RenderedBlock key={`view-${block.start}`} t={t} block={block} source={source} onEdit={(cursor) => open(block.start, cursor)} onToggle={() => edit(block.start, 1, [toggleTask(lines[block.start]!)])} />;
@@ -357,17 +357,19 @@ const LINE = 26;
 const PAD_X = 6;
 
 // The type of the line being edited matches the line as Paseo renders it (components/markdown/styles.ts: text at the
-// content size with a 1.4 line height, headings 1.6, 1.4, 1.2 and 1.1 times it, bold, at 1.3), so a line keeps its size
+// content size, as moved by Settings > Appearance, on every layout, with a 1.4 line height, headings 1.6, 1.4, 1.2 and 1.1 times it, bold, at 1.3), so a line keeps its size
 // and place when it turns from rendered to editable and back, and the note does not jump. Code and tables keep the
 // monospace face they are written in.
 const HEADING_SCALE = [1, 1.6, 1.4, 1.2, 1.1, 1, 1];
-function lineType(block: NoteBlock, source: string, compact: boolean): object {
-  const size = compact ? fontSize.base : fontSize.content;
-  if (block.kind === "fence" || block.kind === "table") return { fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: fontSize.sm, lineHeight: 20 };
+function lineType(block: NoteBlock, source: string, t: Tokens): object {
+  const size = t.size("content");
+  if (block.kind === "fence" || block.kind === "table") return { fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: t.size("code"), lineHeight: 20 };
   const level = headingLevel(source);
-  if (!level) return { fontSize: size, lineHeight: Math.round(size * 1.4) };
+  // Paseo's web font stack (styles/theme.ts DEFAULT_UI_FONT_STACK); a text box would otherwise use the browser's own.
+  const face = Platform.OS === "web" ? { fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" } : null;
+  if (!level) return { ...face, fontSize: size, lineHeight: Math.round(size * 1.4) };
   const scaled = Math.round(size * HEADING_SCALE[level]!);
-  return { fontSize: scaled, lineHeight: Math.round(size * HEADING_SCALE[level]! * 1.3), fontWeight: "700" };
+  return { ...face, fontSize: scaled, lineHeight: Math.round(size * HEADING_SCALE[level]! * 1.3), fontWeight: "700" };
 }
 
 // One block, rendered. A blank line keeps its height; a task gets a real checkbox that ticks with one click; everything
