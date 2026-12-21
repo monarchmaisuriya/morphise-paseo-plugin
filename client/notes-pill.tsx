@@ -116,11 +116,10 @@ function NotesDialog({ workspaceId, agentId, theme, compact, close }: { workspac
   // Opens on the narrowest scope with a note, once all three have loaded, and stays where the user moves it.
   const ready = loaded.chat && loaded.workspace && loaded.project;
   const shown: NoteScope = scope ?? (ready ? openingScope(notes) : "chat");
-  // Paseo's dialog header draws its leading slot before its title, so the whole left side (the icon, "Notes", then the
-  // scope picker beside it) is drawn in that slot, and Paseo's own title is left empty.
+  // The header shows only the scope picker, in Paseo's leading slot; its label ("Notes for: ...") names the dialog.
   const picker = useScopePicker(t, shown, notes, subtitle, setScope);
   return (
-    <Modal open title="" icon={<View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><Icon name="NotebookPen" size={16} color={t.c.foreground} /><Text accessibilityRole="header" style={{ color: t.c.foreground, fontSize: fontSize.base, fontWeight: "500", marginRight: 4 }}>Notes</Text>{picker.trigger}</View>} onOpenChange={(next) => { if (!next) close(); }}>
+    <Modal open title="" icon={picker.trigger} onOpenChange={(next) => { if (!next) close(); }}>
       <Modal.Content scrollable={false} contentContainerStyle={{ padding: 0, gap: 0 }}>
         <PopoverHost>
           <View testID={BODY_ID} style={{ height: compact ? undefined : 560, minHeight: 0, flex: 1 }}>

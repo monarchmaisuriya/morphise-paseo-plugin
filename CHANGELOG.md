@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.201.2 - 2026-12-21
+
+- **The Notes dialog's header is just the dropdown.** The "Notes" title and its icon are gone; the header shows only the dropdown that picks the Project, Workspace or Chat note, and the close button.
+
 ## 0.201.1 - 2026-12-21
 
 - **The edited line now matches the rendered note.** Opening a line for editing made its text larger (15 px against the rendered 14 px) and drew it in a different font, so the whole paragraph rewrapped and jumped. The edited line now uses the content text size from Settings > Appearance, as Paseo's Markdown does, and Paseo's interface font.
