@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.201.0 - 2026-12-21
+
+- **Scope dropdown beside the Notes title.** The Project, Workspace and Chat tabs are gone. The dialog's header reads "Notes" with a dropdown beside it showing the note in view (for example "Workspace · This workspace"); its menu lists all three, each with what it belongs to and whether it has a note.
+- **Smoother editing.**
+  - The line being edited is in the same size, weight and spacing as when it is rendered (headings stay heading-sized), so nothing jumps when a line turns editable and back. It fades in quickly (off with reduced motion) and the cursor takes the accent colour.
+  - The text box now keeps its own text while you type, instead of being reset from each render. Typing fast while a save finished could drop a character before; it no longer can.
+  - The edited line's height is fitted on the element itself, without another render, which removes an update loop the browser test caught when a line grew.
+
 ## 0.200.2 - 2026-12-21
 
 - **Notes no longer lose text.** Saving every second could write an older version of a note over newer typing: after each workspace save the editor read the note back, and a read that arrived after more typing replaced the text you had typed, which the next save then stored. What you type is now the only truth while the editor is open: the note is read once when the tab opens, nothing read later replaces it, and saves only write.
