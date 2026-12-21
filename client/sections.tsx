@@ -16,6 +16,7 @@ import {
   type SurfaceDeps,
 } from "./task-surfaces";
 import { NotesPanel } from "./notes-panel";
+import { NotesPill } from "./notes-pill";
 import { createCheckpointPanel } from "./checkpoint-panel";
 import { createPromptPicker } from "./prompt-picker";
 import { createChecksPanel } from "./checks-panel";
@@ -168,6 +169,14 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
       key: ({ profile }) => String(extraOn(profile.chat, "folder")),
       register({ profile }, track) {
         if (extraOn(profile.chat, "folder")) track(registerFolder(client));
+      },
+    },
+    {
+      // Notes pill above each chat's message box (client/notes-pill.tsx); Paseo mounts it for every visible agent tab.
+      name: "extras.notes",
+      key: ({ profile }) => String(extraOn(profile.chat, "notes")),
+      register({ profile }, track) {
+        if (extraOn(profile.chat, "notes")) track(client.addComposerPillItem({ id: "notes", title: "Notes", Component: NotesPill }));
       },
     },
     {

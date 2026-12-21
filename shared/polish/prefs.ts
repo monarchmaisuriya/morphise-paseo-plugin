@@ -67,6 +67,7 @@ export const polishSchema = tolerant({
   artifacts: z.boolean().optional(),
   folder: z.boolean().optional(),
   a2ui: z.boolean().optional(),
+  notes: z.boolean().optional(),
   phoneNotify: z.boolean().optional(),
   // Phone notifications' options: subagents' events, and canceled turns.
   phoneNotifySubagents: z.boolean().optional(),
@@ -76,7 +77,7 @@ export type PolishSettings = z.output<typeof polishSchema>;
 
 // Each switch's default; a saved value equal to it is removed (older Morphise versions reject keys
 // they do not know, so an unchanged profile carries none).
-export const POLISH_DEFAULTS: Partial<Record<keyof PolishSettings, unknown>> = { restyle: false, selection: true, imageStacks: false, html: true, linkIcons: true, hoverPreviews: false, tableCopy: false, runButtons: true, theme: "morphise", artifacts: true, folder: true, a2ui: true, phoneNotify: false, phoneNotifySubagents: false, phoneNotifyCanceled: false };
+export const POLISH_DEFAULTS: Partial<Record<keyof PolishSettings, unknown>> = { restyle: false, selection: true, imageStacks: false, html: true, linkIcons: true, hoverPreviews: false, tableCopy: false, runButtons: true, theme: "morphise", artifacts: true, folder: true, a2ui: true, notes: true, phoneNotify: false, phoneNotifySubagents: false, phoneNotifyCanceled: false };
 
 // What the restyle's sub-options and the other fixed choices resolve to; read by code that compares a choice with its
 // unchanged value.

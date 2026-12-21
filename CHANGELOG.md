@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.198.0 - 2026-12-21
+
+- **Notes pill.** A **Notes** pill above each chat's message box opens the notes for that chat's **Project**, **Workspace** and **Chat**, one tab each. Notes are Markdown: read rendered, edited as text, saved a second after typing stops (and when you press Done or close). It opens on the narrowest tab that has a note, and its label counts the notes with text ("Notes · 2"). A workspace with no project says so on the Project tab. Turn it off in Settings → General → Extras.
+  - Where each note lives: the chat note is the one the Notes panel already used (the chat's metadata), so earlier notes show; the workspace note is on the workspace's metadata; project notes are one host settings document, `project-notes`, keyed by project id, because Paseo gives projects no metadata.
+- **Notes panel renders Markdown.** The chat Notes panel shows the note rendered, with Edit to change it.
+- **Credits:** the tabbed pill follows Contextualise's attach pill (the idea only; no code copied).
+
 ## 0.197.1 - 2026-12-19
 
 - **Morphise Glass: neutral sidebar.** The green, blue and violet glows behind the window are gone. The page behind the glass is near-black with two faint white glows, and the sidebar is clear, colourless translucent glass (a lighter tint, 4% white), with its rim, sheen and edge bend unchanged.
