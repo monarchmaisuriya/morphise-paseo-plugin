@@ -35,6 +35,7 @@ export function useNoteDraft(stored: string, loaded: boolean, save: (text: strin
   const flush = async () => {
     const current = state.current;
     if (current.timer) { clearTimeout(current.timer); current.timer = null; }
+    // A save already running sends the rest when it finishes (the last line below), even after the editor closed.
     if (current.running || current.text === null || current.text === current.saved) return;
     const next = current.text;
     try { current.validate(next); } catch (error) { if (current.live) setStatus({ kind: "failed", message: message(error) }); return; }
@@ -52,8 +53,11 @@ export function useNoteDraft(stored: string, loaded: boolean, save: (text: strin
     if (current.text !== current.saved) await flush();
   };
 
-  const change = (next: string) => {
+  // `next` may be the new text, or a function of the newest text: an editor that builds the note from a copy taken at its
+  // last render would drop a keystroke that arrived before that render; a function always sees the newest text.
+  const change = (update: string | ((latest: string) => string)) => {
     const current = state.current;
+    const next = typeof update === "function" ? update(current.text ?? stored) : update;
     current.text = next;
     setText(next);
     if (current.timer) clearTimeout(current.timer);

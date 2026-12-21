@@ -10,7 +10,7 @@ import { type NativeSyntheticEvent, Platform, Pressable, ScrollView, Text, type 
 import { MAX_NOTE_LENGTH, type NoteScope, NOTE_SCOPES, notePatch, notesLabel, openingScope, projectNotesSettings, readNote, withProjectNote } from "../shared/notes";
 import { fontSize } from "../shared/design/tokens";
 import { blockAt, headingLevel, type NoteBlock, noteBlocks, splitLine, taskLine, toggleTask } from "../shared/note-lines";
-import { Icon, type Tokens, useTokens } from "./ui/kit";
+import { Dropdown, Icon, MenuItem, PopoverHost, type Tokens, useTokens } from "./ui/kit";
 import { applyStyleSheet } from "./web";
 import { useNoteDraft } from "./note-draft";
 
@@ -25,7 +25,10 @@ const WIDE = "data-morphise-notes-wide";
 // every line apart; the note's own blank lines space it instead, as they do in the Markdown text.
 const WIDE_CSS = `[${WIDE}] { max-width: min(760px, 92vw) !important; }
 [data-morphise-note] [data-morphise-note-line] * { margin-top: 0 !important; margin-bottom: 0 !important; }
-[data-morphise-note] [data-morphise-note-done] * { text-decoration: line-through; }`;
+[data-morphise-note] [data-morphise-note-done] * { text-decoration: line-through; }
+[data-morphise-note] textarea { caret-color: var(--colors-accent, currentColor); animation: morphise-note-in 120ms ease-out; }
+@keyframes morphise-note-in { from { opacity: 0.6; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { [data-morphise-note] textarea { animation: none; } }`;
 declare const document: { querySelector(selector: string): DomNode | null } | undefined;
 declare function getComputedStyle(node: DomNode): { maxWidth: string };
 declare function requestAnimationFrame(callback: () => void): number;
@@ -113,44 +116,61 @@ function NotesDialog({ workspaceId, agentId, theme, compact, close }: { workspac
   // Opens on the narrowest scope with a note, once all three have loaded, and stays where the user moves it.
   const ready = loaded.chat && loaded.workspace && loaded.project;
   const shown: NoteScope = scope ?? (ready ? openingScope(notes) : "chat");
+  // Paseo's dialog header draws its leading slot before its title, so the whole left side (the icon, "Notes", then the
+  // scope picker beside it) is drawn in that slot, and Paseo's own title is left empty.
+  const picker = useScopePicker(t, shown, notes, subtitle, setScope);
   return (
-    <Modal open title="Notes" icon={<Icon name="NotebookPen" size={16} color={t.c.foreground} />} onOpenChange={(next) => { if (!next) close(); }}>
+    <Modal open title="" icon={<View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><Icon name="NotebookPen" size={16} color={t.c.foreground} /><Text accessibilityRole="header" style={{ color: t.c.foreground, fontSize: fontSize.base, fontWeight: "500", marginRight: 4 }}>Notes</Text>{picker.trigger}</View>} onOpenChange={(next) => { if (!next) close(); }}>
       <Modal.Content scrollable={false} contentContainerStyle={{ padding: 0, gap: 0 }}>
-        <View testID={BODY_ID} style={{ height: compact ? undefined : 560, minHeight: 0, flex: 1 }}>
-          <ScopeTabs t={t} value={shown} notes={notes} onChange={setScope} />
-          <NoteEditor key={shown} t={t} scope={shown} owner={subtitle[shown]} text={notes[shown]} loaded={loaded[shown]} unavailable={unavailable[shown] ?? null} save={save[shown]} />
-        </View>
+        <PopoverHost>
+          <View testID={BODY_ID} style={{ height: compact ? undefined : 560, minHeight: 0, flex: 1 }}>
+            <NoteEditor key={shown} t={t} scope={shown} text={notes[shown]} loaded={loaded[shown]} unavailable={unavailable[shown] ?? null} save={save[shown]} />
+          </View>
+          {picker.menu}
+        </PopoverHost>
       </Modal.Content>
     </Modal>
   );
 }
 
-// The three scopes as an underlined tab row across the top of the sheet, as Paseo's own tab bars are drawn: the icon and
-// name, the chosen one in the text colour over a 2 pt accent line, and a small dot after a name that has a note.
-function ScopeTabs({ t, value, notes, onChange }: { t: Tokens; value: NoteScope; notes: Record<NoteScope, string>; onChange(scope: NoteScope): void }) {
-  return (
-    <View accessibilityRole="tablist" style={{ flexDirection: "row", gap: 4, paddingHorizontal: t.inset, borderBottomWidth: 1, borderBottomColor: t.c.border }}>
-      {NOTE_SCOPES.map((scope) => {
-        const on = scope === value;
-        const has = notes[scope].trim() !== "";
-        return (
-          <Pressable
-            key={scope}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: on }}
-            aria-selected={on}
-            accessibilityLabel={`${SCOPE_TITLE[scope]} note${has ? ", has a note" : ""}`}
-            onPress={() => onChange(scope)}
-            style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => ({ flexDirection: "row", alignItems: "center", gap: 6, height: t.compact ? 44 : 40, paddingHorizontal: 10, marginBottom: -1, borderBottomWidth: 2, borderBottomColor: on ? t.c.accent : "transparent", opacity: on || hovered || pressed ? 1 : 0.72 })}
-          >
-            <Icon name={SCOPE_ICON[scope]} size={14} color={on ? t.c.foreground : t.c.foregroundMuted} />
-            <Text style={{ color: on ? t.c.foreground : t.c.foregroundMuted, fontSize: fontSize.base, fontWeight: on ? "500" : "400" }}>{SCOPE_TITLE[scope]}</Text>
-            {has ? <View accessibilityElementsHidden style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: on ? t.c.accent : t.c.foregroundMuted }} /> : null}
-          </Pressable>
-        );
-      })}
-    </View>
+// The scope picker: a button showing the scope's icon, name and what it belongs to, opening a menu of the three scopes,
+// each with what it belongs to and a dot when it has a note. The button renders in Paseo's header; the menu renders in
+// the dialog body's popover layer, anchored to the button.
+function useScopePicker(t: Tokens, value: NoteScope, notes: Record<NoteScope, string>, subtitle: Record<NoteScope, string>, onChange: (scope: NoteScope) => void) {
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<View | null>(null);
+  const trigger = (
+    <Pressable
+      ref={anchor}
+      accessibilityRole="button"
+      accessibilityLabel={`Notes for: ${SCOPE_TITLE[value]}, ${subtitle[value]}. Change`}
+      accessibilityState={{ expanded: open }}
+      onPress={() => setOpen(!open)}
+      style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => ({ flexDirection: "row", alignItems: "center", gap: 6, height: t.compact ? 36 : 28, paddingHorizontal: 8, borderRadius: t.radius.control, backgroundColor: open || hovered || pressed ? t.c.surface2 : t.c.surface1 })}
+    >
+      <Icon name={SCOPE_ICON[value]} size={13} color={t.c.foregroundMuted} />
+      <Text numberOfLines={1} style={{ color: t.c.foreground, fontSize: fontSize.sm, maxWidth: 240 }}>{SCOPE_TITLE[value]}{t.compact ? "" : ` · ${subtitle[value]}`}</Text>
+      <Icon name={open ? "ChevronUp" : "ChevronDown"} size={13} color={t.c.foregroundMuted} />
+    </Pressable>
   );
+  const menu = (
+    <Dropdown t={t} open={open} onClose={() => setOpen(false)} anchor={anchor} width={320}>
+      {NOTE_SCOPES.map((scope) => (
+        <MenuItem
+          key={scope}
+          t={t}
+          role="radio"
+          icon={SCOPE_ICON[scope]}
+          label={`${SCOPE_TITLE[scope]} · ${subtitle[scope]}`}
+          hint={notes[scope].trim() ? "Has a note" : "Empty"}
+          spokenLabel={`${SCOPE_TITLE[scope]} note`}
+          checked={scope === value}
+          onPress={() => { onChange(scope); setOpen(false); }}
+        />
+      ))}
+    </Dropdown>
+  );
+  return { trigger, menu };
 }
 
 // One scope's note on one sheet, edited in place: every block of the note shows rendered, except the one being edited,
@@ -158,7 +178,7 @@ function ScopeTabs({ t, value, notes, onChange }: { t: Tokens; value: NoteScope;
 // edits it; Enter starts the next line (continuing a list), Backspace at the start of a line joins it to the line above,
 // and the arrow keys move between lines at the first or last line of a block. Task boxes tick with one click. Saving is
 // useNoteDraft's: after each pause in typing, and on switching tabs or closing.
-function NoteEditor({ t, scope, owner, text, loaded, unavailable, save }: { t: Tokens; scope: NoteScope; owner: string; text: string; loaded: boolean; unavailable: string | null; save(text: string): Promise<void> }) {
+function NoteEditor({ t, scope, text, loaded, unavailable, save }: { t: Tokens; scope: NoteScope; text: string; loaded: boolean; unavailable: string | null; save(text: string): Promise<void> }) {
   const draft = useNoteDraft(text, loaded && !unavailable, save, (next) => void notePatch(next));
   const value = draft.text;
   const status = draft.status;
@@ -171,9 +191,6 @@ function NoteEditor({ t, scope, owner, text, loaded, unavailable, save }: { t: T
 
   return (
     <View style={{ flex: 1, minHeight: 0 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: t.inset, paddingTop: 12, paddingBottom: 4 }}>
-        <Text numberOfLines={1} style={[t.text.meta, { flex: 1 }]}>{owner}</Text>
-      </View>
       <LiveNote t={t} scope={scope} value={value} onChange={draft.change} />
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: t.inset, paddingVertical: 10, borderTopWidth: 1, borderTopColor: t.c.border }}>
         {status.kind === "failed" ? <Icon name="TriangleAlert" size={12} color={t.c.statusDanger} /> : status.kind === "saving" ? <Icon name="LoaderCircle" size={12} color={t.c.foregroundMuted} /> : <Icon name="Check" size={12} color={t.c.foregroundMuted} />}
@@ -185,16 +202,14 @@ function NoteEditor({ t, scope, owner, text, loaded, unavailable, save }: { t: T
 }
 
 type KeyEvent = NativeSyntheticEvent<TextInputKeyPressEventData & { shiftKey?: boolean; isComposing?: boolean }>;
-type Selection = { start: number; end: number };
 
 // The note as rendered blocks, one of which is a Markdown text box: the block that holds the cursor. Opening a block
 // places the cursor where asked (the end of its text for a click), so that line becomes the line being typed in.
-function LiveNote({ t, scope, value, onChange }: { t: Tokens; scope: NoteScope; value: string; onChange(next: string): void }) {
+function LiveNote({ t, scope, value, onChange }: { t: Tokens; scope: NoteScope; value: string; onChange(update: (latest: string) => string): void }) {
   const lines = value === "" ? [""] : value.split("\n");
   const blocks = noteBlocks(lines);
   // The block being edited (by a line inside it), and where its cursor opens. An empty note opens ready to type.
   const [editing, setEditing] = useState<number | null>(value.trim() === "" ? 0 : null);
-  const [selection, setSelection] = useState<Selection | undefined>(undefined);
   const input = useRef<NativeTextInput | null>(null);
   // The edited line's height: it grows with its text, wrapped lines included, so nothing is cut off or scrolls inside it.
   const [height, setHeight] = useState(LINE);
@@ -202,28 +217,38 @@ function LiveNote({ t, scope, value, onChange }: { t: Tokens; scope: NoteScope; 
   const edited = editedIndex === -1 ? null : blocks[editedIndex]!;
   const blockText = edited ? lines.slice(edited.start, edited.end + 1).join("\n") : "";
 
-  const setLines = (next: string[]) => onChange(next.join("\n"));
-  const open = (line: number, cursor: number) => { setEditing(line); setSelection({ start: cursor, end: cursor }); };
-  useEffect(() => { if (editing !== null) input.current?.focus(); }, [editing]);
-  // The cursor is placed once when a block opens; after that the text box keeps its own.
+  // Every edit is applied to the newest note, not to the copy this render holds, so two keystrokes that arrive before the
+  // next render are both kept. An edit names the lines it replaces by where they start and how many there are.
+  const edit = (start: number, count: number, replacement: readonly string[]) =>
+    onChange((latest) => {
+      const current = latest === "" ? [""] : latest.split("\n");
+      return [...current.slice(0, start), ...replacement, ...current.slice(start + count)].join("\n");
+    });
+  // The line being edited is an uncontrolled text box: it holds its own text while you type and reports each change, and
+  // is never written back from a render (a controlled box resets its text to the last render, and drops a key typed
+  // before the next one). Opening a line, or a line the editor itself changes (Enter, Backspace, arrows), gives the box
+  // a new key, so it starts fresh from the note with its cursor placed where asked.
+  const [opened, setOpened] = useState(0);
+  const cursor = useRef(0);
+  const open = (line: number, at: number) => { cursor.current = at; setEditing(line); setOpened((value) => value + 1); };
   useEffect(() => {
-    if (!selection) return;
-    const timer = setTimeout(() => setSelection(undefined), 0);
-    return () => clearTimeout(timer);
-  }, [selection]);
+    if (editing === null) return;
+    const node = input.current as unknown as { focus(): void; setSelectionRange?(start: number, end: number): void } | null;
+    node?.focus();
+    node?.setSelectionRange?.(cursor.current, cursor.current);
+  }, [opened]);
 
   // On the web a text area reports no content size, so its height is read from the element after each change: shrunk
   // to one line first, so it also gets smaller when text is deleted.
+  // The height lives on the element only (never in state), so fitting it never renders again and cannot loop.
   const fit = () => {
     if (Platform.OS !== "web") return;
     const node = input.current as unknown as { style: { height: string }; scrollHeight: number } | null;
     if (!node) return;
     node.style.height = "0px";
-    const next = Math.max(LINE, node.scrollHeight);
-    node.style.height = `${next}px`;
-    setHeight(next);
+    node.style.height = `${Math.max(LINE, node.scrollHeight)}px`;
   };
-  useEffect(fit, [blockText, editing]);
+  useEffect(fit, [blockText, opened]);
   // A wider or narrower dialog rewraps the line.
   useEffect(() => {
     if (Platform.OS !== "web" || typeof window === "undefined") return;
@@ -233,7 +258,7 @@ function LiveNote({ t, scope, value, onChange }: { t: Tokens; scope: NoteScope; 
 
   const replaceBlock = (text: string) => {
     if (!edited) return;
-    setLines([...lines.slice(0, edited.start), ...text.split("\n"), ...lines.slice(edited.end + 1)]);
+    edit(edited.start, edited.end - edited.start + 1, text.split("\n"));
   };
 
   const onKeyPress = (event: KeyEvent) => {
@@ -252,7 +277,7 @@ function LiveNote({ t, scope, value, onChange }: { t: Tokens; scope: NoteScope; 
       event.preventDefault();
       const [before, after] = splitLine(blockText, at);
       if (before === "" && after === "" && blockText.trim() !== "") { replaceBlock(""); open(edited.start, 0); return; }
-      setLines([...lines.slice(0, edited.start), before, after, ...lines.slice(edited.end + 1)]);
+      edit(edited.start, edited.end - edited.start + 1, [before, after]);
       open(edited.start + 1, after.length - blockText.slice(at).trimStart().length);
       return;
     }
@@ -260,7 +285,7 @@ function LiveNote({ t, scope, value, onChange }: { t: Tokens; scope: NoteScope; 
     if (key.key === "Backspace" && collapsed && at === 0 && edited.start > 0) {
       event.preventDefault();
       const above = lines[edited.start - 1]!;
-      setLines([...lines.slice(0, edited.start - 1), above + blockText, ...lines.slice(edited.end + 1)]);
+      edit(edited.start - 1, edited.end - edited.start + 2, [above + blockText]);
       open(edited.start - 1, above.length);
       return;
     }
@@ -291,7 +316,7 @@ function LiveNote({ t, scope, value, onChange }: { t: Tokens; scope: NoteScope; 
         if (index === editedIndex)
           return (
             <TextInput
-              key={`edit-${block.start}`}
+              key={`edit-${block.start}-${opened}`}
               ref={input}
               accessibilityLabel={`${SCOPE_TITLE[scope]} note, line ${block.start + 1}, in Markdown`}
               placeholder={lines.length === 1 ? `Write the ${SCOPE_TITLE[scope].toLowerCase()} note… Markdown shows as you type` : "Type here, or start with # for a heading, - for a list, [ ] for a task"}
@@ -299,17 +324,16 @@ function LiveNote({ t, scope, value, onChange }: { t: Tokens; scope: NoteScope; 
               multiline
               autoFocus
               maxLength={MAX_NOTE_LENGTH - (value.length - source.length)}
-              value={source}
-              selection={selection}
-              onChangeText={replaceBlock}
+              defaultValue={source}
+              onChangeText={(next) => { replaceBlock(next); fit(); }}
               onKeyPress={onKeyPress}
               onBlur={() => setEditing((current) => (current === editing ? null : current))}
-              onContentSizeChange={(event) => setHeight(event.nativeEvent.contentSize.height)}
+              onContentSizeChange={Platform.OS === "web" ? undefined : (event) => setHeight(Math.max(LINE, event.nativeEvent.contentSize.height))}
               scrollEnabled={false}
-              style={{ height: Math.max(LINE, height), minHeight: LINE, paddingHorizontal: PAD_X, paddingVertical: 3, overflow: "hidden", ...(block.kind === "fence" || block.kind === "table" ? { fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: fontSize.sm } : { fontSize: fontSize.content }), lineHeight: 20, color: t.c.foreground, outlineStyle: "none" } as object}
+              style={{ ...(Platform.OS === "web" ? null : { height }), minHeight: LINE, paddingHorizontal: PAD_X, paddingTop: headingLevel(source) ? 6 : 2, paddingBottom: 2, overflow: "hidden", ...lineType(block, source, t.compact), color: t.c.foreground, outlineStyle: "none" } as object}
             />
           );
-        return <RenderedBlock key={`view-${block.start}`} t={t} block={block} source={source} onEdit={(cursor) => open(block.start, cursor)} onToggle={() => { const next = [...lines]; next[block.start] = toggleTask(lines[block.start]!); setLines(next); }} />;
+        return <RenderedBlock key={`view-${block.start}`} t={t} block={block} source={source} onEdit={(cursor) => open(block.start, cursor)} onToggle={() => edit(block.start, 1, [toggleTask(lines[block.start]!)])} />;
       })}
       {editing === null ? (
         <Pressable
@@ -317,7 +341,7 @@ function LiveNote({ t, scope, value, onChange }: { t: Tokens; scope: NoteScope; 
           accessibilityLabel={`Add a line to the ${SCOPE_TITLE[scope].toLowerCase()} note`}
           onPress={() => {
             if (lines[lines.length - 1]!.trim() === "") open(lines.length - 1, 0);
-            else { setLines([...lines, ""]); open(lines.length, 0); }
+            else { edit(lines.length, 0, [""]); open(lines.length, 0); }
           }}
           style={{ minHeight: 120 }}
         />
@@ -331,6 +355,20 @@ const LEFT = { textAlign: "left", alignItems: "stretch" } as object;
 // A line's height and side inset, shared by a rendered line and the line being edited, so nothing moves when it opens.
 const LINE = 26;
 const PAD_X = 6;
+
+// The type of the line being edited matches the line as Paseo renders it (components/markdown/styles.ts: text at the
+// content size with a 1.4 line height, headings 1.6, 1.4, 1.2 and 1.1 times it, bold, at 1.3), so a line keeps its size
+// and place when it turns from rendered to editable and back, and the note does not jump. Code and tables keep the
+// monospace face they are written in.
+const HEADING_SCALE = [1, 1.6, 1.4, 1.2, 1.1, 1, 1];
+function lineType(block: NoteBlock, source: string, compact: boolean): object {
+  const size = compact ? fontSize.base : fontSize.content;
+  if (block.kind === "fence" || block.kind === "table") return { fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: fontSize.sm, lineHeight: 20 };
+  const level = headingLevel(source);
+  if (!level) return { fontSize: size, lineHeight: Math.round(size * 1.4) };
+  const scaled = Math.round(size * HEADING_SCALE[level]!);
+  return { fontSize: scaled, lineHeight: Math.round(size * HEADING_SCALE[level]! * 1.3), fontWeight: "700" };
+}
 
 // One block, rendered. A blank line keeps its height; a task gets a real checkbox that ticks with one click; everything
 // else goes through Paseo's Markdown renderer, so it reads as replies do. Clicking a block edits it, cursor at its end.
