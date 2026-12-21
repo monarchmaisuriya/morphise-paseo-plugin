@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.200.2 - 2026-12-21
+
+- **Notes no longer lose text.** Saving every second could write an older version of a note over newer typing: after each workspace save the editor read the note back, and a read that arrived after more typing replaced the text you had typed, which the next save then stored. What you type is now the only truth while the editor is open: the note is read once when the tab opens, nothing read later replaces it, and saves only write.
+- **Saves after each pause in typing, not every second.** A note is saved 0.4 s after you stop typing, one save at a time, always with the newest text; switching tabs or closing saves anything left. If a save fails, the text stays and the footer says why.
+- **The line being edited grows with its text.** A long line that wraps was held to one line's height, so its top was cut off. It now grows to fit, shrinks as text is deleted, and rewraps when the window is resized.
+
 ## 0.200.1 - 2026-12-21
 
 - **Sidebar order follows the time each row shows.** Ordering by activity (the default) sorted workspaces, and with them their project groups, by when you last typed in a workspace, while each row's time ("1m") shows the newest of that and its agents' own last activity. A workspace whose agent had just worked could sort below one you had prompted more recently but that was idle since. Both now use the same time: the newest of your last message and the agents' last activity. "Your groups" ordered by last use follows it too.

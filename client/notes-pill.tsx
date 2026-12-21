@@ -12,9 +12,8 @@ import { fontSize } from "../shared/design/tokens";
 import { blockAt, headingLevel, type NoteBlock, noteBlocks, splitLine, taskLine, toggleTask } from "../shared/note-lines";
 import { Icon, type Tokens, useTokens } from "./ui/kit";
 import { applyStyleSheet } from "./web";
+import { useNoteDraft } from "./note-draft";
 
-/** How often typing is saved: a pending change is written at most a second after it was typed. */
-export const AUTOSAVE_MS = 1000;
 const SCOPE_TITLE: Record<NoteScope, string> = { project: "Project", workspace: "Workspace", chat: "Chat" };
 const SCOPE_ICON: Record<NoteScope, string> = { project: "FolderGit2", workspace: "GitBranch", chat: "MessageSquare" };
 // Paseo's dialog card is at most 520 wide; a note reads best at about 70 characters a line, so on desktop and web this one
@@ -30,6 +29,7 @@ const WIDE_CSS = `[${WIDE}] { max-width: min(760px, 92vw) !important; }
 declare const document: { querySelector(selector: string): DomNode | null } | undefined;
 declare function getComputedStyle(node: DomNode): { maxWidth: string };
 declare function requestAnimationFrame(callback: () => void): number;
+declare const window: { addEventListener(type: "resize", listener: () => void): void; removeEventListener(type: "resize", listener: () => void): void } | undefined;
 interface DomNode { parentElement: DomNode | null; setAttribute(name: string, value: string): void; removeAttribute(name: string): void }
 
 /** Marks the dialog card around the notes body so WIDE_CSS widens it; returns the cleanup. */
@@ -45,24 +45,22 @@ function widenCard(): () => void {
   return () => { card?.removeAttribute(WIDE); removeStyle(); };
 }
 
-type Status = { kind: "idle" } | { kind: "saving" } | { kind: "saved"; at: Date } | { kind: "failed"; message: string };
 const pad = (value: number) => String(value).padStart(2, "0");
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-// A workspace's note: the workspace's own metadata, read through the SDK handle (the client's workspace snapshot does
-// not carry metadata). Re-read after each save and when the workspace changes.
-function useWorkspaceNote(workspaceId: string): { text: string; loaded: boolean; reload(): void } {
+// A workspace's note: the workspace's own metadata, read once through the SDK handle (the client's workspace snapshot
+// does not carry metadata). The editor seeds from it and never reads it again while open, so a save cannot be undone by
+// an older read arriving late.
+function useWorkspaceNote(workspaceId: string): { text: string; loaded: boolean } {
   const paseo = usePaseo();
   const [state, setState] = useState({ text: "", loaded: false });
-  const [revision, setRevision] = useState(0);
   useEffect(() => {
     let live = true;
     const handle = paseo.workspaces.ref(workspaceId);
     const read = () => live && setState({ text: readNote(handle.metadata), loaded: true });
     handle.refresh().then(read, read);
     return () => { live = false; };
-  }, [paseo, workspaceId, revision]);
-  return { ...state, reload: () => setRevision((value) => value + 1) };
+  }, [paseo, workspaceId]);
+  return state;
 }
 
 /** The three notes of one chat, and how to save each. */
@@ -76,10 +74,8 @@ function useNotes(workspaceId: string, agentId: string) {
   const notes: Record<NoteScope, string> = { project: projectText, workspace: workspace.text, chat };
   const save: Record<NoteScope, (text: string) => Promise<void>> = {
     chat: (text) => paseo.agents.ref(agentId).setMetadata(notePatch(text)),
-    workspace: async (text) => {
-      await paseo.workspaces.ref(workspaceId).setMetadata(notePatch(text));
-      workspace.reload();
-    },
+    // Writes only: the editor's own text is the truth while it is open, so a save never reads the note back.
+    workspace: (text) => paseo.workspaces.ref(workspaceId).setMetadata(notePatch(text)),
     project: async (text) => {
       if (!project) throw new Error("This workspace has no project");
       if (projectNotes.status !== "ready") throw new Error("Project notes are still loading");
@@ -158,54 +154,27 @@ function ScopeTabs({ t, value, notes, onChange }: { t: Tokens; value: NoteScope;
 }
 
 // One scope's note on one sheet, edited in place: every block of the note shows rendered, except the one being edited,
-// which shows its Markdown text, with no box or highlight around it, so the note reads as one page. Clicking a block edits it; Enter starts the next line (continuing a list), Backspace at
-// the start of a line joins it to the line above, and the arrow keys move between lines at the first or last line of a
-// block. Task boxes tick with one click. While typing, the note is saved every second; switching tabs or closing saves
-// what is left. A failed save keeps the text and says why.
+// // which shows its Markdown text, with no box or highlight around it, so the note reads as one page. Clicking a block
+// edits it; Enter starts the next line (continuing a list), Backspace at the start of a line joins it to the line above,
+// and the arrow keys move between lines at the first or last line of a block. Task boxes tick with one click. Saving is
+// useNoteDraft's: after each pause in typing, and on switching tabs or closing.
 function NoteEditor({ t, scope, owner, text, loaded, unavailable, save }: { t: Tokens; scope: NoteScope; owner: string; text: string; loaded: boolean; unavailable: string | null; save(text: string): Promise<void> }) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const [status, setStatus] = useState<Status>({ kind: "idle" });
-  const latest = useRef({ draft, text, save, saving: false, pending: false });
-  latest.current = { ...latest.current, draft, text, save };
-  const value = draft ?? text;
-
-  const flush = () => {
-    const current = latest.current;
-    if (current.draft === null || current.draft === current.text) return;
-    if (current.saving) { current.pending = true; return; }
-    const next = current.draft;
-    try { notePatch(next); } catch (error) { setStatus({ kind: "failed", message: message(error) }); return; }
-    current.saving = true;
-    setStatus({ kind: "saving" });
-    current.save(next).then(
-      () => setStatus({ kind: "saved", at: new Date() }),
-      (error: unknown) => setStatus({ kind: "failed", message: message(error) }),
-    ).finally(() => {
-      current.saving = false;
-      if (current.pending) { current.pending = false; flush(); }
-    });
-  };
-
-  // Autosave: every second, write the draft if it changed since the last save.
-  useEffect(() => {
-    const timer = setInterval(flush, AUTOSAVE_MS);
-    return () => { clearInterval(timer); flush(); };
-  }, []);
-  // Once the stored note matches the draft, show the stored one, so later edits from other apps come through.
-  useEffect(() => { if (draft !== null && draft === text) setDraft(null); }, [text]);
+  const draft = useNoteDraft(text, loaded && !unavailable, save, (next) => void notePatch(next));
+  const value = draft.text;
+  const status = draft.status;
 
   if (unavailable) return <Empty t={t} icon="FolderX" title="No project" text={unavailable} />;
-  if (!loaded) return <Empty t={t} icon="LoaderCircle" title="Loading" text={`Loading the ${SCOPE_TITLE[scope].toLowerCase()} note…`} />;
+  if (!loaded || !draft.ready) return <Empty t={t} icon="LoaderCircle" title="Loading" text={`Loading the ${SCOPE_TITLE[scope].toLowerCase()} note…`} />;
 
   const saveText =
-    status.kind === "saving" ? "Saving…" : status.kind === "saved" ? `Saved ${pad(status.at.getHours())}:${pad(status.at.getMinutes())}:${pad(status.at.getSeconds())}` : status.kind === "failed" ? `Not saved: ${status.message}` : "Saved automatically";
+    status.kind === "saving" ? "Saving…" : status.kind === "saved" ? `Saved ${pad(status.at.getHours())}:${pad(status.at.getMinutes())}:${pad(status.at.getSeconds())}` : status.kind === "failed" ? `Not saved: ${status.message}. Your text is kept; keep typing to try again.` : "Saves as you type";
 
   return (
     <View style={{ flex: 1, minHeight: 0 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: t.inset, paddingTop: 12, paddingBottom: 4 }}>
         <Text numberOfLines={1} style={[t.text.meta, { flex: 1 }]}>{owner}</Text>
       </View>
-      <LiveNote t={t} scope={scope} value={value} onChange={setDraft} />
+      <LiveNote t={t} scope={scope} value={value} onChange={draft.change} />
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: t.inset, paddingVertical: 10, borderTopWidth: 1, borderTopColor: t.c.border }}>
         {status.kind === "failed" ? <Icon name="TriangleAlert" size={12} color={t.c.statusDanger} /> : status.kind === "saving" ? <Icon name="LoaderCircle" size={12} color={t.c.foregroundMuted} /> : <Icon name="Check" size={12} color={t.c.foregroundMuted} />}
         <Text {...({ role: "status" } as object)} numberOfLines={1} style={[status.kind === "failed" ? t.text.danger : t.text.small, { flex: 1 }]}>{saveText}</Text>
@@ -227,6 +196,8 @@ function LiveNote({ t, scope, value, onChange }: { t: Tokens; scope: NoteScope; 
   const [editing, setEditing] = useState<number | null>(value.trim() === "" ? 0 : null);
   const [selection, setSelection] = useState<Selection | undefined>(undefined);
   const input = useRef<NativeTextInput | null>(null);
+  // The edited line's height: it grows with its text, wrapped lines included, so nothing is cut off or scrolls inside it.
+  const [height, setHeight] = useState(LINE);
   const editedIndex = editing === null ? -1 : blockAt(blocks, editing);
   const edited = editedIndex === -1 ? null : blocks[editedIndex]!;
   const blockText = edited ? lines.slice(edited.start, edited.end + 1).join("\n") : "";
@@ -240,6 +211,25 @@ function LiveNote({ t, scope, value, onChange }: { t: Tokens; scope: NoteScope; 
     const timer = setTimeout(() => setSelection(undefined), 0);
     return () => clearTimeout(timer);
   }, [selection]);
+
+  // On the web a text area reports no content size, so its height is read from the element after each change: shrunk
+  // to one line first, so it also gets smaller when text is deleted.
+  const fit = () => {
+    if (Platform.OS !== "web") return;
+    const node = input.current as unknown as { style: { height: string }; scrollHeight: number } | null;
+    if (!node) return;
+    node.style.height = "0px";
+    const next = Math.max(LINE, node.scrollHeight);
+    node.style.height = `${next}px`;
+    setHeight(next);
+  };
+  useEffect(fit, [blockText, editing]);
+  // A wider or narrower dialog rewraps the line.
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof window === "undefined") return;
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, []);
 
   const replaceBlock = (text: string) => {
     if (!edited) return;
@@ -314,8 +304,9 @@ function LiveNote({ t, scope, value, onChange }: { t: Tokens; scope: NoteScope; 
               onChangeText={replaceBlock}
               onKeyPress={onKeyPress}
               onBlur={() => setEditing((current) => (current === editing ? null : current))}
-              numberOfLines={block.end - block.start + 1}
-              style={{ minHeight: LINE, paddingHorizontal: PAD_X, paddingVertical: 3, ...(block.kind === "fence" || block.kind === "table" ? { fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: fontSize.sm } : { fontSize: fontSize.content }), lineHeight: 20, color: t.c.foreground, outlineStyle: "none" } as object}
+              onContentSizeChange={(event) => setHeight(event.nativeEvent.contentSize.height)}
+              scrollEnabled={false}
+              style={{ height: Math.max(LINE, height), minHeight: LINE, paddingHorizontal: PAD_X, paddingVertical: 3, overflow: "hidden", ...(block.kind === "fence" || block.kind === "table" ? { fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: fontSize.sm } : { fontSize: fontSize.content }), lineHeight: 20, color: t.c.foreground, outlineStyle: "none" } as object}
             />
           );
         return <RenderedBlock key={`view-${block.start}`} t={t} block={block} source={source} onEdit={(cursor) => open(block.start, cursor)} onToggle={() => { const next = [...lines]; next[block.start] = toggleTask(lines[block.start]!); setLines(next); }} />;
