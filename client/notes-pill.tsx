@@ -158,7 +158,7 @@ function ScopeTabs({ t, value, notes, onChange }: { t: Tokens; value: NoteScope;
 }
 
 // One scope's note on one sheet, edited in place: every block of the note shows rendered, except the one being edited,
-// which shows its Markdown text. Clicking a block edits it; Enter starts the next line (continuing a list), Backspace at
+// which shows its Markdown text, with no box or highlight around it, so the note reads as one page. Clicking a block edits it; Enter starts the next line (continuing a list), Backspace at
 // the start of a line joins it to the line above, and the arrow keys move between lines at the first or last line of a
 // block. Task boxes tick with one click. While typing, the note is saved every second; switching tabs or closing saves
 // what is left. A failed save keeps the text and says why.
@@ -315,7 +315,7 @@ function LiveNote({ t, scope, value, onChange }: { t: Tokens; scope: NoteScope; 
               onKeyPress={onKeyPress}
               onBlur={() => setEditing((current) => (current === editing ? null : current))}
               numberOfLines={block.end - block.start + 1}
-              style={{ minHeight: LINE, paddingHorizontal: PAD_X, paddingVertical: 3, borderRadius: t.radius.control, backgroundColor: t.c.surface1, ...(block.kind === "fence" || block.kind === "table" ? { fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: fontSize.sm } : { fontSize: fontSize.content }), lineHeight: 20, color: t.c.foreground, outlineStyle: "none" } as object}
+              style={{ minHeight: LINE, paddingHorizontal: PAD_X, paddingVertical: 3, ...(block.kind === "fence" || block.kind === "table" ? { fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: fontSize.sm } : { fontSize: fontSize.content }), lineHeight: 20, color: t.c.foreground, outlineStyle: "none" } as object}
             />
           );
         return <RenderedBlock key={`view-${block.start}`} t={t} block={block} source={source} onEdit={(cursor) => open(block.start, cursor)} onToggle={() => { const next = [...lines]; next[block.start] = toggleTask(lines[block.start]!); setLines(next); }} />;
@@ -361,7 +361,7 @@ function RenderedBlock({ t, block, source, onEdit, onToggle }: { t: Tokens; bloc
         >
           {task.done ? <Icon name="Check" size={11} color={t.c.surface0} /> : null}
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Edit: ${source.trim()}`} onPress={edit} {...({ dataSet: task.done ? { morphiseNoteLine: "", morphiseNoteDone: "" } : { morphiseNoteLine: "" } } as object)} style={{ flex: 1, minHeight: 20, justifyContent: "center", opacity: task.done ? 0.55 : 1, ...LEFT }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Edit: ${source.trim()}`} onPress={edit} {...({ dataSet: task.done ? { morphiseNoteLine: "", morphiseNoteDone: "" } : { morphiseNoteLine: "" } } as object)} style={{ flex: 1, minHeight: 20, justifyContent: "center", opacity: task.done ? 0.55 : 1, cursor: "text", ...LEFT } as object}>
           <Markdown>{task.text || " "}</Markdown>
         </Pressable>
       </View>
@@ -372,7 +372,7 @@ function RenderedBlock({ t, block, source, onEdit, onToggle }: { t: Tokens; bloc
       accessibilityLabel={`Edit: ${source.trim().split("\n")[0]}`}
       onPress={edit}
       {...({ dataSet: { morphiseNoteLine: "" } } as object)}
-      style={({ hovered }: { hovered?: boolean; pressed: boolean }) => ({ minHeight: LINE, justifyContent: "center", paddingHorizontal: PAD_X, paddingTop: headingLevel(source) ? 6 : 2, paddingBottom: 2, borderRadius: t.radius.control, backgroundColor: hovered ? t.c.surface1 : "transparent", ...LEFT })}
+      style={{ minHeight: LINE, justifyContent: "center", paddingHorizontal: PAD_X, paddingTop: headingLevel(source) ? 6 : 2, paddingBottom: 2, cursor: "text", ...LEFT } as object}
     >
       <Markdown>{source}</Markdown>
     </Pressable>

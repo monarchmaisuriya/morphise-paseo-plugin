@@ -2031,20 +2031,22 @@ function parentsOf(groups: readonly { key: string; items: readonly { id: string 
 // Morphise's Done and Unread marks change what a workspace's status is for every rule: filters,
 // sorting, status groups, the row limit and Next all see the marked status.
 // A workspace not loaded yet shows no mark, as before its host's first snapshot.
-function withMark(workspace: PluginWorkspaceSnapshot, infoOf: Shared["infoOf"]): PluginWorkspaceSnapshot {
+// The workspace as the sidebar sorts and groups it: its Morphise mark applied to its state, and its last activity (the
+// time its row shows) beside Paseo's last prompt, so ordering by activity follows that time.
+function withMark(workspace: PluginWorkspaceSnapshot, infoOf: Shared["infoOf"]): PluginWorkspaceSnapshot & { lastActivityAt: string | null } {
   const info = infoOf(workspace.ref);
-  const mark = info && info !== "loading" ? info.mark : null;
-  if (!mark) return workspace;
-  const indicator = effectiveIndicator(workspace.indicator, workspace.statusEnteredAt, mark);
-  return indicator === workspace.indicator ? workspace : { ...workspace, indicator };
+  const known = info && info !== "loading" ? info : null;
+  const mark = known ? known.mark : null;
+  const indicator = mark ? effectiveIndicator(workspace.indicator, workspace.statusEnteredAt, mark) : workspace.indicator;
+  return { ...workspace, indicator, lastActivityAt: known ? known.lastActive : null };
 }
 
 // Project keys, most recently used first (by their most recently used shown workspace), and how to order "Your groups"
 // with them: groups by last use while Settings, Sidebar asks for it (the default), else in the saved order; projects
 // inside each group by last use only once that setting is read and on (`projects`).
-function useRecentProjects(showBackground: boolean): { keys: readonly string[]; on: boolean; projects: boolean } {
+function useRecentProjects(showBackground: boolean, infoOf: Shared["infoOf"]): { keys: readonly string[]; on: boolean; projects: boolean } {
   const order = useSettings(groupOrderSettings);
-  const keys = useWorkspaces({ where: (workspace) => isVisible(workspace, showBackground), orderBy: byLastUsed, groupBy: (workspace) => ({ key: projectKeyOf(workspace) }) }).map((group) => group.key);
+  const keys = useWorkspaces({ where: (workspace) => isVisible(workspace, showBackground), orderBy: (left, right) => byLastUsed(withMark(left, infoOf), withMark(right, infoOf)), groupBy: (workspace) => ({ key: projectKeyOf(workspace) }) }).map((group) => group.key);
   return { keys, on: order.status !== "ready" || order.values.lastUsedFirst, projects: order.status === "ready" && order.values.projectsLastUsedFirst };
 }
 function orderUserGroups<Ref>(nested: NestedGroup<Ref>[], recent: { keys: readonly string[]; on: boolean; projects: boolean }): NestedGroup<Ref>[] {
@@ -2090,7 +2092,7 @@ function workspaceRows(config: ViewConfig) {
     // Projects whose unarchived workspaces are all hidden as background; called always, so the hook order never changes.
     const hiddenProjects = new Set(useWorkspaces({ where: (workspace) => workspace.archivingAt === null && !isVisible(workspace, showBackground), groupBy: (workspace) => ({ key: projectKeyOf(workspace) }) }).map((group) => group.key));
     const emptyProjects = custom && !filtering(filter) ? emptyProjectsToList(allProjects, listed, hiddenProjects).map((group) => ({ key: group.key, title: group.title ?? "" })) : [];
-    const recentProjects = useRecentProjects(showBackground);
+    const recentProjects = useRecentProjects(showBackground, infoOf);
     const nested = custom ? orderUserGroups(nestInGroups(inner, groups.groups, emptyProjects), recentProjects) : null;
     const flat = nested ? nested.flatMap((group) => group.sections) : grouped;
     const sections = pinnedApart && pinned.length ? [{ key: "pinned", title: "Pinned", items: pinned }, ...flat] : flat;
@@ -2136,7 +2138,7 @@ function chatRows(config: ViewConfig) {
     // "Your groups": chats are grouped by workspace, and each workspace goes under its project's group.
     const byProject = useWorkspaces({ groupBy: (workspace) => ({ key: projectKeyOf(workspace), title: projectTitleOf(workspace) }) });
     const projectOf = new Map(byProject.flatMap((group) => group.items.map((ref) => [ref.key, group.key] as const)));
-    const recentProjects = useRecentProjects(showBackground);
+    const recentProjects = useRecentProjects(showBackground, infoOf);
     const nested = custom ? orderUserGroups(nestInGroups(grouped.map((group) => ({ key: group.key, title: group.title ?? "", items: group.items, project: projectOf.get(group.key.slice("workspace:".length)) ?? "" })), groups.groups, []), recentProjects) : null;
     const sections = nested ? nested.flatMap((group) => group.sections) : grouped;
     const isProtectedChat = (chat: PluginAgentSnapshot) => ["needs_input", "failed"].includes(chatIndicator(normalized(chat)));
