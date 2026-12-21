@@ -1,9 +1,9 @@
 import { type PluginAgentPanelProps, useAgent, usePaseo } from "@getpaseo/plugin/client";
-import { TextInput } from "@getpaseo/plugin/client/ui";
+import { Markdown, TextInput } from "@getpaseo/plugin/client/ui";
 import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { MAX_NOTE_LENGTH, notePatch, readNote } from "../shared/notes";
-import { Icon, useTokens } from "./ui/kit";
+import { Button, Icon, useTokens } from "./ui/kit";
 
 import { fontSize } from "../shared/design/tokens";
 const SAVE_DELAY_MS = 1000;
@@ -25,6 +25,8 @@ function NotesBody({ agentId, theme, compact }: { agentId: string; theme: Theme;
   const saved = useAgent(agentId, (agent) => readNote(agent.metadata)) ?? "";
   const [draft, setDraft] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
+  // Notes are Markdown: shown rendered, edited as text. An empty note opens straight in the editor.
+  const [editing, setEditing] = useState(false);
   const latest = useRef({ draft, saved });
   latest.current = { draft, saved };
   const text = draft ?? saved;
@@ -88,17 +90,22 @@ function NotesBody({ agentId, theme, compact }: { agentId: string; theme: Theme;
         <Text style={[t.text.small, { opacity: 0.7 }]}>
           {text.length}/{MAX_NOTE_LENGTH}
         </Text>
+        {text.trim() ? <Button t={t} size="sm" icon={editing ? "Check" : "Pencil"} label={editing ? "Done" : "Edit"} onPress={() => { if (editing && draft !== null && draft !== saved) save(draft); setEditing(!editing); }} /> : null}
       </View>
-      <TextInput
+      {!editing && text.trim() ? (
+        <View accessibilityLabel="Notes for this chat" style={{ flex: 1, padding: 12, backgroundColor: t.c.surface1, borderRadius: 8 }}>
+          <Markdown>{text}</Markdown>
+        </View>
+      ) : <TextInput
         accessibilityLabel="Notes for this chat"
-        placeholder="To-dos, context, links… saved as you type"
+        placeholder="Markdown: to-dos, context, links… saved as you type"
         placeholderTextColor={t.c.foregroundMuted}
         multiline
         maxLength={MAX_NOTE_LENGTH}
         value={text}
         onChangeText={setDraft}
         style={{ flex: 1, minHeight: 200, padding: 12, fontSize: compact ? fontSize.content : fontSize.base, lineHeight: compact ? 22 : 20, color: t.c.foreground, backgroundColor: t.c.surface1, borderColor: t.c.border, borderWidth: 1, borderRadius: t.radius.card, textAlignVertical: "top" }}
-      />
+      />}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
         <Icon name={statusIcon} size={12} color={status.kind === "failed" ? t.c.statusDanger : t.c.foregroundMuted} />
         <Text style={status.kind === "failed" ? t.text.danger : t.text.small}>{statusText}</Text>

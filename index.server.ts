@@ -51,6 +51,7 @@ import registerProjectArtifacts from "./server/project-artifacts/register";
 import registerA2ui from "./server/a2ui/register";
 import registerFolder from "./server/folder/register";
 import { registerPhoneNotify } from "./server/phone-notify";
+import { projectNotesSettings } from "./shared/notes";
 
 export default function contribute(server: PluginServerContext) {
   const stopMcpManager = registerMcpManagerServer(server);
@@ -87,6 +88,8 @@ export default function contribute(server: PluginServerContext) {
   // "Your groups" in the sidebar view: the user's project groups, shared by every app on this daemon.
   server.registerSettings(projectGroupsSettings);
   server.registerSettings(groupOrderSettings);
+  // Notes for each project (the Notes pill, client/notes-pill.tsx); chats and workspaces keep theirs in their own metadata.
+  server.registerSettings(projectNotesSettings);
   // Remove project in "Your groups", through Paseo's CLI (the SDK has no call for it).
   registerProjectActions(server);
   const stopIndependentProjects = registerIndependentProjects(server);
