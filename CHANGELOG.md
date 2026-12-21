@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.200.0 - 2026-12-21
+
+- **Notes edit in place, line by line.** The Write and Preview switch is gone. The whole note shows rendered, and the line you are on shows its Markdown text instead, in the same place and font, so nothing jumps. Click any line to edit it; the rest stays rendered.
+  - **Enter** ends the line and starts the next one, continuing a list: `- `, the next number, or a new open task `[ ] `. Enter on an empty item ends the list. **Shift+Enter** is a new line inside the same block.
+  - **Backspace** at the start of a line joins it to the line above. **Up** and **Down** at the first or last line move to the line above or below. **Escape** shows the line rendered again, without closing the dialog.
+  - Tasks show a real checkbox that ticks with one click and saves; done tasks are struck through. Fenced code blocks and tables are edited as one block, since they only render whole.
+  - Clicking below the last line adds a new one. An empty note opens ready to type.
+- **Markdown rendering completed.** Each line renders through Paseo's own Markdown renderer, as replies do: headings, bold and italic, links, inline code, quotes, numbered and bulleted lists, code blocks and tables. Task lists, which Paseo's renderer shows as plain `[x]` text, get Morphise's own checkboxes. Space between lines follows the note's blank lines.
+- Saving is unchanged: every second while typing, and on switching tabs or closing.
+
 ## 0.199.1 - 2026-12-21
 
 - **Notes dialog redesigned.** One clean sheet instead of two boxed panes:
