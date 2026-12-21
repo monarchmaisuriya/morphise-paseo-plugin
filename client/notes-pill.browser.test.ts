@@ -31,13 +31,15 @@ const runner = `const{chromium}=require(process.env.PLAYWRIGHT_MODULE);const ass
 await p.goto('http://127.0.0.1:'+server.address().port+'/');
 const pill=p.locator('button',{hasText:/^Notes/});await pill.waitFor();assert.equal(await pill.innerText(),'Notes · 1','the pill counts the one note that has text');
 await pill.click();const dialog=p.getByRole('dialog',{name:'Notes'});await dialog.waitFor();
-await p.waitForFunction(()=>document.querySelector('[data-morphise-notes-wide]'));const body=await dialog.locator('[data-testid="morphise-notes"]').boundingBox();assert.ok(body.width>700,'the dialog card is widened past the usual 520 px to fit the text box and its preview');assert.ok(Math.abs(body.x+body.width/2-640)<4,'and stays centred: '+JSON.stringify(body));assert.equal(await p.locator('[data-morphise-notes-wide]').count(),1,'only the card is widened, not the overlay around it');
-assert.deepEqual(await dialog.getByRole('tab').evaluateAll(r=>r.map(e=>e.getAttribute('aria-label'))),['Project note','Workspace note','Chat note, has a note'],'three tabs, Project, Workspace and Chat, the chat one marked as having a note');
+await p.waitForFunction(()=>document.querySelector('[data-morphise-notes-wide]'));const body=await dialog.locator('[data-testid="morphise-notes"]').boundingBox();assert.ok(body.width>700&&body.width<=760,'the dialog card is widened to a reading width, past the usual 520 px: '+body.width);assert.ok(Math.abs(body.x+body.width/2-640)<4,'and stays centred: '+JSON.stringify(body));assert.equal(await p.locator('[data-morphise-notes-wide]').count(),1,'only the card is widened, not the overlay around it');
+assert.deepEqual(await dialog.getByRole('tab',{name:/ note/}).evaluateAll(r=>r.map(e=>e.getAttribute('aria-label'))),['Project note','Workspace note','Chat note, has a note'],'three tabs, Project, Workspace and Chat, the chat one marked as having a note');
 assert.equal(await dialog.getByRole('tab',{name:'Chat note, has a note'}).getAttribute('aria-selected'),'true','opens on the chat, the narrowest scope with a note');
-assert.equal(await dialog.getByRole('textbox',{name:'Chat note, in Markdown'}).inputValue(),'**Fix** the flaky test','the chat note written before is in the editor');
-if(!process.env.SHOT)assert.equal(await dialog.getByTestId('markdown').innerText(),'[b]Fix[/b] the flaky test','and rendered beside it');
-await dialog.getByRole('tab',{name:'Workspace note'}).click();const box=dialog.getByRole('textbox',{name:'Workspace note, in Markdown'});
-await box.fill('# Goal');if(!process.env.SHOT)assert.equal(await dialog.getByTestId('markdown').innerText(),'# Goal','the preview follows the text box as it changes');
+assert.equal(await dialog.getByRole('tab',{name:'Preview'}).getAttribute('aria-selected'),'true','a note that has text opens to read, rendered');
+if(!process.env.SHOT)assert.equal(await dialog.getByTestId('markdown').innerText(),'[b]Fix[/b] the flaky test','the chat note written before shows, rendered as Markdown');assert.equal(await dialog.getByTestId('markdown').evaluate(e=>getComputedStyle(e).textAlign),'start','the rendered note reads left-aligned, not centred');
+await dialog.getByRole('tab',{name:'Write'}).click();
+assert.equal(await dialog.getByRole('textbox',{name:'Chat note, in Markdown'}).inputValue(),'**Fix** the flaky test','Write shows the same note as Markdown text');
+await dialog.getByRole('tab',{name:'Workspace note'}).click();assert.equal(await dialog.getByRole('tab',{name:'Write'}).getAttribute('aria-selected'),'true','an empty note opens ready to write');const box=dialog.getByRole('textbox',{name:'Workspace note, in Markdown'});
+await box.fill('# Goal');
 const typedAt=await p.evaluate(()=>Date.now());await box.fill('# Goal\\n**Ship** the pill');
 await p.waitForFunction(()=>window.fixture.saves.some(s=>s[0]==='workspace'),null,{timeout:3000});
 const first=await p.evaluate(()=>window.fixture.saves.find(s=>s[0]==='workspace'));
@@ -55,7 +57,7 @@ assert.deepEqual(await p.evaluate(()=>window.fixture.saves.find(s=>s[0]==='proje
 await dialog.getByRole('textbox',{name:'Project note, in Markdown'}).fill('   ');
 await p.waitForFunction(()=>window.fixture.saves.filter(s=>s[0]==='project').length===2,null,{timeout:2500});
 assert.deepEqual(await p.evaluate(()=>window.fixture.saves.filter(s=>s[0]==='project')[1][1]),{notes:{}},'a blank note removes it');
-if(process.env.SHOT){await dialog.getByRole('tab',{name:/^Workspace note/}).click();await dialog.getByRole('textbox',{name:'Workspace note, in Markdown'}).fill('# Ship the notes pill\\n\\nGoal: notes for the **project**, the **workspace** and the **chat**.\\n\\n## Left to do\\n\\n- [x] storage\\n- [ ] modal\\n- [ ] registry PR\\n\\nRun \\x60npm test\\x60 before tagging.');await p.waitForTimeout(400);await p.screenshot({path:process.env.SHOT})}await dialog.getByRole('button',{name:'Close dialog'}).click();await dialog.waitFor({state:'detached'});
+if(process.env.SHOT){await dialog.getByRole('tab',{name:/^Workspace note/}).click();await dialog.getByRole('tab',{name:'Write'}).click();await dialog.getByRole('textbox',{name:'Workspace note, in Markdown'}).fill('# Ship the notes pill\\n\\nGoal: notes for the **project**, the **workspace** and the **chat**.\\n\\n## Left to do\\n\\n- [x] storage\\n- [ ] modal\\n- [ ] registry PR\\n\\nRun \\x60npm test\\x60 before tagging.');await p.waitForTimeout(300);await p.screenshot({path:process.env.SHOT.replace('.png','-write.png')});await dialog.getByRole('tab',{name:'Preview'}).click();await p.waitForTimeout(300);await p.screenshot({path:process.env.SHOT})}await dialog.getByRole('button',{name:'Close dialog'}).click();await dialog.waitFor({state:'detached'});
 assert.deepEqual(errors,[]);console.log('PASS notes pill')}finally{await browser.close();server.close()}})().catch(e=>{console.error(e);process.exitCode=1});`;
 
 it.skipIf(!process.env.MORPHISE_UI_RUNTIME || !process.env.PLAYWRIGHT_MODULE)("shows project, workspace and chat notes as Markdown tabs from the Notes pill and saves each to its own place", { timeout: 60000 }, async () => {
