@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.202.0 - 2026-12-23
+
+- **Machine cleaner.** A new screen (sidebar header row, or "Machine cleaner" in the Command Center) that finds what fills the disk on the daemon's computer and removes only what you tick and confirm. Adapted from Machine Cleaner by dutchakdev (MIT, v1.2.0; see NOTICE.md).
+  - **Disk meter** for the drive that holds Paseo's data, and an estimate of what the ticked items free (files sent to the Trash counted apart).
+  - **Finds:** worktrees no workspace or agent uses, workspaces whose folder is gone, plugin copies and data Paseo no longer loads, merged branches whose upstream was deleted, old daemon logs and config backups, about twenty developer caches (npm, pnpm, Bun, Yarn, pip, uv, Cargo, Go, Gradle, Xcode DerivedData, Homebrew, Playwright and more), app caches, and files above a size you set.
+  - **Each row** shows size, last change, last commit, uncommitted and unmerged work, lock state and what removing it would lose.
+  - **Nothing is ticked after a scan;** you tick each item. A cleanup re-checks each item first and skips one whose risk changed. Worktrees go through `git worktree remove` (never a recursive delete), branches through `git branch -d`, broken workspaces are archived, caches are emptied but kept, and large files go to the Trash.
+  - **Settings › General › Machine cleaner:** log and backup retention, a grace period for recent worktrees, plugin and cache scanning on or off, the large-file size and folders, and excluded paths. Stored for the host.
+
 ## 0.201.3 - 2026-12-23
 
 - **Notes work on iPhone and iPad.**
