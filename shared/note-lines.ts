@@ -78,6 +78,17 @@ export function splitLine(line: string, at: number): [string, string] {
   return [before, after];
 }
 
+/**
+ * A phone keyboard's Return key types a newline into the line instead of reporting a key the editor can stop. `next` is
+ * a one-line block's text after a change: when it holds a newline, the line splits there as Enter would (`splitLine`),
+ * and the text after the first newline (a paste of several lines) moves to the new line. Null when there is no newline.
+ */
+export function splitTyped(next: string): [string, string] | null {
+  const at = next.indexOf("\n");
+  if (at === -1) return null;
+  return splitLine(next.slice(0, at) + next.slice(at + 1), at);
+}
+
 /** A heading line's level (1 to 6), or 0. */
 export function headingLevel(line: string): number {
   const match = /^\s{0,3}(#{1,6})\s/.exec(line);

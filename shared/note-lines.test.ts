@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blockAt, headingLevel, noteBlocks, splitLine, taskLine, toggleTask } from "./note-lines";
+import { blockAt, headingLevel, noteBlocks, splitLine, splitTyped, taskLine, toggleTask } from "./note-lines";
 
 describe("note blocks", () => {
   it("keeps one line per block, but a fenced code block and a table whole", () => {
@@ -58,4 +58,16 @@ it("reads a heading's level", () => {
   expect(headingLevel("## Left to do")).toBe(2);
   expect(headingLevel("#hashtag")).toBe(0);
   expect(headingLevel("text")).toBe(0);
+});
+
+describe("Return typed on a phone keyboard", () => {
+  it("splits the line where the newline landed, continuing a list", () => {
+    expect(splitTyped("- first\n")).toEqual(["- first", "- "]);
+    expect(splitTyped("plain\n text")).toEqual(["plain", " text"]);
+    expect(splitTyped("- \n")).toEqual(["", ""]);
+  });
+
+  it("leaves a change without a newline alone", () => {
+    expect(splitTyped("just typing")).toBeNull();
+  });
 });
