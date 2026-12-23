@@ -1,10 +1,11 @@
-import { mkdtemp, mkdir, writeFile, rm, symlink } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, rm, symlink, realpath } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { PluginHandlerContext } from "@getpaseo/plugin/server";
 import { QUICK_CHAT_KEY } from "../../shared/quick-chat";
-import { QuickChatService } from "./service";
+import { QuickChatService, quickChatAgentId } from "./service";
 
 const folders: string[] = [];
 afterEach(async () => { await Promise.all(folders.splice(0).map((path) => rm(path, { recursive: true, force: true }))); });
@@ -202,5 +203,101 @@ describe("independent Quick Chat handoff", () => {
     const f = await fixture();
     await expect(f.service.source(f.api, "not-owned")).rejects.toThrow("Morphise Quick Chat");
     expect(await f.service.decorate("/synthetic/missing")).toBeNull();
+  });
+});
+
+describe("deleting an archived Quick Chat", () => {
+  // Paseo with one owned chat. `deleted` follows the CLI delete; `others` are other agents' folders.
+  async function setup(options: { archived?: boolean; cliFails?: boolean; cliFailsAfterDeleting?: boolean; staysListed?: boolean; othersInFolder?: boolean; otherInParent?: boolean; trashFails?: boolean } = {}) {
+    const f = await fixture();
+    let deleted = false;
+    const calls: string[] = [];
+    const record = { id: "owned", cwd: f.cwd, metadata: { [QUICK_CHAT_KEY]: true }, workspaceId: "scratch", archivedAt: options.archived === false ? null : "2026-12-01T00:00:00.000Z" };
+    const api = {
+      agents: {
+        ref: () => ({ refresh: async () => (deleted && !options.staysListed ? null : { agent: record }) }),
+        list: async () => ({ entries: options.othersInFolder ? [{ agent: { id: "other", cwd: join(f.cwd) } }] : options.otherInParent ? [{ agent: { id: "other", cwd: join(f.root, "workspaces") } }] : [], pageInfo: { hasMore: false } }),
+      },
+    } as unknown as PluginHandlerContext["paseo"];
+    const service = new QuickChatService(f.root, {
+      deleteAgent: async (id) => { calls.push(`delete ${id}`); if (options.cliFails) return { ok: false, error: "daemon unreachable" }; deleted = true; return options.cliFailsAfterDeleting ? { ok: false, error: "paseo agent delete took too long" } : { ok: true }; },
+      trash: async (path) => { calls.push(`trash ${path}`); if (options.trashFails) return { ok: false, message: "read-only volume" }; await rm(path, { recursive: true }); return { ok: true, message: null }; },
+    });
+    return { f, api, service, calls };
+  }
+
+  it("deletes the chat with Paseo, then moves its folder to the Trash", async () => {
+    const { f, api, service, calls } = await setup();
+    const folder = await realpath(f.cwd);
+    expect(await service.remove(api, "owned")).toEqual({ ok: true, folder: "trashed" });
+    expect(calls).toEqual(["delete owned", `trash ${folder}`]);
+    expect(existsSync(f.cwd)).toBe(false);
+  });
+
+  it("refuses an active chat: it must be archived first, and nothing is touched", async () => {
+    const { f, api, service, calls } = await setup({ archived: false });
+    await expect(service.remove(api, "owned")).rejects.toThrow("Archive this chat before deleting it");
+    expect(calls).toEqual([]);
+    expect(existsSync(f.cwd)).toBe(true);
+  });
+
+  it("refuses a chat outside Morphise's scratch folder", async () => {
+    const { f, service, calls } = await setup();
+    const api = { agents: { ref: () => ({ refresh: async () => ({ agent: { id: "outsider", cwd: f.root, metadata: { [QUICK_CHAT_KEY]: true }, archivedAt: "2026-12-01" } }) }) } } as unknown as PluginHandlerContext["paseo"];
+    await expect(service.remove(api, "outsider")).rejects.toThrow("Only an owned");
+    expect(calls).toEqual([]);
+  });
+
+  it("keeps the folder when Paseo's delete fails or Paseo still lists the chat", async () => {
+    const failed = await setup({ cliFails: true });
+    await expect(failed.service.remove(failed.api, "owned")).rejects.toThrow("Paseo did not delete the chat: daemon unreachable");
+    expect(failed.calls).toEqual(["delete owned"]);
+    expect(existsSync(failed.f.cwd)).toBe(true);
+    const listed = await setup({ staysListed: true });
+    await expect(listed.service.remove(listed.api, "owned")).rejects.toThrow("still lists this chat");
+    expect(existsSync(listed.f.cwd)).toBe(true);
+  });
+
+  it("keeps the folder when another chat still works in it", async () => {
+    const { f, api, service, calls } = await setup({ othersInFolder: true });
+    expect(await service.remove(api, "owned")).toEqual({ ok: true, folder: "kept" });
+    expect(calls).toEqual(["delete owned"]);
+    expect(existsSync(f.cwd)).toBe(true);
+  });
+
+  it("says where the folder is when it cannot go to the Trash", async () => {
+    const { f, api, service } = await setup({ trashFails: true });
+    await expect(service.remove(api, "owned")).rejects.toThrow(`could not be moved to the Trash: read-only volume. The folder is still at ${await realpath(f.cwd)}`);
+  });
+
+  it("trashes the folder when Paseo's delete finished after its command gave up", async () => {
+    const { f, api, service, calls } = await setup({ cliFailsAfterDeleting: true });
+    const folder = await realpath(f.cwd);
+    expect(await service.remove(api, "owned")).toEqual({ ok: true, folder: "trashed" });
+    expect(calls).toEqual(["delete owned", `trash ${folder}`]);
+    expect(existsSync(f.cwd)).toBe(false);
+  });
+
+  it("keeps the folder when a chat works in a folder that holds it", async () => {
+    const { f, api, service, calls } = await setup({ otherInParent: true });
+    expect(await service.remove(api, "owned")).toEqual({ ok: true, folder: "kept" });
+    expect(calls).toEqual(["delete owned"]);
+    expect(existsSync(f.cwd)).toBe(true);
+  });
+
+  it("finds an already-deleted chat's folder by its name and sends it to the Trash", async () => {
+    const { f, service, calls } = await setup();
+    const api = { agents: { ref: () => ({ refresh: async () => null }), list: async () => ({ entries: [], pageInfo: { hasMore: false } }) } } as unknown as PluginHandlerContext["paseo"];
+    const folder = await realpath(f.cwd);
+    expect(await service.remove(api, quickChatAgentId("owned"))).toEqual({ ok: true, folder: "trashed" });
+    expect(calls).toEqual([`trash ${folder}`]);
+  });
+
+  it("reports a chat that is already gone as done", async () => {
+    const { f, service, calls } = await setup();
+    const api = { agents: { ref: () => ({ refresh: async () => null }) } } as unknown as PluginHandlerContext["paseo"];
+    expect(await service.remove(api, "owned")).toEqual({ ok: true, folder: "gone" });
+    expect(calls).toEqual([]);
+    expect(existsSync(f.cwd)).toBe(true);
   });
 });

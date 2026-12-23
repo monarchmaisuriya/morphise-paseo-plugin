@@ -3,7 +3,7 @@ import { useAgents, useSettings } from "@getpaseo/plugin/client";
 import { ProviderIcon, SidebarRow, useToast } from "@getpaseo/plugin/client/ui";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
-import { QUICK_CHAT_LOOK, QUICK_CHAT_PREFERENCES, quickChatTargetMatches, countedQuickChat, filteredQuickChats, quickChatArchive, quickChatContinue, quickChatList, quickChatPreferences, quickChatPrepare, quickChatRecover, quickChatSettings, quickChatStart, quickChatTargets, restoredQuickChatModel } from "../shared/quick-chat";
+import { QUICK_CHAT_LOOK, QUICK_CHAT_PREFERENCES, quickChatTargetMatches, countedQuickChat, filteredQuickChats, quickChatArchive, quickChatContinue, quickChatDelete, quickChatList, quickChatPreferences, quickChatPrepare, quickChatRecover, quickChatSettings, quickChatStart, quickChatTargets, restoredQuickChatModel } from "../shared/quick-chat";
 import { Button, Dropdown, Field, Icon, IconButton, PopoverHost, Segmented, Select, type Tokens, useTokens } from "./ui/kit";
 import { quickChatModelChoices, type QuickChatModelChoice } from "./quick-chat-models";
 import { quickChatInfo } from "./quick-chat-info";
@@ -78,6 +78,8 @@ export function QuickChatScreen({ client, theme, layout, navigation, params, hos
   const [providerFilter, setProviderFilter] = useState("");
   const [sort, setSort] = useState<"updated" | "created" | "title">("updated");
   const [archiveConfirm, setArchiveConfirm] = useState<string | null>(null);
+  // The archived chat whose permanent delete is being confirmed (one confirmation open at a time, shared with archive).
+  const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
   const [locationChat, setLocationChat] = useState<string | null>(null);
   const [showFiles, setShowFiles] = useState(false);
   const [recovered, setRecovered] = useState<{ agentId: string; workspaceId: string; warning: string | null } | null>(null);
@@ -108,6 +110,12 @@ export function QuickChatScreen({ client, theme, layout, navigation, params, hos
     await client.rpc(quickChatArchive, { agentId, archived });
     setArchiveConfirm(null);
     try { setState(await readList()); } catch (error) { setError(`Chat ${archived ? "archived" : "unarchived"}, but the list could not refresh: ${describe(error)}. Use Refresh chats; do not repeat the action.`); }
+  });
+  const removeChat = (agentId: string, title: string) => void run(async () => {
+    const { folder } = await client.rpc(quickChatDelete, { agentId });
+    setDeleteConfirm(null);
+    toast.show(folder === "kept" ? `Deleted “${title}”. Its folder is kept: another chat uses it.` : folder === "trashed" ? `Deleted “${title}”. Its folder is in the Trash.` : `“${title}” was already deleted, and it had no folder left.`);
+    try { setState(await readList()); } catch (error) { setError(`Chat deleted, but the list could not refresh: ${describe(error)}. Use Refresh chats; do not repeat the action.`); }
   });
   const prepare = (agentId: string, workspaceId: string) => client.rpc(quickChatPrepare, { agentId, workspaceId });
   const resetHandoff = () => {
@@ -208,7 +216,7 @@ export function QuickChatScreen({ client, theme, layout, navigation, params, hos
         </View>
         <View style={{ gap: 12 }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-          <View style={{ ...actionRow, minWidth: 0, flex: 1 }}><Segmented t={t} label="Chat archive view" value={archiveView} onChange={(value) => { if (!busy) { setArchiveView(value); setArchiveConfirm(null); } }} options={[{ value: "active", label: `Active · ${activeCount}` }, { value: "archived", label: `Archived · ${archivedCount}` }]} /><Select t={t} label="Filter by provider" value={providerFilter} onChange={setProviderFilter} options={[{ value: "", label: "All providers" }, ...providers.map((value) => ({ value, label: value }))]} /><Select<"updated" | "created" | "title"> t={t} label="Sort chats" value={sort} onChange={setSort} options={[{ value: "updated", label: "Recently updated" }, { value: "created", label: "Newest created" }, { value: "title", label: "Title A–Z" }]} /></View>
+          <View style={{ ...actionRow, minWidth: 0, flex: 1 }}><Segmented t={t} label="Chat archive view" value={archiveView} onChange={(value) => { if (!busy) { setArchiveView(value); setArchiveConfirm(null); setDeleteConfirm(null); } }} options={[{ value: "active", label: `Active · ${activeCount}` }, { value: "archived", label: `Archived · ${archivedCount}` }]} /><Select t={t} label="Filter by provider" value={providerFilter} onChange={setProviderFilter} options={[{ value: "", label: "All providers" }, ...providers.map((value) => ({ value, label: value }))]} /><Select<"updated" | "created" | "title"> t={t} label="Sort chats" value={sort} onChange={setSort} options={[{ value: "updated", label: "Recently updated" }, { value: "created", label: "Newest created" }, { value: "title", label: "Title A–Z" }]} /></View>
           {providerFilter || chatSearch ? <View style={{ alignSelf: "flex-start" }}><Button t={t} variant="ghost" icon="X" label="Clear filters" onPress={() => { setProviderFilter(""); setChatSearch(""); }} /></View> : null}
             <View style={{ marginLeft: "auto", flexShrink: 0 }}><IconButton t={t} icon="RefreshCw" label="Refresh chats" disabled={busy || listLoading} onPress={() => void run(async () => { setListLoading(true); try { setState(await readList()); } finally { setListLoading(false); } })} /></View>
           </View>
@@ -220,9 +228,10 @@ export function QuickChatScreen({ client, theme, layout, navigation, params, hos
             <View style={{ ...actionRow, maxWidth: "100%", flexShrink: 1 }}>
               <IconButton t={t} icon="Info" label={`Chat info: ${chat.title}`} onPress={() => setLocationChat(locationChat === chat.id ? null : chat.id)} />
               {enabled && !chat.archivedAt ? <IconButton t={t} icon="FolderInput" label={`Continue ${chat.title} in project`} disabled={busy} onPress={() => { resetHandoff(); setSourceId(chat.id); setUtility(null); const request = generation.current; void run(async () => { const value = await client.rpc(quickChatTargets, { agentId: chat.id }); if (generation.current === request) { setTargets(value.targets); setProjects(value.projects ?? []); setSelectedWorkspace(null); setNewProject(null); setBlockedReason(value.blockedReason ?? null); } }); }} /> : null}
-              {state.archiveSupported ? chat.archivedAt ? <IconButton t={t} icon="ArchiveRestore" label={`Unarchive ${chat.title}`} disabled={busy} onPress={() => changeArchive(chat.id, false)} /> : enabled ? <IconButton t={t} icon="Archive" label={`Archive ${chat.title}`} disabled={busy} onPress={() => setArchiveConfirm(archiveConfirm === chat.id ? null : chat.id)} /> : null : null}
+              {state.archiveSupported ? chat.archivedAt ? <><IconButton t={t} icon="ArchiveRestore" label={`Unarchive ${chat.title}`} disabled={busy} onPress={() => changeArchive(chat.id, false)} />{state.deleteSupported ? <IconButton t={t} icon="Trash2" tone={t.c.statusDanger} label={`Delete ${chat.title} permanently`} disabled={busy} onPress={() => setDeleteConfirm(deleteConfirm === chat.id ? null : chat.id)} /> : null}</> : enabled ? <IconButton t={t} icon="Archive" label={`Archive ${chat.title}`} disabled={busy} onPress={() => setArchiveConfirm(archiveConfirm === chat.id ? null : chat.id)} /> : null : null}
             </View>
             {archiveConfirm === chat.id ? <View style={{ width: "100%", gap: 10, padding: 12, borderWidth: 1, borderColor: t.c.statusDanger, borderRadius: t.radius.control }}><Text style={t.text.heading}>Archive “{chat.title}”?</Text><Text style={t.text.body}>This closes the agent and stops its work and running Morphise commands. Saved command-output logs are removed by the existing archive policy. The conversation and scratch files stay; unarchiving may initialize the provider but cannot restore removed logs.</Text><View style={actionRow}><Button t={t} variant="danger" label="Archive chat" disabled={busy} onPress={() => changeArchive(chat.id, true)} /><Button t={t} variant="ghost" label="Cancel archive" disabled={busy} onPress={() => setArchiveConfirm(null)} /></View></View> : null}
+            {deleteConfirm === chat.id ? <View accessibilityLabel={`Confirm deleting ${chat.title}`} style={{ width: "100%", gap: 10, padding: 12, borderWidth: 1, borderColor: t.c.statusDanger, borderRadius: t.radius.control }}><Text style={t.text.heading}>Delete “{chat.title}” permanently?</Text><Text style={t.text.body}>Paseo removes the chat and its whole history. This cannot be undone. Its scratch folder{chat.directory ? ` (${chat.directory})` : ""} goes to the Trash, so files the chat saved can still be recovered from there; if another chat uses the folder, it stays.</Text><View style={actionRow}><Button t={t} variant="danger" icon="Trash2" label="Delete permanently" disabled={busy} onPress={() => removeChat(chat.id, chat.title)} /><Button t={t} variant="ghost" label="Cancel delete" disabled={busy} onPress={() => setDeleteConfirm(null)} /></View></View> : null}
             {locationChat === chat.id ? <View style={{ width: "100%", minWidth: 0, gap: 6 }}><Text style={t.text.label}>Chat information</Text>{quickChatInfo(chat).map((field) => <Text key={field.label} selectable style={t.text.body}>{field.label}: {field.value}</Text>)}<Text style={t.text.label}>Files on the daemon host, not in a project</Text>{chat.directory ? <Text selectable style={t.text.body}>Working folder: {chat.directory}</Text> : <Text style={t.text.meta}>The file location is unavailable or could not be verified. The scratch folder may be missing; older hosts may need a Morphise update.</Text>}{chat.docsDirectory ? <Text selectable style={t.text.meta}>Relative docs/ resolves to: {chat.docsDirectory}</Text> : null}<Text style={t.text.meta}>This is a path, not confirmation that a folder or report exists. Files stay here when you continue in a project.</Text></View> : null}
           </View>)}</View>}
         </View>

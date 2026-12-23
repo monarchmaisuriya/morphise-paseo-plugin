@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.203.0 - 2026-12-23
+
+- **Delete archived Quick Chats permanently.** In Quick Chat's Archived view, each chat has a trash button beside Unarchive. After a confirmation that says it cannot be undone, Paseo removes the chat and its whole history (`paseo agent delete`; the plugin SDK has archive but no delete), and the chat's scratch folder goes to the Trash so saved files can still be recovered. Only an archived chat in Morphise's Quick Chat folder can be deleted; the daemon checks again before deleting, reads back from Paseo whether the chat is gone (its delete can finish after the command gives up) before touching the folder, finds an already-deleted chat's folder by its name, and keeps a folder another chat works in, inside, or above. The chat's background workspace and registered folder stay in Paseo.
+
 ## 0.202.0 - 2026-12-23
 
 - **Machine cleaner.** A new screen (sidebar header row, or "Machine cleaner" in the Command Center) that finds what fills the disk on the daemon's computer and removes only what you tick and confirm. Adapted from Machine Cleaner by dutchakdev (MIT, v1.2.0; see NOTICE.md).
