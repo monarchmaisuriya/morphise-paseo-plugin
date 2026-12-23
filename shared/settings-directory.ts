@@ -15,6 +15,7 @@ export const SETTINGS_DIRECTORY = [
   { id: "new-workspace-defaults", title: "New workspace", scope: "Host: each project's starting checkout mode and base", topics: "new workspace defaults worktree project directory base branch primary main isolation reset" },
   { id: "add-project", title: "Add project", scope: "Device: Morphise's Add project dialog; host: independent projects", topics: "add project dialog open folder clone new folder independent project multi repo repository repositories worktree task folder git url orca" },
   { id: "branch-cleanup", title: "Branch cleanup", scope: "Host: explicit local Git branch deletion", topics: "git branch plus cleanup stale merged unpushed delete worktree" },
+  { id: "machine-cleaner", title: "Machine cleaner", scope: "Host: what the machine cleaner scans and protects", topics: "disk space cleanup cache caches orphaned worktrees broken workspaces plugin leftovers logs backups large files excluded paths" },
 ] as const;
 
 /**
@@ -22,7 +23,7 @@ export const SETTINGS_DIRECTORY = [
  * its top. Every page id stays openable: opening a page opens its tab on that page.
  */
 export const SETTINGS_TABS = [
-  { id: "general", title: "General", icon: "SlidersHorizontal", pages: ["general", "connections", "new-workspace-defaults", "add-project", "branch-cleanup"] },
+  { id: "general", title: "General", icon: "SlidersHorizontal", pages: ["general", "connections", "new-workspace-defaults", "add-project", "branch-cleanup", "machine-cleaner"] },
   { id: "sidebar", title: "Sidebar", icon: "PanelLeft", pages: ["sidebar", "status-bar"] },
   { id: "chat", title: "Chat", icon: "MessageSquare", pages: ["chat", "messages", "pages", "quick-chat"] },
   { id: "agents", title: "Agents", icon: "SquareKanban", pages: ["agents", "auto-fix"] },

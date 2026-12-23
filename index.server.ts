@@ -1,6 +1,7 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { registerMcpManagerServer } from "./server/mcp-manager/register";
 import { registerBranches } from "./server/branches";
+import { registerMachineCleanerServer } from "./server/machine-cleaner/register";
 import { registerAgentTreeNotifications } from "./server/agent-tree-notifications/register";
 import { registerWorkspaceBrowserServer } from "./server/workspace-browser";
 import { registerClaudeArtifactsServer } from "./server/claude-artifacts";
@@ -58,6 +59,7 @@ export default function contribute(server: PluginServerContext) {
   registerEditorTargets(server);
   const stopProviderChecks = registerDailyProviderChecks(server, registerProviderUpdates(server));
   registerBranches(server);
+  const stopMachineCleaner = registerMachineCleanerServer(server);
   const stopAgentTreeNotifications = registerAgentTreeNotifications(server);
   const stopBrowserCheck = registerWorkspaceBrowserServer(server);
   const stopClaudeArtifacts = registerClaudeArtifactsServer(server);
@@ -155,6 +157,7 @@ export default function contribute(server: PluginServerContext) {
   server.handle(toolPolicyRead, () => toolPolicy.read());
   return () => {
     stopMcpManager();
+    stopMachineCleaner();
     stopProviderChecks(); stopAgentTreeNotifications(); stopBrowserCheck(); stopClaudeArtifacts();
     stopQuickChat();
     stopIndependentProjects();

@@ -1,5 +1,6 @@
 import { settingsRpc } from "@getpaseo/plugin";
 import { registerBranches } from "./client/branches/register";
+import { registerMachineCleanerClient } from "./client/machine-cleaner/register";
 import { registerMcpManagerClient } from "./client/mcp-manager/register";
 import { registerSettingsTabs } from "./client/settings-pages";
 import { openSettingsPage, provideSettingsPage } from "./client/settings-navigation";
@@ -81,6 +82,7 @@ export default function contribute(client: PluginClientContext) {
   const stopSettingsTabs = registerSettingsTabs(client);
   sidebarViewControl.set(sidebarViewOf(client));
   const stopBranches = registerBranches(client);
+  const stopMachineCleaner = registerMachineCleanerClient(client);
   const stopPaneSplits = registerPaneSplits(client);
   const stopWorkspaceBrowser = registerWorkspaceBrowser(client);
   // The File item in each workspace's + menu: open or create a file in Paseo's own file tab.
@@ -490,6 +492,7 @@ export default function contribute(client: PluginClientContext) {
     sidebarViewControl.set(null);
     setSourceClient(null);
     stopBranches();
+    stopMachineCleaner();
     stopPaneSplits();
     stopWorkspaceBrowser();
     stopFileTab();

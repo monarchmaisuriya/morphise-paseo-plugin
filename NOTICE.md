@@ -479,3 +479,31 @@ Copyright 2026 Joe Hutchinson
 
 This product renders A2UI (https://a2ui.org), an Apache-2.0 project, and is a plugin for
 Paseo (https://paseo.sh). It does not include their source code.
+
+## Machine Cleaner
+
+https://github.com/dutchakdev/paseo-plugin-machine-cleaner (v1.2.0, commit 62f34eded9088a0869cd40b2e1889606605e3329)
+
+`server/machine-cleaner/`, `client/machine-cleaner/` and `shared/machine-cleaner/` are adapted from that plugin's `server/`, `client/`, `shared/`, entry files and tests. Modifications: import paths; RPC names (`machine-cleaner.*`) and the host settings id (`machine-cleaner`); registration as a Morphise screen, sidebar header row, Command Center item and a page in Settings > General (the settings page draws without its own scroll view or breadcrumb); icons from Morphise's kit; the screen is titled "Machine cleaner" and has no link to the upstream repository (this notice credits it); nothing is ticked for removal after a scan, where the original pre-ticked items it judged safe; the leftover-branch findings remain, alongside Morphise's own Branch cleanup.
+
+MIT License
+
+Copyright (c) 2026 dutchakdev
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
