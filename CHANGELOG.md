@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.201.3 - 2026-12-23
+
+- **Notes work on iPhone and iPad.**
+  - The line being edited showed only its first row and cut the rest off. It was held at a height measured once, and the phone's text box did not report its new size from inside Paseo's sheet. The line now sizes itself to its text, wrapped rows included.
+  - Return on the phone keyboard now ends the line and starts the next one, continuing a list, as Enter does on a computer. Before, it put a newline inside the line being edited.
+  - Backspace at the start of a line joins it to the line above on a phone too, and a line opens with the cursor where you tapped.
+
 ## 0.201.2 - 2026-12-21
 
 - **The Notes dialog's header is just the dropdown.** The "Notes" title and its icon are gone; the header shows only the dropdown that picks the Project, Workspace or Chat note, and the close button.

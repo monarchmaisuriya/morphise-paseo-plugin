@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { type NativeSyntheticEvent, Platform, Pressable, ScrollView, Text, type TextInput as NativeTextInput, type TextInputKeyPressEventData, View } from "react-native";
 import { MAX_NOTE_LENGTH, type NoteScope, NOTE_SCOPES, notePatch, notesLabel, openingScope, projectNotesSettings, readNote, withProjectNote } from "../shared/notes";
 import { fontSize } from "../shared/design/tokens";
-import { blockAt, headingLevel, type NoteBlock, noteBlocks, splitLine, taskLine, toggleTask } from "../shared/note-lines";
+import { blockAt, headingLevel, type NoteBlock, noteBlocks, splitLine, splitTyped, taskLine, toggleTask } from "../shared/note-lines";
 import { Dropdown, Icon, MenuItem, PopoverHost, type Tokens, useTokens } from "./ui/kit";
 import { applyStyleSheet } from "./web";
 import { useNoteDraft } from "./note-draft";
@@ -210,8 +210,6 @@ function LiveNote({ t, scope, value, onChange }: { t: Tokens; scope: NoteScope; 
   // The block being edited (by a line inside it), and where its cursor opens. An empty note opens ready to type.
   const [editing, setEditing] = useState<number | null>(value.trim() === "" ? 0 : null);
   const input = useRef<NativeTextInput | null>(null);
-  // The edited line's height: it grows with its text, wrapped lines included, so nothing is cut off or scrolls inside it.
-  const [height, setHeight] = useState(LINE);
   const editedIndex = editing === null ? -1 : blockAt(blocks, editing);
   const edited = editedIndex === -1 ? null : blocks[editedIndex]!;
   const blockText = edited ? lines.slice(edited.start, edited.end + 1).join("\n") : "";
@@ -229,17 +227,23 @@ function LiveNote({ t, scope, value, onChange }: { t: Tokens; scope: NoteScope; 
   // a new key, so it starts fresh from the note with its cursor placed where asked.
   const [opened, setOpened] = useState(0);
   const cursor = useRef(0);
+  // Where the cursor is, as the text box last reported it: a phone's text box has no selectionStart to read.
+  const selected = useRef({ start: 0, end: 0 });
   const open = (line: number, at: number) => { cursor.current = at; setEditing(line); setOpened((value) => value + 1); };
   useEffect(() => {
     if (editing === null) return;
-    const node = input.current as unknown as { focus(): void; setSelectionRange?(start: number, end: number): void } | null;
+    const node = input.current as unknown as { focus(): void; setSelectionRange?(start: number, end: number): void; setSelection?(start: number, end: number): void } | null;
     node?.focus();
-    node?.setSelectionRange?.(cursor.current, cursor.current);
+    selected.current = { start: cursor.current, end: cursor.current };
+    // A browser's text area has setSelectionRange; a phone's text box has setSelection.
+    if (node?.setSelectionRange) node.setSelectionRange(cursor.current, cursor.current);
+    else node?.setSelection?.(cursor.current, cursor.current);
   }, [opened]);
 
-  // On the web a text area reports no content size, so its height is read from the element after each change: shrunk
-  // to one line first, so it also gets smaller when text is deleted.
-  // The height lives on the element only (never in state), so fitting it never renders again and cannot loop.
+  // The edited line grows with its text. On a phone a multiline text box that does not scroll sizes itself to its text.
+  // On the web a text area does not, so its height is read from the element after each change: shrunk to one line
+  // first, so it also gets smaller when text is deleted. The height lives on the element only (never in state), so
+  // fitting it never renders again and cannot loop.
   const fit = () => {
     if (Platform.OS !== "web") return;
     const node = input.current as unknown as { style: { height: string }; scrollHeight: number } | null;
@@ -259,14 +263,29 @@ function LiveNote({ t, scope, value, onChange }: { t: Tokens; scope: NoteScope; 
     if (!edited) return;
     edit(edited.start, edited.end - edited.start + 1, text.split("\n"));
   };
+  // A phone keyboard's Return key cannot be stopped, so it types a newline: in a one-line block that newline ends the
+  // line there and opens the next one, as Enter does on a computer (a newline the web's Enter handler let through, such
+  // as one in a paste, splits the same way). Code blocks and tables keep their newlines.
+  const changed = (next: string) => {
+    if (!edited) return;
+    const split = edited.start === edited.end && edited.kind !== "fence" && edited.kind !== "table" ? splitTyped(next) : null;
+    if (!split) { replaceBlock(next); fit(); return; }
+    const [before, after] = split;
+    if (before === "" && after === "" && blockText.trim() !== "") { replaceBlock(""); open(edited.start, 0); return; }
+    edit(edited.start, 1, [before, after]);
+    open(edited.start + 1, after.length - next.slice(next.indexOf("\n") + 1).trimStart().length);
+  };
 
   const onKeyPress = (event: KeyEvent) => {
-    if (!edited || Platform.OS !== "web") return;
+    if (!edited) return;
     const key = event.nativeEvent;
     if (key.isComposing) return;
     const node = input.current as unknown as { selectionStart?: number; selectionEnd?: number } | null;
-    const at = node?.selectionStart ?? blockText.length;
-    const collapsed = at === (node?.selectionEnd ?? at);
+    const at = node?.selectionStart ?? selected.current.start;
+    const collapsed = at === (node?.selectionEnd ?? selected.current.end);
+    // On a phone only Backspace at the line's start is handled here (it deletes nothing, so there is nothing to stop);
+    // Return arrives as a typed newline (`changed`), and there are no arrow or Escape keys.
+    if (Platform.OS !== "web" && key.key !== "Backspace") return;
     const oneLine = edited.start === edited.end;
     const firstLineEnd = blockText.includes("\n") ? blockText.indexOf("\n") : blockText.length;
     const lastLineStart = blockText.lastIndexOf("\n") + 1;
@@ -324,12 +343,12 @@ function LiveNote({ t, scope, value, onChange }: { t: Tokens; scope: NoteScope; 
               autoFocus
               maxLength={MAX_NOTE_LENGTH - (value.length - source.length)}
               defaultValue={source}
-              onChangeText={(next) => { replaceBlock(next); fit(); }}
+              onChangeText={changed}
+              onSelectionChange={(event) => { selected.current = event.nativeEvent.selection; }}
               onKeyPress={onKeyPress}
               onBlur={() => setEditing((current) => (current === editing ? null : current))}
-              onContentSizeChange={Platform.OS === "web" ? undefined : (event) => setHeight(Math.max(LINE, event.nativeEvent.contentSize.height))}
               scrollEnabled={false}
-              style={{ ...(Platform.OS === "web" ? null : { height }), minHeight: LINE, paddingHorizontal: PAD_X, paddingTop: headingLevel(source) ? 6 : 2, paddingBottom: 2, overflow: "hidden", ...lineType(block, source, t), color: t.c.foreground, outlineStyle: "none" } as object}
+              style={{ minHeight: LINE, paddingHorizontal: PAD_X, paddingTop: headingLevel(source) ? 6 : 2, paddingBottom: 2, overflow: "hidden", ...lineType(block, source, t), color: t.c.foreground, outlineStyle: "none" } as object}
             />
           );
         return <RenderedBlock key={`view-${block.start}`} t={t} block={block} source={source} onEdit={(cursor) => open(block.start, cursor)} onToggle={() => edit(block.start, 1, [toggleTask(lines[block.start]!)])} />;
