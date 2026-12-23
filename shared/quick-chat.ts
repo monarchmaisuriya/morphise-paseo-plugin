@@ -20,8 +20,10 @@ export function restoredQuickChatModel(manual: string | null, preferences: Pick<
 }
 const id = z.string().uuid();
 const destination = z.object({ agentId: z.string(), workspaceId: z.string(), warning: z.string().nullable() });
-export const quickChatList = defineRpc({ name: "quick-chat.list", input: z.object({ includeArchived: z.boolean().optional() }), output: z.object({ enabled: z.boolean(), directory: z.string(), archiveSupported: z.boolean().optional(), chats: z.array(z.object({ id: z.string(), title: z.string(), workspaceId: z.string(), directory: z.string().optional(), docsDirectory: z.string().optional(), archivedAt: z.string().nullable().optional(), provider: z.string().optional(), createdAt: z.string().optional(), updatedAt: z.string().optional() })) }) });
+export const quickChatList = defineRpc({ name: "quick-chat.list", input: z.object({ includeArchived: z.boolean().optional() }), output: z.object({ enabled: z.boolean(), directory: z.string(), archiveSupported: z.boolean().optional(), deleteSupported: z.boolean().optional(), chats: z.array(z.object({ id: z.string(), title: z.string(), workspaceId: z.string(), directory: z.string().optional(), docsDirectory: z.string().optional(), archivedAt: z.string().nullable().optional(), provider: z.string().optional(), createdAt: z.string().optional(), updatedAt: z.string().optional() })) }) });
 export const quickChatArchive = defineRpc({ name: "quick-chat.archive", input: z.object({ agentId: z.string().min(1).max(200), archived: z.boolean() }), output: z.object({ ok: z.literal(true) }) });
+/** Deletes an archived Quick Chat for good. `folder` says what happened to its scratch folder: moved to the Trash, kept because another chat uses it, or already gone with the chat. */
+export const quickChatDelete = defineRpc({ name: "quick-chat.delete", input: z.object({ agentId: z.string().min(1).max(200) }), output: z.object({ ok: z.literal(true), folder: z.enum(["trashed", "kept", "gone"]) }) });
 export type QuickChatListItem = z.output<typeof quickChatList.output>["chats"][number];
 export function filteredQuickChats(chats: readonly QuickChatListItem[], options: { archived: boolean; query: string; provider: string; sort: "updated" | "created" | "title" }): QuickChatListItem[] {
   const query = options.query.trim().toLowerCase();

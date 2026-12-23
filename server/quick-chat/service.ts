@@ -8,15 +8,24 @@ import type { z } from "zod";
 import { transcriptText } from "./transcript";
 
 type Paseo = PluginHandlerContext["paseo"];
+/** Removes an agent and its history for good, through Paseo's CLI (the plugin SDK has no delete). */
+export type DeleteAgent = (agentId: string) => Promise<{ ok: true } | { ok: false; error: string }>;
+/** Moves a folder to the Trash; nothing is deleted when it fails. */
+export type TrashFolder = (path: string) => Promise<{ ok: boolean; message: string | null }>;
 type Agent = NonNullable<Awaited<ReturnType<ReturnType<Paseo["agents"]["ref"]>["refresh"]>>>["agent"];
 interface Operation { version: 1; sourceId: string; workspaceId: string; directory: string; agentId: string; provider: string; fingerprint: string; newWorkspace?: z.infer<typeof quickChatWorkspacePreview>; stage: "prepared" | "creating" | "complete"; }
 const note = "This workspace is for general conversation and idea capture, not a selected project. Its directory is temporary working space, not a sandbox. Do not inspect unrelated folders unless the user asks. The user can choose Continue in project when ready.";
+/** A Quick Chat's agent id, which Morphise derives from its scratch folder's name, so either finds the other. */
+export function quickChatAgentId(operationId: string) {
+  const hash = createHash("sha256").update(operationId).digest("hex");
+  return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-4${hash.slice(13, 16)}-8${hash.slice(17, 20)}-${hash.slice(20, 32)}`;
+}
 const fingerprint = (agent: Agent) => createHash("sha256").update(JSON.stringify([agent.id, agent.updatedAt, agent.activeTurn, agent.pendingPermissions, agent.model, agent.provider])).digest("hex");
 
 export class QuickChatService {
   private active = new Map<string, Promise<unknown>>();
   private previews = new Map<string, { operation: Operation; expires: number }>();
-  constructor(readonly root = join(process.env.PASEO_HOME || join(homedir(), ".paseo"), "plugin-data", "morphise", "quick-chat")) {}
+  constructor(readonly root = join(process.env.PASEO_HOME || join(homedir(), ".paseo"), "plugin-data", "morphise", "quick-chat"), private readonly removal?: { deleteAgent: DeleteAgent; trash: TrashFolder }) {}
 
   private async exclusive<T>(key: string, run: () => Promise<T>): Promise<T> {
     if (this.active.has(key)) throw new Error("This operation is already in progress. Wait for its result.");
@@ -73,6 +82,60 @@ export class QuickChatService {
       return { ok: true as const };
     });
   }
+  // Deletes an archived chat for good: Paseo's agent record and its history, then its scratch folder (to the Trash, so
+  // files the chat saved can still be recovered). Only an owned Quick Chat that is already archived is deleted, so an
+  // active chat always goes through Archive first. Another agent still using the folder keeps it. Paseo's delete can
+  // finish after its command gave up, so whether the chat is gone is always read back from Paseo, and a chat that is
+  // already gone still has its folder found by name and sent to the Trash.
+  async remove(paseo: Paseo, agentId: string) {
+    return this.exclusive(`archive:${agentId}`, async () => {
+      if (!this.removal) throw new Error("Deleting chats needs an updated Morphise host.");
+      const agent = (await paseo.agents.ref(agentId).refresh())?.agent;
+      if (!agent) return this.trashFolder(paseo, await this.folderOf(agentId), true);
+      let owned = false;
+      try { owned = await this.owned(agent); } catch (error) {
+        if (!["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code || "")) throw error;
+      }
+      if (!owned) throw new Error("Only an owned Morphise Quick Chat with an available scratch folder can be deleted here. Nothing was deleted.");
+      if (!agent.archivedAt) throw new Error("Archive this chat before deleting it. Nothing was deleted.");
+      const folder = await realpath(agent.cwd);
+      const deleted = await this.removal.deleteAgent(agent.id);
+      const remaining = (await paseo.agents.ref(agentId).refresh())?.agent;
+      if (remaining) throw new Error(deleted.ok ? "Paseo still lists this chat after the delete. Refresh the list before trying again; its folder was kept." : `Paseo did not delete the chat: ${deleted.error}. Nothing was deleted.`);
+      return this.trashFolder(paseo, folder, false);
+    });
+  }
+  // The scratch folder whose name gives this agent id, or null.
+  private async folderOf(agentId: string): Promise<string | null> {
+    const base = join(this.root, "workspaces");
+    const names = await readdir(base).catch(() => [] as string[]);
+    const name = names.find((entry) => quickChatAgentId(entry) === agentId);
+    return name ? realpath(join(base, name)).catch(() => null) : null;
+  }
+  private async trashFolder(paseo: Paseo, folder: string | null, alreadyGone: boolean) {
+    if (!folder) return { ok: true as const, folder: "gone" as const };
+    if (await this.folderInUse(paseo, folder)) return { ok: true as const, folder: "kept" as const };
+    const trashed = await this.removal!.trash(folder);
+    if (!trashed.ok) throw new Error(`${alreadyGone ? "The chat was already deleted" : "The chat was deleted"}, but its folder could not be moved to the Trash: ${trashed.message ?? "unknown error"}. The folder is still at ${folder}.`);
+    return { ok: true as const, folder: "trashed" as const };
+  }
+  // True when any agent Paseo lists works in the folder, inside it, or in a folder that holds it.
+  private async folderInUse(paseo: Paseo, folder: string) {
+    const related = (other: string) => other === folder || !relative(folder, other).startsWith("..") || !relative(other, folder).startsWith("..");
+    let cursor: string | undefined;
+    for (let page = 0; page < 20; page++) {
+      const result = await paseo.agents.list({ filter: { includeBackground: true, includeArchived: true }, page: { limit: 200, ...(cursor ? { cursor } : {}) } });
+      for (const { agent } of result.entries) {
+        if (!agent.cwd) continue;
+        const other = await realpath(agent.cwd).catch(() => null);
+        if (other && related(other)) return true;
+      }
+      if (!result.pageInfo.hasMore) return false;
+      cursor = result.pageInfo.nextCursor ?? undefined;
+      if (!cursor) return true;
+    }
+    return true;
+  }
   async list(paseo: Paseo, includeArchived = false) {
     const chats: { id: string; title: string; workspaceId: string; directory?: string; docsDirectory?: string; archivedAt: string | null; provider: string; createdAt: string; updatedAt: string }[] = [];
     let cursor: string | undefined;
@@ -99,8 +162,7 @@ export class QuickChatService {
       const base = await realpath(join(this.root, "workspaces"));
       const actual = await realpath(directory);
       if (relative(base, actual) !== operationId) throw new Error("The scratch workspace is not inside its owned directory.");
-      const hash = createHash("sha256").update(operationId).digest("hex");
-      const agentId = `${hash.slice(0, 8)}-${hash.slice(8, 12)}-4${hash.slice(13, 16)}-8${hash.slice(17, 20)}-${hash.slice(20, 32)}`;
+      const agentId = quickChatAgentId(operationId);
       const locationNote = `${note}\nYour absolute working directory on the daemon host is ${JSON.stringify(directory)}. A relative docs/ path resolves to ${JSON.stringify(join(directory, "docs"))}. When proposing or reporting a saved file, give its absolute path on this host. Do not claim a file was saved unless the write succeeded; distinguish planned saves from completed writes. No docs directory has been created for you.`;
       // Leave the agent title unset: Paseo owns normal first-message naming and manual-title preservation.
       const workspace = await paseo.workspaces.create({ source: { kind: "directory", path: directory }, title: "Quick Chat", background: true, idempotencyKey: `morphise.quick-chat.workspace.${operationId}`, agent: { agentId, cwd: directory, config: { provider, systemPrompt: locationNote }, metadata: { [QUICK_CHAT_KEY]: true } } });
