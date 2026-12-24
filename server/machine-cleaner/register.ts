@@ -11,6 +11,11 @@ import { paseoHome, readConfig, type ScanOptions, scanOptionsFromSettings, workt
 import { buildCacheGroup, buildLargeFilesGroup, measureArtifacts, performScan } from "./scan";
 import { cachesRpc, cleanItemRpc, diskUsageRpc, largeFilesRpc, measureRpc, scanRpc } from "../../shared/machine-cleaner/cleanup";
 import { cleanerSettings } from "../../shared/machine-cleaner/settings";
+import { CADENCE_MS, scheduleRunNowRpc, scheduleStatusRpc } from "../../shared/machine-cleaner/schedule";
+import type { CleanerPaseo } from "./options";
+import { createCleanupSchedule, readLastRun, scheduleFile } from "./schedule";
+
+const SCHEDULE_TICK_MS = 60 * 60 * 1000;
 
 const PLAN_TTL_MS = 12 * 60 * 60 * 1000;
 const MAX_PLANS = 20;
@@ -72,12 +77,56 @@ export function registerMachineCleanerServer(server: PluginServerContext) {
     }
   };
 
+  // A scheduled run needs Paseo's API to know which folders are in use, and only a call from an app carries one; the
+  // latest is kept, so a schedule waits for the first app to connect after the daemon starts.
+  let lastPaseo: CleanerPaseo | null = null;
+  const remember = (paseo: CleanerPaseo) => { lastPaseo = paseo; };
+  const schedule = createCleanupSchedule({
+    read: async () => {
+      const state = await settings.read();
+      if (state.status !== "ready") return null;
+      return { cadence: state.values.scheduleCadence, kinds: state.values.scheduleKinds, options: scanOptionsFromSettings(state.values) };
+    },
+    paseo: () => lastPaseo,
+    scan: async (paseo, options) => {
+      const quick = await performScan(paseo, options);
+      const caches = options.scanCaches ? await collectCaches(Date.now(), []) : [];
+      return [...quick.groups.flatMap((group) => group.items), ...caches].filter((item) => !isExcluded(item.path, options.excludedPaths));
+    },
+    clean: async (item, paseo) => {
+      const home = paseoHome();
+      const root = (await worktreesRoot(home, await readConfig(home))) || home;
+      return cleanArtifact(item, paseo, readScanOptions, root, home, item.risk);
+    },
+    file: scheduleFile(paseoHome()),
+    now: Date.now,
+  });
+  const tick = () => void schedule.tick().catch((error: unknown) => console.error("[machine-cleaner] scheduled cleanup failed", error));
+  const timer = setInterval(tick, SCHEDULE_TICK_MS);
+  const stopWatching = settings.subscribe(tick);
+  server.handle(scheduleStatusRpc, async (_input, { paseo }) => {
+    remember(paseo);
+    tick();
+    const [last, state] = [await readLastRun(scheduleFile(paseoHome())), await settings.read()];
+    const cadence = state.status === "ready" ? state.values.scheduleCadence : "off";
+    const kinds = state.status === "ready" ? state.values.scheduleKinds : [];
+    const nextAt = cadence === "off" || kinds.length === 0 ? null : (last?.attemptedAt ?? Date.now()) + CADENCE_MS[cadence];
+    return { last, nextAt, running: schedule.running() };
+  });
+  server.handle(scheduleRunNowRpc, async (_input, { paseo }) => {
+    remember(paseo);
+    const result = await schedule.runNow();
+    if (!result) throw new Error("Choose what scheduled cleanup may remove first.");
+    return result;
+  });
+
   server.handle(diskUsageRpc, async () => {
     const stats = await statfs(paseoHome()).catch(() => null);
     return stats ? diskUsageFromStats(stats) : null;
   });
 
   server.handle(scanRpc, async (input, { paseo }) => {
+    remember(paseo);
     const options = await readScanOptions();
     const result = await performScan(paseo, options);
     const plan = await ensurePlan(input.token);
@@ -168,6 +217,7 @@ export function registerMachineCleanerServer(server: PluginServerContext) {
   });
 
   server.handle(cleanItemRpc, async (input, { paseo }) => {
+    remember(paseo);
     const plan = getLivePlan(input.token);
     if (!plan) {
       return { id: input.id, ok: false, bytes: 0, trashed: false, message: "Scan expired; rescan before cleaning." };
@@ -192,6 +242,8 @@ export function registerMachineCleanerServer(server: PluginServerContext) {
   });
 
   return () => {
+    clearInterval(timer);
+    void stopWatching();
     plans.clear();
   };
 }

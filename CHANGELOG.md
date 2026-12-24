@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.205.0 - 2026-12-24
+
+- **Machine cleaner is one simple list.** The Overview, Findings and Operations tabs, the category cards, the risk bars and the risk filter are gone. The screen shows free space, a category switch and a search, then every finding in one list: each row is a name, a word when it needs care ("Review" or "Risky"), one line of detail and its size; Info still opens the full facts. One "Scan again" button replaces Quick scan and Deep scan.
+- **Select all where it helps.**
+  - **Select all** above the list ticks every item shown, after the category and the search; items the search hides are never ticked. It reads "Clear selection" once everything shown is ticked.
+  - **Select safe only** ticks just the items rated safe.
+  - Each group's header box ticks or clears its whole group, and shows half-ticked when only some are.
+  - The bar at the bottom adds **Clear** beside **Clean**.
+- **Scheduled cleanup.** Under the list, Scheduled cleanup (off by default) runs daily or weekly on the daemon and removes only the kinds you allow, with a Select all: old logs and backups, developer caches, and empty worktree folders. It only ever removes items the scan rates safe, through the same checked cleanup, so worktrees with files, branches, plugin copies, broken workspaces and large files always wait for you. **Run now** runs it at once. It records each run (removed, freed, skipped and why) before it starts, so a crash is not repeated, and waits for an app to connect after the daemon starts, because the scan needs Paseo to see which folders are in use.
+
 ## 0.204.1 - 2026-12-24
 
 - **File links in agent replies open in big workspaces.** Paseo finds a file named by a path relative to the workspace (such as `apps/brevo/services/x.py:85`) with a search that reads at most 20,000 entries. A workspace holding several repositories and their worktrees has far more (78,904 in one checked here), so the file was never reached and the link said "No file found". Every agent is now asked to name files by their absolute path, which Paseo opens directly with no search. Agents pick it up the next time they open (a new chat, or an existing one after it resumes); replies already written keep their old links.

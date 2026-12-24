@@ -13,7 +13,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerMachineCleanerClient } from '${root}/client/machine-cleaner/register';
 const item = (id, kind, title, risk, selected, bytes) => ({ id, kind, title, detail: kind + ' detail', path: '/tmp/fixture/' + title, bytes, bytesKnown: true, updatedAt: '2026-11-01T00:00:00.000Z', facts: [], risk, selected, meta: {} });
-const fixture = window.fixture = { calls: [], toasts: [] };
+const fixture = window.fixture = { calls: [], toasts: [], saved: [], settings: { logDays: 3, backupDays: 7, worktreeGraceMinutes: 15, scanPluginLeftovers: true, scanCaches: true, largeFileThresholdMB: 500, largeFileRoots: '', excludedPaths: '', scheduleCadence: 'off', scheduleKinds: [] } };
 const group = (id, category, title, items) => ({ id, category, icon: 'Folder', title, description: title + ' description', defaultSelected: true, bytes: items.reduce((s, i) => s + i.bytes, 0), items });
 fixture.rpc = async (contract, input) => {
   contract.input.parse(input);
@@ -26,6 +26,8 @@ fixture.rpc = async (contract, input) => {
   if (contract.name === 'machine-cleaner.caches') return { scannedAt: '', durationMs: 1, group: group('npm', 'caches', 'npm cache', [item('cache-npm', 'cache', 'npm', 'safe', true, 9e8)]), warnings: [] };
   if (contract.name === 'machine-cleaner.largefiles') return { scannedAt: '', durationMs: 1, group: null, warnings: [], roots: [], truncated: false };
   if (contract.name === 'machine-cleaner.measure') return { items: [] };
+  if (contract.name === 'machine-cleaner.schedule.status') return { last: null, nextAt: null, running: false };
+  if (contract.name === 'machine-cleaner.schedule.run') return { attemptedAt: Date.now(), finishedAt: Date.now(), removed: 2, skipped: 0, freedBytes: 5e6, error: null, notes: [] };
   if (contract.name === 'machine-cleaner.cleanitem') return { id: input.id, ok: true, bytes: 2e6, trashed: false, message: null };
   throw Error('unexpected ' + contract.name);
 };
@@ -46,7 +48,7 @@ function render() {
   </div>);
 }
 render();`;
-  const client = `import { useCallback } from 'react';export function useRpc(contract) { return useCallback(async input => contract.output.parseAsync(await window.fixture.rpc(contract, input)), [contract]); }export function useSettings() { return { status: 'loading' }; }`;
+  const client = `import { useCallback } from 'react';export function useRpc(contract) { return useCallback(async input => contract.output.parseAsync(await window.fixture.rpc(contract, input)), [contract]); }export function useSettings() { const React = require('react'); const [values, setValues] = React.useState(window.fixture.settings); return { status: 'ready', values, revision: 'r', saving: false, saveError: null, save: async (next) => { window.fixture.settings = next; window.fixture.saved.push(next); setValues(next); return true; } }; }`;
   const host = `
 import React from 'react';
 import { View, Text as BaseText, Pressable, TextInput } from 'react-native';
@@ -84,22 +86,47 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE), assert = require('n
     assert.deepEqual(await page.evaluate(() => window.fixture.commands), ['Machine cleaner'], 'a Command Center item opens it');
     await button('Machine cleaner').click();
     await page.waitForFunction(() => window.fixture.calls.some(c => c.name === 'machine-cleaner.caches'));
-    await page.getByRole('tab', { name: 'Findings' }).or(page.getByRole('radio', { name: 'Findings' })).or(button('Findings')).first().click();
-    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-${width}.png', fullPage: true });
+    const ticked = name => page.getByRole('checkbox', { name, exact: true }).evaluate(node => node.getAttribute('aria-checked'));
     const boxes = page.getByRole('checkbox', { name: /^Select (20261101-daemon.log|20261102-daemon.log|npm)$/ });
     await boxes.first().waitFor();
-    assert.equal(await boxes.count(), 3, 'every finding is listed');
-    const states = await boxes.evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label') + '=' + !!node.querySelector('[data-icon=Check]')));for (const state of states) assert.ok(state.endsWith('=false'), JSON.stringify(states) + ' nothing is ticked for removal until you tick it, even items the scan marks safe');
-    assert.equal(await button('Review & clean').count(), 0, 'no cleanup is offered before anything is ticked');
-    await page.getByRole('checkbox', { name: 'Select 20261101-daemon.log' }).click();
-    assert.equal(await page.getByRole('checkbox', { name: 'Select 20261101-daemon.log' }).evaluate(node => !!node.querySelector('[data-icon=Check]')), true, 'ticking an item ticks it');
-    await button('Review & clean').click();
+    assert.equal(await boxes.count(), 3, 'every finding is listed in one list, with no tabs to switch');
+    assert.equal(await page.getByRole('tab').count(), 0, 'no tabs');
+    for (const name of ['Select 20261101-daemon.log', 'Select 20261102-daemon.log', 'Select npm']) assert.equal(await ticked(name), 'false', 'nothing is ticked for removal until you tick it: ' + name);
+    assert.equal(await button('Clean').count(), 0, 'no cleanup is offered before anything is ticked');
+    await page.getByRole('checkbox', { name: 'Select all 3 shown', exact: true }).click();
+    for (const name of ['Select 20261101-daemon.log', 'Select 20261102-daemon.log', 'Select npm']) assert.equal(await ticked(name), 'true', 'Select all ticks every item shown: ' + name);
+    assert.equal(await ticked('Select all in Old daemon logs'), 'true');
+    await page.getByRole('button', { name: 'Clear selection', exact: true }).click();
+    assert.equal(await ticked('Select npm'), 'false', 'and clears them again');
+    await page.getByRole('textbox', { name: 'Search findings' }).fill('daemon');
+    await page.getByRole('checkbox', { name: 'Select all 2 shown', exact: true }).click();
+    assert.equal(await ticked('Select 20261101-daemon.log'), 'true');
+    await page.getByRole('textbox', { name: 'Search findings' }).fill('');
+    assert.equal(await ticked('Select npm'), 'false', 'Select all never ticks items the search hid');
+    assert.equal(await ticked('Select all in Old daemon logs'), 'true', 'a group header shows every item in it is ticked');
+    await page.getByRole('checkbox', { name: 'Select 20261102-daemon.log', exact: true }).click();
+    assert.equal(await ticked('Select all in Old daemon logs'), 'mixed', 'and half-ticked when only some are');
+    await page.getByRole('checkbox', { name: 'Select all in Old daemon logs', exact: true }).click();
+    assert.equal(await ticked('Select 20261102-daemon.log'), 'true', 'a group header ticks the rest of its group');
+    await page.getByRole('checkbox', { name: 'Select 20261102-daemon.log', exact: true }).click();
+    await button('Clean').click();
     assert.deepEqual(await calls('machine-cleaner.cleanitem'), [], 'nothing is removed before the confirmation');
     await page.getByRole('dialog').getByRole('button', { name: 'Clean', exact: true }).click();
     await page.waitForFunction(() => window.fixture.calls.some(c => c.name === 'machine-cleaner.cleanitem'));
     const cleaned = await calls('machine-cleaner.cleanitem');
     assert.deepEqual(cleaned.map(c => c.id), ['log-1'], 'only the ticked item is cleaned');
     assert.equal(cleaned[0].expectedRisk, 'safe');
+    await page.getByRole('button', { name: /^Scheduled cleanup: Off/ }).click();
+    await page.getByRole('radio', { name: 'Weekly', exact: true }).click();
+    assert.equal(await page.evaluate(() => window.fixture.settings.scheduleCadence), 'weekly');
+    assert.equal(await button('Run now').isDisabled(), true, 'nothing can run before a kind is chosen');
+    await page.getByRole('button', { name: 'Allow all kinds', exact: true }).click();
+    assert.deepEqual(await page.evaluate(() => window.fixture.settings.scheduleKinds), ['logs', 'caches', 'empty-worktrees'], 'Select all allows every kind');
+    await page.getByRole('checkbox', { name: 'Developer caches', exact: true }).click();
+    assert.deepEqual(await page.evaluate(() => window.fixture.settings.scheduleKinds), ['logs', 'empty-worktrees']);
+    await button('Run now').click();
+    await page.getByText(/^Ran now: removed 2, freed/).waitFor();
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-${width}.png', fullPage: true });
     const fits = await page.evaluate(() => ({ viewport: innerWidth, document: document.documentElement.scrollWidth }));
     assert.ok(fits.document <= fits.viewport, 'the screen fits ${width}px: ' + JSON.stringify(fits));
     assert.deepEqual(requests, [], 'the screen makes no network requests');
@@ -114,6 +141,6 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE), assert = require('n
   expect(output).toContain(`PASS machine cleaner ${width}`);
 }
 
-browserTest.each([1280, 390])("opens from the sidebar, lists findings unticked, and cleans only what is ticked and confirmed (%ipx)", { timeout: 60000 }, async (width) => {
+browserTest.each([1280, 390])("opens from the sidebar, lists findings unticked, selects all or per group, cleans only what is ticked and confirmed, and schedules allowed kinds (%ipx)", { timeout: 60000 }, async (width) => {
   await runBrowser(width);
 });
