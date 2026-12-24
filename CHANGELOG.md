@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.206.0 - 2026-12-25
+
+- **Workspace checkpoints are gone.** The Checkpoint tab in the "+" menu, the Checkpoint section of Workspace details (and its refresh button), the sidebar line that showed a checkpoint's blocker or verified result, and the `workspace_checkpoint` tool agents received are removed. No checkpoint had been saved on this host. The work-recording file (`plugin-data/morphise/work/records.json`) keeps its turn records; any saved checkpoints in it are cleared, and the empty field stays so an older Morphise version can still read the file.
+
 ## 0.205.0 - 2026-12-24
 
 - **Machine cleaner is one simple list.** The Overview, Findings and Operations tabs, the category cards, the risk bars and the risk filter are gone. The screen shows free space, a category switch and a search, then every finding in one list: each row is a name, a word when it needs care ("Review" or "Risky"), one line of detail and its size; Info still opens the full facts. One "Scan again" button replaces Quick scan and Deep scan.

@@ -27,10 +27,10 @@ describe("what a session can take", () => {
 describe("tool policy note", () => {
   it("remembers Morphise's blocked tools per provider, replaced on each open, and ignores other tools", async () => {
     const note = createToolPolicyNote(MORPHISE_AGENT_TOOLS);
-    await note.hook({ request: { provider: "codex", capabilities: capabilities({ disabledTools: ["workspace_checkpoint", "other_plugin", SHOW_TOOL] }) } });
+    await note.hook({ request: { provider: "codex", capabilities: capabilities({ disabledTools: ["autofix_disable", "other_plugin", SHOW_TOOL] }) } });
     await note.hook({ request: { provider: "claude", capabilities: capabilities({ disabledTools: ["autofix_status"] }) } });
-    expect(note.read()).toEqual({ blocked: [{ provider: "claude", tools: ["autofix_status"] }, { provider: "codex", tools: [SHOW_TOOL, "workspace_checkpoint"] }] });
-    expect(toolPolicyLines(note.read())).toEqual(["Blocked by tool policy for claude: autofix_status", `Blocked by tool policy for codex: ${SHOW_TOOL}, workspace_checkpoint`]);
+    expect(note.read()).toEqual({ blocked: [{ provider: "claude", tools: ["autofix_status"] }, { provider: "codex", tools: ["autofix_disable", SHOW_TOOL] }] });
+    expect(toolPolicyLines(note.read())).toEqual(["Blocked by tool policy for claude: autofix_status", `Blocked by tool policy for codex: autofix_disable, ${SHOW_TOOL}`]);
     await note.hook({ request: { provider: "codex", capabilities: capabilities({ disabledTools: ["other_plugin"] }) } });
     expect(note.read().blocked.map((entry) => entry.provider)).toEqual(["claude"]);
   });

@@ -67,11 +67,10 @@ it("counts a 500-item scope without a network dependency within the local 50ms b
 });
 
 it("uses meaningful reasons and labelled checkpoint results instead of repeated titles", () => {
-  expect(semanticLine("needs_input", "Allow tests", null)).toEqual({ text: "Permission needed · Allow tests", tone: "warning" });
-  expect(semanticLine("done", null, { blocked: "", verified: "Tests pass" })).toEqual({ text: "Checkpoint · Tests pass", tone: "muted" });
-  expect(semanticLine("running", null, { blocked: "Old blocker", verified: "Old tests" })).toBeNull();
-  expect(semanticLine("done", null, null)).toBeNull();
-  expect(semanticLine("attention", null, null)).toEqual({ text: "New result to review", tone: "muted" });
+  expect(semanticLine("needs_input", "Allow tests")).toEqual({ text: "Permission needed · Allow tests", tone: "warning" });
+  expect(semanticLine("running", null)).toBeNull();
+  expect(semanticLine("done", null)).toBeNull();
+  expect(semanticLine("attention", null)).toEqual({ text: "New result to review", tone: "muted" });
 });
 
 it("labels genuine status time separately from activity and refuses invalid or future times", () => {

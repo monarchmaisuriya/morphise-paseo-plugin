@@ -31,12 +31,10 @@ export function focusStatuses(state: FocusState): Indicator[] {
 export function sidebarSummary(states: readonly Indicator[]) {
   return { total: states.length, running: states.filter((value) => value === "running").length, asking: states.filter((value) => value === "needs_input" || value === "failed").length, unread: states.filter((value) => value === "attention").length };
 }
-export function semanticLine(indicator: Indicator, reason: string | null, checkpoint: { blocked: string; verified: string } | null): { text: string; tone: "warning" | "danger" | "muted" } | null {
+export function semanticLine(indicator: Indicator, reason: string | null): { text: string; tone: "warning" | "danger" | "muted" } | null {
   if (indicator === "needs_input") return { text: `Permission needed${reason ? ` · ${reason}` : ""}`, tone: "warning" };
   if (indicator === "failed") return { text: `Failed${reason ? ` · ${reason}` : ""}`, tone: "danger" };
   if (indicator === "running") return null;
-  if (checkpoint?.blocked.trim()) return { text: `Checkpoint blocker · ${checkpoint.blocked.trim()}`, tone: "warning" };
-  if (checkpoint?.verified.trim()) return { text: `Checkpoint · ${checkpoint.verified.trim()}`, tone: "muted" };
   return indicator === "attention" ? { text: "New result to review", tone: "muted" } : null;
 }
 export function sidebarTime(indicator: Indicator, enteredAt: string | null, activity: string | null | readonly (string | null)[], now: Date, stateTime: boolean) {

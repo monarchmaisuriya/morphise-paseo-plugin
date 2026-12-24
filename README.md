@@ -328,19 +328,13 @@ Each workspace row leads with a **source tile**: where its latest chat came from
 
 Under a workspace row's source tile, very small icons show the providers of its latest three chats, one per chat, most recent first. One-line rows show the tile alone. Each chat listed under a workspace shows its own status spinner on its tile's lower-right corner and its provider on the lower-left. On agent tabs, the status dot sits on the provider icon's lower-right corner.
 
-### Workspace checkpoints
-
-Open a workspace's **Checkpoint** panel for Goal, Last verified result, Blocked by and Next step. Save is explicit. The card shows its revision, author and timestamp; a conflicting save is rejected without discarding your draft. Reload latest explicitly replaces that draft. This is a user/agent-authored status record, not proof that work was completed and not an automatic summary. Each field is limited to 2,000 characters.
-
-Interactive top-level agents receive a `workspace_checkpoint` tool when their provider session opens. It reads or updates only that agent's verified own workspace; updates require the revision returned by a read. Subagents and background helpers cannot write shared checkpoint cards. Existing sessions may need to reopen to receive the tool. Other workspace Notes and titles are untouched.
-
 ### Agent work recording
 
 Morphise records turn-start and turn-end observations on the daemon. The sidebar's recorded-runtime label reads them. There is no calendar view: the Workbench Calendar was removed in v0.193.0, and stored records are kept.
 
 Summed agent time includes each parallel agent separately; elapsed coverage merges overlapping intervals. Neither is human labor time or a bill. Null-ID, interrupted, overlapping/restarted observations are labelled uncertain and excluded from totals. A plugin restart cannot credit downtime: unfinished intervals become uncertain at their last recorded observation. Hidden background helpers are excluded when the host reports them; older hosts may not expose every helper flag. Terminal history older than 90 days is hidden and pruned on the next recorded event; storage caps at 20,000 intervals, preserving active records. The view discloses recording start and pruning. Agent-turn wall time can include waits for tools or user input; it is not pure CPU/model time.
 
-Checkpoints and intervals live on the daemon in `$PASEO_HOME/plugin-data/morphise/work/records.json` (default `~/.paseo`). The store validates records, serializes one plugin process's operations, writes an atomic replacement and publishes memory only after persistence succeeds. Corrupt storage reports an error rather than overwriting it. It is not a secret store, encrypted vault or multiprocess database; only checkpoint text and visible short agent titles/IDs/timestamps are retained, not transcripts or credentials.
+Recorded intervals live on the daemon in `$PASEO_HOME/plugin-data/morphise/work/records.json` (default `~/.paseo`). The store validates records, serializes one plugin process's operations, writes an atomic replacement and publishes memory only after persistence succeeds. Corrupt storage reports an error rather than overwriting it. It is not a secret store, encrypted vault or multiprocess database; only visible short agent titles/IDs/timestamps are retained, not transcripts or credentials.
 
 ### Quota-aware Dispatch
 
@@ -350,7 +344,6 @@ Quota is advisory provider-level data, not a guarantee of the account a future s
 
 ### Workflow clarity and safe editing
 
-Checkpoint drafts are kept by workspace while navigating within the same plugin client session, together with the baseline revision. Save is explicit; status shows Unsaved/Saving/Saved. Dirty Reload and save conflicts show Your draft alongside Latest saved. **Keep my draft** explicitly rebases for the next save; **Use latest and discard draft** explicitly replaces it. An older in-flight save cannot clear a newer navigation draft. Reloading/quitting the plugin client ends session-only protection: save to persist on the host. Draft text is not copied into browser storage.
 
 Dispatch shows a selection-time provider quota summary before Start and still performs mandatory preflight at launch. Checking/unavailable remain explicit. High-usage confirmations show the exact immutable model, project/source, destination, mode and selected prompts. Changing choices removes the stale confirmation. The newest preflight replaces older preview data; no model/account change is automatic.
 
@@ -364,17 +357,17 @@ The Morphise sidebar's **All / Active / Asking** dropdown supports selecting Act
 
 Tab counts respect search, project, changed-lines and pinned filters but are calculated before the selected tab, collapsed groups and row limits. They count top-level workspace or chat rows, not every nested agent. The former status-filter checklist and Hide done control are removed. Their saved values remain readable for older versions but do not secretly narrow the current sidebar. Non-status filters, grouping, sorting, manual marks, Next and protected rows remain.
 
-Project headings show running, asking and unread summaries while collapsed as well as expanded. Unread rows use stronger text and a New label, without changing saved titles. Workspace second lines prioritize pending permissions/errors and explicitly labelled checkpoint blockers or verified results over repeated chat titles and URLs. Running work never presents an older checkpoint result as live progress. Selected technical metadata uses a separate bounded line, leaving title and state room.
+Project headings show running, asking and unread summaries while collapsed as well as expanded. Unread rows use stronger text and a New label, without changing saved titles. Workspace second lines prioritize pending permissions/errors over repeated chat titles and URLs. Selected technical metadata uses a separate bounded line, leaving title and state room.
 
 Workspace time reads Working/Waiting/Failed for genuine state durations and Active … ago for observed activity. Missing, invalid or future state timestamps fall back to the normal compact activity age, then workspace creation time when no prompt was recorded. If no valid timestamp exists, the row omits time. A fallback age is never labelled as time in state; tooltips still disclose unavailable state timing.
 
-Hover details remain available. The row's Info action and **Actions → Workspace details** open an interactive, scrollable card with full title/path/branch, state, review information and the four checkpoint fields with author/time. Refresh checkpoint details rereads the stored checkpoint. Checkpoint data is a saved observation, not a live agent summary. Reads occur on mounted rows and status changes, and when details refresh; changes from another writer may therefore appear only after refresh/remount. On another host's workspace, checkpoint data is explicitly unavailable from this installation rather than falling through to a local workspace with the same ID. Other host-provided row details remain available.
+Hover details remain available. The row's Info action and **Actions → Workspace details** open an interactive, scrollable card with full title/path/branch, state and review information.
 
-Compatibility: current clients can read pre-tab preferences. Rolling back to an older plugin version and saving device settings can discard the new tab preferences because the older schema drops unknown fields; returning to this version then restores defaults. No stored workspace/checkpoint data is deleted by these UI changes.
+Compatibility: current clients can read pre-tab preferences. Rolling back to an older plugin version and saving device settings can discard the new tab preferences because the older schema drops unknown fields; returning to this version then restores defaults. No stored workspace data is deleted by these UI changes.
 
 ### Quieter sidebar
 
-Sidebar indicators now stay centered within Paseo's title-line slot, including multi-line rows. Vertical-alignment controls are removed; legacy saved alignment remains readable but has no rendering effect. The sidebar no longer adds Working or No active work filler sentences or their empty lines. Actual permission/error and checkpoint context remain. Focus tabs retain filled selected pills and equal-width blocks with tighter spacing and height.
+Sidebar indicators now stay centered within Paseo's title-line slot, including multi-line rows. Vertical-alignment controls are removed; legacy saved alignment remains readable but has no rendering effect. The sidebar no longer adds Working or No active work filler sentences or their empty lines. Actual permission/error context remains. Focus tabs retain filled selected pills and equal-width blocks with tighter spacing and height.
 
 ### Restored second-line context
 
@@ -420,7 +413,7 @@ Quick Chat row display now caps at60characters when its content surface is narro
 
 `~9m / 24h` means nine confirmed recorded agent minutes in this workspace during the rolling24-hour window, with incomplete recording. The tilde is a coverage warning, not an estimated-runtime calculation. The sidebar rounds its compact minutes down; details show a human-readable recorded duration. Parallel agents add separately and can exceed24hours in total. Uncertain/interrupted records are excluded; this is never human work time.
 
-Workspace details separates current state/actual age source, Agent activity, Workspace and Checkpoint. A fixed header keeps the title and checkpoint-only refresh/close controls above the scrolling body. Agent activity explains the total and window, with **How this is counted** revealing partial-recording causes, parallel counting, excluded uncertainty and snapshot cutoff. The cutoff is captured before the read, not its completion; activity updates about once per minute and is not refreshed by Refresh checkpoint details. Workspace facts are grouped without duplicate branch/review lines; populated checkpoint fields retain attribution, while empty ones collapse into one explanation.
+Workspace details separates current state/actual age source, Agent activity and Workspace. A fixed header keeps the title and close control above the scrolling body. Agent activity explains the total and window, with **How this is counted** revealing partial-recording causes, parallel counting, excluded uncertainty and snapshot cutoff. The cutoff is captured before the read, not its completion; activity updates about once per minute. Workspace facts are grouped without duplicate branch/review lines.
 
 Two-line workspace rows reserve the2x2action-grid height even while controls are hidden, so hovering or keyboard-focusing a row does not push the rows below it. The action grid uses the same vertical insets as the resting content; longer actual content can still increase a row normally.
 
@@ -432,7 +425,7 @@ Recorded activity now preserves seconds below one hour (`9m54s /24h`) rather tha
 
 ### Hover summary versus full Info
 
-Hover popovers stay short: the workspace title and state, its reminder, sourced age and compact recorded activity, then its project, branch (with uncommitted changes, commits to push or pull and changed lines), pull request and checks, chats and sub-agents, services, labels, last prompt and creation time, and folder, each only when it applies. They never mount token stats, agent/model lists, checkpoints or detailed calculation help. Clicking Info opens the full fixed-header view. Agents/models are always visible there, without a Show/Hide toggle. Counts, provider/model/state, lifetime token input/output/cache/turns, activity scope/coverage/window, host/path/Git and checkpoint facts use consistent wrapping label/value rows. No information is removed from full Info; the activity calculation explanation remains expandable. Tokens are still one-shot/latest-chat/host-and-setting-gated.
+Hover popovers stay short: the workspace title and state, its reminder, sourced age and compact recorded activity, then its project, branch (with uncommitted changes, commits to push or pull and changed lines), pull request and checks, chats and sub-agents, services, labels, last prompt and creation time, and folder, each only when it applies. They never mount token stats, agent/model lists or detailed calculation help. Clicking Info opens the full fixed-header view. Agents/models are always visible there, without a Show/Hide toggle. Counts, provider/model/state, lifetime token input/output/cache/turns, activity scope/coverage/window, host/path/Git facts use consistent wrapping label/value rows. No information is removed from full Info; the activity calculation explanation remains expandable. Tokens are still one-shot/latest-chat/host-and-setting-gated.
 
 Compact row runtime uses `~9m / 24h` again: no seconds, no trailing asterisk. Detailed Info retains the existing detailed-duration precision. The tilde indicates incomplete coverage, not an estimate of unobserved work.
 

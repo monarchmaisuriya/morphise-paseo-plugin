@@ -3,7 +3,6 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { expect, it } from "vitest";
 import { WorkStore } from "./work-store";
-import { EMPTY_CHECKPOINT } from "../shared/work-checkpoints";
 
 it("fills a missing turn-start title at completion without changing runtime", async () => {
   const root = await mkdtemp(join(tmpdir(), "work-title-"));
@@ -17,16 +16,6 @@ it("fills a missing turn-start title at completion without changing runtime", as
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
-it("rejects stale checkpoint writers and retains persisted attribution on restart", async () => {
-  const root = await mkdtemp(join(tmpdir(), "work-store-"));
-  try {
-    const file = join(root, "records.json"), store = new WorkStore(file, () => 1000);
-    await store.saveCheckpoint("workspace", 0, { ...EMPTY_CHECKPOINT, goal: "Ship tests" }, "user");
-    await expect(store.saveCheckpoint("workspace", 0, EMPTY_CHECKPOINT, "agent:a")).rejects.toThrow("changed elsewhere");
-    expect((await new WorkStore(file).readCheckpoint("workspace")).fields.goal).toBe("Ship tests");
-  } finally { await rm(root, { recursive: true, force: true }); }
-});
-
 it("records duplicate turns once and marks unfinished intervals uncertain after restart", async () => {
   const root = await mkdtemp(join(tmpdir(), "work-calendar-"));
   try {
@@ -36,19 +25,6 @@ it("records duplicate turns once and marks unfinished intervals uncertain after 
     expect((await store.calendar(0, 3000)).intervals).toHaveLength(1);
     const record = (await new WorkStore(file, () => now).calendar(0, 3000)).intervals[0]!;
     expect(record).toMatchObject({ endAt: 1000, outcome: "interrupted", uncertain: true });
-  } finally { await rm(root, { recursive: true, force: true }); }
-});
-
-it("does not publish checkpoint revisions when persistence fails", async () => {
-  const root = await mkdtemp(join(tmpdir(), "work-failure-"));
-  try {
-    let fail = false;
-    const store = new WorkStore(join(root, "record.json"), () => 1000, async () => { if (fail) throw new Error("Disk full"); });
-    await store.readCheckpoint("workspace"); fail = true;
-    await expect(store.saveCheckpoint("workspace", 0, { ...EMPTY_CHECKPOINT, goal: "Unsaved" }, "user")).rejects.toThrow("Disk full");
-    expect((await store.readCheckpoint("workspace")).revision).toBe(0);
-    fail = false;
-    expect((await store.saveCheckpoint("workspace", 0, EMPTY_CHECKPOINT, "user")).revision).toBe(1);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
@@ -84,7 +60,7 @@ it("does not overwrite corrupt storage", async () => {
   const root = await mkdtemp(join(tmpdir(), "work-corrupt-"));
   try {
     const file = join(root, "records.json"); await writeFile(file, "not-json");
-    await expect(new WorkStore(file).readCheckpoint("workspace")).rejects.toThrow("could not be loaded");
+    await expect(new WorkStore(file).calendar(0, 1000)).rejects.toThrow("could not be loaded");
     expect(await readFile(file, "utf8")).toBe("not-json");
   } finally { await rm(root, { recursive: true, force: true }); }
 });
@@ -97,5 +73,16 @@ it("prunes terminal history without dropping running intervals", async () => {
     await store.start(actor, "old"); now = 2000; await store.end("agent", "old", "completed");
     now = 91 * 86400000; await store.start(actor, "new");
     expect(await store.calendar(0, now + 1)).toMatchObject({ pruned: 1, intervals: [{ turnId: "new", endAt: null }] });
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+it("drops saved checkpoints and keeps calendar intervals", async () => {
+  const root = await mkdtemp(join(tmpdir(), "work-legacy-"));
+  try {
+    const file = join(root, "records.json");
+    const interval = { id: "i", agentId: "agent", workspaceId: "w", provider: "fake", title: "Task", turnId: "t", startAt: 100, endAt: 200, outcome: "completed", uncertain: false };
+    await writeFile(file, JSON.stringify({ version: 1, recordingSince: 0, pruned: 0, checkpoints: { w: { workspaceId: "w", revision: 1, fields: { goal: "old" }, author: "user", updatedAt: null } }, intervals: [interval] }));
+    expect((await new WorkStore(file, () => 300).calendar(0, 300)).intervals).toEqual([interval]);
+    expect(JSON.parse(await readFile(file, "utf8")).checkpoints).toEqual({});
   } finally { await rm(root, { recursive: true, force: true }); }
 });
