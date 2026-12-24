@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.204.1 - 2026-12-24
+
+- **File links in agent replies open in big workspaces.** Paseo finds a file named by a path relative to the workspace (such as `apps/brevo/services/x.py:85`) with a search that reads at most 20,000 entries. A workspace holding several repositories and their worktrees has far more (78,904 in one checked here), so the file was never reached and the link said "No file found". Every agent is now asked to name files by their absolute path, which Paseo opens directly with no search. Agents pick it up the next time they open (a new chat, or an existing one after it resumes); replies already written keep their old links.
+
 ## 0.204.0 - 2026-12-24
 
 - **More in a project's menu.** A project heading's ⋯ menu (also right-click or long press) now has:
