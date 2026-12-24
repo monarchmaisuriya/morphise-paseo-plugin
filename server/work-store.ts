@@ -2,10 +2,9 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { checkpointSchema, EMPTY_CHECKPOINT, type Checkpoint, type CheckpointFields } from "../shared/work-checkpoints";
 import { intervalSchema, type WorkInterval } from "../shared/work-calendar";
 
-const stateSchema = z.object({ version: z.literal(1), recordingSince: z.number(), pruned: z.number().int().nonnegative(), checkpoints: z.record(z.string(), checkpointSchema), intervals: z.array(intervalSchema).max(20000) });
+const stateSchema = z.object({ version: z.literal(1), recordingSince: z.number(), pruned: z.number().int().nonnegative(), checkpoints: z.record(z.string(), z.unknown()), intervals: z.array(intervalSchema).max(20000) });
 type State = z.infer<typeof stateSchema>;
 export interface WorkActor { id: string; workspaceId: string | null; provider: string; title: string | null; }
 
@@ -28,7 +27,8 @@ export class WorkStore {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw new Error(`Work records could not be loaded: ${error instanceof Error ? error.message : String(error)}`);
       saved = { version: 1, recordingSince: this.now(), pruned: 0, checkpoints: {}, intervals: [] };
     }
-    const recovered = { ...saved, intervals: saved.intervals.map((value) => value.endAt === null ? { ...value, endAt: value.startAt, outcome: "interrupted" as const, uncertain: true } : value) };
+    // Workspace checkpoints were removed; the empty record stays so an older Morphise can still read this file.
+    const recovered = { ...saved, checkpoints: {}, intervals: saved.intervals.map((value) => value.endAt === null ? { ...value, endAt: value.startAt, outcome: "interrupted" as const, uncertain: true } : value) };
     await this.persist(this.file, JSON.stringify(recovered));
     this.state = recovered;
     return recovered;
@@ -53,17 +53,6 @@ export class WorkStore {
     return work;
   }
 
-  readCheckpoint(workspaceId: string) { return this.run((state) => state.checkpoints[workspaceId] ?? { workspaceId, revision: 0, fields: EMPTY_CHECKPOINT, author: "Not set", updatedAt: null }); }
-  saveCheckpoint(workspaceId: string, revision: number, fields: CheckpointFields, author: string): Promise<Checkpoint> {
-    return this.run((state) => {
-      const current = state.checkpoints[workspaceId];
-      if ((current?.revision ?? 0) !== revision) throw new Error("Checkpoint changed elsewhere. Your draft was kept; reload the latest checkpoint before saving again.");
-      if (!current && Object.keys(state.checkpoints).length >= 2000) throw new Error("Checkpoint storage is full (2,000 workspaces).");
-      const value = checkpointSchema.parse({ workspaceId, revision: revision + 1, fields, author, updatedAt: new Date(this.now()).toISOString() });
-      state.checkpoints[workspaceId] = value;
-      return value;
-    }, true);
-  }
   start(actor: WorkActor, turnId: string | null) {
     return this.run((state) => {
       if (turnId && state.intervals.some((value) => value.agentId === actor.id && value.turnId === turnId)) return;

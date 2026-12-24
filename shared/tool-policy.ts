@@ -2,7 +2,7 @@
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
 
-export const MORPHISE_AGENT_TOOLS = ["show_in_paseo", "workspace_checkpoint", "autofix_status", "autofix_enable", "autofix_disable"] as const;
+export const MORPHISE_AGENT_TOOLS = ["show_in_paseo", "autofix_status", "autofix_enable", "autofix_disable"] as const;
 
 const blockedTools = z.object({ blocked: z.array(z.object({ provider: z.string(), tools: z.array(z.string()) })) });
 

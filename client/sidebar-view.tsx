@@ -12,7 +12,6 @@ import {
   usePaseo,
   useProject,
   useProjects,
-  useRpc,
   useSettings,
   useTerminals,
   useComposers,
@@ -98,7 +97,6 @@ import { createHoverTracker, type HoverTracker, useHovered } from "./hover-track
 import { afterPointerMoves, cannotHover, isMac, useFocusWithin, useTooltip } from "./web";
 import { radius, scaledFont } from "../shared/design/tokens";
 import { FOCUS_TAB_SETUP, FOCUS_TABS, focusSelections, focusStatuses, toggleFocus, sidebarSummary, semanticLine, sidebarTime, sidebarTimestamp, type FocusTab } from "../shared/sidebar-focus";
-import { checkpointRead, type Checkpoint } from "../shared/work-checkpoints";
 import { FocusOption, SidebarFocusDropdown } from "./sidebar-focus";
 import { usePrefs } from "./polish/prefs";
 import { useSidebarMessage } from "./use-sidebar-message";
@@ -1024,11 +1022,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   const paseo = usePaseo();
   const toast = useToast();
   const rowRef = useRef<View>(null);
-  const readCheckpoint = useRpc(checkpointRead);
-  const [checkpoint, setCheckpoint] = useState<Checkpoint | null>(null);
-  const [checkpointError, setCheckpointError] = useState<string | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [checkpointRefresh, refreshCheckpoint] = useState(0);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [confirmArchive, setConfirmArchive] = useState(false);
   const [menu, setMenu] = useState<"actions" | "labels" | "colour" | "blocked" | null>(null);
@@ -1099,13 +1093,6 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   const observed = shared.attentionOf(reference.hostId);
   const reason = workspace?.indicator === "needs_input" ? [...observed.values()].find((item) => item.workspaceId === reference.id && item.reason === "permission")?.permission?.title ?? null
     : workspace?.indicator === "failed" ? [...observed.values()].find((item) => item.workspaceId === reference.id && item.reason === "failed")?.error ?? null : null;
-  useEffect(() => {
-    let alive = true;
-    setCheckpoint(null); setCheckpointError(null);
-    if (reference.hostId !== shared.taskHost) return;
-    void readCheckpoint({ workspaceId: reference.id }).then((value) => { if (alive) setCheckpoint(value); }, (error) => { if (alive) setCheckpointError(String(error)); });
-    return () => { alive = false; };
-  }, [reference.hostId, reference.id, shared.taskHost, workspace?.since, checkpointRefresh, readCheckpoint]);
   const isOpen = props.active.workspace?.key === reference.key;
   const mark = info?.mark ?? null;
   if (!workspace) return null;
@@ -1220,7 +1207,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   const pr = shows.pullRequest ? info?.pullRequest ?? null : null;
   const changes = workspace.diff && workspace.diff.additions + workspace.diff.deletions > 0 ? workspace.diff : null;
   const twoLine = true;
-  const meaning = semanticLine(indicator, reason, checkpoint?.fields ?? null);
+  const meaning = semanticLine(indicator, reason);
   const line = twoLine && preview ? { text: preview.status === "loading" ? "Loading latest message…" : preview.status === "failed" ? "Message preview unavailable" : preview.text ?? "No recent message in this chat", tone: "muted" as const } : null;
 
   // Second-line details, in Paseo's Display order. A row inside its project group never repeats
@@ -1345,7 +1332,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
           shared={rowShared}
         />
       )}
-      <Dropdown t={t} open={(detailsOpen || card) && menu === null && renaming === null} onClose={() => { setCard(false); setDetailsOpen(false); }} anchor={rowRef} passive={!detailsOpen} width={360} maxHeight={detailsOpen ? 520 : 360} header={<View testID="workspace-details-header" style={{ padding: 10, gap: 6, borderBottomWidth: 1, borderColor: c.border }}><View style={{ flexDirection: "row", gap: 6, alignItems: "flex-start" }}><Text selectable style={[t.text.heading, { flex: 1 }]}>{workspace.title}</Text>{detailsOpen ? <><IconButton t={t} size="sm" icon="RefreshCw" label="Refresh checkpoint details" disabled={reference.hostId !== shared.taskHost} onPress={() => refreshCheckpoint((value) => value + 1)} /><IconButton t={t} size="sm" icon="X" label="Close workspace details" onPress={() => { setDetailsOpen(false); setCard(false); }} /></> : null}</View><Text style={t.text.meta}>Current state: {STATUS_TITLES[indicator]}</Text></View>}>
+      <Dropdown t={t} open={(detailsOpen || card) && menu === null && renaming === null} onClose={() => { setCard(false); setDetailsOpen(false); }} anchor={rowRef} passive={!detailsOpen} width={360} maxHeight={detailsOpen ? 520 : 360} header={<View testID="workspace-details-header" style={{ padding: 10, gap: 6, borderBottomWidth: 1, borderColor: c.border }}><View style={{ flexDirection: "row", gap: 6, alignItems: "flex-start" }}><Text selectable style={[t.text.heading, { flex: 1 }]}>{workspace.title}</Text>{detailsOpen ? <><IconButton t={t} size="sm" icon="X" label="Close workspace details" onPress={() => { setDetailsOpen(false); setCard(false); }} /></> : null}</View><Text style={t.text.meta}>Current state: {STATUS_TITLES[indicator]}</Text></View>}>
         {!detailsOpen ? <View testID="workspace-hover-summary" style={{ padding: 10, gap: 6 }}>
           {reminder ? <Text testID="workspace-hover-reminder" style={t.text.meta} numberOfLines={1}>Reminder: {reminderWhen(reminder, now)}</Text> : null}
           {timestamp ? <Text style={t.text.meta}>{timestamp.label}: {timestamp.elapsed === "now" ? "just now" : `${timestamp.elapsed} ago`}</Text> : null}
@@ -1360,13 +1347,6 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
         {detailsOpen ? <WorkspaceUsage agents={agents} rootCount={rootAgents.length} subCount={childAgents.length} runningCount={running.length} projectCount={projectWorkspaces.length} latest={tree.top[0] ?? null} hostId={shared.taskHost} t={t} /> : null}
         <View style={{ borderTopWidth: 1, borderColor: c.border }}>
         <WorkspaceCard title={workspace.title} workspace={workspace} info={info} host={host} shared={shared} />
-        </View>
-        <View style={{ padding: 8, gap: 6, borderTopWidth: 1, borderColor: c.border }}>
-          <Text style={t.text.heading}>Checkpoint</Text>
-          {reference.hostId !== shared.taskHost ? <Text style={t.text.meta}>Checkpoint unavailable on this host from this installation.</Text> : checkpointError ? <Text accessibilityRole="alert" style={t.text.meta}>Checkpoint unavailable: {checkpointError}</Text> : checkpoint ? <>
-            <Text style={t.text.meta}>{checkpoint.updatedAt ? `Saved ${new Date(checkpoint.updatedAt).toLocaleString()} by ${checkpoint.author} · revision ${checkpoint.revision}` : "No checkpoint saved"}</Text>
-            {Object.values(checkpoint.fields).some((value) => value.trim()) ? ([['goal', 'Goal'], ['verified', 'Last verified result'], ['blocked', 'Blocked by'], ['next', 'Next step']] as const).filter(([key]) => checkpoint.fields[key].trim()).map(([key, label]) => <View key={key} style={{ gap: 2 }}><Text style={t.text.label}>{label}</Text><Text selectable style={t.text.body}>{checkpoint.fields[key]}</Text></View>) : <Text style={t.text.meta}>Save a checkpoint in the workspace panel to record its goal, verified result, blocker and next step.</Text>}
-          </> : <Text style={t.text.meta}>Loading checkpoint…</Text>}
         </View>
         </>}
       </Dropdown>
@@ -1398,7 +1378,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
           </>
         ) : (
           <>
-            <MenuItem t={t} icon="Info" label="Workspace details" onPress={() => { closeMenu(); setDetailsOpen(true); refreshCheckpoint((value) => value + 1); }} />
+            <MenuItem t={t} icon="Info" label="Workspace details" onPress={() => { closeMenu(); setDetailsOpen(true); }} />
             <View style={{ borderTopWidth: 1, borderTopColor: c.border, marginVertical: 4 }} />
             <MenuItem t={t} icon="Copy" label="Copy path" onPress={() => copy(workspace.directory, "path")} />
             {workspace.branch ? <MenuItem t={t} icon="GitBranch" label="Copy branch name" onPress={() => copy(workspace.branch ?? "", "branch name")} /> : null}

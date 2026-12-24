@@ -143,9 +143,9 @@ Phone notifications, and their Include subagents and Canceled turns options, wer
 
 Packages: pele (MIT) and sharp (Apache-2.0, with LGPL-3.0-or-later libvips) are installed on the daemon; the Hugeicons (MIT) and Untitled UI icon sets are downloaded only when picked; terminal commands use the `node-pty` Paseo ships (MIT).
 
-## Work checkpoints, calendar and Dispatch preflight
+## Work recording and Dispatch preflight
 
-Workspace Checkpoint panels keep explicit Goal/Last verified/Blocked/Next fields with revisions and author/time; stale saves retain the draft, and an own-workspace tool permits revisioned top-level agent updates. Workbench Calendar records future turn observations with Day/Week filters and honest uncertainty/coverage labels, not complete history or human hours. Dispatch warns on fresh provider-reported usage at or above 80%, with confirmation bound to the exact launch choices; missing quota is unavailable rather than guessed. See README for storage, retention, permissions and lifecycle limits.
+Workbench Calendar records future turn observations with Day/Week filters and honest uncertainty/coverage labels, not complete history or human hours. Dispatch warns on fresh provider-reported usage at or above 80%, with confirmation bound to the exact launch choices; missing quota is unavailable rather than guessed. See README for storage, retention, permissions and lifecycle limits.
 
 
 ## New workspace defaults and branch cleanup

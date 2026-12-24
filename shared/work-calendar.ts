@@ -1,6 +1,7 @@
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
-import { workId } from "./work-checkpoints";
+
+const workId = z.string().min(1).max(200).regex(/^[A-Za-z0-9._:-]+$/);
 
 export const intervalSchema = z.object({ id: z.string(), agentId: workId, workspaceId: z.string().nullable(), provider: z.string(), title: z.string(), turnId: z.string().nullable(), startAt: z.number().nonnegative(), endAt: z.number().nullable(), outcome: z.enum(["running", "completed", "failed", "canceled", "interrupted"]), uncertain: z.boolean() });
 export type WorkInterval = z.infer<typeof intervalSchema>;
