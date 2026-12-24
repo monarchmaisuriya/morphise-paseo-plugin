@@ -31,7 +31,7 @@ beforeEach(async () => {
   process.env.XDG_DATA_HOME = join(base, "home", ".local", "share");
   handlers.clear();
   stop = registerMachineCleanerServer({
-    registerSettings: () => ({ read: async () => ({ status: "ready", values: { ...DEFAULT_CLEANER_SETTINGS, largeFileRoots: "", scanCaches: false } }) }),
+    registerSettings: () => ({ read: async () => ({ status: "ready", values: { ...DEFAULT_CLEANER_SETTINGS, largeFileRoots: "", scanCaches: false } }), subscribe: () => () => {} }),
     handle: (contract: { name: string }, handler: (input: unknown, context: unknown) => Promise<unknown>) => { handlers.set(contract.name, handler); },
   } as unknown as PluginServerContext) as () => void;
 });
@@ -46,7 +46,7 @@ afterEach(async () => {
 });
 
 it("registers its RPCs under Morphise's machine-cleaner names", () => {
-  expect([...handlers.keys()].sort()).toEqual(["machine-cleaner.caches", "machine-cleaner.cleanitem", "machine-cleaner.disk", "machine-cleaner.largefiles", "machine-cleaner.measure", "machine-cleaner.scan"]);
+  expect([...handlers.keys()].sort()).toEqual(["machine-cleaner.caches", "machine-cleaner.cleanitem", "machine-cleaner.disk", "machine-cleaner.largefiles", "machine-cleaner.measure", "machine-cleaner.scan", "machine-cleaner.schedule.run", "machine-cleaner.schedule.status"]);
 });
 
 it("finds an orphaned worktree folder and an old rotated log, and removes only the item asked for", async () => {
@@ -74,4 +74,28 @@ it("finds an orphaned worktree folder and an old rotated log, and removes only t
 it("refuses a cleanup from a scan it does not know", async () => {
   const result = await call<CleanItemResult>("machine-cleaner.cleanitem", { token: "never-scanned", id: "x", expectedRisk: "safe" });
   expect(result).toMatchObject({ ok: false, message: "Scan expired; rescan before cleaning." });
+});
+
+it("a scheduled run removes an old log on its own, through the same checked cleanup, once allowed", async () => {
+  stop();
+  handlers.clear();
+  const old = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  const log = join(home, "20261101-1200-00-daemon.log");
+  await writeFile(log, "old log\n");
+  await utimes(log, old, old);
+  const keep = join(home, "worktrees", "repo", "kept");
+  await mkdir(keep, { recursive: true });
+  await writeFile(join(keep, "work.txt"), "work\n");
+  await utimes(keep, old, old);
+  stop = registerMachineCleanerServer({
+    registerSettings: () => ({ read: async () => ({ status: "ready", values: { ...DEFAULT_CLEANER_SETTINGS, largeFileRoots: "", scanCaches: false, scheduleCadence: "daily", scheduleKinds: ["logs", "empty-worktrees"] } }), subscribe: () => () => {} }),
+    handle: (contract: { name: string }, handler: (input: unknown, context: unknown) => Promise<unknown>) => { handlers.set(contract.name, handler); },
+  } as unknown as PluginServerContext) as () => void;
+  const run = await call<{ removed: number; error: string | null }>("machine-cleaner.schedule.run", {});
+  expect(run.error).toBeNull();
+  expect(existsSync(log)).toBe(false);
+  expect(existsSync(join(keep, "work.txt"))).toBe(true);
+  const status = await call<{ last: { removed: number } | null; nextAt: number | null }>("machine-cleaner.schedule.status", {});
+  expect(status.last?.removed).toBe(run.removed);
+  expect(status.nextAt).toBeGreaterThan(Date.now());
 });

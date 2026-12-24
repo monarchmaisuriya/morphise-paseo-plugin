@@ -1,6 +1,7 @@
 // Adapted from Machine Cleaner by dutchakdev (MIT, v1.2.0, commit 62f34eded9088a0869cd40b2e1889606605e3329); see NOTICE.md.
 import { defineSettings } from "@getpaseo/plugin";
 import { z } from "zod";
+import { SCHEDULE_CADENCES, SCHEDULE_KINDS } from "./schedule";
 
 /**
  * Scoped to the host: thresholds describe the machine being cleaned, not the app that happens to
@@ -23,6 +24,10 @@ export const cleanerSettingsSchema = z.object({
   largeFileRoots: z.string().default("~/Downloads, ~/Desktop"),
   /** Comma- or newline-separated paths that no scan or cleanup may touch. */
   excludedPaths: z.string().default(""),
+  /** Scheduled cleanup: how often the daemon removes the allowed kinds on its own. Off by default. */
+  scheduleCadence: z.enum(SCHEDULE_CADENCES).default("off"),
+  /** What a scheduled cleanup may remove. Nothing until chosen. */
+  scheduleKinds: z.array(z.enum(SCHEDULE_KINDS)).default([]),
 });
 
 export const cleanerSettings = defineSettings({
