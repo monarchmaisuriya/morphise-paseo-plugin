@@ -1,6 +1,7 @@
 import type { PluginButtonContentProps, PluginTimelineItemProps } from "@getpaseo/plugin/client";
 import type { ProjectGroups } from "../shared/project-groups";
 import type { RemoveProjectResult } from "../shared/project-actions";
+import type { ProjectMenuDeps } from "./project-menu";
 import { useToast } from "@getpaseo/plugin/client/ui";
 import { Text, View } from "react-native";
 import type { z } from "zod";
@@ -36,6 +37,8 @@ export interface SurfaceDeps extends BoardDeps {
   changeGroups(operation: (doc: ProjectGroups) => ProjectGroups): Promise<void>;
   // Removes a project and its workspaces through Paseo's CLI on the daemon.
   removeProject(projectId: string, force?: boolean): Promise<RemoveProjectResult>;
+  // Rename, Change folder, Open in editor and Reveal for a project, and which projects' folders are gone.
+  projectMenu: ProjectMenuDeps;
   // Changes the active layout's chat settings in place (see index.client.tsx).
   updateChat(change: (chat: Record<string, unknown>) => void): Promise<void>;
   // False until the first workspace list arrives.

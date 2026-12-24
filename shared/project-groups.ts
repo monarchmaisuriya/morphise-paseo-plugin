@@ -111,6 +111,15 @@ export function moveProject(doc: ProjectGroups, projectKey: string, groupId: str
   return projectGroupsSchema.parse({ ...doc, groups });
 }
 
+// Change folder: the project registered at the new folder takes the old one's place (right after it in its group) and its colour
+// and icon, but only where it has none of its own (the folder may already have been a project). The old project keeps its own.
+export function carryProject(doc: ProjectGroups, oldKey: string, newKey: string): ProjectGroups {
+  const group = doc.groups.find((entry) => entry.projects.includes(oldKey));
+  const grouped = group && !doc.groups.some((entry) => entry.projects.includes(newKey)) ? moveProject(doc, newKey, group.id, group.projects.indexOf(oldKey) + 1) : doc;
+  const decoration = doc.decorations.projects[oldKey];
+  return decoration && !doc.decorations.projects[newKey] ? setDecoration(grouped, "projects", newKey, decoration) : grouped;
+}
+
 export function moveGroup(doc: ProjectGroups, groupId: string, index: number): ProjectGroups {
   const from = indexOfGroup(doc, groupId);
   const groups = [...doc.groups];

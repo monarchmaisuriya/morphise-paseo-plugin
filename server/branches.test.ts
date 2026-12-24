@@ -67,3 +67,19 @@ it("validates deletion confirmation and branch names", () => {
   expect(deleteBranches.input.safeParse({ projectId: "p", branches: [{ name: "x", oid: "a".repeat(40) }] }).success).toBe(false);
   expect(deleteBranches.input.safeParse({ projectId: "p", confirmed: true, branches: [{ name: "--all", oid: "a".repeat(40) }] }).success).toBe(false);
 });
+
+it("names a missing folder instead of reporting git as missing", async () => {
+  const missing = join(await mkdtemp(join(tmpdir(), "morphise-moved-")), "moved-away");
+  await expect(git(missing, ["remote"])).rejects.toThrow(`Folder not found: ${missing}`);
+});
+
+it("still reports a missing git program as itself when the folder exists", async () => {
+  const cwd = await mkdtemp(join(tmpdir(), "morphise-no-git-"));
+  const path = process.env.PATH;
+  process.env.PATH = "";
+  try {
+    await expect(git(cwd, ["remote"])).rejects.toThrow("spawn git ENOENT");
+  } finally {
+    process.env.PATH = path;
+  }
+});

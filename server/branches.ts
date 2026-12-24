@@ -1,12 +1,16 @@
 // Adapted from finly/paseo-branch-plus, MIT, commit 21e71efb6b138d0514bb9c11cd74f5acdc495b65. See NOTICE.md.
 import { execFile } from "node:child_process";
+import { statSync } from "node:fs";
 import type { PluginHandlerContext, PluginServerContext } from "@getpaseo/plugin/server";
 import { cleanupBranches, deletable, deleteBranches, ORIGIN_MAIN, type LocalBranch } from "../shared/branches";
 import { registerNewWorkspaceDefaults } from "./new-workspace-defaults";
 
+// Node reports a spawn in a missing working folder as `spawn git ENOENT`, which reads as git being missing; a project whose
+// folder was moved or deleted gets that, so the folder is named instead.
 export function git(cwd: string, args: string[]): Promise<string> {
-  return new Promise((resolve, reject) => execFile("git", args, { cwd, timeout: 10000, maxBuffer: 4 * 1024 * 1024, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", LC_ALL: "C" } }, (error, stdout, stderr) => error ? reject(new Error(stderr.trim() || error.message)) : resolve(stdout)));
+  return new Promise((resolve, reject) => execFile("git", args, { cwd, timeout: 10000, maxBuffer: 4 * 1024 * 1024, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", LC_ALL: "C" } }, (error, stdout, stderr) => error ? reject(new Error((error as NodeJS.ErrnoException).code === "ENOENT" && !isDirectory(cwd) ? `Folder not found: ${cwd}` : stderr.trim() || error.message)) : resolve(stdout)));
 }
+const isDirectory = (path: string) => { try { return statSync(path).isDirectory(); } catch { return false; } };
 export async function listBranches(cwd: string) {
   const refs = await git(cwd, ["for-each-ref", "--format=%(refname)", "refs/remotes"]);
   const mainAvailable = refs.split("\n").includes(ORIGIN_MAIN);

@@ -31,11 +31,15 @@ async function targets() {
 }
 export function registerEditorTargets(server: PluginServerContext) {
   server.handle(editorTargets, async () => ({ targets: await targets(), location: "daemon" as const }));
-  server.handle(openInEditor, async ({ path, target, line }) => {
+  server.handle(openInEditor, async ({ path, target, line, folder }) => {
     if (!(await targets()).some((entry) => entry.id === target)) throw new Error("The selected editor is not installed on this daemon; refresh editor choices");
     const info = await stat(path);
-    if (!info.isFile()) throw new Error("Select a regular text file to open in an editor");
-    if ((process.platform !== "win32" && (info.mode & 0o111) !== 0) || /\.(app|exe|com|bat|cmd|ps1|sh|command|js|mjs|cjs|py|rb)$/i.test(extname(path))) {
+    // A folder (a project's) opens as a whole in a code editor; folders always have execute bits, so the rule below is for files only.
+    if (folder) {
+      if (!info.isDirectory()) throw new Error("Select a folder to open in an editor");
+      if (target === "textedit") throw new Error("TextEdit cannot open a folder");
+    } else if (!info.isFile()) throw new Error("Select a regular text file to open in an editor");
+    if (!folder && (process.platform !== "win32" && (info.mode & 0o111) !== 0) || /\.(app|exe|com|bat|cmd|ps1|sh|command|js|mjs|cjs|py|rb)$/i.test(extname(path))) {
       const result = await revealPath({ path });
       if (!result.ok) throw new Error(result.reason);
       return { opened: false, revealed: true };

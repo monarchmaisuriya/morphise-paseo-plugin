@@ -25,6 +25,7 @@ import { archiveOutcome } from "./archive-result";
 import { type ComponentProps, type ReactNode, type RefObject, createContext, useContext, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ProjectFolderIcon } from "./project-folder-icon";
 import { IndependentMembersPage, useIndependentProject } from "./independent-members-menu";
+import { ChangeFolderPage, OpenInEditorPage, type ProjectMenuDeps, RenameProjectPage } from "./project-menu";
 import { projectFallback, projectIconSource } from "../shared/project-icons";
 import { isMainCheckout, MAIN_CHECKOUT_LABEL } from "../shared/checkout-kind";
 import { Animated, Platform, Pressable, ScrollView, Text as NativeText, View } from "react-native";
@@ -51,7 +52,7 @@ import {
   STATUS_TITLES,
   workspaceName,
 } from "../shared/arrange";
-import { createGroup, type Decoration, deleteGroup, dropGroup, dropProject, dropProjectWhileAutoOrdered, EMPTY_PROJECT_GROUPS, groupOrderSettings, moveGroup, moveProject, newGroupId, type ProjectGroups, projectGroupsSettings, renameGroup, setDecoration } from "../shared/project-groups";
+import { carryProject, createGroup, type Decoration, deleteGroup, dropGroup, dropProject, dropProjectWhileAutoOrdered, EMPTY_PROJECT_GROUPS, groupOrderSettings, moveGroup, moveProject, newGroupId, type ProjectGroups, projectGroupsSettings, renameGroup, setDecoration } from "../shared/project-groups";
 import { DecorIcon, DecorPicker } from "./decor-picker";
 import { openChat } from "./stats/session-stats";
 import type { RemoveProjectResult } from "../shared/project-actions";
@@ -94,7 +95,7 @@ import type { PullRequestInfo, ServiceInfo, WorkspaceInfo } from "./workspaces";
 import { archiveConfirm, atRiskOfArchive, type HostWorkspace, markableDone, useHostAttention, useHostWorkspaces } from "./host-workspaces";
 import { viewPresence } from "./view-presence";
 import { createHoverTracker, type HoverTracker, useHovered } from "./hover-tracker";
-import { afterPointerMoves, cannotHover, useFocusWithin, useTooltip } from "./web";
+import { afterPointerMoves, cannotHover, isMac, useFocusWithin, useTooltip } from "./web";
 import { radius, scaledFont } from "../shared/design/tokens";
 import { FOCUS_TAB_SETUP, FOCUS_TABS, focusSelections, focusStatuses, toggleFocus, sidebarSummary, semanticLine, sidebarTime, sidebarTimestamp, type FocusTab } from "../shared/sidebar-focus";
 import { checkpointRead, type Checkpoint } from "../shared/work-checkpoints";
@@ -349,6 +350,9 @@ interface Shared {
   // are ordered by last use); null otherwise.
   drag: { projects: DragApi; groups: DragApi | null } | null;
   removeProject(projectId: string, force?: boolean): Promise<RemoveProjectResult>;
+  projectMenu: ProjectMenuDeps;
+  // Ids of the task host's projects whose folder is gone.
+  missingFolders: ReadonlySet<string>;
 }
 
 // The drag column for Ungrouped, which has no group id.
@@ -1722,13 +1726,18 @@ function ProjectHeading({ title, first, projectRef = null, count, collapsed, onT
   const chevron = collapsed || hovered;
   const anchor = useRef<View>(null);
   const focused = useFocusWithin(anchor);
-  const [menu, setMenu] = useState<"actions" | "move" | "decor" | "remove" | "members" | null>(null);
+  const [menu, setMenu] = useState<"actions" | "move" | "decor" | "remove" | "members" | "rename" | "relocate" | "editor" | null>(null);
   const toast = useToast();
   const [removing, setRemoving] = useState(false);
   // Why Paseo kept the project when its archive checks stopped the delete; Remove anyway then forces it.
   const [removeBlocked, setRemoveBlocked] = useState<readonly string[] | null>(null);
   // An independent project's repositories, looked up when its menu opens; independent projects live on Morphise's own host.
   const [independent, setIndependent] = useIndependentProject(project?.hostId === shared.taskHost ? project?.id ?? null : null, menu !== null);
+  // Rename, Change folder, Open in editor and Reveal run on Morphise's own daemon, so only its projects get them; an independent
+  // project's folder and name are Morphise's own, so it gets none of them.
+  const onDaemon = project !== null && shared.taskHost !== null && project.hostId === shared.taskHost;
+  const changeable = onDaemon && !independent;
+  const folderGone = onDaemon && project !== null && shared.missingFolders.has(project.id);
   // Only after the confirm: Paseo deletes the project and its workspaces, and the worktrees it made with their ignored files.
   const remove = () => {
     if (!project || removing) return;
@@ -1743,6 +1752,7 @@ function ProjectHeading({ title, first, projectRef = null, count, collapsed, onT
         setMenu(null);
         toast.show(`Removed ${title}${result.removedWorkspaceIds.length ? ` and ${result.removedWorkspaceIds.length} workspaces` : ""}`);
         shared.groups.change((doc) => setDecoration(moveProject(doc, project.key, null, 0), "projects", project.key, { color: null, icon: null }));
+        shared.projectMenu.refresh();
       },
       (error: unknown) => {
         setRemoving(false);
@@ -1796,6 +1806,7 @@ function ProjectHeading({ title, first, projectRef = null, count, collapsed, onT
         <Text style={styles.projectText} numberOfLines={1}>
           {title}
         </Text>
+        {folderGone ? <Text numberOfLines={1} accessibilityLabel={`The folder of ${title} is missing`} style={{ color: t.c.statusWarning, fontSize: scaledFont(props.theme, "sm", 11), flexShrink: 0 }}>Folder missing</Text> : null}
         {count > 0 && (hovered || collapsed || TOUCH) ? <Text style={styles.count}>{count}</Text> : null}
         {summary && (summary.running || summary.asking || summary.unread) ? <Text numberOfLines={1} accessibilityLabel={`${summary.running} running, ${summary.asking} asking, ${summary.unread} unread in this project`} style={{ color: summary.asking ? t.c.statusWarning : t.c.foregroundMuted, fontSize: scaledFont(props.theme, "sm", 11), flexShrink: 1 }}>{[summary.running ? `${summary.running} running` : "", summary.asking ? `${summary.asking} asking` : "", summary.unread ? `${summary.unread} new` : ""].filter(Boolean).join(" · ") || `${summary.total} settled`}</Text> : null}
         <View style={{ flex: 1 }} />
@@ -1803,8 +1814,28 @@ function ProjectHeading({ title, first, projectRef = null, count, collapsed, onT
       {project && (hovered || focused || TOUCH) ? <IconButton t={t} size="sm" icon="Plus" label={`New workspace in ${title}`} onPress={() => props.navigation.openProject(project)} /> : null}
       {project && (hovered || focused || TOUCH || menu) ? <IconButton t={t} size="sm" icon="Ellipsis" label={`Actions for the project ${title}`} onPress={() => setMenu(menu ? null : "actions")} /> : null}
       {project ? (
-        <Dropdown t={t} open={menu !== null} onClose={() => { setRemoveBlocked(null); setMenu(null); }} anchor={anchor} width={menu === "members" ? 420 : menu === "decor" ? 300 : 260}>
-          {menu === "members" && independent ? (
+        <Dropdown t={t} open={menu !== null} onClose={() => { setRemoveBlocked(null); setMenu(null); }} anchor={anchor} width={menu === "members" ? 420 : menu === "decor" || menu === "relocate" ? 300 : 260}>
+          {menu === "rename" && project ? (
+            <RenameProjectPage t={t} projectId={project.id} title={title} deps={shared.projectMenu} onBack={() => setMenu("actions")} onDone={() => setMenu(null)} />
+          ) : menu === "relocate" && project ? (
+            <ChangeFolderPage
+              t={t}
+              projectId={project.id}
+              title={title}
+              rootPath={projectRoot}
+              missing={folderGone}
+              deps={shared.projectMenu}
+              onBack={() => setMenu("actions")}
+              onRelocated={(moved) => {
+                // A folder that was a project already keeps its own group and colour (carryProject fills only empty places).
+                if (!moved.existed) shared.groups.change((doc) => carryProject(doc, project.key, JSON.stringify([project.hostId, moved.projectId])));
+                setRemoveBlocked(null);
+                setMenu("remove");
+              }}
+            />
+          ) : menu === "editor" && projectRoot ? (
+            <OpenInEditorPage t={t} rootPath={projectRoot} deps={shared.projectMenu} onBack={() => setMenu("actions")} onDone={() => setMenu(null)} />
+          ) : menu === "members" && independent ? (
             <IndependentMembersPage t={t} project={independent} onChange={setIndependent} onBack={() => setMenu("actions")} />
           ) : menu === "remove" && project ? (
             <View style={{ padding: 8, gap: 8 }}>
@@ -1837,6 +1868,7 @@ function ProjectHeading({ title, first, projectRef = null, count, collapsed, onT
           ) : (
             <>
               {/* Groups arrange the list only while it is grouped by your groups. */}
+              {changeable && folderGone ? <MenuItem t={t} icon="FolderSync" tone={t.c.statusWarning} label="Change folder…" hint="Folder missing" onPress={() => setMenu("relocate")} /> : null}
               {custom ? <MenuItem t={t} icon="FolderInput" label="Move to group" expanded={false} onPress={() => setMenu("move")} /> : null}
               <MenuItem t={t} icon="Palette" label="Colour and icon" onPress={() => setMenu("decor")} />
               {independent ? <MenuItem t={t} icon="Boxes" label="Repositories" hint={`${independent.members.length}`} expanded={false} onPress={() => setMenu("members")} /> : null}
@@ -1850,6 +1882,20 @@ function ProjectHeading({ title, first, projectRef = null, count, collapsed, onT
                 }}
               />
               {project ? <CopyPathItem project={project} onDone={() => setMenu(null)} t={t} /> : null}
+              {changeable ? <MenuItem t={t} icon="Pencil" label="Rename…" onPress={() => setMenu("rename")} /> : null}
+              {changeable && !folderGone ? <MenuItem t={t} icon="FolderSync" label="Change folder…" onPress={() => setMenu("relocate")} /> : null}
+              {onDaemon && !folderGone && projectRoot ? <MenuItem t={t} icon="Code" label="Open in editor" expanded={false} onPress={() => setMenu("editor")} /> : null}
+              {onDaemon && !folderGone && projectRoot ? (
+                <MenuItem
+                  t={t}
+                  icon="FolderOpen"
+                  label={isMac() ? "Reveal in Finder" : "Show in folder"}
+                  onPress={() => {
+                    setMenu(null);
+                    void shared.projectMenu.reveal(projectRoot).then((result) => { if (!result.ok) toast.error(`Could not show ${title}: ${result.reason}`); }, report(toast, "show the folder"));
+                  }}
+                />
+              ) : null}
               <MenuItem t={t} icon="Trash2" tone={t.c.statusDanger} label="Remove project…" onPress={() => { setRemoveBlocked(null); setMenu("remove"); }} />
             </>
           )}
@@ -1975,6 +2021,8 @@ export interface ViewDeps extends PickerDeps {
   changeGroups(operation: (doc: ProjectGroups) => ProjectGroups): Promise<void>;
   // Removes a project and its workspaces (Paseo's CLI on the daemon).
   removeProject(projectId: string, force?: boolean): Promise<RemoveProjectResult>;
+  // Rename, Change folder, Open in editor and Reveal for a project, and which projects' folders are gone.
+  projectMenu: ProjectMenuDeps;
   // Opens Settings, Sidebar on the layout in use (the Display menu's "All sidebar settings").
   openSidebarSettings(): void;
   // Opens Workbench, Tasks with this task's editor.
@@ -2466,6 +2514,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     const groupTarget = groupDrag.value.state?.target ?? null;
     const ready = useValue(deps.workspacesReady);
     const taskHost = useValue(deps.taskHost);
+    const missingFolders = useValue(deps.projectMenu.missing);
     useEffect(() => noteShownWorkspace(props.active.workspace), [props.active.workspace?.key]);
     useEffect(() => setOwnLinkHost(() => taskHost), [taskHost]);
     const runtime = useSidebarRuntime(taskHost, now);
@@ -2533,6 +2582,8 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
       groups: { doc: groupsDoc, change: changeGroups, apply: deps.changeGroups, projectRefs: source.projectRefs, byLastUsed: groupsByLastUsed },
       drag: draggable.length ? { projects: projectDrag.value, groups: groupsByLastUsed ? null : groupDrag.value } : null,
       removeProject: deps.removeProject,
+      projectMenu: deps.projectMenu,
+      missingFolders,
     };
     const collapsed = new Set(state.collapsed);
     const toggleCollapsed = (key: string) =>

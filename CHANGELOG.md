@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.204.0 - 2026-12-24
+
+- **More in a project's menu.** A project heading's ⋯ menu (also right-click or long press) now has:
+  - **Rename…** changes the name Paseo shows for the project (`paseo project rename`), or goes back to the folder's name.
+  - **Change folder…** for a project whose folder was moved or renamed, or whose repository was renamed. Paseo can't move a project, so this adds the new folder as a project and copies the old one's name, group, colour, icon, project note and New workspace defaults to it, then offers to remove the old one. Chats and workspaces stay with the old project. A folder that is already a project keeps its own settings.
+  - **Open in editor** opens the project folder in VS Code, Cursor or Zed on the daemon's computer, and **Reveal in Finder** (Show in folder off a Mac) shows it there.
+  - These show for projects on the daemon Morphise runs on, and not for independent projects.
+- **A missing project folder says so.** A project whose folder is gone shows "Folder missing" beside its name, and its menu puts Change folder first. Git commands that ran in a missing folder reported `spawn git ENOENT`, which reads as git not being installed; they now say "Folder not found" with the path, for example in New workspace defaults and the branch list.
+
 ## 0.203.0 - 2026-12-23
 
 - **Delete archived Quick Chats permanently.** In Quick Chat's Archived view, each chat has a trash button beside Unarchive. After a confirmation that says it cannot be undone, Paseo removes the chat and its whole history (`paseo agent delete`; the plugin SDK has archive but no delete), and the chat's scratch folder goes to the Trash so saved files can still be recovered. Only an archived chat in Morphise's Quick Chat folder can be deleted; the daemon checks again before deleting, reads back from Paseo whether the chat is gone (its delete can finish after the command gives up) before touching the folder, finds an already-deleted chat's folder by its name, and keeps a folder another chat works in, inside, or above. The chat's background workspace and registered folder stay in Paseo.

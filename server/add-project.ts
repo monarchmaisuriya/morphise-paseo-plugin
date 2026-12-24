@@ -25,11 +25,11 @@ export function expandPath(path: string, home = homedir()): string {
 
 const isDirectory = (path: string) => { try { return statSync(path).isDirectory(); } catch { return false; } };
 
-export function createAddProject({ run, cli, home }: { run: CliRunner; cli: () => string | null; home: string | undefined }) {
+export function createAddProject({ run, cli, home, timeoutMs = CLI_MS }: { run: CliRunner; cli: () => string | null; home: string | undefined; timeoutMs?: number }) {
   async function paseo(args: string[]): Promise<{ ok: true; json: Record<string, unknown> } | { ok: false; error: string }> {
     const path = cli();
     if (!path) return { ok: false, error: "The paseo command was not found on the daemon's machine" };
-    const outcome = await run(path, withHome([...args, "--json"], home), CLI_MS);
+    const outcome = await run(path, withHome([...args, "--json"], home), timeoutMs);
     if (outcome.timedOut) return { ok: false, error: "Paseo took too long" };
     let json: Record<string, unknown> = {};
     try { json = JSON.parse(outcome.stdout) as Record<string, unknown>; } catch { /* reported below */ }

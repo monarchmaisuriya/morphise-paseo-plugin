@@ -23,7 +23,8 @@ import { type Directory, EMPTY_DIRECTORY, reduceAgents, reduceWorkspaces } from 
 import { connectStream } from "./client/profile-connection";
 import { changeSavedProfile } from "./client/profile-writer";
 import { onSaved, type ProjectGroups, projectGroupsSettings } from "./shared/project-groups";
-import { removeProject as removeProjectRpc } from "./shared/project-actions";
+import { missingProjectFolders, relocateProject, removeProject as removeProjectRpc, renameProject } from "./shared/project-actions";
+import { editorTargets, openInEditor, revealFile } from "./shared/files";
 import { createProfileStore, createValueStore, profileOf, promptsOf } from "./client/profile-store";
 import { createReconciler } from "./client/reconciler";
 import { createDraftStore } from "./client/draft";
@@ -57,7 +58,7 @@ import { nextLinkToken, taskLinkParams } from "./client/task-link";
 import { WORKBENCH_SCREEN_ID } from "./client/workbench";
 import { TASKS_SCREEN_ID } from "./shared/task-navigation";
 import { ConnectionsSettings } from "./client/forms/connections";
-import { isWindowVisible, showNotification } from "./client/web";
+import { isWindowVisible, onWindowFocus, showNotification } from "./client/web";
 import { profileSettings } from "./shared/document";
 import type { Profile } from "./shared/profile";
 import { remindersKeeper } from "./shared/reminder-contracts";
@@ -205,6 +206,19 @@ export default function contribute(client: PluginClientContext) {
     read: () => client.rpc(taskRpc.read, {}),
     write: (input) => client.rpc(taskRpc.write, input),
   });
+  // The task host's projects whose folder is gone (moved or deleted on disk), for the sidebar's "Folder missing" mark. Read once
+  // the host is known, each time the window gains focus, and after a project menu change.
+  const missingFolders = createValueStore<ReadonlySet<string>>(new Set());
+  const readMissingFolders = () => {
+    if (taskHost.get() === null) return;
+    client.rpc(missingProjectFolders, {}).then(
+      (result) => {
+        if (!stopped) missingFolders.set(new Set(result.missing));
+      },
+      (error: unknown) => console.error("[morphise] Could not check which project folders are missing", error),
+    );
+  };
+  releases.push(taskHost.subscribe(readMissingFolders), onWindowFocus(readMissingFolders));
   const surfaces: SurfaceDeps = {
     client,
     tasks: taskStore,
@@ -222,6 +236,15 @@ export default function contribute(client: PluginClientContext) {
     updateView,
     changeGroups,
     removeProject: (projectId, force) => client.rpc(removeProjectRpc, { projectId, ...(force ? { force } : {}) }),
+    projectMenu: {
+      rename: (projectId, name) => client.rpc(renameProject, { projectId, name }),
+      relocate: (projectId, path) => client.rpc(relocateProject, { projectId, path }),
+      editors: async () => (await client.rpc(editorTargets, {})).targets,
+      openFolder: async (path, target) => void (await client.rpc(openInEditor, { path, target, folder: true })),
+      reveal: (path) => client.rpc(revealFile, { path }),
+      missing: missingFolders,
+      refresh: readMissingFolders,
+    },
     updateChat,
     openSidebarSettings: () => openSettings(EDITOR_SCREEN_ID),
     openTask: (taskId) => client.openScreen({ screenId: TASKS_SCREEN_ID, params: taskLinkParams(taskId, nextLinkToken()) }),

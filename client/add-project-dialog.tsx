@@ -7,7 +7,7 @@ import { addProjectSettings, checkFolderName, cloneFolderName, cloneProject, cre
 import { addIndependentMember, checkMemberName, createIndependentProject, isCloneUrl, memberNameFrom } from "../shared/independent-projects";
 import { fontSize } from "../shared/design/tokens";
 import { Button, Field, Icon, type Tokens, tokens } from "./ui/kit";
-import { desktopApp, isMac } from "./web";
+import { desktopApp, isMac, pickFolder } from "./web";
 import { ServiceIcon } from "./task-icons";
 
 // Morphise's Add project dialog. Paseo's own (packages/app add-project-flow) has Existing, Clone and New folder; the plugin API
@@ -25,14 +25,6 @@ const TABS: readonly { value: AddProjectTab; label: string; icon: string; key: s
 
 const describe = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const tilde = (path: string, home: string) => (home && (path === home || path.startsWith(`${home}/`)) ? `~${path.slice(home.length)}` : path);
-
-/** The desktop app's folder picker (Paseo's Browse uses the same bridge); null when this client has none. */
-async function pickFolder(): Promise<string | null> {
-  const dialog = (globalThis as { paseoDesktop?: { dialog?: { open?(options: object): Promise<unknown> } } }).paseoDesktop?.dialog;
-  if (typeof dialog?.open !== "function") return null;
-  const picked = await dialog.open({ directory: true, multiple: false, createDirectory: true });
-  return typeof picked === "string" ? picked : null;
-}
 
 // Paseo's segmented control: a track with the selected tab raised, icon and label, equal widths.
 function Tabs({ t, value, onChange, disabled }: { t: Tokens; value: AddProjectTab; onChange(tab: AddProjectTab): void; disabled: boolean }) {

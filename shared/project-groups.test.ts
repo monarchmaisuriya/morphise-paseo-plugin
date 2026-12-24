@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
+  carryProject,
   createGroup,
   deleteGroup,
   dropGroup,
@@ -276,4 +277,24 @@ it("keeps a GitHub avatar icon and refuses an owner GitHub would not allow", asy
   expect(setDecoration(EMPTY_PROJECT_GROUPS, "projects", "p", { color: null, icon: "github:monarch-m" }).decorations.projects.p?.icon).toBe("github:monarch-m");
   expect(() => setDecoration(EMPTY_PROJECT_GROUPS, "projects", "p", { color: null, icon: "github:../etc" })).toThrow();
   expect(() => setDecoration(EMPTY_PROJECT_GROUPS, "projects", "p", { color: null, icon: "github:-dash" })).toThrow();
+});
+
+describe("carryProject", () => {
+  it("puts the new project right after the old one in its group, with the same colour and icon, keeping the old one's", () => {
+    const doc = carryProject(setDecoration(twoGroups(), "projects", "p1", { color: "#30A46C", icon: "lucide:Rocket" }), "p1", "pNew");
+    expect(named(doc)[0]).toEqual(["gwork", "Work", ["p1", "pNew", "p2"]]);
+    expect(doc.decorations.projects.pNew).toEqual({ color: "#30A46C", icon: "lucide:Rocket" });
+    expect(doc.decorations.projects.p1).toEqual({ color: "#30A46C", icon: "lucide:Rocket" });
+  });
+
+  it("leaves a new project that already has a group or a decoration as it is", () => {
+    const own = setDecoration(setDecoration(twoGroups(), "projects", "p1", { color: "#30A46C", icon: null }), "projects", "p3", { color: "#E5484D", icon: null });
+    const doc = carryProject(own, "p1", "p3");
+    expect(named(doc)).toEqual(named(own));
+    expect(doc.decorations.projects.p3).toEqual({ color: "#E5484D", icon: null });
+  });
+
+  it("changes nothing for an ungrouped, undecorated old project", () => {
+    expect(carryProject(twoGroups(), "p9", "pNew")).toEqual(twoGroups());
+  });
 });
