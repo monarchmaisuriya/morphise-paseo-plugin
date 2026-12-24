@@ -88,6 +88,21 @@ export function desktopApp(): boolean {
   return Platform.OS === "web" && typeof globalThis.paseoDesktop === "object" && globalThis.paseoDesktop !== null;
 }
 
+/** The desktop app's folder picker (Paseo's Browse uses the same bridge); null when this client has none. */
+export async function pickFolder(): Promise<string | null> {
+  const dialog = (globalThis as { paseoDesktop?: { dialog?: { open?(options: object): Promise<unknown> } } }).paseoDesktop?.dialog;
+  if (typeof dialog?.open !== "function") return null;
+  const picked = await dialog.open({ directory: true, multiple: false, createDirectory: true });
+  return typeof picked === "string" ? picked : null;
+}
+
+// Calls `handler` each time this window gains focus. Web and desktop only.
+export function onWindowFocus(handler: () => void): () => void {
+  if (Platform.OS !== "web") return () => {};
+  window.addEventListener("focus", handler);
+  return () => window.removeEventListener("focus", handler);
+}
+
 // Whether this web app runs on a Mac ("Show in Finder" rather than "Show in folder").
 export function isMac(): boolean {
   if (Platform.OS !== "web") return Platform.OS === "ios";

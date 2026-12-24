@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 const boundary = vi.hoisted(() => ({ mode: 0, file: true, missing: false, failure: false, launched: [] as unknown[][], revealed: [] as string[] }));
-vi.mock("node:fs/promises", () => ({ access: async () => { if (boundary.missing) throw Object.assign(new Error("missing"), { code: "ENOENT" }); }, stat: async () => ({ mode: boundary.mode, isFile: () => boundary.file }) }));
+vi.mock("node:fs/promises", () => ({ access: async () => { if (boundary.missing) throw Object.assign(new Error("missing"), { code: "ENOENT" }); }, stat: async () => ({ mode: boundary.mode, isFile: () => boundary.file, isDirectory: () => !boundary.file }) }));
 vi.mock("node:child_process", () => ({ execFile: (...args: unknown[]) => { boundary.launched.push(args.slice(0, 3)); (args[3] as (error: Error | null) => void)(boundary.failure ? new Error("launch failed") : null); } }));
 vi.mock("./files", () => ({ revealPath: async ({ path }: { path: string }) => { boundary.revealed.push(path); return { ok: true }; } }));
 import { editorArguments, editorCliArguments, editorExecutable, registerEditorTargets } from "./editor-targets";
@@ -39,4 +39,17 @@ it.skipIf(process.platform !== "darwin")("enforces safety and failure outcomes t
   await expect(open({ path: "/work/notes.txt", target: "textedit" })).rejects.toThrow("not installed");
   boundary.missing = false; boundary.failure = true;
   await expect(open({ path: "/work/notes.txt", target: "textedit" })).rejects.toThrow("launch failed");
+});
+
+it.skipIf(process.platform !== "darwin")("opens a project folder in a code editor only when asked for a folder", async () => {
+  const handlers = new Map<string, (input: object) => Promise<unknown>>();
+  registerEditorTargets({ handle: (contract: { name: string }, handler: (input: object) => Promise<unknown>) => handlers.set(contract.name, handler) } as unknown as PluginServerContext);
+  const open = handlers.get("files.editor.open")!;
+  Object.assign(boundary, { mode: 0o40755, file: false, missing: false, failure: false, launched: [], revealed: [] });
+  expect(await open({ path: "/work/project", target: "vscode", folder: true })).toEqual({ opened: true, revealed: false });
+  expect(boundary.launched).toEqual([["/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code", ["/work/project"], { timeout: 10000 }]]);
+  await expect(open({ path: "/work/project", target: "textedit", folder: true })).rejects.toThrow("TextEdit cannot open a folder");
+  boundary.file = true;
+  await expect(open({ path: "/work/notes.txt", target: "vscode", folder: true })).rejects.toThrow("Select a folder");
+  expect(boundary.revealed).toEqual([]);
 });

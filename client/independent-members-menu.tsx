@@ -6,7 +6,7 @@ import { addIndependentMember, type IndependentProject, listIndependentProjects,
 import { fontSize } from "../shared/design/tokens";
 import { Button, Field, Icon, IconButton, MenuItem, type Tokens } from "./ui/kit";
 import { withAlpha } from "./ui/hues";
-import { desktopApp } from "./web";
+import { desktopApp, pickFolder } from "./web";
 
 const describe = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -21,14 +21,6 @@ function homeOf(sources: readonly string[]) {
 
 /** A path with its home folder as "~", the way the Add project dialog shows paths; a Git URL as written. */
 export const shortSource = (source: string, home: string | null) => (home && source.startsWith(home) ? `~${source.slice(home.length)}` : source);
-
-/** The desktop app's folder picker; null where this client has none. */
-async function pickFolder(): Promise<string | null> {
-  const dialog = (globalThis as { paseoDesktop?: { dialog?: { open?(options: object): Promise<unknown> } } }).paseoDesktop?.dialog;
-  if (typeof dialog?.open !== "function") return null;
-  const picked = await dialog.open({ directory: true, multiple: false, createDirectory: true });
-  return typeof picked === "string" ? picked : null;
-}
 
 /**
  * The independent project behind a Paseo project, or null for any other project. Read once per menu open: the list is small, and a
