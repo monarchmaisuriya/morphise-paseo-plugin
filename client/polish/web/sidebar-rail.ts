@@ -2,7 +2,10 @@ import { Platform } from "react-native";
 import { applyStyleSheet } from "../../web";
 import { watchDom, type DomElement, type WebDocument } from "./dom";
 import { currentPrefs, subscribePrefs } from "../prefs";
-import { RAIL_SOLID_CSS, SOLID_GAUGE } from "./rail-solid-icons";
+// Lucide "circle-gauge" (ISC), Paseo's Usage icon (sidebar-nav/model.ts), drawn in the rail where the summary would not fit.
+const GAUGE = "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M15.6 2.7a10 10 0 1 0 5.7 5.7'/><circle cx='12' cy='12' r='2'/><path d='M13.4 10.6 19 5'/></svg>\")";
+// Rail icons are outlined and dim at rest; hover, keyboard focus and the open screen bring them to full strength.
+const ICON_REST = 0.55;
 
 declare const document: WebDocument;
 declare function getComputedStyle(element: DomElement): { fontFamily: string };
@@ -85,8 +88,9 @@ export function railButton(fill: string): number {
   return fill === "minimal" ? 26 : CARD_HEIGHT;
 }
 const MINIMAL_WIDTH = 40;
-// Centres a smaller button on the 36px card beside it: the list's first card at the top, its last at the foot.
-const cardInset = (fill: string) => (CARD_HEIGHT - railButton(fill)) / 2;
+// How far the first and last buttons sit inside the edges of the list's first and last cards. A button you can see has its
+// own edge on the card's; a minimal one shows only its icon, so it reaches past the card until the icon's edge is on it.
+const cardInset = (fill: string, icon: number) => (fill === "minimal" ? (icon - railButton(fill)) / 2 : 0);
 const B = "var(--morphise-rail-button, 36px)";
 const INSET = "var(--morphise-rail-inset, 0px)";
 const ROW_FILL = "var(--colors-surface-sidebar-hover, var(--colors-surface2))";
@@ -103,7 +107,7 @@ export const PANE_BOTTOM_INSET = 10;
 export const SIDEBAR_RAIL_CSS = `
 [${RAIL}="box"] { position: relative; box-sizing: border-box; }
 [${RAIL}="box"] > :is([${RAIL}="content"], [${RAIL}="after"]) { margin-left: ${W} !important; min-width: 0; max-width: calc(100% - ${W}) !important; box-sizing: border-box; }
-[${RAIL}="box"] > [${RAIL}="nav"] { position: absolute !important; left: 0; top: var(--morphise-rail-top, 0px); bottom: var(--morphise-rail-footer, 0px); width: ${W} !important; max-height: none !important; overflow-y: auto; overflow-x: hidden; box-sizing: border-box; padding-top: calc(var(--morphise-rail-head, 8px) + ${INSET}); padding-bottom: 8px; z-index: 1; }
+[${RAIL}="box"] > [${RAIL}="nav"] { position: absolute !important; left: 0; top: calc(var(--morphise-rail-top, 0px) + ${INSET}); bottom: var(--morphise-rail-footer, 0px); width: ${W} !important; max-height: none !important; overflow-y: auto; overflow-x: hidden; box-sizing: border-box; padding-top: var(--morphise-rail-head, 8px); padding-bottom: 8px; z-index: 1; }
 [${RAIL}="box"]::before { content: ""; position: absolute; left: calc(${W} - 1px); top: var(--morphise-rail-top, 0px); bottom: 0; width: 1px; background: var(--colors-border); pointer-events: none; z-index: 1; }
 [${RAIL}="box"] > [${RAIL}="separator"] { display: none !important; }
 [${RAIL}="box"] > [${RAIL}="content"] { flex: 1 1 auto !important; min-height: 0 !important; }
@@ -122,9 +126,10 @@ export const SIDEBAR_RAIL_CSS = `
 [${RAIL}="badge"] { position: absolute !important; top: 0 !important; right: 0 !important; left: auto !important; bottom: auto !important; width: auto !important; padding: 0 3px !important; min-width: 14px; height: 14px; display: flex !important; align-items: center; justify-content: center; border-radius: 7px; background: var(--colors-surface2); font-size: 10px !important; line-height: 14px !important; pointer-events: none; }
 [${RAIL}="badge"] * { font-size: 10px !important; line-height: 14px !important; padding: 0 !important; transform: none !important; }
 :is([${RAIL}="row"], [${RAIL}="footer"]) svg { width: var(--morphise-rail-icon, 16px) !important; height: var(--morphise-rail-icon, 16px) !important; }
-:is([${RAIL}="row"], [${RAIL}="footer"]) svg * { stroke: var(--colors-foreground-muted, var(--colors-foreground)) !important; stroke-width: var(--morphise-rail-stroke, 2.25px) !important; }
-:is([${RAIL}="row"][aria-selected="true"], [${RAIL}="row"]:has(> [${RAIL}="press"][aria-selected="true"])) svg * { stroke: var(--colors-foreground) !important; }
-${RAIL_SOLID_CSS(`:is([${RAIL}="row"], [${RAIL}="footer"])`, `:is([${RAIL}="row"][aria-selected="true"], [${RAIL}="row"]:has(> [${RAIL}="press"][aria-selected="true"]))`)}
+:is([${RAIL}="row"], [${RAIL}="footer"]) svg { opacity: ${ICON_REST}; transition: opacity 120ms ease; }
+:is([${RAIL}="row"], [${RAIL}="footer"]) svg * { stroke: var(--colors-foreground-muted, var(--colors-foreground)) !important; stroke-width: var(--morphise-rail-stroke, 2.25px) !important; transition: stroke 120ms ease; }
+:is([${RAIL}="row"]:hover, [${RAIL}="row"]:focus-within, [${RAIL}="row"][aria-selected="true"], [${RAIL}="row"]:has(> [${RAIL}="press"][aria-selected="true"]), [${RAIL}="footer"] [role="button"]:hover, [${RAIL}="footer"] [role="button"]:focus-visible) svg { opacity: 1; }
+:is([${RAIL}="row"]:hover, [${RAIL}="row"]:focus-within, [${RAIL}="row"][aria-selected="true"], [${RAIL}="row"]:has(> [${RAIL}="press"][aria-selected="true"]), [${RAIL}="footer"] [role="button"]:hover, [${RAIL}="footer"] [role="button"]:focus-visible) svg * { stroke: var(--colors-foreground) !important; }
 [${STATIC}] { position: static !important; }
 [${STATIC}="empty"] { border-top-width: 0 !important; }
 [${RAIL}="footer"] { position: absolute !important; left: 0; bottom: 0; width: ${FOOTER_MEASURE_WIDTH}px !important; min-height: 0 !important; display: grid !important; grid-template-columns: ${W} minmax(0, 1fr); justify-items: center; align-items: center; row-gap: 4px; padding: 8px 0 !important; box-sizing: border-box; pointer-events: none; z-index: 2; }
@@ -166,8 +171,8 @@ ${RAIL_SOLID_CSS(`:is([${RAIL}="row"], [${RAIL}="footer"])`, `:is([${RAIL}="row"
 [${RAIL}="footer-item"] > :not([${RAIL}="row"]):not(:has([${RAIL}="row"])) { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip: rect(0, 0, 0, 0) !important; }
 [${RAIL}="footer-item"] :is([${RAIL}="frame"], [${RAIL}="wrap"]) { width: ${B} !important; padding: 0 !important; margin: 0 !important; display: flex !important; justify-content: center !important; }
 [${GLYPH}] > * { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip: rect(0, 0, 0, 0) !important; }
-[${GLYPH}]::before { content: ""; width: var(--morphise-rail-icon, 16px); height: var(--morphise-rail-icon, 16px); background-color: var(--colors-foreground-muted, var(--colors-foreground)); -webkit-mask: ${SOLID_GAUGE} center / contain no-repeat; mask: ${SOLID_GAUGE} center / contain no-repeat; }
-[${GLYPH}]:hover::before { background-color: var(--colors-foreground); }
+[${GLYPH}]::before { content: ""; width: var(--morphise-rail-icon, 16px); height: var(--morphise-rail-icon, 16px); background-color: var(--colors-foreground-muted, var(--colors-foreground)); -webkit-mask: ${GAUGE} center / contain no-repeat; mask: ${GAUGE} center / contain no-repeat; opacity: ${ICON_REST}; transition: opacity 120ms ease, background-color 120ms ease; }
+[${GLYPH}]:hover::before { background-color: var(--colors-foreground); opacity: 1; }
 [data-morphise-rail-tip] { position: fixed; z-index: 2147483000; pointer-events: none; transform: translateY(-50%); padding: 4px 8px; border-radius: 6px; border: 1px solid var(--colors-border); background: var(--colors-popover, var(--colors-surface2)); color: var(--colors-popover-foreground, var(--colors-foreground)); font-size: 12px; line-height: 16px; white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3); }
 `;
 
@@ -296,7 +301,7 @@ export function installSidebarRail() {
       // Filled buttons need 36px + 8px on each side; the container needs the same minimum to contain its buttons.
       const width = prefs.sidebarRailFill === "minimal" ? MINIMAL_WIDTH : prefs.sidebarRailFill !== "empty" || prefs.sidebarRailStyle === "container" ? Math.max(52, prefs.sidebarRailWidth) : prefs.sidebarRailWidth;
       put(nextStyles, box, "--morphise-rail-button", `${railButton(prefs.sidebarRailFill)}px`);
-      put(nextStyles, box, "--morphise-rail-inset", `${cardInset(prefs.sidebarRailFill)}px`);
+      put(nextStyles, box, "--morphise-rail-inset", `${cardInset(prefs.sidebarRailFill, prefs.sidebarRailIconSize)}px`);
       put(nextStyles, box, "--morphise-rail-width", `${width}px`);
       put(nextAttributes, navChild, RAIL, "nav");
       const children = Array.from(box.children);
@@ -447,7 +452,7 @@ export function installSidebarRail() {
     attributes = commit(nextAttributes, attributes, setAttribute, removeAttribute);
     // The icon line's height as a column, now that the tags have made it one.
     const railBox = footerLine ? Array.from(nextAttributes.keys()).find((element) => nextAttributes.get(element)?.get(RAIL) === "box") : undefined;
-    if (footerLine && railBox) put(nextStyles, railBox, "--morphise-rail-line", controlledLine ? `${PANE_BOTTOM_INSET + cardInset(prefs.sidebarRailFill)}px` : `${Math.round(footerLine.getBoundingClientRect().height)}px`);
+    if (footerLine && railBox) put(nextStyles, railBox, "--morphise-rail-line", controlledLine ? `${PANE_BOTTOM_INSET + cardInset(prefs.sidebarRailFill, prefs.sidebarRailIconSize)}px` : `${Math.round(footerLine.getBoundingClientRect().height)}px`);
     styles = commit(nextStyles, styles, setStyle, removeStyle);
     if (!applied) { clearStyle?.(); clearStyle = null; hideTip(); }
     if (applied !== railApplied) { railApplied = applied; notifyRail(); }

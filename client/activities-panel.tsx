@@ -18,8 +18,8 @@ import { Button, Icon, IconButton, useTokens, type Tokens } from "./ui/kit";
 import { CardList, CardScroller } from "./activities-cards";
 import { CleanUp } from "./activities-clean-up";
 import { formatElapsed } from "../shared/time-text";
-import { CardButton, Excerpt, FirstLine, Group, ICON, indent, RichText, Row, RowEnd, Section, surface, TextButton } from "./activities-parts";
-import { ActivitiesLook, Fill, Reveal, RunningMark, StateMark, StepMark, useCardHue } from "./activities-look";
+import { ACTIVITIES_TEXT_STEP, CardButton, Excerpt, FirstLine, Group, ICON, indent, RichText, Row, RowEnd, Section, surface, TextButton } from "./activities-parts";
+import { ActivitiesLook, Fill, Reveal, RunningMark, StateMark, StepMark } from "./activities-look";
 import { WithArtifacts } from "./activities-artifacts";
 import { StatsCard } from "./activities-stats";
 import { useDeviceValue } from "./device-choices";
@@ -40,7 +40,7 @@ export interface OptionalCards { artifacts?: boolean; stats?: boolean }
 
 export function createActivitiesPanel(client: PluginClientContext, { artifacts = false, stats = false }: OptionalCards = {}) {
   function Body({ agentId, theme, layout, navigation, tab, workspaceId, host }: { agentId: string } & Pick<PluginAgentPanelProps, "theme" | "layout" | "navigation" | "tab" | "workspaceId" | "host">) {
-    const t = useTokens(theme, layout.compact);
+    const t = useTokens(theme, layout.compact, ACTIVITIES_TEXT_STEP);
     const toast = useToast();
     const [view, setView] = useState<BriefView | null>(null);
     const [swarm, setSwarm] = useState<Swarm | null>(null);
@@ -172,7 +172,7 @@ export function createActivitiesSidebar(client: PluginClientContext, cards: Opti
     const last = useRef<string | null>(null);
     const agentId = useWorkspaceLayout(props.workspaceId, (state) => activitiesChat(state, last.current));
     last.current = agentId;
-    const t = useTokens(props.theme, props.layout.compact);
+    const t = useTokens(props.theme, props.layout.compact, ACTIVITIES_TEXT_STEP);
     if (!agentId) {
       return (
         <ActivitiesLook><WithArtifacts on={!!cards.artifacts} theme={props.theme} layout={props.layout} workspaceId={props.workspaceId} tab={props.tab} agentId={null}>
@@ -263,7 +263,7 @@ function PrStages({ t, stages }: { t: Tokens; stages: readonly PrStage[] }) {
     <View style={{ flexDirection: "row", gap: t.space.xs, paddingBottom: 4 }}>
       {stages.map((stage) => (
         <View key={stage.key} style={{ flex: 1, minWidth: 0, gap: 4 }}>
-          <View style={{ height: 4, borderRadius: 2, backgroundColor: stageColor(t, stage.state) }} />
+          <View style={{ height: 2, borderRadius: 1, backgroundColor: stageColor(t, stage.state) }} />
           <Text style={[t.text.meta, stage.state !== "next" && { color: t.c.foreground }]}>{stage.label}</Text>
         </View>
       ))}
@@ -274,10 +274,10 @@ function PrStages({ t, stages }: { t: Tokens; stages: readonly PrStage[] }) {
 const isFinished = (pr: Brief["prs"][number]) => !!pr.status && !stillOpen(pr.status);
 
 type PrState = NonNullable<Brief["prs"][number]["status"]>["state"] | "unknown";
-// GitHub's own marks and colours for where a pull request is. One not read yet is gray.
+// GitHub's own marks for where a pull request is, coloured only while it still needs something (open green, closed red).
+// A merged one is finished and stays quiet in gray, as does one not read yet.
 function PrMark({ t, state }: { t: Tokens; state: PrState }) {
-  const merged = useCardHue(t, "teamwork");
-  const color = state === "open" ? t.c.statusSuccess : state === "merged" ? merged : state === "closed" ? t.c.statusDanger : t.c.foregroundMuted;
+  const color = state === "open" ? t.c.statusSuccess : state === "closed" ? t.c.statusDanger : t.c.foregroundMuted;
   return <Icon name={state === "merged" ? "GitMerge" : state === "closed" ? "GitPullRequestClosed" : state === "draft" ? "GitPullRequestDraft" : "GitPullRequest"} size={ICON} color={color} />;
 }
 
@@ -319,25 +319,28 @@ function Questions({ t, questions, busy, answer, dismiss }: { t: Tokens; questio
   const several = questions.length > 1;
   const chosen = questions.filter((question) => question.answers.includes(picked[question.id] ?? ""));
   const choices = questions.filter((question) => question.answers.length).length;
+  const divided = { borderTopWidth: 1, borderTopColor: surface.mark(t), paddingTop: t.space.md };
   return (
     <>
-      {questions.map((question) => (
-        <View key={question.id} style={{ gap: t.space.sm }}>
-          <RichText t={t} selectable text={question.text} />
-          <View accessibilityRole={several && question.answers.length ? "radiogroup" : undefined} accessibilityLabel={several ? plainLine(question.text) : undefined} style={{ flexDirection: "row", flexWrap: "wrap", gap: t.space.xs }}>
+      {questions.map((question, index) => (
+        <View key={question.id} style={[{ gap: t.space.sm }, index > 0 && divided]}>
+          <View style={{ flexDirection: "row", alignItems: "flex-start", gap: t.space.sm }}>
+            <RichText t={t} selectable text={question.text} style={{ flex: 1 }} />
+            <View style={{ marginTop: -2, marginRight: -t.space.xs }}><IconButton t={t} size={t.compact ? "md" : "sm"} icon="X" label="Dismiss" disabled={!!busy} onPress={() => dismiss(question.id)} /></View>
+          </View>
+          {question.answers.length ? <View accessibilityRole={several ? "radiogroup" : undefined} accessibilityLabel={several ? plainLine(question.text) : undefined} style={{ flexDirection: "row", flexWrap: "wrap", gap: t.space.xs }}>
             {question.answers.map((text) => {
               const checked = picked[question.id] === text;
-              return <CardButton key={text} t={t} label={text} disabled={!!busy} accessibilityLabel={`Answer ${text}`} variant={several && checked ? "primary" : "secondary"} checked={several ? checked : undefined}
+              return <CardButton key={text} t={t} label={text} disabled={!!busy} accessibilityLabel={`Answer ${text}`} checked={several ? checked : undefined}
                 onPress={() => (several ? setPicked({ ...picked, [question.id]: text }) : answer(text, question.id))} />;
             })}
-            <CardButton t={t} variant="ghost" icon="X" label="Dismiss" disabled={!!busy} onPress={() => dismiss(question.id)} />
-          </View>
+          </View> : null}
         </View>
       ))}
       {several && choices ? (
-        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: t.space.sm }}>
-          <CardButton t={t} variant="primary" icon="Send" label={busy === "answer" ? "Sending…" : "Send answers"} disabled={!!busy || !chosen.length} onPress={() => answer(chosen.map((question) => `${plainLine(question.text)}\n${picked[question.id]}`).join("\n\n"), ...questions.map((question) => question.id))} />
+        <View style={[{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: t.space.sm }, divided]}>
           <Text style={t.text.meta}>{`${chosen.length} of ${choices} picked`}</Text>
+          <CardButton t={t} variant="primary" icon="Send" label={busy === "answer" ? "Sending…" : "Send answers"} disabled={!!busy || !chosen.length} onPress={() => answer(chosen.map((question) => `${plainLine(question.text)}\n${picked[question.id]}`).join("\n\n"), ...questions.map((question) => question.id))} />
         </View>
       ) : null}
     </>
@@ -367,8 +370,8 @@ function BriefBlocks({ t, brief, helper, busy, send, answer, dismiss, copy, now,
       now: <NowCard t={t} brief={brief} action={action} />,
       steps: brief.steps.length ? (
         <Group t={t} icon="ListChecks" title="Steps" summary={`${stepsDone} of ${brief.steps.length} done${stepsFailed ? ` · ${stepsFailed} failed` : ""}`} defaultOpen={stepsDone < brief.steps.length || stepsFailed > 0}>
-          <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: brief.steps.length, now: stepsDone }} style={{ height: 4, marginBottom: t.space.sm, borderRadius: 2, backgroundColor: surface.mark(t), overflow: "hidden" }}>
-            <Fill share={stepsDone / brief.steps.length} height={4} color={t.c.statusSuccess} />
+          <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: brief.steps.length, now: stepsDone }} style={{ height: 2, marginBottom: t.space.sm, borderRadius: 1, backgroundColor: surface.mark(t), overflow: "hidden" }}>
+            <Fill share={stepsDone / brief.steps.length} height={2} color={t.c.foregroundMuted} />
           </View>
           {shownSteps(brief.steps, stepsOpen, ofStep.map((entry) => entry.index)).map(({ step, index }) => (
             <View key={`${index}:${step.text}`}>

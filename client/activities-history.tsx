@@ -30,7 +30,7 @@ export function NowCard({ t, brief, action }: { t: Tokens; brief: Brief; action:
 
 // How a turn ended, on the line that runs down the history.
 function TurnMark({ t, outcome }: { t: Tokens; outcome: Turn["outcome"] }) {
-  const [icon, color] = outcome === "completed" ? ["CircleCheck", t.c.statusSuccess] : outcome === "failed" ? ["CircleX", t.c.statusDanger] : ["CircleSlash", t.c.foregroundMuted];
+  const [icon, color] = outcome === "completed" ? ["CircleCheck", t.c.foregroundMuted] : outcome === "failed" ? ["CircleX", t.c.statusDanger] : ["CircleSlash", t.c.foregroundMuted];
   return <Icon name={icon} size={ICON} color={color} />;
 }
 
@@ -65,7 +65,7 @@ function PastTurn({ t, turn, last, now, readReply }: { t: Tokens; turn: Turn; la
       </Row>
       {open ? (
         <Reveal><View style={{ gap: t.space.sm, paddingLeft: indent(t), paddingBottom: t.space.md }}>
-          {turn.finished.length ? <View>{turn.finished.map((step, index) => <Row key={`${index}:${step}`} t={t}><Icon name="CircleCheck" size={ICON} color={t.c.statusSuccess} /><RichText t={t} style={{ flex: 1 }} text={step} /></Row>)}</View> : null}
+          {turn.finished.length ? <View>{turn.finished.map((step, index) => <Row key={`${index}:${step}`} t={t}><Icon name="CircleCheck" size={ICON} color={t.c.foregroundMuted} /><RichText t={t} style={{ flex: 1 }} text={step} /></Row>)}</View> : null}
           {more && reply ? <Prose text={reply} /> : null}
           {read === "reading" ? <Text style={t.text.meta}>Reading the reply…</Text> : null}
           {read === "failed" ? <View><Text accessibilityRole="alert" style={t.text.danger}>The reply could not be read.</Text><TextButton t={t} icon="RotateCw" label="Try again" onPress={fetchReply} /></View> : null}

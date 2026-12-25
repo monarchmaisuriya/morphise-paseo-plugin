@@ -1126,7 +1126,10 @@ function WorkspaceRow({ reference, visiting = false, shared }: { reference: Work
   const markedDone = applies && mark.kind === "done" && workspace.indicator !== "done";
   const markedUnread = applies && mark.kind === "unread" && workspace.indicator !== "attention";
   // A workspace's only chat needs no row of its own; one left by the filter does, since it says which chat it is.
-  const chatsShown = isOpen && listsChats(visiting || tree.top.length > 1 ? "show" : "hide", chats, listedTree.children, shared.listing);
+  // In Status sections the chats unfold only in the section that holds the open chat (with no chat open, in the workspace's
+  // own section); everywhere else the workspace row stays collapsed.
+  const openHere = !section || (props.active.agent ? owningRowKey(listedTree, props.active.agent.key, true) !== null : !visiting);
+  const chatsShown = isOpen && openHere && listsChats(visiting || tree.top.length > 1 ? "show" : "hide", chats, listedTree.children, shared.listing);
   // Exactly one row is highlighted: the open chat or sub-agent when it is listed here, else the
   // workspace. `openChat` is the listed chat that holds it, and stays listed past the limit.
   const openChat = chatsShown ? owningRowKey(listedTree, props.active.agent?.key ?? null, true) : null;

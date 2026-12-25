@@ -23,12 +23,10 @@ export function withAlpha(color: string, alpha: number): string | null {
 // Paseo themes have no blue or purple, so these two hues are fixed; both read on light and dark.
 export const BLUE = "#4c8dff";
 export const PURPLE = "#a371f7";
-/** What a mark in an Activities card is about: work under way, or agents and pull requests. */
-export type CardHue = "work" | "teamwork";
-// Deeper on light themes, so a mark keeps 3:1 contrast on a card's gray there too.
-const CARD_HUES = { dark: { teamwork: PURPLE }, light: { teamwork: "#7d4fd8" } } as const;
-export function cardHue(colors: StatusColors, hue: CardHue): string {
-  return hue === "work" ? statusColor(colors, "running") : CARD_HUES[isDarkSurface(colors.surface0) ? "dark" : "light"][hue];
+/** What a mark in an Activities card is about: work under way. */
+export type CardHue = "work";
+export function cardHue(colors: StatusColors, _hue: CardHue): string {
+  return statusColor(colors, "running");
 }
 // A due reminder: orange, apart from the amber of "waiting on you".
 export const REMINDER_DUE = "#e8873a";

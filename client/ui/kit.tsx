@@ -23,10 +23,11 @@ export function Icon(props: IconProps) {
   );
 }
 
-export function tokens(theme: PluginTheme, compact: boolean) {
+/** `smaller`: px taken off every text size, for a dense side panel such as Activities. */
+export function tokens(theme: PluginTheme, compact: boolean, smaller = 0) {
   const c = theme.colors;
   // Paseo's sizes, moved with the user's text size in Paseo's settings.
-  const size = (key: keyof typeof fontSize, original?: number) => scaledFont(theme, key, original);
+  const size = (key: keyof typeof fontSize, original?: number) => scaledFont(theme, key, original) - smaller;
   return {
     size,
     c,
@@ -53,8 +54,8 @@ export function tokens(theme: PluginTheme, compact: boolean) {
 
 export type Tokens = ReturnType<typeof tokens>;
 
-export function useTokens(theme: PluginTheme, compact: boolean): Tokens {
-  return useMemo(() => tokens(theme, compact), [theme, compact]);
+export function useTokens(theme: PluginTheme, compact: boolean, smaller = 0): Tokens {
+  return useMemo(() => tokens(theme, compact, smaller), [theme, compact, smaller]);
 }
 
 // Hover is a desktop and browser signal; on touch it never fires and the pressed state shows instead.

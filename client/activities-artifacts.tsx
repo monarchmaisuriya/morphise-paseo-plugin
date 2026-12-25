@@ -8,7 +8,7 @@ import { Text, View } from "react-native";
 import { z } from "zod";
 import { type ArtifactRecord, listArtifactsRpc, outputInstructions, watchArtifactsSubscription } from "../shared/project-artifacts/artifacts";
 import { formatElapsed } from "../shared/time-text";
-import { FirstLine, Group, ICON, Row, TextButton } from "./activities-parts";
+import { ACTIVITIES_TEXT_STEP, FirstLine, Group, ICON, Row, TextButton } from "./activities-parts";
 import { ArtifactView } from "./project-artifacts/artifacts-panel";
 import { kindIcon } from "./project-artifacts/format";
 import { Icon, IconButton, type Tokens, useTokens } from "./ui/kit";
@@ -27,7 +27,7 @@ export function WithArtifacts({ on, ...props }: Props & { on: boolean }) {
 }
 
 function Artifacts({ theme, layout, workspaceId, tab, agentId, children }: Props) {
-  const t = useTokens(theme, layout.compact);
+  const t = useTokens(theme, layout.compact, ACTIVITIES_TEXT_STEP);
   const toast = useToast();
   const queries = useQueryClient();
   const list = useRpc(listArtifactsRpc);

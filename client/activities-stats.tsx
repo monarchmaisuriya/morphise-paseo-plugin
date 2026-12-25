@@ -18,8 +18,8 @@ function Meter({ t, left, right, share, color, rightColor }: { t: Tokens; left: 
         <Text style={[t.text.meta, DIGITS]}>{left}</Text>
         <Text style={[t.text.meta, DIGITS, rightColor ? { color: rightColor, fontWeight: "600" } : null]}>{right}</Text>
       </View>
-      <View style={{ height: 6, borderRadius: 3, backgroundColor: surface.mark(t), overflow: "hidden" }}>
-        <Fill share={share} height={6} color={color} />
+      <View style={{ height: 3, borderRadius: 1.5, backgroundColor: surface.mark(t), overflow: "hidden" }}>
+        <Fill share={share} height={3} color={color} />
       </View>
     </View>
   );
