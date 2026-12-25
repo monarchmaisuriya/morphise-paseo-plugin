@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.209.0 - 2026-12-25
 
 - **Activities is calmer, with everything still there.** Blocks share one header that folds them; **Needs you** always stays open. A pull request is one line with one word for where it stands (Merged, CI failed, Needs review); its stages show by themselves while it is open. A failed command is one line that opens to its error and buttons. Failures of earlier turns and finished steps start folded, and **Dismiss all** clears a list of failures.
 - **Pull requests a chat only read about are gone.** The list takes links only from `gh pr create` and `gh pr edit`, not from a file the chat printed. A chat from before this version updates on its next turn, or when you press **Rebuild**.
