@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.218.8 - 2026-12-25
+
+- **Rows rail design: one row.** Rows now puts every icon, the navigation icons and then the footer icons, in one centred row above the list, with no row below it. The icons move closer together when the sidebar is too narrow for all of them.
+- **A chat that asks a question is in Awaiting.** A chat that ended its turn on a question ("Waiting on you") used to stay under Completed, because Paseo reports it as finished. It, and its workspace, now count as waiting on you everywhere the sidebar reads a status: Status sections, the status dot, filters and counts. A Done or Unread mark on the workspace still wins. Awaiting's summary now says "waiting on you" where it said "permission".
+
 ## 0.218.7 - 2026-12-25
 
 - **App rail: Rows icons are centred.** In the Rows design the icons of both rows sit in the middle of the sidebar, next to each other.

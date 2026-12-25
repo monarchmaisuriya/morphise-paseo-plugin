@@ -64,12 +64,12 @@ export function statusLayoutSummary(states: readonly Indicator[]) {
   return { awaiting: states.filter((state) => state === "needs_input" || state === "failed" || state === "attention").length, ongoing: states.filter((state) => state === "running" || state === "waiting").length, completed: states.filter((state) => state === "done").length, total: states.length };
 }
 
-// The summary beside a Status section's count. Awaiting says why its items wait ("2 permission · 1 failed · 1 unread"),
+// The summary beside a Status section's count. Awaiting says why its items wait ("2 waiting on you · 1 failed · 1 unread"),
 // Ongoing how long the longest run has gone ("longest 1h 55m"), Completed how recently the latest finished ("latest 3m").
 // Times are when each item entered its state; an item with no time is left out, and null means there is nothing to say.
 export function statusSectionDetail(section: StatusSection, items: readonly { indicator: Indicator; since: string | null }[], now: Date): string | null {
   if (section === "awaiting") {
-    const parts = ([["needs_input", "permission"], ["failed", "failed"], ["attention", "unread"]] as const).flatMap(([state, label]) => {
+    const parts = ([["needs_input", "waiting on you"], ["failed", "failed"], ["attention", "unread"]] as const).flatMap(([state, label]) => {
       const count = items.filter((item) => item.indicator === state).length;
       return count ? [`${count} ${label}`] : [];
     });

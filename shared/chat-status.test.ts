@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chatIndicator, isSidebarChat, parentFromLabels } from "./chat-status";
+import { askingIndicator, chatIndicator, isSidebarChat, parentFromLabels } from "./chat-status";
 
 const chat = (overrides: Partial<Parameters<typeof chatIndicator>[0]> = {}) => ({
   status: "idle" as const,
@@ -89,5 +89,15 @@ describe("chat rules", () => {
     const onOne = chatGroupKey(view({ groupBy: "project" }), { ...items[0], workspace: { key: "one/w1" } });
     const onTwo = chatGroupKey(view({ groupBy: "project" }), { ...items[1], workspace: { key: "two/w1" } });
     expect(onOne.key).not.toBe(onTwo.key);
+  });
+});
+
+describe("a chat that ended its turn on a question", () => {
+  it("waits on the user until a turn runs or fails", () => {
+    expect(askingIndicator("done", true)).toBe("needs_input");
+    expect(askingIndicator("attention", true)).toBe("needs_input");
+    expect(askingIndicator("running", true)).toBe("running");
+    expect(askingIndicator("failed", true)).toBe("failed");
+    expect(askingIndicator("done", false)).toBe("done");
   });
 });
