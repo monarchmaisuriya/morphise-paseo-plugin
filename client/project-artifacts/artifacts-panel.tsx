@@ -36,7 +36,7 @@ function useStyles(theme: Theme, compact: boolean) {
   return useMemo(() => {
     const pad = compact ? 12 : 16;
     return {
-      screen: { flex: 1, backgroundColor: theme.colors.surface0 },
+      screen: { flex: 1 },
       header: {
         flexDirection: "row" as const,
         alignItems: "center" as const,

@@ -5,6 +5,7 @@
 - **Activities is calmer, with everything still there.** Blocks share one header that folds them; **Needs you** always stays open. A pull request is one line with one word for where it stands (Merged, CI failed, Needs review); its stages show by themselves while it is open. A failed command is one line that opens to its error and buttons. Failures of earlier turns and finished steps start folded, and **Dismiss all** clears a list of failures.
 - **Pull requests a chat only read about are gone.** The list takes links only from `gh pr create` and `gh pr edit`, not from a file the chat printed. A chat from before this version updates on its next turn, or when you press **Rebuild**.
 - **No false "No file edits" or "Last tests failed".** The first showed when a chat changed files through the shell. The second stayed when a later test run sat inside a loop or a condition.
+- **Project artifacts and Side chat have the same background as the other panels** in the right sidebar and in a tab.
 
 ## 0.208.0 - 2026-12-25
 
