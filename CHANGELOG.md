@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.214.0 - 2026-12-25
 
 - **Activities cards can be reordered.** Drag a card by its header (press and hold first in the iOS and Android apps); a line shows where it lands. The order is kept on each device, for every chat, and a card with nothing to show keeps its place. **Arrange cards**, at the top, shows only the headers with arrows to move them, and has **Default order**.
 - A proposed swarm has the same header as the other cards.
