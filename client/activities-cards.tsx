@@ -128,8 +128,8 @@ export function CardScroller({ t, order, onOrder, saveError, arranging, onArrang
               <View style={{ gap: t.space.sm, paddingHorizontal: t.space.xs, paddingBottom: t.space.xs }}>
                 <Text style={t.text.meta}>{DRAGS ? "Drag a card by its title, or use its arrows." : "Move a card with its arrows."} The order is for every chat on this device.</Text>
                 <View style={{ flexDirection: "row", gap: t.space.xs }}>
-                  <Button t={t} size="sm" label="Done" onPress={onArranged} />
-                  <Button t={t} size="sm" variant="ghost" label="Default order" disabled={order.join() === ACTIVITY_CARDS.join()} onPress={() => onOrder([])} />
+                  <Button t={t} size="sm" icon="Check" label="Done" onPress={onArranged} />
+                  <Button t={t} size="sm" variant="ghost" icon="RotateCcw" label="Default order" disabled={order.join() === ACTIVITY_CARDS.join()} onPress={() => onOrder([])} />
                 </View>
               </View>
             ) : null}

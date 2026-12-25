@@ -60,7 +60,7 @@ function ArtifactsCard({ t, agentId, artifacts, projectName, error, onOpen, onRe
   const first = (own.length ? own : listed).slice(0, ARTIFACTS_SHOWN);
   const shown = all ? listed : first;
   return (
-    <Group t={t} icon="Package" title="Artifacts" summary={artifacts ? (own.length && others.length ? `${own.length} of ${listed.length}` : listed.length) : null} defaultOpen={error !== null || own.length > 0 || (agentId === null && listed.length > 0)}>
+    <Group t={t} icon="Package" hue="output" title="Artifacts" summary={artifacts ? (own.length && others.length ? `${own.length} of ${listed.length}` : listed.length) : null} defaultOpen={error !== null || own.length > 0 || (agentId === null && listed.length > 0)}>
       {error ? <Text accessibilityRole="alert" style={t.text.danger}>Artifacts could not load: {error}</Text> : null}
       {!error && !artifacts ? <Text style={t.text.meta}>Loading…</Text> : null}
       {artifacts?.length === 0 ? <Text style={t.text.meta}>No artifacts yet. Reports, notes, images and spreadsheets that agents in this project save show up here. Chat replies that read like a document are saved too, marked "auto".</Text> : null}

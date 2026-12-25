@@ -7,6 +7,9 @@ describe("the order of the Activities cards", () => {
     expect(cardOrder(activityCardSettings.schema.parse({}).order)).toEqual(ACTIVITY_CARDS);
     expect(activityCardSettings.schema.parse({ order: "broken" }).order).toEqual([]);
   });
+  it("keeps colour and motion on for orders saved before the setting existed", () => {
+    expect(activityCardSettings.schema.parse({ order: ["history"] })).toEqual({ order: ["history"], colorAndMotion: true });
+  });
   it("drops unknown and repeated names from a saved order", () => {
     const saved = ["history", "calendar", ...ACTIVITY_CARDS.filter((id) => id !== "history"), "steps"];
     expect(cardOrder(saved)).toEqual(["history", ...ACTIVITY_CARDS.filter((id) => id !== "history")]);

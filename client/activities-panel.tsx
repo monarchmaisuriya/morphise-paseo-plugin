@@ -19,6 +19,7 @@ import { CardList, CardScroller } from "./activities-cards";
 import { CleanUp } from "./activities-clean-up";
 import { formatElapsed } from "../shared/time-text";
 import { CardButton, Excerpt, FirstLine, Group, ICON, indent, RichText, Row, RowEnd, Section, surface, TextButton } from "./activities-parts";
+import { ActivitiesLook, Fill, Reveal, RunningMark, StateMark, stateColor, StepMark, useCardHue } from "./activities-look";
 import { WithArtifacts } from "./activities-artifacts";
 import { StatsCard } from "./activities-stats";
 import { useDeviceValue } from "./device-choices";
@@ -33,10 +34,6 @@ const ACTION_TAIL = 20;
 const NAME_POLL_MS = 1500, NAME_POLLS = 120;
 
 export const STATE_LABEL: Record<BriefState, string> = { working: "Working", waiting: "Waiting on you", failed: "Failed", done: "Done", idle: "Not started" };
-
-function stateColor(t: Tokens, state: BriefState) {
-  return state === "waiting" ? t.c.statusWarning : state === "failed" ? t.c.statusDanger : state === "working" ? t.c.accent : state === "done" ? t.c.statusSuccess : t.c.foregroundMuted;
-}
 
 /** Cards that a setting can leave out: the project's artifacts, and the chat's session stats. */
 export interface OptionalCards { artifacts?: boolean; stats?: boolean }
@@ -133,7 +130,7 @@ export function createActivitiesPanel(client: PluginClientContext, { artifacts =
     const readReply = async (at: string) => (await client.rpc(briefReply, { agentId, at })).reply;
 
     const content = (artifactsCard: ReactNode) => {
-      if (error && !view) return <View style={{ padding: t.inset, gap: t.space.sm }}><Text accessibilityRole="alert" style={t.text.danger}>Activities could not load: {error}</Text><Button t={t} label="Try again" onPress={() => void load()} /></View>;
+      if (error && !view) return <View style={{ padding: t.inset, gap: t.space.sm }}><Text accessibilityRole="alert" style={t.text.danger}>Activities could not load: {error}</Text><Button t={t} icon="RotateCw" label="Try again" onPress={() => void load()} /></View>;
       if (!view || orderLoading) return <View style={{ padding: t.inset }}><Text style={t.text.meta}>Loading…</Text></View>;
       const brief = view.brief;
       // The cards that need more than the brief.
@@ -164,7 +161,7 @@ export function createActivitiesPanel(client: PluginClientContext, { artifacts =
     return <WithArtifacts on={artifacts} theme={theme} layout={layout} workspaceId={workspaceId} tab={tab} agentId={agentId}>{content}</WithArtifacts>;
   }
   return function ActivitiesPanel(props: PluginAgentPanelProps) {
-    return <Body key={props.params.agentId} agentId={props.params.agentId} theme={props.theme} layout={props.layout} navigation={props.navigation} tab={props.tab} workspaceId={props.workspaceId} host={props.host} />;
+    return <ActivitiesLook><Body key={props.params.agentId} agentId={props.params.agentId} theme={props.theme} layout={props.layout} navigation={props.navigation} tab={props.tab} workspaceId={props.workspaceId} host={props.host} /></ActivitiesLook>;
   };
 }
 
@@ -178,14 +175,14 @@ export function createActivitiesSidebar(client: PluginClientContext, cards: Opti
     const t = useTokens(props.theme, props.layout.compact);
     if (!agentId) {
       return (
-        <WithArtifacts on={!!cards.artifacts} theme={props.theme} layout={props.layout} workspaceId={props.workspaceId} tab={props.tab} agentId={null}>
+        <ActivitiesLook><WithArtifacts on={!!cards.artifacts} theme={props.theme} layout={props.layout} workspaceId={props.workspaceId} tab={props.tab} agentId={null}>
           {(card) => (
             <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: t.space.md, gap: t.space.md }}>
               <Text style={[t.text.meta, { paddingHorizontal: t.space.xs }]}>Open a chat in this workspace to see its Activities here.</Text>
               {card}
             </ScrollView>
           )}
-        </WithArtifacts>
+        </WithArtifacts></ActivitiesLook>
       );
     }
     return <Panel {...(props as unknown as PluginAgentPanelProps)} params={{ agentId }} agentId={agentId} context="agent" />;
@@ -213,8 +210,10 @@ function Header({ t, brief, now, onRebuild, onName, busy, naming, arranging, onA
         <IconButton t={t} size="sm" icon="RefreshCw" label={busy ? "Rebuilding" : "Rebuild from the chat"} disabled={busy} onPress={onRebuild} />
       </View>
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: t.space.sm, rowGap: 2 }}>
-        <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: stateColor(t, state) }} />
+        <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.xs + 2 }}>
+        <StateMark t={t} state={state} size={ICON} />
         <Text style={[t.text.meta, { color: stateColor(t, state), fontWeight: "600" }]}>{STATE_LABEL[state]}</Text>
+        </View>
         {/* The dot ends a fact, so a wrapped line never starts with one. */}
         {facts.map((fact, index) => <Text key={fact.key} style={[t.text.meta, fact.tone === "danger" && { color: t.c.statusDanger }]}>{index < facts.length - 1 ? `${fact.text} ·` : fact.text}</Text>)}
       </View>
@@ -245,15 +244,15 @@ function FailedCommand({ t, failed, now, busy, send, dismiss, copy }: { t: Token
         <RowEnd t={t} time={failed.at && formatElapsed(failed.at, now)} open={open} />
       </Row>
       {open ? (
-        <View style={{ gap: t.space.sm, paddingLeft: indent(t), paddingTop: t.space.xs, paddingBottom: t.space.sm }}>
+        <Reveal><View style={{ gap: t.space.sm, paddingLeft: indent(t), paddingTop: t.space.xs, paddingBottom: t.space.sm }}>
           {failed.command !== title ? <Text selectable style={{ color: t.c.foreground, fontFamily: "monospace", fontSize: t.size("code"), padding: t.space.sm, borderRadius: t.radius.control, backgroundColor: surface.mark(t) }}>{failed.command}</Text> : null}
           <Text style={t.text.meta}>{[exitText(failed.exitCode), ago(failed.at, now)].filter(Boolean).join(" · ")}</Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.space.xs }}>
-            <CardButton t={t} label="Ask the agent to fix" disabled={!!busy} onPress={() => send(fixRequest(failed))} />
+            <CardButton t={t} icon="Wrench" label="Ask the agent to fix" disabled={!!busy} onPress={() => send(fixRequest(failed))} />
             <CardButton t={t} variant="ghost" icon="Copy" label="Copy command" onPress={() => copy(failed.command)} />
-            <CardButton t={t} variant="ghost" label="Dismiss" disabled={!!busy} onPress={() => dismiss(failed.id)} />
+            <CardButton t={t} variant="ghost" icon="X" label="Dismiss" disabled={!!busy} onPress={() => dismiss(failed.id)} />
           </View>
-        </View>
+        </View></Reveal>
       ) : null}
     </View>
   );
@@ -277,7 +276,15 @@ function PrStages({ t, stages }: { t: Tokens; stages: readonly PrStage[] }) {
 
 const isFinished = (pr: Brief["prs"][number]) => !!pr.status && !stillOpen(pr.status);
 
-// One line: its name opens it, and one word says where it stands. The stages show by themselves while it is open.
+type PrState = NonNullable<Brief["prs"][number]["status"]>["state"] | "unknown";
+// GitHub's own marks and colours for where a pull request is. One not read yet is gray.
+function PrMark({ t, state }: { t: Tokens; state: PrState }) {
+  const merged = useCardHue(t, "teamwork");
+  const color = state === "open" ? t.c.statusSuccess : state === "merged" ? merged : state === "closed" ? t.c.statusDanger : t.c.foregroundMuted;
+  return <Icon name={state === "merged" ? "GitMerge" : state === "closed" ? "GitPullRequestClosed" : state === "draft" ? "GitPullRequestDraft" : "GitPullRequest"} size={ICON} color={color} />;
+}
+
+// One line: its mark and name open it, and one word says where it stands. The stages show by themselves while it is open.
 function PullRequest({ t, pr, now }: { t: Tokens; pr: Brief["prs"][number]; now: Date }) {
   const [choice, setChoice] = useState<boolean | null>(null);
   const stages = pr.status ? prStages(pr.status) : [];
@@ -289,13 +296,14 @@ function PullRequest({ t, pr, now }: { t: Tokens; pr: Brief["prs"][number]; now:
       <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.sm }}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Row t={t} onPress={() => void openExternalUrl(pr.url)} label={`Open ${pr.repo} pull request ${pr.number}${stages.length ? `: ${stages.map((stage) => stage.label).join(", ")}` : ""}`}>
+            <PrMark t={t} state={pr.status?.state ?? "unknown"} />
             <Text numberOfLines={1} style={[t.text.body, { flex: 1 }]}>{name}</Text>
             <Text style={[t.text.meta, standing && !isFinished(pr) && { color: stageColor(t, standing.state) }]}>{standing?.label ?? ago(pr.at, now) ?? ""}</Text>
           </Row>
         </View>
         {standing ? <View style={{ marginRight: -t.space.xs }}><IconButton t={t} size={t.compact ? "md" : "sm"} icon={open ? "ChevronDown" : "ChevronRight"} label={`${open ? "Hide" : "Show"} stages of ${name}`} onPress={() => setChoice(!open)} /></View> : null}
       </View>
-      {standing && open ? <View style={{ paddingBottom: t.space.sm }}><PrStages t={t} stages={stages} /><Text style={t.text.meta}>{ago(pr.at, now) ?? ""}</Text></View> : null}
+      {standing && open ? <Reveal when={choice !== null}><View style={{ paddingBottom: t.space.sm }}><PrStages t={t} stages={stages} /><Text style={t.text.meta}>{ago(pr.at, now) ?? ""}</Text></View></Reveal> : null}
     </View>
   );
 }
@@ -325,7 +333,7 @@ function Questions({ t, questions, busy, answer, dismiss }: { t: Tokens; questio
               return <CardButton key={text} t={t} label={text} disabled={!!busy} accessibilityLabel={`Answer ${text}`} variant={several && checked ? "primary" : "secondary"} checked={several ? checked : undefined}
                 onPress={() => (several ? setPicked({ ...picked, [question.id]: text }) : answer(text, question.id))} />;
             })}
-            <CardButton t={t} variant="ghost" label="Dismiss" disabled={!!busy} onPress={() => dismiss(question.id)} />
+            <CardButton t={t} variant="ghost" icon="X" label="Dismiss" disabled={!!busy} onPress={() => dismiss(question.id)} />
           </View>
         </View>
       ))}
@@ -361,14 +369,14 @@ function BriefBlocks({ t, brief, helper, busy, send, answer, dismiss, copy, now,
       </Section>,
       now: <NowCard t={t} brief={brief} action={action} />,
       steps: brief.steps.length ? (
-        <Group t={t} icon="ListChecks" title="Steps" summary={`${stepsDone} of ${brief.steps.length} done${stepsFailed ? ` · ${stepsFailed} failed` : ""}`} defaultOpen={stepsDone < brief.steps.length || stepsFailed > 0}>
+        <Group t={t} icon="ListChecks" hue="work" title="Steps" summary={`${stepsDone} of ${brief.steps.length} done${stepsFailed ? ` · ${stepsFailed} failed` : ""}`} defaultOpen={stepsDone < brief.steps.length || stepsFailed > 0}>
           <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: brief.steps.length, now: stepsDone }} style={{ height: 4, marginBottom: t.space.sm, borderRadius: 2, backgroundColor: surface.mark(t), overflow: "hidden" }}>
-            <View style={{ height: 4, width: `${(100 * stepsDone) / brief.steps.length}%`, backgroundColor: t.c.statusSuccess }} />
+            <Fill share={stepsDone / brief.steps.length} height={4} color={t.c.statusSuccess} />
           </View>
           {shownSteps(brief.steps, stepsOpen, ofStep.map((entry) => entry.index)).map(({ step, index }) => (
             <View key={`${index}:${step.text}`}>
             <Row t={t}>
-              <Icon name={step.status === "completed" ? "CircleCheck" : step.status === "in_progress" ? "CircleDot" : "Circle"} size={ICON} color={step.status === "completed" ? t.c.statusSuccess : step.status === "in_progress" ? t.c.accent : t.c.foregroundMuted} />
+              <StepMark t={t} state={step.status} running={brief.state === "working" || brief.state === "waiting"} size={ICON} />
               <RichText t={t} style={[{ flex: 1 }, step.status === "completed" && { color: t.c.foregroundMuted }]} text={`${step.text}${step.status !== "in_progress" ? "" : brief.state === "working" || brief.state === "waiting" ? " (running)" : " (not finished)"}`} />
             </Row>
             {ofStep.some((entry) => entry.index === index) ? <View style={{ paddingLeft: indent(t) }}>{ofStep.filter((entry) => entry.index === index).map((entry) => failedCommand(entry.failed))}</View> : null}
@@ -378,7 +386,7 @@ function BriefBlocks({ t, brief, helper, busy, send, answer, dismiss, copy, now,
         </Group>
       ) : null,
       "pull-requests": brief.prs.length ? (
-        <Group t={t} icon="GitPullRequest" title="Pull requests" summary={(prFacts.some((fact) => fact.endsWith(" merged")) ? prFacts : [brief.prs.length, ...prFacts]).join(" · ")}>
+        <Group t={t} icon="GitPullRequest" hue="teamwork" title="Pull requests" summary={(prFacts.some((fact) => fact.endsWith(" merged")) ? prFacts : [brief.prs.length, ...prFacts]).join(" · ")}>
           {prs.map((pr) => <PullRequest key={pr.url} t={t} pr={pr} now={now} />)}
           {allPrs || prs.length < brief.prs.length ? <TextButton t={t} icon={allPrs ? "ChevronUp" : "ChevronDown"} label={allPrs ? "Show fewer pull requests" : `Show all ${brief.prs.length} pull requests`} onPress={() => setAllPrs(!allPrs)} /> : null}
         </Group>
@@ -386,11 +394,11 @@ function BriefBlocks({ t, brief, helper, busy, send, answer, dismiss, copy, now,
       failed: loose.length ? (
         <Group t={t} icon="SquareTerminal" tone={loose.some(isCurrent) ? t.c.statusDanger : undefined} title="Failed commands" summary={loose.length} defaultOpen={loose.some(isCurrent)}>
           {loose.map((failed) => failedCommand(failed))}
-          {loose.length > 1 ? <TextButton t={t} label="Dismiss all" accessibilityLabel="Dismiss all failed commands" disabled={!!busy} onPress={() => dismiss(...loose.map((failed) => failed.id))} /> : null}
+          {loose.length > 1 ? <TextButton t={t} icon="ListX" label="Dismiss all" accessibilityLabel="Dismiss all failed commands" disabled={!!busy} onPress={() => dismiss(...loose.map((failed) => failed.id))} /> : null}
         </Group>
       ) : null,
       evidence: brief.evidence.length ? (
-        <Group t={t} icon="Link" title="Evidence" summary={brief.evidence.length} defaultOpen={brief.evidence.length <= EVIDENCE_SHOWN}>
+        <Group t={t} icon="Link" hue="output" title="Evidence" summary={brief.evidence.length} defaultOpen={brief.evidence.length <= EVIDENCE_SHOWN}>
           {brief.evidence.map((link) => (
             <Row key={link.id} t={t} onPress={() => void openExternalUrl(link.url)} label={`Open ${link.label}`}>
               <Icon name={EVIDENCE[link.kind].icon} size={ICON} color={t.c.accent} />
@@ -401,12 +409,12 @@ function BriefBlocks({ t, brief, helper, busy, send, answer, dismiss, copy, now,
         </Group>
       ) : null,
       paste: brief.paste.length ? (
-        <Group t={t} icon="ClipboardPaste" title="Ready to paste" summary={brief.paste.length} gap={t.space.md}>
+        <Group t={t} icon="ClipboardPaste" hue="output" title="Ready to paste" summary={brief.paste.length} gap={t.space.md}>
           {brief.paste.map((item) => (
             <View key={item.id} style={{ gap: t.space.sm }}>
               <Text style={t.text.label}>{item.label}</Text>
               <Excerpt t={t} text={item.text} name={item.label} />
-              <View style={{ flexDirection: "row", gap: t.space.xs }}><CardButton t={t} icon="Copy" label="Copy" onPress={() => copy(item.text)} /><CardButton t={t} variant="ghost" label="Dismiss" disabled={!!busy} onPress={() => dismiss(item.id)} /></View>
+              <View style={{ flexDirection: "row", gap: t.space.xs }}><CardButton t={t} icon="Copy" label="Copy" onPress={() => copy(item.text)} /><CardButton t={t} variant="ghost" icon="X" label="Dismiss" disabled={!!busy} onPress={() => dismiss(item.id)} /></View>
             </View>
           ))}
         </Group>
@@ -424,10 +432,10 @@ function BriefBlocks({ t, brief, helper, busy, send, answer, dismiss, copy, now,
 
 function Members({ t, members, openAgent }: { t: Tokens; members: readonly Member[]; openAgent?: (id: string) => void }) {
   return (
-    <Group t={t} icon="Users" title="Members" summary={members.length}>
+    <Group t={t} icon="Users" hue="teamwork" title="Members" summary={members.length}>
       {members.map((member) => (
         <Row key={member.agentId} t={t} onPress={openAgent ? () => openAgent(member.agentId) : undefined} label={`Open ${member.title ?? "member"}`} top>
-          <View style={{ width: 8, height: 8, marginTop: 6, borderRadius: 4, backgroundColor: stateColor(t, member.state) }} />
+          <FirstLine t={t}><StateMark t={t} state={member.state} size={ICON} /></FirstLine>
           <View style={{ flex: 1, gap: 2 }}>
             <Text numberOfLines={1} style={t.text.body}>{member.title ?? "Untitled agent"}</Text>
             <Text numberOfLines={1} style={t.text.meta}>{STATE_LABEL[member.state]}{member.needsYou ? ` · ${member.needsYou} need${member.needsYou === 1 ? "s" : ""} you` : ""}{member.goal ? ` · ${plainLine(member.goal)}` : ""}</Text>
@@ -444,12 +452,12 @@ function SwarmBlock({ t, swarm, ownWorktrees, setOwnWorktrees, busy, onStart, on
     const reported = swarm.members.filter((member) => member.result !== null).length;
     const state = (member: Swarm["members"][number]) => (member.result !== null ? "Reported" : member.gone ? "Archived" : member.latest ? "Needs a look" : "Working");
     return (
-      <Group t={t} icon="Network" title="Swarm" gap={t.space.xs}>
+      <Group t={t} icon="Network" hue="teamwork" title="Swarm" gap={t.space.xs}>
         <RichText t={t} text={swarm.summary} />
         <Text style={t.text.meta}>{swarm.resultsSentAt ? "Results were sent to this chat." : `${reported} of ${swarm.members.length} parts reported. Results go to this chat when all have.`}</Text>
         {swarm.error ? <Text accessibilityRole="alert" style={t.text.danger}>{swarm.error}</Text> : null}
-        {swarm.members.map((member) => <Row key={member.agentId} t={t} onPress={openAgent ? () => openAgent(member.agentId) : undefined} label={`Open ${member.title}`}><Icon name={member.result !== null ? "CircleCheck" : member.latest || member.gone ? "CircleAlert" : "CircleDot"} size={ICON} color={member.result !== null ? t.c.statusSuccess : member.latest || member.gone ? t.c.statusWarning : t.c.accent} /><Text style={[t.text.body, { flex: 1 }]}>{member.title}</Text><Text style={t.text.meta}>{state(member)}</Text></Row>)}
-        {!swarm.resultsSentAt ? <View style={{ flexDirection: "row" }}><CardButton t={t} variant="secondary" label={busy === "swarm:finish" ? "Sending…" : "Finish now"} disabled={!!busy} accessibilityLabel="Finish now: send the parts that reported, and stop waiting for the rest" onPress={onFinish} /></View> : null}
+        {swarm.members.map((member) => <Row key={member.agentId} t={t} onPress={openAgent ? () => openAgent(member.agentId) : undefined} label={`Open ${member.title}`}>{member.result === null && !member.latest && !member.gone ? <RunningMark t={t} size={ICON} /> : <Icon name={member.result !== null ? "CircleCheck" : "CircleAlert"} size={ICON} color={member.result !== null ? t.c.statusSuccess : t.c.statusWarning} />}<Text style={[t.text.body, { flex: 1 }]}>{member.title}</Text><Text style={t.text.meta}>{state(member)}</Text></Row>)}
+        {!swarm.resultsSentAt ? <View style={{ flexDirection: "row" }}><CardButton t={t} variant="secondary" icon="Send" label={busy === "swarm:finish" ? "Sending…" : "Finish now"} disabled={!!busy} accessibilityLabel="Finish now: send the parts that reported, and stop waiting for the rest" onPress={onFinish} /></View> : null}
       </Group>
     );
   }
@@ -472,8 +480,8 @@ function SwarmBlock({ t, swarm, ownWorktrees, setOwnWorktrees, busy, onStart, on
       </Pressable>
       {ownWorktrees ? <Text style={t.text.meta}>Each worktree branches from the repository's default branch, so it does not have this chat's uncommitted changes. Commit or push them first if the parts need them.</Text> : null}
       <View style={{ flexDirection: "row", gap: t.space.sm, flexWrap: "wrap" }}>
-        <Button t={t} variant="primary" label={busy === "swarm:start" ? "Starting…" : `Start ${swarm.parts.length} agents`} disabled={!!busy} onPress={onStart} />
-        <Button t={t} variant="ghost" label="Discard" disabled={!!busy} onPress={onDiscard} />
+        <Button t={t} variant="primary" icon="Play" label={busy === "swarm:start" ? "Starting…" : `Start ${swarm.parts.length} agents`} disabled={!!busy} onPress={onStart} />
+        <Button t={t} variant="ghost" icon="X" label="Discard" disabled={!!busy} onPress={onDiscard} />
       </View>
     </Section>
   );

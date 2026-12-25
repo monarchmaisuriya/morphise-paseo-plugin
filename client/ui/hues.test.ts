@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { isDarkSurface, statusColor, withAlpha } from "./hues";
+import { contrast } from "../../shared/polish/theme";
+import { cardHue, isDarkSurface, statusColor, withAlpha } from "./hues";
 
 describe("withAlpha", () => {
   it("reads every colour form a theme uses", () => {
@@ -26,5 +27,15 @@ describe("running status colour", () => {
   it("tells dark backgrounds from light", () => {
     expect([isDarkSurface("#111"), isDarkSurface("#f5f5f5"), isDarkSurface("#a0a0a0")]).toEqual([true, false, false]);
     expect([isDarkSurface("rgb(255, 255, 255)"), isDarkSurface("rgba(20, 20, 24, 1)"), isDarkSurface("white")]).toEqual([false, true, true]);
+  });
+});
+
+describe("card hues", () => {
+  const theme = (surface0: string) => ({ statusWarning: "#db932e", statusDanger: "#f7796d", statusSuccess: "#35c264", foregroundMuted: "#888888", foreground: "#ffffff", surface0 });
+  it("keep 3:1 contrast on a card's gray in dark and light themes", () => {
+    for (const hue of ["work", "teamwork", "output"] as const) {
+      expect(contrast(cardHue(theme("#141414"), hue), "#2b2b2b")).toBeGreaterThanOrEqual(3);
+      expect(contrast(cardHue(theme("#ffffff"), hue), "#f6f6f6")).toBeGreaterThanOrEqual(3);
+    }
   });
 });

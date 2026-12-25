@@ -5,6 +5,7 @@ import type { Brief, Turn } from "../shared/chat-brief";
 import { plainLine } from "../shared/markdown-text";
 import { formatElapsed } from "../shared/time-text";
 import { FirstLine, Group, ICON, indent, RichText, Row, RowEnd, Section, surface, TextButton } from "./activities-parts";
+import { Reveal } from "./activities-look";
 import { pastTurns } from "./activities-target";
 import { Prose } from "./polish/rows/prose";
 import { Icon, type Tokens } from "./ui/kit";
@@ -20,17 +21,17 @@ export function NowCard({ t, brief, action }: { t: Tokens; brief: Brief; action:
   const request = brief.state === "working" || brief.state === "waiting" ? brief.activity[0]?.request : undefined;
   if (request === undefined || (!request && !action)) return null;
   return (
-    <Section t={t} icon="Activity" title="Now" gap={t.space.xs}>
+    <Section t={t} icon="Activity" hue="work" title="Now" gap={t.space.xs}>
       {request ? <RichText t={t} selectable numberOfLines={3} text={request} /> : null}
       {action ? <Text numberOfLines={1} style={t.text.meta}>{action}</Text> : null}
     </Section>
   );
 }
 
-// How a turn ended, on the line that runs down the history: a dot, or an icon when it failed or was stopped.
+// How a turn ended, on the line that runs down the history.
 function TurnMark({ t, outcome }: { t: Tokens; outcome: Turn["outcome"] }) {
-  if (outcome === "completed") return <View style={{ width: ICON, alignItems: "center" }}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: t.c.foregroundMuted }} /></View>;
-  return <Icon name={outcome === "failed" ? "CircleX" : "CircleSlash"} size={ICON} color={outcome === "failed" ? t.c.statusDanger : t.c.foregroundMuted} />;
+  const [icon, color] = outcome === "completed" ? ["CircleCheck", t.c.statusSuccess] : outcome === "failed" ? ["CircleX", t.c.statusDanger] : ["CircleSlash", t.c.foregroundMuted];
+  return <Icon name={icon} size={ICON} color={color} />;
 }
 
 // What was asked, the start of the reply, and what the turn did; on a press the steps it finished and the whole reply.
@@ -63,13 +64,13 @@ function PastTurn({ t, turn, last, now, readReply }: { t: Tokens; turn: Turn; la
         <RowEnd t={t} time={turn.at && formatElapsed(turn.at, now)} open={canOpen ? open : undefined} />
       </Row>
       {open ? (
-        <View style={{ gap: t.space.sm, paddingLeft: indent(t), paddingBottom: t.space.md }}>
+        <Reveal><View style={{ gap: t.space.sm, paddingLeft: indent(t), paddingBottom: t.space.md }}>
           {turn.finished.length ? <View>{turn.finished.map((step, index) => <Row key={`${index}:${step}`} t={t}><Icon name="CircleCheck" size={ICON} color={t.c.statusSuccess} /><RichText t={t} style={{ flex: 1 }} text={step} /></Row>)}</View> : null}
           {more && reply ? <Prose text={reply} /> : null}
           {read === "reading" ? <Text style={t.text.meta}>Reading the reply…</Text> : null}
-          {read === "failed" ? <View><Text accessibilityRole="alert" style={t.text.danger}>The reply could not be read.</Text><TextButton t={t} label="Try again" onPress={fetchReply} /></View> : null}
+          {read === "failed" ? <View><Text accessibilityRole="alert" style={t.text.danger}>The reply could not be read.</Text><TextButton t={t} icon="RotateCw" label="Try again" onPress={fetchReply} /></View> : null}
           {typeof read === "object" && read && read.reply === null ? <Text style={t.text.meta}>The reply is no longer kept here. It is in the chat.</Text> : null}
-        </View>
+        </View></Reveal>
       ) : null}
     </View>
   );

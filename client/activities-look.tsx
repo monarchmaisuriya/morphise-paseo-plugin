@@ -1,0 +1,92 @@
+// How Activities uses colour and motion: a hue on a card's icon, a mark for each state, and short movements that say what
+// changed. A setting on this device turns both off; reduced motion stills the movements by itself.
+import { useSettings } from "@getpaseo/plugin/client";
+import { createContext, type ReactNode, useContext, useRef } from "react";
+import { Animated, Platform, type ViewStyle } from "react-native";
+import { activityCardSettings } from "../shared/activities-cards";
+import type { BriefState } from "../shared/chat-brief";
+import { useDeviceValue } from "./device-choices";
+import { useTween } from "./polish/rows/row";
+import { StatusSpinner } from "./status-spinner";
+import { type CardHue, cardHue, statusColor } from "./ui/hues";
+import { Icon, type Tokens } from "./ui/kit";
+
+const ColorAndMotion = createContext(true);
+export function ActivitiesLook({ children }: { children: ReactNode }) {
+  const [on] = useDeviceValue(useSettings(activityCardSettings), "colorAndMotion", true);
+  return <ColorAndMotion.Provider value={on}>{children}</ColorAndMotion.Provider>;
+}
+
+const MOVE_MS = 180, FILL_MS = 300;
+/** How long a movement takes; none when the setting is off. */
+const useDuration = (ms: number) => (useContext(ColorAndMotion) ? ms : 0);
+
+/** The colour of a card's icon: gray for what is over, and for every card when the setting is off. */
+export function useCardHue(t: Tokens, hue: CardHue | undefined): string {
+  return useContext(ColorAndMotion) && hue ? cardHue(t.c, hue) : t.c.foregroundMuted;
+}
+
+/** Eases a background in and out under the pointer. The iOS and Android apps have no pointer to follow. */
+export function useHoverFade(): ViewStyle | null {
+  const duration = useDuration(120);
+  return Platform.OS === "web" && duration ? ({ transitionProperty: "background-color", transitionDuration: `${duration}ms` } as object) : null;
+}
+
+/** An arrow that points right while folded and turns down as what it opens shows. */
+export function FoldArrow({ t, open, size }: { t: Tokens; open: boolean; size: number }) {
+  const turn = useTween(open ? 1 : 0, useDuration(MOVE_MS));
+  return <Animated.View style={{ transform: [{ rotate: turn.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "90deg"] }) }] }}><Icon name="ChevronRight" size={size} color={t.c.foregroundMuted} /></Animated.View>;
+}
+
+/** Fades in what a press has just opened. With `when` false it is simply there. */
+export function Reveal({ when = true, children }: { when?: boolean; children: ReactNode }) {
+  const duration = useDuration(MOVE_MS);
+  const shown = useTween(1, duration, when && duration ? 0 : 1);
+  return <Animated.View style={{ opacity: shown, transform: [{ translateY: shown.interpolate({ inputRange: [0, 1], outputRange: [-4, 0] }) }] }}>{children}</Animated.View>;
+}
+
+/** The filled part of a bar, `share` from 0 to 1. It grows to a new share instead of jumping. */
+export function Fill({ share, color, height }: { share: number; color?: string; height: number }) {
+  // Widths are laid out, so the native driver cannot move them.
+  const width = useTween(share, useDuration(FILL_MS), share, false);
+  return <Animated.View style={{ height, width: width.interpolate({ inputRange: [0, 1], outputRange: ["0%", "100%"] }), backgroundColor: color }} />;
+}
+
+/** Something under way: a turning ring, or a still mark when the setting is off. */
+export function RunningMark({ t, size }: { t: Tokens; size: number }) {
+  return useContext(ColorAndMotion) ? <StatusSpinner dot="running" spin="fast" colors={t.c} size={size} stroke={2} /> : <Icon name="CircleDot" size={size} color={statusColor(t.c, "running")} />;
+}
+
+export function stateColor(t: Tokens, state: BriefState): string {
+  return state === "waiting" ? t.c.statusWarning : state === "failed" ? t.c.statusDanger : state === "working" ? statusColor(t.c, "running") : state === "done" ? t.c.statusSuccess : t.c.foregroundMuted;
+}
+
+const STATE_ICON: Record<Exclude<BriefState, "working">, string> = { waiting: "Hand", failed: "CircleX", done: "CircleCheck", idle: "Circle" };
+/** A chat's state as a mark; its words stand beside it. */
+export function StateMark({ t, state, size }: { t: Tokens; state: BriefState; size: number }) {
+  return <Settle mark={state}>{state === "working" ? <RunningMark t={t} size={size} /> : <Icon name={STATE_ICON[state]} size={size} color={stateColor(t, state)} />}</Settle>;
+}
+
+export type StepState = "completed" | "in_progress" | "pending";
+/** How far a step is. `running` is false for a step left under way by a chat that has stopped. */
+export function StepMark({ t, state, running, size }: { t: Tokens; state: StepState; running: boolean; size: number }) {
+  return (
+    <Settle mark={state}>
+      {state === "in_progress" && running ? <RunningMark t={t} size={size} />
+        : <Icon name={state === "completed" ? "CircleCheck" : state === "in_progress" ? "CircleDot" : "Circle"} size={size} color={state === "completed" ? t.c.statusSuccess : t.c.foregroundMuted} />}
+    </Settle>
+  );
+}
+
+// A mark that changes while it shows grows into place, so a step that finishes is noticed. The first one is simply there.
+function Settle({ mark, children }: { mark: string; children: ReactNode }) {
+  const first = useRef(mark);
+  const changed = useRef(false);
+  if (first.current !== mark) changed.current = true;
+  return <Grow key={mark} on={changed.current}>{children}</Grow>;
+}
+function Grow({ on, children }: { on: boolean; children: ReactNode }) {
+  const duration = useDuration(MOVE_MS);
+  const scale = useTween(1, duration, on && duration ? 0.5 : 1);
+  return <Animated.View style={{ transform: [{ scale }] }}>{children}</Animated.View>;
+}

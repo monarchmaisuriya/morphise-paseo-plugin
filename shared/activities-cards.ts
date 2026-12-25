@@ -1,12 +1,15 @@
-// The cards of Activities and the order they are drawn in, which the user sets by dragging a card.
+// The cards of Activities, the order they are drawn in, which the user sets by dragging a card, and whether they use colour and motion.
 import { defineSettings } from "@getpaseo/plugin";
 import { z } from "zod";
 
 export const ACTIVITY_CARDS = ["swarm", "needs-you", "now", "steps", "stats", "pull-requests", "failed", "evidence", "paste", "artifacts", "history", "source", "members", "close-out"] as const;
 export type ActivityCard = (typeof ACTIVITY_CARDS)[number];
 
-/** Kept on this device, for every chat; empty keeps the default order. */
-export const activityCardSettings = defineSettings({ id: "activities-cards", scope: "device", version: 1, schema: z.object({ order: z.array(z.string().max(40)).max(40).catch([]).default([]) }) });
+/** Kept on this device, for every chat. An empty order is the default one; `colorAndMotion` off draws the cards' icons gray and keeps them still. */
+export const activityCardSettings = defineSettings({ id: "activities-cards", scope: "device", version: 1, schema: z.object({
+  order: z.array(z.string().max(40)).max(40).catch([]).default([]),
+  colorAndMotion: z.boolean().catch(true).default(true),
+}) });
 
 /** The saved order without unknown or repeated names. A card it misses follows the card before it in the default order. */
 export function cardOrder(saved: readonly string[]): ActivityCard[] {

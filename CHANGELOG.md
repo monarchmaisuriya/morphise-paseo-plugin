@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.217.0 - 2026-12-25
+
+- **The Activities panel has more icons and quiet colour.** Three card colours, on the icon only: blue for the work (Now, Steps), purple for teamwork (Pull requests, Members), teal for what came out of it (Session stats, Evidence, Ready to paste, Artifacts, Close out). The state at the top, each pull request and each finished turn now have a mark of their own, and the buttons that had only words have an icon.
+- **It moves a little.** Running steps show a turning ring, a step's mark grows into place when its state changes, progress bars ease to their new length, and arrows and folded cards open smoothly. The device's reduced motion setting is followed.
+- **One switch turns it off.** Settings → Chat → Activities look, "Colour and motion in Activities". It is on by default and kept on each device. Red, amber and green for a state stay either way.
+
 ## 0.216.0 - 2026-12-25
 
 - **Islands: a floating layout and a New workspace dialog.** Ported from [Floating Islands](https://paseo.sh/plugins/jeroenfrenken/islands) by Jeroen Frenken (MIT). Settings → General → Islands has a switch for each, both off by default. The layout turns the sidebar, the workspace, the files panel and the header into rounded panels with space between them, with three spacings and two themes of its own. The dialog opens New workspace over the current workspace.

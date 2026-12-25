@@ -5,6 +5,7 @@ import { statsSettings } from "../../shared/stats";
 import { activitySettings } from "../../shared/activity";
 import { groupOrderSettings } from "../../shared/project-groups";
 import { showEnabled, showSettings } from "../../shared/show";
+import { activityCardSettings } from "../../shared/activities-cards";
 import { activitiesSettings } from "../../shared/chat-brief";
 import { SettingsAction, SettingsCard, SettingsRow } from "@getpaseo/plugin/client/ui";
 import { EXTRAS, extraOn } from "../../shared/extras";
@@ -262,6 +263,7 @@ export function ChatTab(form: Form): ReactNode {
       {/* Not about drawing rows, so they stay when Morphise's chat rows are off. */}
       <ShowInPaseoSetting theme={form.theme} />
       <ActivitiesHelperSetting />
+      <ActivitiesLookSetting />
       <SessionStatsSetting />
     </>
   );
@@ -459,6 +461,19 @@ function ActivitiesHelperSetting() {
     <SettingsSection title="Activities helper" info="The Activities tab beside each chat shows its state, steps, pull requests, failed commands, where it started and every turn, all read from the chat itself. With this on, after each turn of a top-level chat a hidden helper agent, on that chat's own provider and model, also reads its latest reply for the chat's goal, the questions it asks you (with answer buttons) and text written for you to send someone. It costs one short model call per new reply. The helper is sent the chat's first message (up to 2,000 characters) and its latest reply (up to 8,000), with key-shaped text hidden first.">
       <SettingsCard>
         <SwitchField label="Read questions and text to paste from replies" error={failed} hint="Off by default. Answer buttons send a normal message to the chat; nothing is sent outside Paseo." value={stored.values.helper} onChange={set} />
+      </SettingsCard>
+    </SettingsSection>
+  );
+}
+
+function ActivitiesLookSetting() {
+  const stored = useSettings(activityCardSettings);
+  const [on, setOn, , failed] = useDeviceValue(stored, "colorAndMotion", true);
+  if (stored.status !== "ready") return <StoredSettingStatus title="Activities look" label="Colour and motion in Activities" stored={stored} />;
+  return (
+    <SettingsSection title="Activities look" info="Kept on this device only. Blue is work under way, purple is agents and pull requests, and green-blue is what the chat made or measured.">
+      <SettingsCard>
+        <SwitchField label="Colour and motion in Activities" hint="On by default. Off: card icons are gray, and nothing turns, grows or fades. States such as failed keep their colour. Your device's reduced motion setting stills the movements by itself." value={on} onChange={setOn} error={failed} />
       </SettingsCard>
     </SettingsSection>
   );
