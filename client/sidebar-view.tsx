@@ -100,7 +100,7 @@ import { FOCUS_TAB_SETUP, FOCUS_TABS, focusSelections, focusStatuses, toggleFocu
 import { FocusOption, SidebarFocusDropdown } from "./sidebar-focus";
 import { usePrefs } from "./polish/prefs";
 import { useSidebarMessage } from "./use-sidebar-message";
-import { RuntimeDetails, RuntimeStrip, useSidebarRuntime, type SidebarRuntime } from "./sidebar-runtime";
+import { RuntimeDetails, RuntimeStrip, runtimeWindow, useSidebarRuntime, type SidebarRuntime } from "./sidebar-runtime";
 import { WorkspaceUsage } from "./workspace-usage";
 import { DetailFact } from "./detail-fact";
 import { FOLDED_CARD_GAP, QuickChatSidebarSection } from "./quick-chat-sidebar";
@@ -221,8 +221,8 @@ const toggleSelected = (workspaceKey: string) => {
 
 // A chat row opens with its provider mark under the workspace tile, then its source tile.
 // `COLUMN.chat` is where that second column starts, from the row's padding; a sub-agent's mark stands in it.
-const PROVIDER_MARK = 12;
-const COLUMN = { gap: 8, chat: TILE_SIZE + 8 } as const;
+const PROVIDER_MARK = 9;
+const COLUMN = { gap: 8, chat: TILE_SIZE } as const;
 // Sizes match Paseo's own sidebar (measured on 0.16.0-beta.1): 36px rows inset 8px with an 8px
 // radius, 14px titles, 12px muted section labels and dimmer 12px times; the selected row uses
 // surface2. "Comfortable" density adds 4px to each row.
@@ -288,11 +288,11 @@ function viewStyles(theme: Theme, config: ViewConfig, look: ReturnType<typeof si
     selected: { backgroundColor: withAlpha(c.surface2, 0.7) ?? c.surface2 },
     hovered: { backgroundColor: c.surface1 },
     label: { color: c.foreground, fontSize: rowText, flexShrink: 1 },
-    childLabel: { color: c.foregroundMuted, fontSize: rowText, flexShrink: 1 },
+    childLabel: { color: c.foregroundMuted, fontSize: scaledFont(theme, "base", textSize - 1), flexShrink: 1 },
     secondary: { color: c.foregroundMuted, fontSize: size("sm"), flexShrink: 1, opacity: 0.75 },
     time: { color: c.foregroundMuted, fontSize: size("sm"), marginLeft: "auto" as const, flexShrink: 0 },
     // Short times share a right edge and a width, so what stands before them lines up too.
-    timeColumn: { minWidth: 24, textAlign: "right" as const },
+    timeColumn: { fontSize: scaledFont(theme, "sm", 11), minWidth: 24, textAlign: "right" as const },
     added: { color: c.statusSuccess, fontSize: size("sm") },
     removed: { color: c.statusDanger, fontSize: size("sm") },
     dot: { width: 7, height: 7, borderRadius: 4 },
@@ -586,7 +586,7 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
         showActions={linksTasks(shared, reference.hostId) && shared.chatReminders.has(reference.id)}
         main={
           <>
-            {sub ? <StatusMark indicator={indicator} branch shared={shared} reason={attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title} /> : <><View testID={`morphise-chat-provider-${chat.provider}`} accessibilityLabel={`Provider: ${chat.provider}`} style={styles.iconColumn}><MutedMark><ProviderIcon provider={chat.provider} hostId={reference.hostId} size={PROVIDER_MARK} color={providerIconColor(chat.provider, props.theme.colors.foreground)} /></MutedMark></View><View style={{ width: CHAT_TILE_SIZE, height: 20, alignItems: "center", justifyContent: "center", flexShrink: 0 }}><MutedMark status><SourceTile source={source} status={{ indicator, reason: attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title, now: +now }} colors={props.theme.colors} size={CHAT_TILE_SIZE} /></MutedMark></View></>}
+            {sub ? <StatusMark indicator={indicator} branch shared={shared} reason={attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title} /> : <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 0 }}><View testID={`morphise-chat-provider-${chat.provider}`} accessibilityLabel={`Provider: ${chat.provider}`} style={styles.iconColumn}><MutedMark><ProviderIcon provider={chat.provider} hostId={reference.hostId} size={PROVIDER_MARK} color={providerIconColor(chat.provider, props.theme.colors.foreground)} /></MutedMark></View><MutedMark status><SourceTile source={source} status={{ indicator, reason: attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title, now: +now }} colors={props.theme.colors} size={CHAT_TILE_SIZE} /></MutedMark></View>}
             <Text style={[styles.childLabel, onActivePath ? { color: props.theme.colors.foreground } : null, indicator === "attention" ? { fontWeight: "600", color: props.theme.colors.foreground } : null]} numberOfLines={1}>
               {chat.name}
             </Text>
@@ -1350,6 +1350,7 @@ function WorkspaceRow({ reference, visiting = false, shared }: { reference: Work
     shows.labels && workspace.labels.length ? `labels ${workspace.labels.join(", ")}` : null,
     shows.services && info?.services.length ? `services ${info.services.map((service) => `${service.name} ${service.running ? "running" : "stopped"}`).join(", ")}` : null,
     line?.text,
+    runtimeTotal ? runtimeWindow(runtimeTotal) : null,
     pr ? `pull request${pr.number ? ` ${pr.number}` : ""} ${pr.state}${shows.checks && pr.checks !== "none" ? `, ${CHECKS_TEXT[pr.checks]}` : ""}` : null,
     reminder ? `reminder ${formatDue(reminder, now)}` : null,
   ]
