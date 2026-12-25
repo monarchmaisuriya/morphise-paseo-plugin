@@ -5,7 +5,7 @@ import { copyText, useToast } from "@getpaseo/plugin/client/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { briefChanges, briefDismiss, briefRead, briefRebuild, type Brief, type BriefState, type BriefView, type Member } from "../shared/chat-brief";
-import { overlaps, swarmDiscard, swarmRead, swarmStart, type Swarm } from "../shared/swarm";
+import { overlaps, swarmDiscard, swarmFinish, swarmRead, swarmStart, type Swarm } from "../shared/swarm";
 import { formatElapsed } from "../shared/time-text";
 import { Button, Icon, useTokens, type Tokens } from "./ui/kit";
 
@@ -61,7 +61,7 @@ export function createActivitiesPanel(client: PluginClientContext) {
       const unsubscribe = handle.timeline.subscribe((update) => {
         const event = (update as { event?: { type?: string; item?: { type?: string; status?: string } } })?.event;
         if (event?.type !== "timeline" || !(event.item?.type === "todo" || (event.item?.type === "tool_call" && event.item.status === "failed"))) return;
-        timer ??= setTimeout(() => { timer = null; void client.rpc(briefRebuild, { agentId }).then(setView, () => undefined); }, 3000);
+        timer ??= setTimeout(() => { timer = null; const mine = ++generation.current; void client.rpc(briefRebuild, { agentId }).then((next) => { if (mine === generation.current) setView(next); }, () => undefined); }, 3000);
       });
       return () => { if (timer) clearTimeout(timer); unsubscribe(); };
     }, [agentId]);
@@ -90,6 +90,7 @@ export function createActivitiesPanel(client: PluginClientContext) {
         {swarm && swarm.status !== "discarded" ? <SwarmBlock t={t} swarm={swarm} ownWorktrees={ownWorktrees} setOwnWorktrees={setOwnWorktrees} busy={busy}
           onStart={() => act("swarm:start", () => client.rpc(swarmStart, { leadId: agentId, ownWorktrees }), "Swarm started")}
           onDiscard={() => act("swarm:discard", () => client.rpc(swarmDiscard, { leadId: agentId }), "Split discarded")}
+          onFinish={() => act("swarm:finish", () => client.rpc(swarmFinish, { leadId: agentId }), "Sent what has come in")}
           openAgent={navigation ? (id) => navigation.openAgent({ agentId: id }) : undefined} /> : null}
         {brief ? <BriefBlocks t={t} brief={brief} helper={view.helper} busy={busy} send={send} dismiss={dismiss} now={now} copy={(text) => void copyText(text).then(() => toast.show("Copied"), (cause: unknown) => toast.error(String(cause)))} /> : null}
         {view.members.length ? <Members t={t} members={view.members} openAgent={navigation ? (id) => navigation.openAgent({ agentId: id }) : undefined} /> : null}
@@ -121,6 +122,7 @@ function Header({ t, brief, now, onRebuild, busy }: { t: Tokens; brief: Brief | 
 }
 
 function BriefBlocks({ t, brief, helper, busy, send, dismiss, copy, now }: { t: Tokens; brief: Brief; helper: boolean; busy: string | null; send(text: string): void; dismiss(id: string): void; copy(text: string): void; now: Date }) {
+  const [turnsOpen, setTurnsOpen] = useState(false);
   const asks = brief.permissions.length + brief.questions.length;
   return (
     <>
@@ -187,7 +189,8 @@ function BriefBlocks({ t, brief, helper, busy, send, dismiss, copy, now }: { t: 
       ) : null}
       {brief.activity.length ? (
         <Section t={t} title="Recent turns" count={brief.activity.length}>
-          {brief.activity.map((turn, index) => (
+          <Button t={t} size="sm" variant="ghost" icon={turnsOpen ? "ChevronUp" : "ChevronDown"} label={turnsOpen ? "Hide turns" : "Show turns"} onPress={() => setTurnsOpen(!turnsOpen)} />
+          {!turnsOpen ? null : brief.activity.map((turn, index) => (
             <Row key={`${turn.turnId ?? index}`} t={t}>
               <Text style={[t.text.meta, { width: 64 }]}>{ago(turn.at, now) ?? ""}</Text>
               <Text numberOfLines={2} style={[t.text.body, { flex: 1 }, turn.outcome !== "completed" && { color: t.c.statusDanger }]}>{turn.outcome === "completed" ? "" : `${turn.outcome === "failed" ? "Failed" : "Stopped"}: `}{turn.text || "(no reply)"}</Text>
@@ -215,16 +218,18 @@ function Members({ t, members, openAgent }: { t: Tokens; members: readonly Membe
   );
 }
 
-function SwarmBlock({ t, swarm, ownWorktrees, setOwnWorktrees, busy, onStart, onDiscard, openAgent }: { t: Tokens; swarm: Swarm; ownWorktrees: boolean; setOwnWorktrees(value: boolean): void; busy: string | null; onStart(): void; onDiscard(): void; openAgent?: (id: string) => void }) {
+function SwarmBlock({ t, swarm, ownWorktrees, setOwnWorktrees, busy, onStart, onDiscard, onFinish, openAgent }: { t: Tokens; swarm: Swarm; ownWorktrees: boolean; setOwnWorktrees(value: boolean): void; busy: string | null; onStart(): void; onDiscard(): void; onFinish(): void; openAgent?: (id: string) => void }) {
   const clash = overlaps(swarm.parts);
-  if (swarm.status === "running") {
+  if (swarm.status === "running" || swarm.status === "stopped") {
     const reported = swarm.members.filter((member) => member.result !== null).length;
+    const state = (member: Swarm["members"][number]) => (member.result !== null ? "Reported" : member.gone ? "Archived" : member.latest ? "Needs a look" : "Working");
     return (
       <Section t={t} title="Swarm">
         <Text style={t.text.body}>{swarm.summary}</Text>
-        <Text style={t.text.meta}>{swarm.resultsSentAt ? "All parts reported; results were sent to this chat." : `${reported} of ${swarm.members.length} parts reported. Results go to this chat when all have.`}</Text>
+        <Text style={t.text.meta}>{swarm.resultsSentAt ? "Results were sent to this chat." : `${reported} of ${swarm.members.length} parts reported. Results go to this chat when all have.`}</Text>
         {swarm.error ? <Text accessibilityRole="alert" style={t.text.danger}>{swarm.error}</Text> : null}
-        {swarm.members.map((member) => <Row key={member.agentId} t={t} onPress={openAgent ? () => openAgent(member.agentId) : undefined} label={`Open ${member.title}`}><Icon name={member.result !== null ? "CircleCheck" : "CircleDot"} size={14} color={member.result !== null ? t.c.statusSuccess : t.c.accent} /><Text style={[t.text.body, { flex: 1 }]}>{member.title}</Text><Text style={t.text.meta}>{member.result !== null ? "Reported" : "Working"}</Text></Row>)}
+        {swarm.members.map((member) => <Row key={member.agentId} t={t} onPress={openAgent ? () => openAgent(member.agentId) : undefined} label={`Open ${member.title}`}><Icon name={member.result !== null ? "CircleCheck" : member.latest || member.gone ? "CircleAlert" : "CircleDot"} size={14} color={member.result !== null ? t.c.statusSuccess : member.latest || member.gone ? t.c.statusWarning : t.c.accent} /><Text style={[t.text.body, { flex: 1 }]}>{member.title}</Text><Text style={t.text.meta}>{state(member)}</Text></Row>)}
+        {!swarm.resultsSentAt ? <View style={{ flexDirection: "row" }}><Button t={t} size="sm" variant="secondary" label={busy === "swarm:finish" ? "Sending…" : "Finish now"} disabled={!!busy} accessibilityLabel="Finish now: send the parts that reported, and stop waiting for the rest" onPress={onFinish} /></View> : null}
       </Section>
     );
   }
@@ -232,7 +237,8 @@ function SwarmBlock({ t, swarm, ownWorktrees, setOwnWorktrees, busy, onStart, on
     <View style={{ gap: t.space.md, padding: t.space.md, borderRadius: t.radius.card, borderWidth: 1, borderColor: t.c.accent }}>
       <Text accessibilityRole="header" style={t.text.heading}>Proposed swarm · {swarm.parts.length} agents</Text>
       <Text style={t.text.body}>{swarm.summary}</Text>
-      <Text style={t.text.meta}>Nothing starts until you press Start. Each part runs as its own agent with this chat's model and mode, all at once on your provider quota, and this chat then uses another turn to combine the results.</Text>
+      <Text style={t.text.meta}>Nothing starts until you press Start. Each part runs as its own agent on {swarm.model ?? "this chat's model"}{swarm.mode ? ` in ${swarm.mode} mode` : ""}, all at once on your provider quota: {swarm.parts.length} full agent sessions, about {swarm.parts.length} times one chat's tokens, plus a turn here to combine them.</Text>
+      {swarm.mode && /bypass|full|yolo|never/i.test(swarm.mode) ? <Text accessibilityRole="alert" style={{ color: t.c.statusWarning, fontSize: t.text.meta.fontSize }}>This chat's mode ({swarm.mode}) runs tools without asking, so every part will too.</Text> : null}
       {swarm.parts.map((part, index) => (
         <View key={`${index}:${part.title}`} style={{ gap: 2 }}>
           <Text style={t.text.body}>{index + 1}. {part.title}</Text>
@@ -245,6 +251,7 @@ function SwarmBlock({ t, swarm, ownWorktrees, setOwnWorktrees, busy, onStart, on
         <Icon name={ownWorktrees ? "SquareCheck" : "Square"} size={16} color={ownWorktrees ? t.c.accent : t.c.foregroundMuted} />
         <Text style={[t.text.body, { flex: 1 }]}>Give each agent its own worktree (a separate copy of the code on its own branch)</Text>
       </Pressable>
+      {ownWorktrees ? <Text style={t.text.meta}>Each worktree branches from the repository's default branch, so it does not have this chat's uncommitted changes. Commit or push them first if the parts need them.</Text> : null}
       <View style={{ flexDirection: "row", gap: t.space.sm, flexWrap: "wrap" }}>
         <Button t={t} variant="primary" label={busy === "swarm:start" ? "Starting…" : `Start ${swarm.parts.length} agents`} disabled={!!busy} onPress={onStart} />
         <Button t={t} variant="ghost" label="Discard" disabled={!!busy} onPress={onDiscard} />

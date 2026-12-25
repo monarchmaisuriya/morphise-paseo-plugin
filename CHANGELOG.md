@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.207.2 - 2026-12-25
+
+- **Activities keeps what the helper found.** A permission prompt or a new turn while the helper was thinking could wipe its questions. Questions now stay until a newer reply arrives or the helper is turned off, and the helper runs once per reply, on the chat's own model.
+- **Activities' state clears.** A prompt left open by a canceled turn no longer shows "Waiting on you" forever, and after a daemon restart a chat stored as working is checked again.
+- **Swarms can't get stuck.** **Finish now** sends the parts that reported and stops waiting; an archived part no longer blocks the results; a part that ends by asking you something isn't counted as done. The proposal names the model and mode the parts run with, and warns when that mode runs tools without asking. Parts' reports reach the chat marked as reports, not instructions.
+- **Fewer false hides.** Commit hashes and file paths are no longer hidden as secrets; tokens in permission prompts now are. Overlap warnings catch a folder and a file inside it.
+
 ## 0.207.1 - 2026-12-25
 
 - **Activities reads chats another agent started.** A sub-agent's or swarm member's prompt arrives as a message from the other agent, not as your message, so its brief had no goal, no "Started from" and no recent turns. Those messages now count as prompts.

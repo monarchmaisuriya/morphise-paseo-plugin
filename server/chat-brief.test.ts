@@ -12,17 +12,17 @@ afterEach(async () => { await rm(dir, { recursive: true, force: true }); });
 const prompt = (turnId: string, text: string) => ({ turnId, timestamp: "2026-12-25T09:00:00Z", item: { type: "user_message", text, messageId: `u-${turnId}` } });
 const reply = (turnId: string, text: string) => ({ turnId, timestamp: "2026-12-25T09:01:00Z", item: { type: "assistant_message", text, messageId: `a-${turnId}` } });
 
-function fakePaseo(timelines: Record<string, unknown[]>, children: Record<string, string[]> = {}, helperReply = "") {
+function fakePaseo(timelines: Record<string, unknown[]>, children: Record<string, string[]> = {}, helperReply = "", hold?: Promise<void>, snapshot: Record<string, unknown> = {}) {
   const created: unknown[] = [];
   const archived: string[] = [];
   const paseo: BriefPaseo = {
     agents: {
       ref: (id) => ({
         timeline: { refetch: async () => ({ entries: timelines[id] ?? [] }) },
-        refresh: async () => (timelines[id] ? { agent: { title: id, labels: {} } } : null),
+        refresh: async () => (timelines[id] ? { agent: { title: id, labels: {}, model: "opus-4", ...snapshot } } : null),
       }),
       list: async ({ filter }) => ({ entries: (children[filter.labels?.["paseo.parent-agent-id"] ?? ""] ?? []).map((id) => ({ agent: { id } })) }),
-      create: async (options) => { created.push(options); return { waitForFinish: async () => ({ status: "idle", error: null, lastMessage: helperReply }), archive: async () => { archived.push("helper"); } }; },
+      create: async (options) => { created.push(options); return { waitForFinish: async () => { await hold; return { status: "idle", error: null, lastMessage: helperReply }; }, archive: async () => { archived.push("helper"); } }; },
     },
     config: { get: async () => ({ config: {} }) },
   };
@@ -84,7 +84,7 @@ it("makes no model call while the helper is off, and runs it once for a top-leve
   await store.turnEnded(agentOf("chat"), "t1", "completed");
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(on.created).toHaveLength(1);
-  expect(on.created[0]).toMatchObject({ background: true, metadata: { [BRIEF_HELPER]: true }, config: { provider: "claude/opus", modeId: "default" } });
+  expect(on.created[0]).toMatchObject({ background: true, metadata: { [BRIEF_HELPER]: true }, config: { provider: "claude/opus-4", modeId: "default" } });
   expect(on.archived).toEqual(["helper"]);
   const brief = (await store.view("chat")).brief!;
   expect(brief.goal).toEqual({ text: "Fix X", source: "model" });
@@ -97,4 +97,84 @@ it("makes no model call while the helper is off, and runs it once for a top-leve
 it("refuses an id that is not an agent id", async () => {
   const store = storeWith(fakePaseo({}).paseo);
   await expect(store.dismiss("../x", "item")).rejects.toThrow("Not an agent id");
+});
+
+const ANSWER = '{"goal":"Fix X","questions":[{"text":"Merge it?","answers":["Yes","No"]}]}';
+const settleSoon = () => new Promise((resolve) => setTimeout(resolve, 30));
+
+it("keeps the helper's answer when other rebuilds run while it waits", async () => {
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => { release = resolve; });
+  const fake = fakePaseo({ chat: [prompt("t1", "Fix X"), reply("t1", "Done. Merge it?")] }, {}, ANSWER, hold);
+  const store = storeWith(fake.paseo, true);
+  await store.turnEnded(agentOf("chat"), "t1", "completed");
+  await settleSoon();
+  // A permission prompt and a new turn start while the helper is still thinking.
+  await Promise.all([store.permissionOpened(agentOf("chat"), { id: "p1", name: "Bash" }), store.turnStarted(agentOf("chat"))]);
+  release();
+  await settleSoon();
+  await store.permissionClosed(agentOf("chat"), "p1");
+  const brief = (await store.view("chat")).brief!;
+  expect(brief.questions.map((question) => question.text)).toEqual(["Merge it?"]);
+  expect(brief.helperRead).toBe("a-t1");
+});
+
+it("drops the helper's questions once a newer reply arrives or the helper is turned off, and never asks twice about one reply", async () => {
+  const timeline: unknown[] = [prompt("t1", "Fix X"), reply("t1", "Done. Merge it?")];
+  const fake = fakePaseo({ chat: timeline }, {}, ANSWER);
+  let on = true;
+  const store = createBriefStore({ dir: () => dir, now: () => 0, helperOn: async () => on, log: () => {} });
+  store.use(fake.paseo);
+  await store.turnEnded(agentOf("chat"), "t1", "completed");
+  await settleSoon();
+  expect((await store.view("chat")).brief!.questions).toHaveLength(1);
+  // A canceled turn with no new reply: the same reply, so no second helper call, and the question stays.
+  await store.turnEnded(agentOf("chat"), "t2", "canceled");
+  await settleSoon();
+  expect(fake.created).toHaveLength(1);
+  expect((await store.view("chat")).brief!.questions).toHaveLength(1);
+  on = false;
+  await store.rebuildNow("chat");
+  expect((await store.view("chat")).brief!.questions).toEqual([]);
+  on = true;
+  timeline.push(prompt("t3", "Yes"), reply("t3", "Merged."));
+  await store.permissionOpened(agentOf("chat"), { id: "p", name: "Bash" });
+  expect((await store.view("chat")).brief!.questions).toEqual([]);
+});
+
+it("clears open prompts when the turn ends, and settles a stored working brief after a restart", async () => {
+  const fake = fakePaseo({ chat: [prompt("t1", "deploy")] }, {}, "", undefined, { status: "idle", pendingPermissions: [] });
+  const store = storeWith(fake.paseo);
+  await store.permissionOpened(agentOf("chat"), { id: "p1", name: "Bash", title: "Run deploy.sh" });
+  await store.turnEnded(agentOf("chat"), "t1", "canceled");
+  expect((await store.view("chat")).brief).toMatchObject({ state: "done", permissions: [] });
+  await store.turnStarted(agentOf("chat"));
+  const restarted = storeWith(fake.paseo);
+  expect((await restarted.view("chat")).brief?.state).toBe("done");
+});
+
+it("writes nothing for an archived chat, even from a rebuild or helper already running", async () => {
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => { release = resolve; });
+  const fake = fakePaseo({ chat: [prompt("t1", "Fix X"), reply("t1", "Merge it?")] }, {}, ANSWER, hold);
+  const store = storeWith(fake.paseo, true);
+  await store.turnEnded(agentOf("chat"), "t1", "completed");
+  await settleSoon();
+  await store.archived("chat");
+  release();
+  await settleSoon();
+  await store.permissionOpened(agentOf("chat"), { id: "p", name: "Bash" });
+  expect(await readdir(dir)).toEqual([]);
+});
+
+it("hides secrets in permission titles and in what the helper is sent", async () => {
+  const fake = fakePaseo({ chat: [prompt("t1", "use sk-abcdefghijklmnopqrstuvwx"), reply("t1", "token ghp_abcdefghijklmnopqrstuvwxyz12 set. Ok?")] }, {}, ANSWER);
+  const store = storeWith(fake.paseo, true);
+  await store.permissionOpened(agentOf("chat"), { id: "p", name: "Bash", title: "curl -H 'x-api-key: sk-abcdefghijklmnopqrstuvwx'" });
+  expect((await store.view("chat")).brief!.permissions[0]!.title).toContain("[hidden]");
+  await store.turnEnded(agentOf("chat"), "t1", "completed");
+  await settleSoon();
+  const sentPrompt = (fake.created[0] as { prompt: string }).prompt;
+  expect(sentPrompt).not.toContain("sk-abcdefghijklmnopqrstuvwx");
+  expect(sentPrompt).not.toContain("ghp_abcdefghijklmnopqrstuvwxyz12");
 });
