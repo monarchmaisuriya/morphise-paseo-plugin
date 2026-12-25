@@ -1,5 +1,5 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { activitiesSettings, briefChanges, briefDismiss, briefLines, briefLinesChanged, briefRead, briefRebuild, briefReply, briefTrashFile } from "../shared/chat-brief";
+import { activitiesSettings, briefChanges, briefCloseOut, briefCloseOutRun, briefDismiss, briefLines, briefLinesChanged, briefRead, briefRebuild, briefReply, briefTrashFile } from "../shared/chat-brief";
 import { SWARM_MEMBER, swarmDiscard, swarmFinish, swarmRead, swarmStart } from "../shared/swarm";
 import { createBriefStore, defaultBriefDeps, type BriefAgent, type BriefPaseo } from "./chat-brief";
 import { createSwarms, createSwarmTool, swarmDir, swarmToolHook, type SwarmPaseo } from "./swarm";
@@ -33,6 +33,8 @@ export function registerActivities(server: PluginServerContext) {
   server.handle(briefDismiss, async ({ agentId, itemId }) => { await store.dismiss(agentId, itemId); return { ok: true as const }; });
   server.handle(briefReply, async ({ agentId, at }) => ({ reply: await store.reply(agentId, at) }));
   server.handle(briefTrashFile, async ({ agentId, itemId }, { paseo }) => { connect(paseo); await store.trashFile(agentId, itemId); return { ok: true as const }; });
+  server.handle(briefCloseOut, async ({ agentId }, { paseo }) => { connect(paseo); return { items: await store.closeOut(agentId) }; });
+  server.handle(briefCloseOutRun, async ({ agentId, itemId }, { paseo }) => { connect(paseo); return store.runCloseOut(agentId, itemId); });
   server.handle(briefLines, async (_input, { paseo }) => { connect(paseo); return { lines: await store.lines() }; });
   // A settled promise closes a host subscription, so these stay pending until the client leaves.
   const untilLeft = (signal: AbortSignal, stop: () => void) => new Promise<void>((resolve) => {

@@ -6,12 +6,13 @@ import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promise
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import { briefSchema, buildBrief, chatLine, joinBriefs, offersCleanUp, reaches, withoutOldReplies, promptText, type HelperAnswer, helperPrompt, latestReply, memberOf, parseHelperAnswer, visibleBrief, withHelper, type Brief, type BriefView, type ChatLine, type LiveState } from "../shared/chat-brief";
+import { briefSchema, buildBrief, chatLine, joinBriefs, offersCleanUp, reaches, withoutOldReplies, promptText, type HelperAnswer, helperPrompt, latestReply, memberOf, parseHelperAnswer, visibleBrief, withHelper, type Brief, type BriefView, type ChatLine, type CloseOutItem, type LiveState } from "../shared/chat-brief";
 import { ASKING_MODE, emptyWorkdir, LEAN, TITLE_HELPER } from "./titles";
 import { baseProvider } from "./polish/pages/html-tool";
 import { execCommand } from "@getpaseo/plugin/server";
 import { moveToTrash, type TrashOutcome } from "./machine-cleaner/trash";
 import { ownPlanFiles, type Git } from "./plan-files";
+import { closeOutActions, gitOutput, type GitOutput, type OtherChat } from "./close-out";
 import { createPrStatus } from "./pr-status";
 import { defaultDeps as prDeps } from "./workspace-pr";
 
@@ -22,6 +23,9 @@ const READ_LIMIT = 200;
 const PAGE_LIMIT = 500;
 const MOST_PAGES = 100;
 const FILES_OFFERED = 5;
+// Paseo gives up on an answer after 30 seconds. Removing a large folder takes longer, and stopping git halfway leaves part of it.
+const CLOSE_OUT_ANSWER_MS = 20_000;
+const CLOSE_OUT_MS = 30 * 60_000;
 const SAFE_ID = /^[A-Za-z0-9._:-]{1,200}$/;
 
 export const briefDir = () => join(process.env.PASEO_HOME || join(homedir(), ".paseo"), "plugin-data", "morphise", "activities");
@@ -38,7 +42,7 @@ export interface BriefPaseo {
       timeline: { refetch(options: { direction: "tail" | "before"; cursor?: Cursor; limit: number; wholeTurns?: boolean }): Promise<TimelinePage> };
       refresh(): Promise<{ agent: FoundAgent } | null>;
     };
-    list(options: { filter: { labels?: Record<string, string>; includeArchived?: boolean; includeBackground?: boolean }; page?: { limit: number } }): Promise<{ entries: readonly { agent: { id: string; archivedAt?: string | null; background?: boolean } }[] }>;
+    list(options: { filter: { labels?: Record<string, string>; includeArchived?: boolean; includeBackground?: boolean }; page?: { limit: number; cursor?: string } }): Promise<{ entries: readonly { agent: { id: string; archivedAt?: string | null; background?: boolean; cwd?: string; status?: string; labels?: Record<string, string> } }[]; pageInfo?: { hasMore: boolean; nextCursor: string | null } }>;
     create(options: { config: { provider: string; modeId?: string; options?: Record<string, unknown>; mcpServers?: Record<string, never> }; env?: Record<string, string>; cwd: string; prompt: string; background: boolean; title: string; metadata: Record<string, true> }): Promise<HelperHandle>;
   };
   config: { get(): Promise<{ config: { providers?: unknown } }> };
@@ -51,12 +55,13 @@ export interface BriefDeps {
   log(message: string): void;
   gh(args: string[]): Promise<string>;
   git: Git;
+  gitOutput: GitOutput;
   trash(path: string): Promise<TrashOutcome>;
 }
 
 const git: Git = (cwd, args) => execCommand("git", args, { cwd, timeout: 10_000 }).then(() => 0, (error: { code?: unknown }) => (typeof error.code === "number" ? error.code : null));
 
-export const defaultBriefDeps = (helperOn: () => Promise<boolean>): BriefDeps => ({ dir: briefDir, now: Date.now, helperOn, log: (message) => console.log(`[morphise] activities: ${message}`), gh: (args) => prDeps.gh(homedir(), args), git, trash: moveToTrash });
+export const defaultBriefDeps = (helperOn: () => Promise<boolean>): BriefDeps => ({ dir: briefDir, now: Date.now, helperOn, log: (message) => console.log(`[morphise] activities: ${message}`), gh: (args) => prDeps.gh(homedir(), args), git, gitOutput, trash: moveToTrash });
 
 /** Hooks leave these alone: hidden helpers, and Morphise's own title and brief helpers. */
 export function skipped(agent: { background?: boolean; metadata?: Record<string, unknown> }) {
@@ -89,7 +94,8 @@ export function createBriefStore(deps: BriefDeps) {
     await rename(temporary, path);
   }
   async function readBrief(id: string): Promise<Brief | null> {
-    try { const parsed = briefSchema.safeParse(JSON.parse(await readFile(file(id, "brief"), "utf8"))); return parsed.success ? parsed.data : null; }
+    // One stored before worktrees were kept is read from the start once more.
+    try { const stored = JSON.parse(await readFile(file(id, "brief"), "utf8")), parsed = briefSchema.safeParse(stored); return parsed.success ? { ...parsed.data, whole: parsed.data.whole && "worktrees" in stored } : null; }
     catch { return null; }
   }
   async function readDismissed(id: string): Promise<Set<string>> {
@@ -299,6 +305,67 @@ export function createBriefStore(deps: BriefDeps) {
     return cwd ? ownPlanFiles(brief.files, cwd, deps.git) : [];
   }
 
+  // Items being done now, by the chat they were pressed in, and why the last try of one failed.
+  interface Closing { id: string; item: CloseOutItem | null; work: Promise<void> }
+  const closing = new Map<string, Closing>();
+  const closeOutFailures = new Map<string, string>();
+
+  async function otherChats(id: string): Promise<OtherChat[]> {
+    const found: OtherChat[] = [];
+    for (let cursor: string | undefined, more = true; more;) {
+      const page = await api().agents.list({ filter: { includeArchived: false, includeBackground: true }, page: { limit: 200, ...(cursor ? { cursor } : {}) } });
+      for (const { agent } of page.entries) if (agent.id !== id && !agent.archivedAt && agent.cwd) found.push({ cwd: agent.cwd, running: agent.status === "running" || agent.status === "initializing", child: agent.labels?.["paseo.parent-agent-id"] === id });
+      cursor = page.pageInfo?.nextCursor ?? undefined;
+      more = page.pageInfo?.hasMore === true && !!cursor;
+    }
+    return found;
+  }
+
+  /** What the chat may be offered to tidy in git now, by the item's id. */
+  async function closeOutNow(id: string) {
+    const shown = await view(id), { brief } = shown;
+    if (!brief || !offersCleanUp(shown) || (!brief.worktrees.length && !brief.prs.length)) return [];
+    const cwd = (await api().agents.ref(id).refresh())?.agent.cwd;
+    return cwd ? closeOutActions(brief.worktrees, { cwd, shipped: brief.prs.length > 0 }, await otherChats(id), deps.gitOutput, (message) => deps.log(`${id}: ${message}`)) : [];
+  }
+
+  async function closeOut(id: string): Promise<CloseOutItem[]> {
+    const [actions, dismissed] = [await closeOutNow(id), await readDismissed(id)];
+    const busy = [...closing.values()].flatMap((entry) => (entry.id === id && entry.item ? [{ ...entry.item, blocked: null, running: true }] : []));
+    return [...busy, ...actions.flatMap(({ item }) => {
+      if (closing.has(item.id) || dismissed.has(item.id)) return [];
+      const failure = closeOutFailures.get(item.id);
+      return [failure ? { ...item, notes: [`The last try failed: ${failure}`, ...item.notes] } : item];
+    })];
+  }
+
+  /** Does one item, worked out again first: the chat, its folders and other chats may have moved on since it was drawn. */
+  async function runCloseOut(id: string, itemId: string): Promise<{ done: boolean }> {
+    let entry = closing.get(itemId);
+    if (!entry) {
+      const started: Closing = { id, item: null, work: Promise.resolve() };
+      entry = started;
+      closing.set(itemId, started);
+      started.work = (async () => {
+        const action = (await closeOutNow(id)).find((found) => found.item.id === itemId);
+        if (!action) throw new Error("This is no longer offered: it is done, it changed, or the chat is working again");
+        if (action.item.blocked) throw new Error(action.item.blocked);
+        started.item = action.item;
+        await deps.gitOutput(action.cwd, action.args, CLOSE_OUT_MS);
+        closeOutFailures.delete(itemId);
+      })().catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : String(error);
+        if (started.item) closeOutFailures.set(itemId, message);
+        deps.log(`${id}: ${itemId}: ${message}`);
+        throw error;
+      }).finally(() => { closing.delete(itemId); emit(id); });
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<{ done: boolean }>((resolve) => { timer = setTimeout(() => resolve({ done: false }), CLOSE_OUT_ANSWER_MS); });
+    try { return await Promise.race([entry.work.then(() => ({ done: true })), late]); }
+    finally { clearTimeout(timer); }
+  }
+
   async function dismiss(id: string, itemId: string) {
     const dismissed = await readDismissed(id);
     dismissed.add(itemId);
@@ -365,6 +432,8 @@ export function createBriefStore(deps: BriefDeps) {
       if (!outcome.ok) throw new Error(outcome.message ?? "The file could not be moved to the Trash");
       await dismiss(id, itemId);
     },
+    closeOut,
+    runCloseOut,
     /** The sidebar lines of every chat; none while the helper that finds questions is off. */
     async lines() { return (await deps.helperOn().catch(() => false)) ? [...(await allLines()).values()] : []; },
     listenLines(listener: () => void) { lineListeners.add(listener); return () => { lineListeners.delete(listener); }; },

@@ -18,7 +18,7 @@ function setup(entries: unknown[], extra: Partial<BriefDeps> = {}, helperReply =
     list: async () => ({ entries: [] }),
     create: async () => ({ waitForFinish: async () => ({ status: "idle", error: null, lastMessage: helperReply }), archive: async () => {} }),
   }, config: { get: async () => ({ config: {} }) } } as unknown as BriefPaseo;
-  const store = createBriefStore({ dir: () => dir, now: Date.now, helperOn: async () => !!helperReply, log: () => {}, gh: async () => { throw new Error("no gh here"); }, git: async () => null, trash: async () => ({ ok: false, location: null, message: "no Trash here" }), ...extra });
+  const store = createBriefStore({ dir: () => dir, now: Date.now, helperOn: async () => !!helperReply, log: () => {}, gh: async () => { throw new Error("no gh here"); }, git: async () => null, gitOutput: async () => { throw new Error("no git here"); }, trash: async () => ({ ok: false, location: null, message: "no Trash here" }), ...extra });
   store.use(paseo);
   return store;
 }

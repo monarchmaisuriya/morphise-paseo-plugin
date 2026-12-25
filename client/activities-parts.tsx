@@ -52,11 +52,11 @@ export function Frame({ t, tone, children }: { t: Tokens; tone?: string; childre
 const heading = (t: Tokens) => ({ flexDirection: "row" as const, alignItems: "center" as const, gap: t.space.sm, minHeight: t.compact ? 48 : 40, paddingHorizontal: t.space.md });
 const inside = (t: Tokens, gap: number) => ({ gap, paddingHorizontal: t.space.md, paddingBottom: t.space.md });
 
-/** A block that always shows. */
-export function Section({ t, icon, title, tone, gap = 0, children }: { t: Tokens; icon: string; title: string; tone?: string; gap?: number; children: React.ReactNode }) {
+/** A block that always shows. `action`: a small button at the end of its header. */
+export function Section({ t, icon, title, tone, gap = 0, action, children }: { t: Tokens; icon: string; title: string; tone?: string; gap?: number; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <Frame t={t} tone={tone}>
-      <View style={heading(t)}><Icon name={icon} size={ICON} color={tone ?? t.c.foregroundMuted} /><Text accessibilityRole="header" style={[t.text.heading, { flex: 1 }]}>{title}</Text></View>
+      <View style={heading(t)}><Icon name={icon} size={ICON} color={tone ?? t.c.foregroundMuted} /><Text accessibilityRole="header" style={[t.text.heading, { flex: 1 }]}>{title}</Text>{action ? <View style={{ marginRight: -t.space.xs }}>{action}</View> : null}</View>
       <View style={inside(t, gap)}>{children}</View>
     </Frame>
   );
