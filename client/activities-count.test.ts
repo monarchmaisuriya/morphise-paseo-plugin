@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { activitiesCount } from "./activities-pill";
+import { activitiesCount } from "./activities-target";
 
 it("counts open prompts, questions and members waiting on you", () => {
   expect(activitiesCount(null)).toBe(0);
