@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.219.3 - 2026-12-25
+
+- Hover and selection highlights now leave 4 px of the workspace card visible on both sides. Timestamps and action buttons keep 6 px of space on the right.
+- Nested chats now show the provider mark first, aligned under the workspace icon. The source icon and its status indicator follow.
+
 ## 0.219.2 - 2026-12-25
 
 - **Sidebar: a workspace and its chats share one card.** The lighter block now covers the open workspace row and the chats listed under it, at the full width of a row, so the group reads as a single card.
