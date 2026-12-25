@@ -21,7 +21,7 @@ import {
 import type { PluginAgentSnapshot, PluginWorkspaceSnapshot } from "@getpaseo/plugin";
 import { copyText, ProjectIcon, ProviderIcon, useToast } from "@getpaseo/plugin/client/ui";
 import { archiveOutcome } from "./archive-result";
-import { type ComponentProps, type ReactNode, type RefObject, createContext, useContext, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type ComponentProps, type ReactNode, type RefObject, Fragment, createContext, useContext, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ProjectFolderIcon } from "./project-folder-icon";
 import { IndependentMembersPage, useIndependentProject } from "./independent-members-menu";
 import { ChangeFolderPage, OpenInEditorPage, type ProjectMenuDeps, RenameProjectPage } from "./project-menu";
@@ -219,12 +219,10 @@ const toggleSelected = (workspaceKey: string) => {
   viewUi.set({ ...ui, selected: ui.selected.includes(workspaceKey) ? ui.selected.filter((key) => key !== workspaceKey) : [...ui.selected, workspaceKey] });
 };
 
-// Where a chat's and a sub-agent's icon starts, from the row's padding: each stands under its parent's name.
-// A chat row opens with its provider's mark, in a column of its own, then its source tile.
+// A chat row opens with its source tile, under its workspace's tile, then its provider's mark in a column of its own.
+// `COLUMN.chat` is where that second column starts, from the row's padding; a sub-agent's mark stands in it.
 const PROVIDER_MARK = 12;
-const COLUMN = { gap: 8, chat: TILE_SIZE + 8, sub: TILE_SIZE + 8 + PROVIDER_MARK + 8 + CHAT_TILE_SIZE + 8 } as const;
-// How far the block behind a workspace's chats reaches left of their first column.
-const CHAT_BLOCK_PAD = 6;
+const COLUMN = { gap: 8, chat: TILE_SIZE + 8 } as const;
 // Sizes match Paseo's own sidebar (measured on 0.16.0-beta.1): 36px rows inset 8px with an 8px
 // radius, 14px titles, 12px muted section labels and dimmer 12px times; the selected row uses
 // surface2. "Comfortable" density adds 4px to each row.
@@ -266,27 +264,24 @@ function viewStyles(theme: Theme, config: ViewConfig, look: ReturnType<typeof si
     line: { flexDirection: "row" as const, alignItems: "center" as const, gap: 6, minHeight: 20 },
     subLine: { flexDirection: "row" as const, alignItems: "center" as const, gap: 8, minHeight: 16, overflow: "hidden" as const },
     meta: { color: c.foregroundMuted, fontSize: size("sm"), flexShrink: 1 },
-    // Chats hang off a thin line under their workspace's status mark, sub-agents off one under their chat's.
+    // Sub-agents hang off a thin line under their chat's tile. Chats need none: they share their workspace's card.
     branchDown: { position: "absolute" as const, top: 0, bottom: 0, width: 1, backgroundColor: c.border },
     branchTurn: { position: "absolute" as const, top: 0, borderLeftWidth: 1, borderBottomWidth: 1, borderBottomLeftRadius: branchRadius, borderColor: c.border },
     branchTee: { position: "absolute" as const, height: 1, backgroundColor: c.border },
-    // Where each kind of row's line sits: x of the line, x where the row's status slot starts, and the row's middle
+    // Where a sub-agent's line sits: x of the line, x where the row's status slot starts, and the row's middle
     // (every chat and sub-agent row is `childHeight` tall, set by `child` and `childMain`).
     branch: {
-      chat: { x: 8 + rowPad + TILE_SIZE / 2, to: 8 + rowPad + COLUMN.chat, middle: childHeight / 2 },
-      sub: { x: 8 + rowPad + COLUMN.chat + PROVIDER_MARK + 8 + CHAT_TILE_SIZE / 2, to: 8 + rowPad + COLUMN.sub, middle: childHeight / 2 },
+      sub: { x: 8 + rowPad + TILE_SIZE / 2, to: 8 + rowPad + COLUMN.chat, middle: childHeight / 2 },
       more: TOUCH ? 20 : 14,
       // The "Branch lines" display setting: off, no piece of line is drawn and rows keep their indent.
       shown: branchLines,
     },
     slot: { width: 16, alignItems: "center" as const, justifyContent: "center" as const },
-    // A workspace's chats sit on one block, a little lighter than the list. A chat row starts at the block's left edge, so its
-    // open and hover fill stay inside the block; `nestedLeft` is that edge, from the list's left.
-    nestedLeft: 8 + rowPad + COLUMN.chat - CHAT_BLOCK_PAD,
-    chatBlock: { position: "absolute" as const, left: 8 + rowPad + COLUMN.chat - CHAT_BLOCK_PAD, right: 8, top: 0, bottom: 0, borderRadius: radius.lg, backgroundColor: withAlpha(c.surface2, 0.35) ?? c.surface1 },
-    child: { marginLeft: 8 + rowPad + COLUMN.chat - CHAT_BLOCK_PAD, paddingLeft: CHAT_BLOCK_PAD, minHeight: childHeight },
-    // A sub-agent sits one step further in, under its parent chat.
-    grandchild: { marginLeft: 8 + rowPad + COLUMN.chat - CHAT_BLOCK_PAD, paddingLeft: CHAT_BLOCK_PAD + COLUMN.sub - COLUMN.chat, minHeight: childHeight },
+    // An open workspace and the chats listed under it share one card, a little lighter than the list and as wide as a row.
+    chatCard: { position: "absolute" as const, left: 8, right: 8, top: 0, bottom: 0, borderRadius: radius.lg, backgroundColor: withAlpha(c.surface2, 0.35) ?? c.surface1 },
+    child: { minHeight: childHeight },
+    // A sub-agent sits one step in: its mark stands in its chat's second column.
+    grandchild: { paddingLeft: rowPad + COLUMN.chat, minHeight: childHeight },
     // The pressable inside a chat or sub-agent row: as tall as the row, not a workspace row's `height`.
     childMain: { minHeight: childHeight },
     // The open row: the theme's second surface, softened so it does not weigh more than the rows around it.
@@ -437,7 +432,7 @@ export function RowShell({ selected, checked, child, grandchild, twoLine, action
         {actionsShown && !keepTrailing ? null : trailing}
       </MutedContent.Provider></Pressable>
       {actionsShown ? <View style={[styles.actions, twoLine ? { alignSelf: "flex-start", paddingTop: 4 } : null]}>{actions}</View> : null}
-      {stem !== undefined && styles.branch.shown ? <View pointerEvents="none" style={[styles.branchDown, parentStem({ x: stem, inset: child || grandchild ? styles.nestedLeft : styles.row.marginHorizontal, dotFromTop: twoLine ? styles.twoLine.paddingVertical + STATUS_LINE / 2 : null })]} /> : null}
+      {stem !== undefined && styles.branch.shown ? <View pointerEvents="none" style={[styles.branchDown, parentStem({ x: stem, inset: styles.row.marginHorizontal, dotFromTop: twoLine ? styles.twoLine.paddingVertical + STATUS_LINE / 2 : null })]} /> : null}
     </View>
   );
 }
@@ -475,8 +470,8 @@ function LoadingRows({ shared }: { shared: Shared }) {
 function MoreRow({ label, spoken, icon, count, child, grandchild, onPress, shared }: { label: string; spoken: string; icon: string; count?: number; child?: boolean; grandchild?: boolean; onPress(): void; shared: Shared }) {
   const { styles, props } = shared;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={spoken} onPress={onPress} style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.more, child || grandchild ? { marginLeft: styles.nestedLeft, paddingLeft: (grandchild ? styles.grandchild : styles.child).paddingLeft, minHeight: TOUCH ? 40 : 28 } : null, pressed || hovered ? styles.hovered : null]}>
-      <View style={[styles.iconColumn, grandchild ? { width: styles.slot.width } : child ? { width: CHAT_TILE_SIZE } : null]}><Icon name={icon} size={child || grandchild ? 12 : 14} color={props.theme.colors.foregroundMuted} /></View>
+    <Pressable accessibilityRole="button" accessibilityLabel={spoken} onPress={onPress} style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.more, child || grandchild ? { paddingLeft: grandchild ? styles.grandchild.paddingLeft : styles.row.paddingLeft, minHeight: TOUCH ? 40 : 28 } : null, pressed || hovered ? styles.hovered : null]}>
+      <View style={[styles.iconColumn, grandchild ? { width: styles.slot.width } : child ? { width: TILE_SIZE } : null]}><Icon name={icon} size={child || grandchild ? 12 : 14} color={props.theme.colors.foregroundMuted} /></View>
       <Text style={styles.moreText}>{label}</Text>
       {count ? <Text style={styles.count}>{count}</Text> : null}
     </Pressable>
@@ -591,7 +586,7 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
         showActions={linksTasks(shared, reference.hostId) && shared.chatReminders.has(reference.id)}
         main={
           <>
-            {sub ? <StatusMark indicator={indicator} branch shared={shared} reason={attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title} /> : <><View testID={`morphise-chat-provider-${chat.provider}`} accessibilityLabel={`Provider: ${chat.provider}`} style={{ width: PROVIDER_MARK, height: 20, alignItems: "center", justifyContent: "center", flexShrink: 0 }}><MutedMark><ProviderIcon provider={chat.provider} hostId={reference.hostId} size={PROVIDER_MARK} color={providerIconColor(chat.provider, props.theme.colors.foreground)} /></MutedMark></View><View style={{ width: CHAT_TILE_SIZE, height: 20, alignItems: "center", justifyContent: "center", flexShrink: 0 }}><MutedMark status><SourceTile source={source} status={{ indicator, reason: attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title, now: +now }} colors={props.theme.colors} size={CHAT_TILE_SIZE} /></MutedMark></View></>}
+            {sub ? <StatusMark indicator={indicator} branch shared={shared} reason={attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title} /> : <><View style={{ width: TILE_SIZE, height: 20, alignItems: "center", justifyContent: "center", flexShrink: 0 }}><MutedMark status><SourceTile source={source} status={{ indicator, reason: attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title, now: +now }} colors={props.theme.colors} size={CHAT_TILE_SIZE} /></MutedMark></View><View testID={`morphise-chat-provider-${chat.provider}`} accessibilityLabel={`Provider: ${chat.provider}`} style={{ width: PROVIDER_MARK, height: 20, alignItems: "center", justifyContent: "center", flexShrink: 0 }}><MutedMark><ProviderIcon provider={chat.provider} hostId={reference.hostId} size={PROVIDER_MARK} color={providerIconColor(chat.provider, props.theme.colors.foreground)} /></MutedMark></View></>}
             <Text style={[styles.childLabel, onActivePath ? { color: props.theme.colors.foreground } : null, indicator === "attention" ? { fontWeight: "600", color: props.theme.colors.foreground } : null]} numberOfLines={1}>
               {chat.name}
             </Text>
@@ -675,6 +670,11 @@ function hangOn(place: { x: number; to: number; middle: number }, rows: readonly
   ));
 }
 
+// Rows and the Show more / Show less rows after them, with no line.
+function plainRows(rows: readonly Hung[], extra: readonly (Hung | null)[]) {
+  return [...rows, ...extra.filter((item): item is Hung => item !== null)].map(([key, , row]) => <Fragment key={key}>{row}</Fragment>);
+}
+
 // A workspace's chats, latest first: the first few (5 unless changed), then Show more. The chat
 // holding the open agent (`openKey`) stays listed past the limit.
 function WorkspaceChats({ workspaceKey, chats, subsOf, openKey, shared }: { workspaceKey: string; chats: readonly AgentRef[]; subsOf: ReadonlyMap<string, readonly AgentRef[]>; openKey: string | null; shared: Shared }) {
@@ -685,15 +685,12 @@ function WorkspaceChats({ workspaceKey, chats, subsOf, openKey, shared }: { work
   const { rows, hidden } = listedTopChats(workspaceKey, chats, shared.listing, openKey);
   return (
     <View>
-      <View testID="morphise-chat-block" pointerEvents="none" style={styles.chatBlock} />
-      {hangOn(
-        styles.branch.chat,
+      {plainRows(
         rows.map((chat) => [chat.key, false, <AgentRow reference={chat} subs={subsOf.get(chat.id) ?? []} shared={shared} />]),
         [
           hidden > 0 ? ["more", true, <MoreRow child icon="ChevronDown" label="Show more" spoken={`Show ${hidden} more chats`} count={hidden} onPress={() => shared.setExpanded(key, true)} shared={shared} />] : null,
           expanded && chats.length > limit ? ["less", true, <MoreRow child icon="ChevronUp" label="Show less" spoken="Show fewer chats" onPress={() => shared.setExpanded(key, false)} shared={shared} />] : null,
         ],
-        shared,
       )}
     </View>
   );
@@ -1349,6 +1346,7 @@ function WorkspaceRow({ reference, visiting = false, shared }: { reference: Work
 
   return (
     <View>
+      {chatsShown ? <View testID="morphise-chat-card" pointerEvents="none" style={styles.chatCard} /> : null}
       {renameField ?? (
         <RowShell
           rowRef={rowRef}
@@ -1360,7 +1358,6 @@ function WorkspaceRow({ reference, visiting = false, shared }: { reference: Work
           onPress={() => (selecting ? toggleSelected(reference.key) : pressOpens ? props.navigation.openAgent(pressOpens) : props.navigation.openWorkspace(reference))}
           onLongPress={() => (selecting ? toggleSelected(reference.key) : setMenu("actions"))}
           onHover={hover}
-          stem={chatsShown && !reminding ? styles.branch.chat.x : undefined}
           dim={muting && !active}
           showActions={confirmArchive || menu !== null}
           main={main}
