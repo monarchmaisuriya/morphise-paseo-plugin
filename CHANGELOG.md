@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Activities cards can be reordered.** Drag a card by its header (press and hold first in the iOS and Android apps); a line shows where it lands. The order is kept on each device, for every chat, and a card with nothing to show keeps its place. **Arrange cards**, at the top, shows only the headers with arrows to move them, and has **Default order**.
+- A proposed swarm has the same header as the other cards.
+
 ## 0.213.0 - 2026-12-25
 
 - **Close out replaces Clean up in Activities.** Besides the plan file and the worktree Paseo created, a finished chat now lists the worktrees it made itself, their local branches once merged, and a main checkout that is behind origin. Each shows only when it applies, needs a second press, and has **Keep**. An item that could lose work is disabled, with the reason. Nothing is fetched or pushed, and origin is not touched. The first time you open Activities for an earlier chat, it reads that chat once more to find its worktrees.
