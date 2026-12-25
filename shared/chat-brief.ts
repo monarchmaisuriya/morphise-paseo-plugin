@@ -93,11 +93,19 @@ export interface LiveState {
   permissions: { id: string; title: string }[];
 }
 
+/** A turn's prompt text: a person's message, or another agent's message (Paseo shows it as an `agent_message` call). */
+export function promptText(item: unknown): string | null {
+  const value = record(item);
+  if (value?.type === "user_message") return str(value.text);
+  if (value?.type === "tool_call" && value.name === "agent_message") return str(record(value.agentMessage)?.text) || str(record(value.detail)?.text);
+  return null;
+}
+
 /** Turns of the timeline, oldest first: each from its prompt to the next. */
 function turns(entries: readonly Entry[]) {
   const out: { prompt: Entry; entries: Entry[] }[] = [];
   for (const entry of entries) {
-    if (record(entry.item)?.type === "user_message") out.push({ prompt: entry, entries: [entry] });
+    if (promptText(entry.item) !== null) out.push({ prompt: entry, entries: [entry] });
     else out.at(-1)?.entries.push(entry);
   }
   return out;
@@ -135,20 +143,20 @@ export function buildBrief(agent: { id: string; parentAgentId: string | null; ti
     if (failed.length) break;
   }
   const first = all[0]?.prompt ?? null;
-  const firstText = first ? str(record(first.item)?.text) : "";
+  const firstText = first ? promptText(first.item) ?? "" : "";
   const firstItem = record(first?.item);
   const source = first ? { text: hideSecrets(oneLine(firstText, 280)), at: first.timestamp ?? null, link: SOURCE_LINK.exec(firstText)?.[0] ?? null, messageId: str(firstItem?.messageId) || null } : null;
   const activity: Brief["activity"] = all.slice(-MAX_ACTIVITY).reverse().map((turn) => {
     const reply = lastAssistant(turn.entries);
     const turnId = turn.prompt.turnId ?? turn.entries.find((entry) => entry.turnId)?.turnId ?? null;
-    return { turnId, at: turn.prompt.timestamp ?? null, outcome: (turnId && outcomes.get(turnId)) || "completed", text: hideSecrets(oneLine(str(record(reply?.item)?.text) || str(record(turn.prompt.item)?.text), 160)) };
+    return { turnId, at: turn.prompt.timestamp ?? null, outcome: (turnId && outcomes.get(turnId)) || "completed", text: hideSecrets(oneLine(str(record(reply?.item)?.text) || (promptText(turn.prompt.item) ?? ""), 160)) };
   });
   const state: BriefState = live.permissions.length ? "waiting" : live.running ? "working" : live.outcome === "failed" ? "failed" : live.outcome ? "done" : all.length ? "done" : "idle";
   const labels: string[] = [];
   const latest = all.at(-1);
   if (latest) {
     let edits = 0;
-    for (const entry of latest.entries) { const summary = summarizeToolCall(entry.item); if ((summary?.detail === "edit" || summary?.detail === "write") && summary.status === "completed") edits++; }
+    for (const entry of latest.entries.slice(1)) { const summary = summarizeToolCall(entry.item); if ((summary?.detail === "edit" || summary?.detail === "write") && summary.status === "completed") edits++; }
     if (!live.running) labels.push(edits ? `${edits} file change${edits === 1 ? "" : "s"}` : "No files changed");
   }
   if (steps.length) labels.push(`${steps.filter((step) => step.status === "completed").length} of ${steps.length} steps done`);
