@@ -46,6 +46,7 @@ import { createToolPolicyNote } from "./server/open-capabilities";
 import { registerListeningPorts } from "./server/listening-ports";
 import { registerKeepAwake } from "./server/keep-awake";
 import { registerWorkspacePr } from "./server/workspace-pr.register";
+import { registerActivities } from "./server/activities.register";
 import { registerFileTab } from "./server/file-tab";
 import { registerFileIcons } from "./server/file-icons";
 import { extraEnabled, gatedServer, phoneNotifyOptions } from "./server/extras-gate";
@@ -72,6 +73,8 @@ export default function contribute(server: PluginServerContext) {
   const stopWork = registerWork(server);
   // Each workspace's newest pull request from its chats, for the row and the status bar.
   const stopWorkspacePr = registerWorkspacePr(server);
+  // Activities: each chat's brief beside the chat, and swarms a lead chat proposes and the person starts there.
+  const stopActivities = registerActivities(server);
   // The File item: the workspace's files, and a new empty file inside its folder.
   registerFileTab(server);
   registerFileIcons(server);
@@ -165,6 +168,7 @@ export default function contribute(server: PluginServerContext) {
     stopIndependentProjects();
     stopWork();
     stopWorkspacePr();
+    stopActivities();
     stopStats();
     stopShowTool();
     stopToolPolicy();

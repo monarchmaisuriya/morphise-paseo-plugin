@@ -1,0 +1,45 @@
+import type { PluginServerContext } from "@getpaseo/plugin/server";
+import { activitiesSettings, briefChanges, briefDismiss, briefRead, briefRebuild } from "../shared/chat-brief";
+import { SWARM_MEMBER, swarmDiscard, swarmRead, swarmStart } from "../shared/swarm";
+import { createBriefStore, defaultBriefDeps, type BriefAgent, type BriefPaseo } from "./chat-brief";
+import { createSwarms, createSwarmTool, swarmDir, swarmToolHook, type SwarmPaseo } from "./swarm";
+
+/** Activities (each chat's brief) and swarms (a lead's approved split into child agents). */
+export function registerActivities(server: PluginServerContext) {
+  const settings = server.registerSettings(activitiesSettings);
+  const helperOn = async () => { const state = await settings.read(); return state.status === "ready" && state.values.helper; };
+  const store = createBriefStore(defaultBriefDeps(helperOn));
+  const swarms = createSwarms({ dir: swarmDir, now: Date.now, log: (message) => console.log(`[morphise] ${message}`), changed: (leadId) => store.notify(leadId) });
+  const connect = (paseo: unknown) => { store.use(paseo as BriefPaseo); swarms.use(paseo as SwarmPaseo); };
+  const asAgent = (agent: { id: string; parentAgentId: string | null; title: string | null; provider: string; background: boolean; metadata: Record<string, unknown> }): BriefAgent => agent;
+  const swarmHook = swarmToolHook(createSwarmTool(swarms));
+  const stops = [
+    server.addHook("agent.turn.before", async ({ agent }, { paseo }) => { connect(paseo); await store.turnStarted(asAgent(agent)); }),
+    server.addHook("agent.turn.after", async ({ agent, turnId, outcome }, { paseo }) => {
+      connect(paseo);
+      await store.turnEnded(asAgent(agent), turnId, outcome.kind);
+      const lead = agent.metadata[SWARM_MEMBER];
+      if (typeof lead === "string" && agent.parentAgentId === lead) await swarms.memberTurnEnded(agent.id, lead, outcome.kind);
+    }),
+    server.addHook("agent.permission.before", async ({ agent, request }, { paseo }) => { connect(paseo); await store.permissionOpened(asAgent(agent), request); }),
+    server.addHook("agent.permission.after", async ({ agent, requestId }, { paseo }) => { connect(paseo); await store.permissionClosed(asAgent(agent), requestId); }),
+    server.addHook("agent.archive.after", async ({ agent }) => { await store.archived(agent.id); await swarms.archived(agent.id); }),
+    server.addHook("agent.open.before", async (payload, { paseo }) => { connect(paseo); return swarmHook(payload); }),
+  ];
+  server.handle(briefRead, async ({ agentId }, { paseo }) => { connect(paseo); return store.view(agentId); });
+  server.handle(briefRebuild, async ({ agentId }, { paseo }) => { connect(paseo); return store.rebuildNow(agentId); });
+  server.handle(briefDismiss, async ({ agentId, itemId }) => { await store.dismiss(agentId, itemId); return { ok: true as const }; });
+  // A settled promise closes a host subscription, so this one stays pending until the client leaves.
+  server.handle(briefChanges, async ({ agentId }, { push, signal, paseo }) => {
+    connect(paseo);
+    await new Promise<void>((resolve) => {
+      const stop = store.listen(agentId, () => { if (!signal.aborted) void push({ agentId }); });
+      const finish = () => { stop(); resolve(); };
+      if (signal.aborted) finish(); else signal.addEventListener("abort", finish, { once: true });
+    });
+  });
+  server.handle(swarmRead, async ({ leadId }, { paseo }) => { connect(paseo); return swarms.read(leadId); });
+  server.handle(swarmStart, async ({ leadId, ownWorktrees }, { paseo }) => { connect(paseo); return swarms.start(leadId, ownWorktrees); });
+  server.handle(swarmDiscard, async ({ leadId }) => swarms.discard(leadId));
+  return () => { stops.forEach((stop) => stop()); store.stop(); };
+}

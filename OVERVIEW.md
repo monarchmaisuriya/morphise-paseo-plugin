@@ -143,6 +143,10 @@ Phone notifications, and their Include subagents and Canceled turns options, wer
 
 Packages: pele (MIT) and sharp (Apache-2.0, with LGPL-3.0-or-later libvips) are installed on the daemon; the Hugeicons (MIT) and Untitled UI icon sets are downloaded only when picked; terminal commands use the `node-pty` Paseo ships (MIT).
 
+## Activities and swarms
+
+An Activities tab beside each chat: its state, goal, what needs you (with answer buttons), steps, pull requests, failed commands, text to paste, where it started, recent turns and its sub-agents. An optional helper (off by default) reads questions and text to paste from replies. A chat can propose a swarm of 2 to 5 parts; you review and start it in Activities, and the parts' results come back to the chat.
+
 ## Work recording and Dispatch preflight
 
 Workbench Calendar records future turn observations with Day/Week filters and honest uncertainty/coverage labels, not complete history or human hours. Dispatch warns on fresh provider-reported usage at or above 80%, with confirmation bound to the exact launch choices; missing quota is unavailable rather than guessed. See README for storage, retention, permissions and lifecycle limits.

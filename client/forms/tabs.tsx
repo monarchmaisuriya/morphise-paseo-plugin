@@ -5,6 +5,7 @@ import { statsSettings } from "../../shared/stats";
 import { activitySettings } from "../../shared/activity";
 import { groupOrderSettings } from "../../shared/project-groups";
 import { showEnabled, showSettings } from "../../shared/show";
+import { activitiesSettings } from "../../shared/chat-brief";
 import { SettingsAction, SettingsCard, SettingsRow } from "@getpaseo/plugin/client/ui";
 import { EXTRAS, extraOn } from "../../shared/extras";
 import { phoneNotifyTest } from "../../shared/phone-notify";
@@ -260,6 +261,7 @@ export function ChatTab(form: Form): ReactNode {
       ) : null}
       {/* Not about drawing rows, so they stay when Morphise's chat rows are off. */}
       <ShowInPaseoSetting theme={form.theme} />
+      <ActivitiesHelperSetting />
       <SessionStatsSetting />
     </>
   );
@@ -442,6 +444,23 @@ function ToolPolicyNote({ theme }: { theme: Form["theme"] }) {
   const lines = policy.data ? toolPolicyLines(policy.data) : [];
   if (!lines.length) return null;
   return <View style={{ paddingHorizontal: 12, gap: 2 }}>{lines.map((line) => <Text key={line} style={{ color: theme.colors.foregroundMuted, fontSize: fontSize.sm }}>{line}</Text>)}</View>;
+}
+
+function ActivitiesHelperSetting() {
+  const stored = useSettings(activitiesSettings);
+  const [failed, setFailed] = useState<string | null>(null);
+  if (stored.status !== "ready") return <StoredSettingStatus title="Activities helper" label="Read questions and text to paste from replies (off until it loads)" stored={stored} />;
+  const set = (helper: boolean) => {
+    setFailed(null);
+    void stored.save({ helper }, stored.revision).then((ok) => { if (!ok) setFailed(stored.saveError ?? "Another app saved this setting at the same moment; try again"); });
+  };
+  return (
+    <SettingsSection title="Activities helper" info="The Activities tab beside each chat shows its state, steps, pull requests, failed commands, where it started and its recent turns, all read from the chat itself. With this on, after each turn of a top-level chat a hidden helper agent, on that chat's own provider and model, also reads its latest reply for the chat's goal, the questions it asks you (with answer buttons) and text written for you to send someone. It costs one short model call per turn, and only the latest reply (up to 8,000 characters) is sent.">
+      <SettingsCard>
+        <SwitchField label="Read questions and text to paste from replies" error={failed} hint="Off by default. Answer buttons send a normal message to the chat; nothing is sent outside Paseo." value={stored.values.helper} onChange={set} />
+      </SettingsCard>
+    </SettingsSection>
+  );
 }
 
 function ShowInPaseoSetting({ theme }: { theme: Form["theme"] }) {
