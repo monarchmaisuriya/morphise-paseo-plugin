@@ -2,17 +2,23 @@
 // Activities on the daemon: each chat's brief, kept in a file per agent and rebuilt from its timeline after each turn and
 // on permission prompts. The optional helper (off by default) adds the goal, questions and text to paste for top-level
 // chats only. Background agents and Morphise's title helper are left out, so the helper's own turns never trigger it.
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import { briefSchema, buildBrief, promptText, type HelperAnswer, helperPrompt, latestReply, memberOf, parseHelperAnswer, visibleBrief, withHelper, type Brief, type BriefView, type LiveState } from "../shared/chat-brief";
+import { briefSchema, buildBrief, chatLine, promptText, type HelperAnswer, helperPrompt, latestReply, memberOf, parseHelperAnswer, visibleBrief, withHelper, type Brief, type BriefView, type ChatLine, type LiveState } from "../shared/chat-brief";
 import { ASKING_MODE, emptyWorkdir, LEAN, TITLE_HELPER } from "./titles";
 import { baseProvider } from "./polish/pages/html-tool";
+import { execCommand } from "@getpaseo/plugin/server";
+import { moveToTrash, type TrashOutcome } from "./machine-cleaner/trash";
+import { ownPlanFiles, type Git } from "./plan-files";
+import { createPrStatus } from "./pr-status";
+import { defaultDeps as prDeps } from "./workspace-pr";
 
 export const BRIEF_HELPER = "morphise.briefHelper";
 const HELPER_TIMEOUT_MS = 120_000;
 const READ_LIMIT = 200;
+const FILES_OFFERED = 5;
 const SAFE_ID = /^[A-Za-z0-9._:-]{1,200}$/;
 
 export const briefDir = () => join(process.env.PASEO_HOME || join(homedir(), ".paseo"), "plugin-data", "morphise", "activities");
@@ -24,7 +30,7 @@ export interface BriefPaseo {
   agents: {
     ref(id: string): {
       timeline: { refetch(options: { direction: "tail"; limit: number; wholeTurns?: boolean }): Promise<{ entries: readonly unknown[] }> };
-      refresh(): Promise<{ agent: { title?: string | null; labels?: Record<string, string>; status?: string; pendingPermissions?: readonly { id: string; title?: string; name?: string }[]; model?: string | null; provider?: string; archivedAt?: string | null } } | null>;
+      refresh(): Promise<{ agent: { cwd?: string; title?: string | null; labels?: Record<string, string>; status?: string; pendingPermissions?: readonly { id: string; title?: string; name?: string }[]; model?: string | null; provider?: string; archivedAt?: string | null } } | null>;
     };
     list(options: { filter: { labels?: Record<string, string>; includeArchived?: boolean; includeBackground?: boolean }; page?: { limit: number } }): Promise<{ entries: readonly { agent: { id: string; archivedAt?: string | null; background?: boolean } }[] }>;
     create(options: { config: { provider: string; modeId?: string; options?: Record<string, unknown>; mcpServers?: Record<string, never> }; env?: Record<string, string>; cwd: string; prompt: string; background: boolean; title: string; metadata: Record<string, true> }): Promise<HelperHandle>;
@@ -37,9 +43,14 @@ export interface BriefDeps {
   now(): number;
   helperOn(): Promise<boolean>;
   log(message: string): void;
+  gh(args: string[]): Promise<string>;
+  git: Git;
+  trash(path: string): Promise<TrashOutcome>;
 }
 
-export const defaultBriefDeps = (helperOn: () => Promise<boolean>): BriefDeps => ({ dir: briefDir, now: Date.now, helperOn, log: (message) => console.log(`[morphise] activities: ${message}`) });
+const git: Git = (cwd, args) => execCommand("git", args, { cwd, timeout: 10_000 }).then(() => 0, (error: { code?: unknown }) => (typeof error.code === "number" ? error.code : null));
+
+export const defaultBriefDeps = (helperOn: () => Promise<boolean>): BriefDeps => ({ dir: briefDir, now: Date.now, helperOn, log: (message) => console.log(`[morphise] activities: ${message}`), gh: (args) => prDeps.gh(homedir(), args), git, trash: moveToTrash });
 
 /** Hooks leave these alone: hidden helpers, and Morphise's own title and brief helpers. */
 export function skipped(agent: { background?: boolean; metadata?: Record<string, unknown> }) {
@@ -55,6 +66,8 @@ export function createBriefStore(deps: BriefDeps) {
   const pending = new Set<string>();
   const listeners = new Map<string, Set<() => void>>();
   const helping = new Set<string>();
+  const prs = createPrStatus(deps);
+  const lineListeners = new Set<(id: string) => void>();
 
   const file = (id: string, kind: "brief" | "dismissed") => { if (!SAFE_ID.test(id)) throw new Error("Not an agent id"); return join(deps.dir(), `${id}.${kind}.json`); };
   async function write(path: string, value: unknown) {
@@ -75,6 +88,28 @@ export function createBriefStore(deps: BriefDeps) {
   const api = () => { if (!paseo) throw new Error("Paseo is not connected yet"); return paseo; };
   const stateOf = (id: string): LiveState => live.get(id) ?? { running: false, outcome: null, since: null, permissions: [] };
   const setLive = (id: string, patch: Partial<LiveState>) => live.set(id, { ...stateOf(id), ...patch });
+
+  // Each chat's sidebar line, read once from the stored briefs and then kept in step with every write.
+  let lines: Promise<Map<string, ChatLine>> | null = null;
+  const lineOf = async (id: string) => { const brief = await readBrief(id); return brief && chatLine(visibleBrief(brief, await readDismissed(id))); };
+  function allLines() {
+    return lines ??= (async () => {
+      const names = await readdir(deps.dir()).catch(() => [] as string[]);
+      const ids = names.flatMap((name) => (name.endsWith(".brief.json") ? [name.slice(0, -".brief.json".length)] : []));
+      const found = await Promise.all(ids.map((id) => lineOf(id).catch(() => null)));
+      return new Map(found.flatMap((line) => (line ? [[line.agentId, line] as const] : [])));
+    })();
+  }
+  async function updateLine(id: string) {
+    const all = await allLines(), before = all.get(id);
+    // Read last, so two updates at once both end on what is stored now.
+    const line = await lineOf(id);
+    if (line) all.set(id, line); else all.delete(id);
+    if (JSON.stringify(before ?? null) !== JSON.stringify(line)) for (const listener of lineListeners) listener(id);
+  }
+  function refreshPrs(id: string, list: Brief["prs"], why: Parameters<typeof prs.refresh>[1]) {
+    if (list.length) void prs.refresh(list, why).then((changed) => { if (changed && !stopped) emit(id); });
+  }
 
   type HelperResult = { answer: HelperAnswer; reply: NonNullable<ReturnType<typeof latestReply>> };
   const archivedIds = new Set<string>();
@@ -99,7 +134,7 @@ export function createBriefStore(deps: BriefDeps) {
     const handle = api().agents.ref(agent.id);
     const { entries } = await handle.timeline.refetch({ direction: "tail", limit: READ_LIMIT, wholeTurns: true });
     const earlier = await readBrief(agent.id);
-    let brief = buildBrief(agent, entries as Entry[], stateOf(agent.id), outcomes.get(agent.id) ?? new Map(), deps.now());
+    let brief = buildBrief(agent, entries as Entry[], stateOf(agent.id), outcomes.get(agent.id) ?? new Map(), deps.now(), earlier);
     const latest = latestReply(entries as Entry[])?.key ?? null;
     const fresh = helperAnswers.get(agent.id);
     // The helper's fields belong to the reply it read: kept while that is still the latest reply and the helper is on,
@@ -108,7 +143,9 @@ export function createBriefStore(deps: BriefDeps) {
     else if (earlier?.helperRead && earlier.helperRead === latest && (await deps.helperOn().catch(() => false))) brief = { ...brief, goal: earlier.goal?.source === "model" ? earlier.goal : brief.goal, questions: earlier.questions, paste: earlier.paste, helperRead: earlier.helperRead };
     helperAnswers.delete(agent.id);
     if (stopped || archivedIds.has(agent.id)) return null;
+    await allLines();
     await write(file(agent.id, "brief"), brief);
+    await updateLine(agent.id);
     emit(agent.id);
     if (agent.parentAgentId) emit(agent.parentAgentId);
     return brief;
@@ -180,7 +217,27 @@ export function createBriefStore(deps: BriefDeps) {
         if (child) members.push(memberOf(child, await readDismissed(agent.id)));
       }
     }
-    return { brief: brief ? visibleBrief(brief, dismissed) : null, members, helper };
+    if (!brief) return { brief: null, members, helper };
+    const shown = visibleBrief(brief, dismissed);
+    // The brief is shown at once; a status GitHub has yet to give follows as a change.
+    const listed = { ...shown, prs: prs.attach(shown.prs), files: (await planFiles(id, shown)).slice(-FILES_OFFERED) };
+    refreshPrs(id, shown.prs, "auto");
+    return { brief: listed, members, helper };
+  }
+
+  async function planFiles(id: string, brief: Brief) {
+    if (!paseo || !brief.files.some((entry) => entry.created)) return [];
+    const cwd = (await paseo.agents.ref(id).refresh().catch(() => null))?.agent.cwd;
+    return cwd ? ownPlanFiles(brief.files, cwd, deps.git) : [];
+  }
+
+  async function dismiss(id: string, itemId: string) {
+    const dismissed = await readDismissed(id);
+    dismissed.add(itemId);
+    await allLines();
+    await write(file(id, "dismissed"), [...dismissed].slice(-500));
+    await updateLine(id);
+    emit(id);
   }
 
   return {
@@ -195,7 +252,9 @@ export function createBriefStore(deps: BriefDeps) {
       // A prompt still open when its turn ends is gone with the turn, whether or not its own hook fired.
       setLive(agent.id, { running: false, outcome, permissions: [], since: new Date(deps.now()).toISOString() });
       if (turnId) { const known = outcomes.get(agent.id) ?? new Map(); known.set(turnId, outcome); if (known.size > 50) known.delete(known.keys().next().value!); outcomes.set(agent.id, known); }
-      await rebuild(agent).catch((error: unknown) => deps.log(`${agent.id}: ${String(error)}`));
+      const brief = await rebuild(agent).catch((error: unknown) => { deps.log(`${agent.id}: ${String(error)}`); return null; });
+      // The turn may have pushed or merged; only a chat someone is looking at is worth a call.
+      if (brief && listeners.has(agent.id)) refreshPrs(agent.id, brief.prs, "turn");
       void help(agent);
     },
     async permissionOpened(agent: BriefAgent, request: { id: string; title?: string; name: string }) {
@@ -215,20 +274,29 @@ export function createBriefStore(deps: BriefDeps) {
       await running.get(id)?.catch(() => undefined);
       live.delete(id); outcomes.delete(id); pending.delete(id); helperAnswers.delete(id); listeners.delete(id);
       await Promise.all([rm(file(id, "brief"), { force: true }), rm(file(id, "dismissed"), { force: true })]).catch(() => undefined);
+      await updateLine(id);
     },
     view,
-    async rebuildNow(id: string) {
+    async rebuildNow(id: string, fresh = false) {
       const found = await api().agents.ref(id).refresh();
       if (!found) throw new Error("Paseo does not know this agent");
       await rebuild({ id, parentAgentId: found.agent.labels?.["paseo.parent-agent-id"] ?? null, title: found.agent.title ?? null });
-      return view(id);
+      const next = await view(id);
+      if (fresh && next.brief) refreshPrs(id, next.brief.prs, "press");
+      return next;
     },
-    async dismiss(id: string, itemId: string) {
-      const dismissed = await readDismissed(id);
-      dismissed.add(itemId);
-      await write(file(id, "dismissed"), [...dismissed].slice(-500));
-      emit(id);
+    dismiss,
+    async trashFile(id: string, itemId: string) {
+      const brief = await readBrief(id);
+      const found = brief && (await planFiles(id, visibleBrief(brief, await readDismissed(id)))).find((entry) => entry.id === itemId);
+      if (!found) throw new Error("This plan file is no longer there to move, or git tracks it now");
+      const outcome = await deps.trash(found.path);
+      if (!outcome.ok) throw new Error(outcome.message ?? "The file could not be moved to the Trash");
+      await dismiss(id, itemId);
     },
+    /** The sidebar lines of every chat; none while the helper that finds questions is off. */
+    async lines() { return (await deps.helperOn().catch(() => false)) ? [...(await allLines()).values()] : []; },
+    listenLines(listener: (id: string) => void) { lineListeners.add(listener); return () => { lineListeners.delete(listener); }; },
     listen(id: string, listener: () => void) {
       const set = listeners.get(id) ?? new Set();
       set.add(listener); listeners.set(id, set);
@@ -236,7 +304,7 @@ export function createBriefStore(deps: BriefDeps) {
     },
     readBrief,
     notify: emit,
-    stop() { stopped = true; listeners.clear(); },
+    stop() { stopped = true; listeners.clear(); lineListeners.clear(); },
   };
 }
 export type BriefStore = ReturnType<typeof createBriefStore>;

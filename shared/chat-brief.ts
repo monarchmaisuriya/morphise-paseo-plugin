@@ -72,8 +72,16 @@ export type BriefView = z.infer<typeof briefViewSchema>;
 
 const agentInput = z.object({ agentId: z.string().min(1).max(200) });
 export const briefRead = defineRpc({ name: "activities.read", input: agentInput, output: briefViewSchema });
-export const briefRebuild = defineRpc({ name: "activities.rebuild", input: agentInput, output: briefViewSchema });
+/** `fresh`: a person pressed Rebuild, so pull requests are checked again too. */
+export const briefRebuild = defineRpc({ name: "activities.rebuild", input: agentInput.extend({ fresh: z.boolean().optional() }), output: briefViewSchema });
 export const briefDismiss = defineRpc({ name: "activities.dismiss", input: agentInput.extend({ itemId: z.string().min(1).max(4200) }), output: z.object({ ok: z.literal(true) }) });
+/** Moves a plan file the brief offers to the Trash; the daemon looks its path up again by the item's id. */
+export const briefTrashFile = defineRpc({ name: "activities.trash-file", input: agentInput.extend({ itemId: z.string().min(1).max(4200) }), output: z.object({ ok: z.literal(true) }) });
+/** What a chat's row in the sidebar says in place of its latest message: a question it asked, or text ready to send. */
+export const chatLineSchema = z.object({ agentId: z.string(), kind: z.enum(["question", "paste"]), text: z.string() });
+export type ChatLine = z.infer<typeof chatLineSchema>;
+export const briefLines = defineRpc({ name: "activities.lines", input: z.object({}), output: z.object({ lines: z.array(chatLineSchema) }) });
+export const briefLinesChanged = defineSubscription({ name: "activities.lines-changed", input: z.object({}), event: z.object({ agentId: z.string() }) });
 export const briefChanges = defineSubscription({ name: "activities.changes", input: agentInput, event: z.object({ agentId: z.string() }) });
 
 /** Activities' host settings: the model helper is off until turned on (Settings, Chat). */
@@ -317,6 +325,14 @@ export function visibleBrief(brief: Brief, dismissed: ReadonlySet<string>): Brie
 
 /** How many things need the person: open prompts and unanswered questions. */
 export const needsYou = (brief: Brief) => brief.permissions.length + brief.questions.length;
+
+/** A top-level chat's line for the sidebar, from its brief without dismissed items; null while it works or has nothing to say. */
+export function chatLine(brief: Brief): ChatLine | null {
+  if (brief.parentAgentId || brief.state === "working" || brief.state === "waiting") return null;
+  const question = brief.questions[0], paste = brief.paste[0];
+  if (question) return { agentId: brief.agentId, kind: "question", text: oneLine(question.text, 160) };
+  return paste ? { agentId: brief.agentId, kind: "paste", text: oneLine(paste.label, 80) } : null;
+}
 
 export function memberOf(brief: Brief, dismissed: ReadonlySet<string>): Member {
   const shown = visibleBrief(brief, dismissed);
