@@ -29,7 +29,7 @@ export function IslandSettings({ theme, layout }: PluginSurfaceProps) {
   const dialogAdded = useDialogAdded();
   if (stored.status !== "ready") return <StoredSettingStatus title="Islands" label="Islands" stored={stored} />;
   return <>
-    <SettingsSection title="Floating layout" info="Saved on this device. Desktop and browser windows only. In the Mac app the top and left edges keep 6 px at most, so the window buttons fit. While it is on, Settings → Appearance also lists two themes made for it: Floating Islands · Night and Floating Islands · Day. From the Floating Islands plugin by Jeroen Frenken (MIT).">
+    <SettingsSection title="Floating layout" info="Saved on this device. Desktop and browser windows only. In the Mac app the top and left edges keep 6 px at most, so the window buttons fit. From the Floating Islands plugin by Jeroen Frenken (MIT).">
       <SettingsCard>
         <SettingsSwitch label="Floating islands" hint="The sidebar, the workspace and the files panel become rounded panels with space between them." value={floating} disabled={stored.saving} onValueChange={saveLayout} error={layoutError} />
         <SettingsSelect<Spacing> label="Spacing" hint="The space around each panel: 6, 10 or 16 px, or your own." value={spacing} disabled={stored.saving || !floating} options={SPACING_OPTIONS} onValueChange={saveSpacing} error={spacingError} />
