@@ -17,8 +17,10 @@ export function briefPills(brief: Brief): BriefPill[] {
     const merged = brief.prs.filter((pr) => pr.status?.state === "merged").length;
     if (merged) pills.push({ key: "merged", text: `${merged} of ${brief.prs.length} merged`, tone: merged === brief.prs.length ? "success" : "warning" });
   }
+  const settled = brief.state !== "working" && brief.state !== "waiting";
   if (brief.edits === null) for (const label of brief.labels.filter((value) => !value.endsWith("steps done"))) pills.push({ key: label, text: label, tone: "muted" });
-  else if (brief.state !== "working" && brief.state !== "waiting") pills.push({ key: "edits", text: brief.edits ? count(brief.edits, "file change") : brief.readOnly ? "Read only" : "No file edits", tone: "muted" });
+  // No edit seen is not "no edits": the shell can change files too, so then nothing is said.
+  else if (settled && (brief.edits || brief.readOnly)) pills.push({ key: "edits", text: brief.edits ? count(brief.edits, "file change") : "Read only", tone: "muted" });
   const repos = new Set(brief.prs.map((pr) => pr.repo)).size;
   if (repos > 1) pills.push({ key: "repos", text: count(repos, "repo"), tone: "muted" });
   return pills;

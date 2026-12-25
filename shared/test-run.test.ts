@@ -43,6 +43,11 @@ describe("testOutcome", () => {
   it("reads a wrapped, grouped or filtered run", () => {
     for (const command of ["timeout 120 npm test", "(cd web && npm test)", "pnpm --filter web test"]) { expect(testOutcome(ran(command))).toBe("passed"); expect(testOutcome(failed(command))).toBe("failed"); }
   });
+  it("sees a run inside a loop or a condition, and does not call one left running passed", () => {
+    const loop = 'for n in 1 2 3; do (npx vitest run --shard=$n/3 > t$n.log 2>&1; echo "$?" >> t$n.log) & done; wait';
+    for (const command of [loop, "for p in a b; do npm test; done", "if npm test; then echo ok; fi"]) { expect(runsTests(command)).toBe(true); expect(testOutcome(ran(command))).toBeNull(); }
+    expect(runsTests("echo do npm test")).toBe(false);
+  });
   it("does not read a negated run's exit code, nor one that says the command never ran or was stopped", () => {
     expect(testOutcome(ran("! npm test"))).toBeNull();
     expect(testOutcome(failed("! npm test"))).toBeNull();
