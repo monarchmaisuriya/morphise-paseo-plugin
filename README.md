@@ -328,6 +328,14 @@ Each workspace row leads with a **source tile**: where its latest chat came from
 
 Under a workspace row's source tile, very small icons show the providers of its latest three chats, one per chat, most recent first. One-line rows show the tile alone. Each chat listed under a workspace shows its own status spinner on its tile's lower-right corner and its provider on the lower-left. On agent tabs, the status dot sits on the provider icon's lower-right corner.
 
+### Activities and swarms
+
+Each chat has an **Activities** tab (Command Center: "Open this chat's Activities"). It shows the chat's state (Working, Waiting on you, Failed, Done) and since when, what it is for, and short labels such as "No files changed" or "2 of 5 steps done". Below that, each block appears only when it has something: **Needs you** (open permission prompts, and questions from the reply with answer buttons that send a normal message to the chat), **Steps** with a progress bar, **Shipping** (pull requests the chat linked), **Failed commands** with "Ask the agent to fix", **Ready to paste** with Copy, **Started from** (the first message, and its Slack, Jira, Linear or GitHub link), **Recent turns** (the last 10), and **Members** (the chat's sub-agents, each with its state). The tab's title shows how many things need you. Questions, Ready to paste and Failed commands each have Dismiss, which is kept across rebuilds. **Rebuild** reads the chat again.
+
+Everything except the goal, questions and text to paste comes from the chat's own history. Those three come from the **Activities helper** (Settings, Chat; off by default): after each turn of a top-level chat, a hidden helper agent on the chat's own provider and model reads the latest reply (up to 8,000 characters) and answers in JSON. Text shaped like a key or token (`sk-`, `ghp_`, `xox`, `AKIA`, private keys, long base64) is hidden. Briefs live on the daemon in `$PASEO_HOME/plugin-data/morphise/activities/`, one file per chat plus one for its dismissals, deleted when the chat is archived.
+
+**Swarm.** Ask a chat for a swarm (or parallel agents). It calls `swarm_propose` with 2 to 5 parts, each with a goal, its files and a done condition; nothing starts yet. Activities shows the split, warns when two parts name the same file, and offers each part its own worktree. **Start** creates each part as a sub-agent of the chat, with its model and mode; when every part has finished a turn, Morphise sends all their results to the chat in one message (after its current turn), for it to combine. Swarms cost about one agent's tokens per part, on your provider quota. Only top-level chats get the tool.
+
 ### Agent work recording
 
 Morphise records turn-start and turn-end observations on the daemon. The sidebar's recorded-runtime label reads them. There is no calendar view: the Workbench Calendar was removed in v0.193.0, and stored records are kept.

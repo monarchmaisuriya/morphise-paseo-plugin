@@ -1,0 +1,95 @@
+import { describe, expect, it } from "vitest";
+import { buildBrief, hideSecrets, looksSecret, memberOf, needsYou, parseHelperAnswer, visibleBrief, withHelper, type LiveState } from "./chat-brief";
+
+const agent = { id: "chat", parentAgentId: null, title: "Fix login" };
+const idle: LiveState = { running: false, outcome: "completed", since: "2026-12-25T10:00:00Z", permissions: [] };
+const at = (minute: number) => `2026-12-25T09:${String(minute).padStart(2, "0")}:00Z`;
+const prompt = (text: string, minute: number, turnId: string) => ({ turnId, timestamp: at(minute), item: { type: "user_message", text, messageId: `u-${turnId}` } });
+const reply = (text: string, minute: number, turnId: string) => ({ turnId, timestamp: at(minute), item: { type: "assistant_message", text, messageId: `a-${turnId}` } });
+const shell = (command: string, exitCode: number, turnId: string, callId: string, status = exitCode ? "failed" : "completed") => ({ turnId, timestamp: at(5), item: { type: "tool_call", callId, status, detail: { type: "shell", command, exitCode, output: "" } } });
+const edit = (path: string, turnId: string) => ({ turnId, timestamp: at(6), item: { type: "tool_call", callId: `e-${path}`, status: "completed", detail: { type: "edit", filePath: path, unifiedDiff: "@@\n-a\n+b" } } });
+const todo = (turnId: string, items: { text: string; status: string }[]) => ({ turnId, timestamp: at(7), item: { type: "todo", items } });
+
+describe("rule-built brief", () => {
+  it("shows a plan, a pull request and a source link (mock-up A)", () => {
+    const entries = [
+      prompt("Fix the login bug from https://acme.slack.com/archives/C1/p123", 1, "t1"),
+      todo("t1", [{ text: "Reproduce", status: "completed" }, { text: "Fix", status: "in_progress" }, { text: "Test", status: "pending" }]),
+      reply("Opened https://github.com/acme/web/pull/42", 9, "t1"),
+    ];
+    const brief = buildBrief(agent, entries, idle, new Map(), Date.parse(at(10)));
+    expect(brief.steps.map((step) => step.status)).toEqual(["completed", "in_progress", "pending"]);
+    expect(brief.prs).toEqual([{ url: "https://github.com/acme/web/pull/42", number: 42, repo: "acme/web", at: at(9) }]);
+    expect(brief.source).toMatchObject({ link: "https://acme.slack.com/archives/C1/p123", messageId: "u-t1", at: at(1) });
+    expect(brief.goal).toEqual({ text: "Fix the login bug from https://acme.slack.com/archives/C1/p123", source: "prompt" });
+    expect(brief.labels).toEqual(["No files changed", "1 of 3 steps done"]);
+    expect(brief.state).toBe("done");
+  });
+
+  it("lists failed commands of the latest turn with failures, newest first, each once (mock-up D)", () => {
+    const entries = [
+      prompt("quick fix", 1, "t1"), shell("npm test", 1, "t1", "c1"), edit("src/a.ts", "t1"), reply("done", 8, "t1"),
+      prompt("again", 9, "t2"), shell("npm test", 0, "t2", "c2"), shell("npm run lint", 2, "t2", "c3"), shell("npm run lint", 2, "t2", "c3"), reply("lint fails", 12, "t2"),
+    ];
+    const brief = buildBrief(agent, entries, idle, new Map(), Date.parse(at(13)));
+    expect(brief.failed).toEqual([{ id: "failed:t2:c3", messageId: null, turnId: "t2", command: "npm run lint", exitCode: 2 }]);
+    expect(brief.steps).toEqual([]);
+    expect(brief.prs).toEqual([]);
+  });
+
+  it("reports the turn's edits and keeps the last 10 turns, newest first", () => {
+    const entries: unknown[] = Array.from({ length: 12 }, (_, index) => [prompt(`ask ${index}`, index, `t${index}`), reply(`answer ${index}`, index, `t${index}`)]).flat();
+    entries.push(edit("a.ts", "t11"), edit("b.ts", "t11"));
+    const brief = buildBrief(agent, entries as never, idle, new Map([["t11", "failed" as const]]), Date.parse(at(30)));
+    expect(brief.activity).toHaveLength(10);
+    expect(brief.activity[0]).toMatchObject({ turnId: "t11", outcome: "failed", text: "answer 11" });
+    expect(brief.labels[0]).toBe("2 file changes");
+  });
+
+  it("is waiting while a permission is open and working while a turn runs (mock-up F)", () => {
+    const entries = [prompt("deploy", 1, "t1")];
+    expect(buildBrief(agent, entries, { ...idle, running: true, outcome: null }, new Map(), 0).state).toBe("working");
+    const waiting = buildBrief(agent, entries, { ...idle, running: true, permissions: [{ id: "p1", title: "Run rm -rf build" }] }, new Map(), 0);
+    expect(waiting.state).toBe("waiting");
+    expect(needsYou(waiting)).toBe(1);
+    expect(buildBrief(agent, [], { running: false, outcome: null, since: null, permissions: [] }, new Map(), 0)).toMatchObject({ state: "idle", goal: null, source: null });
+  });
+
+  it("hides key-shaped text in what it keeps", () => {
+    const brief = buildBrief(agent, [prompt("use sk-abcdefghijklmnopqrstuvwx to call it", 1, "t1"), shell("curl -H 'Authorization: ghp_abcdefghijklmnopqrstuvwxyz12' x", 1, "t1", "c1")], idle, new Map(), 0);
+    expect(brief.goal?.text).toBe("use [hidden] to call it");
+    expect(brief.failed[0]!.command).toContain("[hidden]");
+  });
+});
+
+describe("looksSecret", () => {
+  it.each([
+    "sk-proj-abcdefghijklmnopqrstuv", "ghp_abcdefghijklmnopqrstuvwxyz1234", "github_pat_11ABCDEFGHIJKLMNOPQRSTUV", "xoxb-123456789012-abcdef",
+    "AKIAABCDEFGHIJKLMNOP", "-----BEGIN RSA PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----", "QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVphYmNkZWZnaGlqa2xt",
+  ])("finds %s", (value) => { expect(looksSecret(value)).toBe(true); expect(hideSecrets(`x ${value} y`)).not.toContain(value); });
+  it.each(["Fixed the login bug in src/auth/session.ts", "Run npm test, then open https://github.com/acme/web/pull/42", "skip-this-step"])("keeps %s", (value) => {
+    expect(looksSecret(value)).toBe(false);
+    expect(hideSecrets(value)).toBe(value);
+  });
+});
+
+describe("helper answers", () => {
+  it("reads a fenced answer and rejects anything else", () => {
+    expect(parseHelperAnswer('```json\n{"goal":"Ship login","questions":[{"text":"Remove worktrees after merge?","answers":["Yes","No"]}]}\n```')).toEqual({ goal: "Ship login", questions: [{ text: "Remove worktrees after merge?", answers: ["Yes", "No"] }], paste: [] });
+    expect(parseHelperAnswer("no json here")).toBeNull();
+    expect(parseHelperAnswer('{"questions":"nope"}')).toBeNull();
+  });
+
+  it("adds the helper's fields with stable ids and drops paste text that looks secret (mock-up E)", () => {
+    const base = buildBrief(agent, [prompt("what is X?", 1, "t1"), reply("X is Y. Want a write-up?", 2, "t1")], idle, new Map(), 0);
+    const answer = { goal: "Explain X", questions: [{ text: "Want a write-up?", answers: ["Yes", "No"] }], paste: [{ label: "Slack reply", text: "X is Y." }, { label: "Token", text: "sk-abcdefghijklmnopqrstuvwx" }] };
+    const brief = withHelper(base, answer, { messageId: "a-t1", turnId: "t1" });
+    expect(brief.goal).toEqual({ text: "Explain X", source: "model" });
+    expect(brief.questions).toEqual([{ id: "question:a-t1:0:Want a write-up?", messageId: "a-t1", turnId: "t1", text: "Want a write-up?", answers: ["Yes", "No"] }]);
+    expect(brief.paste.map((item) => item.label)).toEqual(["Slack reply"]);
+    expect(withHelper(base, answer, { messageId: "a-t1", turnId: "t1" }).questions[0]!.id).toBe(brief.questions[0]!.id);
+    const shown = visibleBrief(brief, new Set([brief.questions[0]!.id]));
+    expect(shown.questions).toEqual([]);
+    expect(memberOf(brief, new Set())).toEqual({ agentId: "chat", title: "Fix login", state: "done", goal: "Explain X", needsYou: 1 });
+  });
+});

@@ -33,6 +33,7 @@ import { lastTurnMarkdown } from "../shared/chat-view";
 import { stepsOptions, stepsPlace, stepsRowsInChat, tasksPillCss } from "../shared/steps";
 import { applyStyleSheet } from "./web";
 import { jumpToPrompt } from "./polish/web/prompts";
+import { createActivitiesPanel } from "./activities-panel";
 import { copyText } from "@getpaseo/plugin/client/ui";
 import { Appearance, Platform } from "react-native";
 import { POLISH_DEFAULTS, type PolishSettings, type Prefs, polishPrefs } from "../shared/polish/prefs";
@@ -372,6 +373,17 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
       key: () => "always",
       register(_input, track) {
         track(client.addAgentPanel({ id: "notes", title: "Notes", icon: "NotebookPen", Component: NotesPanel }));
+        track(client.addAgentPanel({ id: "activities", title: "Activities", icon: "Activity", Component: createActivitiesPanel(client) }));
+        track(
+          client.addCommandCenterItem({
+            id: "morphise-activities",
+            title: "Open this chat's Activities",
+            icon: "Activity",
+            keywords: ["activities", "brief", "status", "steps", "swarm", "members", "needs you"],
+            context: "agent",
+            onSelect: ({ openPanel }) => openPanel("activities"),
+          }),
+        );
         track(registerTitleCommand(client));
         track(
           client.addCommandCenterItem({

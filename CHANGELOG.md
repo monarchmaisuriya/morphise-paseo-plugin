@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.207.0 - 2026-12-25
+
+- **Activities beside each chat.** A new Activities tab shows where a chat stands without scrolling: its state and since when, its goal, what needs you, its steps, the pull requests it linked, failed commands (with "Ask the agent to fix"), text ready to paste, where it started, its last 10 turns and its sub-agents. Blocks show only when they have something. The tab title counts what needs you. Everything is read from the chat itself, except the goal, questions and paste text, which come from an optional helper (Settings, Chat, off by default) that reads only the latest reply. Key-shaped text is hidden.
+- **Swarms.** Ask a chat to split a task across agents: it proposes 2 to 5 parts (goal, files, done condition), and nothing starts until you press Start in Activities. The split warns when two parts share a file and can give each part its own worktree. Each part runs as a sub-agent with the chat's model and mode; when all have reported, their results go back to the chat in one message.
+
 ## 0.206.0 - 2026-12-25
 
 - **Workspace checkpoints are gone.** The Checkpoint tab in the "+" menu, the Checkpoint section of Workspace details (and its refresh button), the sidebar line that showed a checkpoint's blocker or verified result, and the `workspace_checkpoint` tool agents received are removed. No checkpoint had been saved on this host. The work-recording file (`plugin-data/morphise/work/records.json`) keeps its turn records; any saved checkpoints in it are cleared, and the empty field stays so an older Morphise version can still read the file.

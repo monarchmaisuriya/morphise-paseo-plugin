@@ -1,7 +1,7 @@
 {
   "name": "morphise",
   "private": true,
-  "version": "0.206.0",
+  "version": "0.207.0",
   "files": [
     "paseo-plugin.json",
     "OVERVIEW.md",
@@ -19,7 +19,8 @@
     "NOTICE.md",
     "third-party/",
     "CHANGELOG.md",
-    "!**/*.test.ts"
+    "!**/*.test.ts",
+    "!**/*.fixture.tsx"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",

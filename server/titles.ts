@@ -16,11 +16,11 @@ export const TITLE_HELPER = "morphise.titleHelper";
 // The strictest mode each base provider offers. Claude's "default" asks before any tool runs; nobody answers a hidden agent, so a tool call
 // stalls until the helper times out. Codex has no asking mode: "auto" keeps its default approval flow instead of the auto-reviewer, and the
 // empty folder is what contains it. Paseo can't deny tools outright: a tool policy only preapproves. Other providers keep their default.
-const ASKING_MODE: Record<string, string> = { claude: "default", codex: "auto" };
+export const ASKING_MODE: Record<string, string> = { claude: "default", codex: "auto" };
 // A title needs only the text in the prompt. A Claude helper would otherwise load the user's CLAUDE.md
 // and every MCP server they configured (tens of thousands of tokens) to write one line: it gets only
 // the servers passed here (none), and no CLAUDE.md. Paseo keeps its own tool server on top of these.
-const LEAN: Record<string, { options: Record<string, unknown>; env: Record<string, string> }> = {
+export const LEAN: Record<string, { options: Record<string, unknown>; env: Record<string, string> }> = {
   claude: { options: { extraArgs: { "strict-mcp-config": null } }, env: { CLAUDE_CODE_DISABLE_CLAUDE_MDS: "1" } },
 };
 // Finished jobs are kept a while for the app to read, then dropped.
@@ -58,9 +58,9 @@ export interface Workdir {
 // as a plugin's helper workers and give no memory index, computer tools or notes.
 export const titleWorkersDir = () => join(process.env.PASEO_HOME || join(homedir(), ".paseo"), "plugin-data", "morphise", "workers");
 
-async function emptyWorkdir(): Promise<Workdir> {
+export async function emptyWorkdir(prefix = "title-"): Promise<Workdir> {
   await mkdir(titleWorkersDir(), { recursive: true, mode: 0o700 });
-  const path = await mkdtemp(join(titleWorkersDir(), "title-"));
+  const path = await mkdtemp(join(titleWorkersDir(), prefix));
   return { path, remove: () => rm(path, { recursive: true, force: true }) };
 }
 
@@ -115,7 +115,7 @@ export async function generateTitle(agentId: string, paseo: TitlePaseo, deps: Pi
   const base = baseProvider(providerName, providers);
   const modeId = ASKING_MODE[base];
   const lean = LEAN[base];
-  const workdir = await (deps.workdir ?? emptyWorkdir)();
+  const workdir = await (deps.workdir ?? (() => emptyWorkdir()))();
   // A create that never answers would otherwise leave the folder behind once the job has failed.
   const removeLate = () => void workdir.remove().catch(() => undefined);
   deadline?.addEventListener("abort", removeLate, { once: true });
