@@ -1,6 +1,6 @@
 // Activities: what a chat is for, what needs you, its steps, pull requests, failed commands, text to paste, where it
 // started, its recent turns and its members, beside the chat. A swarm the chat proposed is reviewed and started here.
-import { type PluginAgentPanelProps, type PluginClientContext, useSubscription } from "@getpaseo/plugin/client";
+import { type PluginAgentPanelProps, type PluginClientContext, type PluginWorkspacePanelProps, useSubscription, useWorkspaceLayout } from "@getpaseo/plugin/client";
 import { copyText, useToast } from "@getpaseo/plugin/client/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
@@ -8,7 +8,7 @@ import { briefChanges, briefDismiss, briefRead, briefRebuild, type Brief, type B
 import { overlaps, swarmDiscard, swarmFinish, swarmRead, swarmStart, type Swarm } from "../shared/swarm";
 import { formatElapsed } from "../shared/time-text";
 import { Button, Icon, useTokens, type Tokens } from "./ui/kit";
-import { activitiesCount } from "./activities-pill";
+import { activitiesChat, activitiesCount } from "./activities-target";
 
 export const STATE_LABEL: Record<BriefState, string> = { working: "Working", waiting: "Waiting on you", failed: "Failed", done: "Done", idle: "Not started" };
 
@@ -100,6 +100,19 @@ export function createActivitiesPanel(client: PluginClientContext) {
   }
   return function ActivitiesPanel(props: PluginAgentPanelProps) {
     return <Body key={props.params.agentId} agentId={props.params.agentId} theme={props.theme} layout={props.layout} navigation={props.navigation} tab={props.tab} />;
+  };
+}
+
+// Activities in the right sidebar: one per workspace, showing the chat in focus (see activitiesChat).
+export function createActivitiesSidebar(client: PluginClientContext) {
+  const Panel = createActivitiesPanel(client);
+  return function ActivitiesSidebar(props: PluginWorkspacePanelProps) {
+    const last = useRef<string | null>(null);
+    const agentId = useWorkspaceLayout(props.workspaceId, (state) => activitiesChat(state, last.current));
+    last.current = agentId;
+    const t = useTokens(props.theme, props.layout.compact);
+    if (!agentId) return <View style={{ padding: t.inset }}><Text style={t.text.meta}>Open a chat in this workspace to see its Activities here.</Text></View>;
+    return <Panel {...(props as unknown as PluginAgentPanelProps)} params={{ agentId }} agentId={agentId} context="agent" />;
   };
 }
 

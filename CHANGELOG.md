@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.207.4 - 2026-12-25
+
+- **Activities lives in the right sidebar.** Pick **Activities** from the right sidebar's **+** menu (next to Terminal, Agent and Preview). It shows the chat you have in focus and follows you as you switch chats; while a file or terminal has focus, it keeps the last chat. The pill above the message box is gone. The Command Center item "Open this chat's Activities" now opens it in the right sidebar. Activities can still be dragged into the main area like other sidebar tabs.
+
 ## 0.207.3 - 2026-12-25
 
 - **An Activities pill opens Activities.** Paseo's "+" tab menu lists only workspace tabs, and Activities belongs to one chat, so it never appeared there. An **Activities** pill now sits above each chat's message box (next to Notes); it reads "Activities · 2" when two things need you. The Command Center item "Open this chat's Activities" still works.
