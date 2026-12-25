@@ -23,6 +23,7 @@ const MAX_PRS = 30;
 const MAX_FINISHED = 20;
 export const MAX_FAILED = 5;
 const MAX_FILES = 20;
+const MAX_CHANGED = 60;
 
 const stepSchema = z.object({ text: z.string(), status: z.enum(["pending", "in_progress", "completed"]) });
 const itemRef = { id: z.string(), messageId: z.string().nullable(), turnId: z.string().nullable() };
@@ -39,6 +40,9 @@ export const prSchema = z.object({ url: z.string(), number: z.number(), repo: z.
 /** A plan file the chat touched. `created`: the chat wrote it before it read or edited it, so it is the chat's own. */
 export const planFileSchema = z.object({ id: z.string(), name: z.string(), path: z.string(), created: z.boolean() });
 export type PlanFile = z.infer<typeof planFileSchema>;
+/** A file the chat edited or wrote. `created`: the chat wrote it before it read or edited it. `at`: its latest change. */
+export const changedFileSchema = z.object({ path: z.string(), name: z.string(), created: z.boolean(), at: z.string().nullable() });
+export type ChangedFile = z.infer<typeof changedFileSchema>;
 export const activitySchema = z.object({ turnId: z.string().nullable(), at: z.string().nullable(), outcome: z.enum(["completed", "failed", "canceled"]),
   // The reply as one line of inline Markdown, and the reply itself (cut) to open; null when the turn has none.
   text: z.string(), reply: z.string().nullable().default(null),
@@ -46,6 +50,8 @@ export const activitySchema = z.object({ turnId: z.string().nullable(), at: z.st
   request: z.string().default(""),
   // The turn's completed file edits, and the steps that became done in it.
   edits: z.number().default(0), finished: z.array(z.string()).default([]),
+  // When its last message or tool call came, and the question its reply ended on; null in a brief stored before they were kept.
+  endedAt: z.string().nullable().default(null), asked: z.string().nullable().default(null),
   // There is a reply, left out of what the panel was sent.
   replyKept: z.boolean().default(false) });
 export type Turn = z.infer<typeof activitySchema>;
@@ -75,6 +81,8 @@ export const briefSchema = z.object({
   tests: z.object({ outcome: z.enum(["passed", "failed"]), command: z.string(), at: z.string().nullable() }).nullable().default(null),
   evidence: z.array(evidenceSchema).default([]),
   files: z.array(planFileSchema).default([]),
+  // The files it edited or wrote, the latest change last.
+  changed: z.array(changedFileSchema).default([]),
   // The git worktrees its own commands made, oldest first.
   worktrees: z.array(createdWorktreeSchema).default([]),
   // The reply the helper last read (its messageId, else its turn id); its questions and paste text belong to it.
@@ -223,6 +231,31 @@ function planFiles(calls: Iterable<Entry>, earlier: readonly PlanFile[]): PlanFi
   return [...files.values()].slice(-MAX_FILES);
 }
 
+/** `files` with one more change: a known file moves to the end with the new time, and keeps its path and who made it. */
+function withChange(files: readonly ChangedFile[], change: ChangedFile): ChangedFile[] {
+  const known = files.find((file) => sameFile(file.path, change.path));
+  return [...files.filter((file) => file !== known), known ? { ...known, at: change.at } : change];
+}
+/** The files the chat edited or wrote, the latest change last. A file it read first was there before the chat. */
+function changedFiles(calls: Iterable<Entry>, earlier: readonly ChangedFile[]): ChangedFile[] {
+  let files = [...earlier];
+  const seen: string[] = [];
+  for (const entry of calls) {
+    const summary = summarizeToolCall(entry.item);
+    const path = str(record(record(entry.item)?.detail)?.filePath);
+    if (summary?.status !== "completed" || !path) continue;
+    if (summary.detail === "edit" || summary.detail === "write") files = withChange(files, { path, name: path.split(/[\\/]/).at(-1)!, created: summary.detail === "write" && !seen.some((known) => sameFile(known, path)), at: entry.timestamp ?? null });
+    if (summary.detail === "read" || summary.detail === "edit" || summary.detail === "write") seen.push(path);
+  }
+  return files.slice(-MAX_CHANGED);
+}
+
+/** The question a reply ends on, in one line; null when its last line asks nothing. */
+function closingQuestion(reply: string): string | null {
+  const last = reply.split("\n").map((line) => line.trim()).filter(Boolean).at(-1) ?? "";
+  return /\?[\s*_`)"']*$/.test(last) ? plainLine(flattenMarkdown(last, 200)) : null;
+}
+
 function worktrees(calls: Iterable<Entry>): CreatedWorktree[] {
   return joinWorktrees([], [...calls].flatMap(({ item }) => {
     const shell = shellResult(item), call = record(item), detail = record(call?.detail);
@@ -306,7 +339,8 @@ export function buildBrief(agent: { id: string; parentAgentId: string | null; ti
     // Outcomes come from hooks, so after a restart only the stored brief knows an older turn's.
     const outcome = (turnId && (outcomes.get(turnId) ?? earlier?.activity.find((known) => known.turnId === turnId)?.outcome)) || "completed";
     return { turnId, at: turn.prompt.timestamp ?? null, outcome, text: said ? flattenMarkdown(said, 240) : "", reply: said ? cutMarkdown(said, REPLY_CUT) : null,
-      request: flattenMarkdown(hideSecrets(promptText(turn.prompt.item) ?? ""), 200), edits: fileChanges(turn.entries.slice(1)), finished: finished[index]!, replyKept: false };
+      request: flattenMarkdown(hideSecrets(promptText(turn.prompt.item) ?? ""), 200), edits: fileChanges(turn.entries.slice(1)), finished: finished[index]!,
+      endedAt: turn.entries.at(-1)?.timestamp ?? null, asked: said ? closingQuestion(said) : null, replyKept: false };
   }).slice(-MAX_TURNS).reverse();
   const state: BriefState = live.permissions.length ? "waiting" : live.running ? "working" : live.outcome === "failed" ? "failed" : live.outcome ? "done" : all.length ? "done" : "idle";
   const labels: string[] = [];
@@ -347,6 +381,7 @@ export function buildBrief(agent: { id: string; parentAgentId: string | null; ti
     tests: lastTests(calls.values()),
     evidence: collectEvidence(messages, earlier?.evidence),
     files: planFiles(calls.values(), earlier?.files ?? []),
+    changed: changedFiles(calls.values(), earlier?.changed ?? []),
     worktrees: joinWorktrees(earlier?.worktrees ?? [], worktrees(calls.values())),
     helperRead: null,
     whole: false,
@@ -374,6 +409,7 @@ export function joinBriefs(older: Brief, newer: Brief): Brief {
     prs: [...older.prs.filter((pr) => before(pr.at) && !newer.prs.some((known) => known.url === pr.url)), ...newer.prs].slice(-MAX_PRS),
     evidence: [...newer.evidence, ...older.evidence.filter((link) => !newer.evidence.some((known) => known.url === link.url))].slice(0, MAX_EVIDENCE),
     files: files.slice(-MAX_FILES),
+    changed: newer.changed.reduce(withChange, older.changed).slice(-MAX_CHANGED),
     worktrees: joinWorktrees(older.worktrees, newer.worktrees),
     steps,
     labels: newer.steps.length ? newer.labels : [...newer.labels, ...stepsLabel(steps)],

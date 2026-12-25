@@ -12,9 +12,9 @@ export function SectionTitle({ t, title }: { t: Tokens; title: string }) {
   return <Text numberOfLines={1} style={{ color: t.c.foregroundMuted, fontSize: 12, fontWeight: "600", letterSpacing: 0.2, flexShrink: 1 }}>{title}</Text>;
 }
 
-// A section's arrow, centred on the column its rows keep for their icons, so the title starts where the rows' names do.
+// A section's arrow, as wide as the arrow itself, so the title starts right after it, where the Bots section's title does.
 export function SectionArrow({ t, open }: { t: Tokens; open: boolean }) {
-  return <View style={{ width: TILE_SIZE, marginRight: 2, alignItems: "center", flexShrink: 0 }}><Icon name={open ? "ChevronDown" : "ChevronRight"} size={12} color={t.c.foregroundMuted} /></View>;
+  return <View style={{ width: 12, marginLeft: 2, marginRight: 1, alignItems: "center", flexShrink: 0 }}><Icon name={open ? "ChevronDown" : "ChevronRight"} size={12} color={t.c.foregroundMuted} /></View>;
 }
 
 export function SectionCount({ t, count, testID }: { t: Tokens; count: number; testID?: string }) {

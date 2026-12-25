@@ -13,8 +13,8 @@ declare const document: { getElementById(id: string): unknown };
 
 const colors = { surface0: "#141414", surface1: "#222222", surface2: "#333333", foreground: "#eeeeee", foregroundMuted: "#aaaaaa", border: "#555555", accent: "#4c8dff", accentForeground: "#ffffff", statusWarning: "#e0b040", statusDanger: "#e06060", statusSuccess: "#60b080" };
 const at = "2026-12-25T09:00:00Z";
-const turn = (given: Partial<Turn>): Turn => ({ turnId: "t1", at, outcome: "completed", text: "Fixed it", reply: null, request: "", edits: 0, finished: [], replyKept: false, ...given });
-const base: Brief = { version: 1, whole: true, agentId: "chat", parentAgentId: null, title: "Fix login", state: "done", stateSince: at, goal: { text: "Fix the login bug", source: "model" }, labels: [], questions: [], permissions: [], steps: [], prs: [], failed: [], paste: [], source: { text: "Fix the login bug", at, link: null, messageId: "u1" }, activity: [turn({ reply: "Fixed it" })], edits: 0, readOnly: false, tests: null, evidence: [], worktrees: [], files: [], helperRead: null, updatedAt: at };
+const turn = (given: Partial<Turn>): Turn => ({ turnId: "t1", at, outcome: "completed", text: "Fixed it", reply: null, request: "", edits: 0, finished: [], endedAt: null, asked: null, replyKept: false, ...given });
+const base: Brief = { version: 1, whole: true, agentId: "chat", parentAgentId: null, title: "Fix login", state: "done", stateSince: at, goal: { text: "Fix the login bug", source: "model" }, labels: [], questions: [], permissions: [], steps: [], prs: [], failed: [], paste: [], source: { text: "Fix the login bug", at, link: null, messageId: "u1" }, activity: [turn({ reply: "Fixed it" })], edits: 0, readOnly: false, tests: null, evidence: [], worktrees: [], files: [], changed: [], helperRead: null, updatedAt: at };
 const ref = { messageId: "a1", turnId: "t1" };
 const failure = { ...ref, messageId: null, title: null, stepIndex: null, at, note: null };
 const planFile = { id: "file:/w/docs/export_plan.md", name: "export_plan.md", path: "/w/docs/export_plan.md", created: true };
@@ -58,9 +58,10 @@ export const situations: Record<string, { brief: Brief | null; members?: BriefVi
   // A long chat at work: the running turn, turns with steps and edits, older ones whose reply is read on a press, many pull requests.
   chat: { brief: { ...base, state: "working", title: "Release the export", steps: [{ text: "Write the export", status: "completed" }, { text: "Release it", status: "in_progress" }],
     prs: Array.from({ length: 9 }, (_, index) => ({ url: `https://github.com/acme/web/pull/${index + 1}`, number: index + 1, repo: "acme/web", at, status: { state: index === 4 ? "open" as const : "merged" as const, checks: "success" as const, review: null, fetchedAt: at } })),
-    activity: [turn({ turnId: "t9", text: "", request: "Now **release** it" }),
-      turn({ turnId: "t8", at: "2026-12-25T08:30:00Z", text: "The export works.", request: "Add an export to the reports page", edits: 3, finished: ["Write the export"] }),
-      turn({ turnId: "t7", at: "2026-12-25T08:00:00Z", text: "Stopped halfway.", request: "Try the other library", outcome: "canceled" }),
+    changed: [{ path: "src/reports/page.tsx", name: "page.tsx", created: false, at: "2026-12-25T08:34:00Z" }, { path: "/Users/me/work/web/src/reports/export.ts", name: "export.ts", created: true, at: "2026-12-25T08:40:00Z" }],
+    activity: [turn({ turnId: "t9", text: "", request: "Now **release** it", endedAt: "2026-12-25T09:02:00Z" }),
+      turn({ turnId: "t8", at: "2026-12-25T08:30:00Z", text: "The export works.", request: "Add an export to the reports page", edits: 3, finished: ["Write the export"], endedAt: "2026-12-25T08:42:00Z", asked: "Should I release it now?" }),
+      turn({ turnId: "t7", at: "2026-12-25T08:00:00Z", text: "Stopped halfway.", request: "Try the other library", outcome: "canceled", endedAt: "2026-12-25T08:05:00Z" }),
       ...Array.from({ length: 6 }, (_, index) => turn({ turnId: null, at: `2026-12-24T0${8 - index}:00:00Z`, text: `Answer ${6 - index}`, request: `Question ${6 - index}`, replyKept: true }))] } },
   empty: { brief: null },
   lead: { brief: base, members: [{ agentId: "kid-1", title: "API part", state: "working", goal: "Add the endpoint", needsYou: 0 }, { agentId: "kid-2", title: "UI part", state: "waiting", goal: "Add the button", needsYou: 1 }], swarm: { version: 1, leadId: "chat", status: "proposed", summary: "Add CSV export", parts: [{ title: "API", goal: "Add the endpoint", files: ["server/api.ts"], done: "tests pass" }, { title: "UI", goal: "Add the button", files: ["server/api.ts", "client/button.tsx"], done: "button shows" }], ownWorktrees: true, members: [], proposedAt: at, startedAt: null, resultsSentAt: null, error: null, model: "claude/opus-4", mode: "bypassPermissions" } },

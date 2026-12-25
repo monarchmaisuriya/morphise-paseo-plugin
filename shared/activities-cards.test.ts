@@ -18,7 +18,7 @@ describe("the order of the Activities cards", () => {
     const saved = ["history", ...ACTIVITY_CARDS.filter((id) => id !== "history" && id !== "evidence")];
     const order = cardOrder(saved);
     expect(order).toHaveLength(ACTIVITY_CARDS.length);
-    expect(order[order.indexOf("evidence") - 1]).toBe("failed");
+    expect(order[order.indexOf("evidence") - 1]).toBe(ACTIVITY_CARDS[ACTIVITY_CARDS.indexOf("evidence") - 1]);
     expect(cardOrder(["now"])).toEqual(ACTIVITY_CARDS);
     expect(cardOrder(ACTIVITY_CARDS.slice(1))[0]).toBe("swarm");
   });
