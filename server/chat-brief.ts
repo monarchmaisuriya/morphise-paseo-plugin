@@ -6,7 +6,7 @@ import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promise
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import { briefSchema, buildBrief, chatLine, offersCleanUp, promptText, type HelperAnswer, helperPrompt, latestReply, memberOf, parseHelperAnswer, visibleBrief, withHelper, type Brief, type BriefView, type ChatLine, type LiveState } from "../shared/chat-brief";
+import { briefSchema, buildBrief, chatLine, joinBriefs, offersCleanUp, reaches, withoutOldReplies, promptText, type HelperAnswer, helperPrompt, latestReply, memberOf, parseHelperAnswer, visibleBrief, withHelper, type Brief, type BriefView, type ChatLine, type LiveState } from "../shared/chat-brief";
 import { ASKING_MODE, emptyWorkdir, LEAN, TITLE_HELPER } from "./titles";
 import { baseProvider } from "./polish/pages/html-tool";
 import { execCommand } from "@getpaseo/plugin/server";
@@ -18,6 +18,9 @@ import { defaultDeps as prDeps } from "./workspace-pr";
 export const BRIEF_HELPER = "morphise.briefHelper";
 const HELPER_TIMEOUT_MS = 120_000;
 const READ_LIMIT = 200;
+// The messages before those are read once per chat, in pages; a chat longer than this keeps what the pages held.
+const PAGE_LIMIT = 500;
+const MOST_PAGES = 100;
 const FILES_OFFERED = 5;
 const SAFE_ID = /^[A-Za-z0-9._:-]{1,200}$/;
 
@@ -25,12 +28,15 @@ export const briefDir = () => join(process.env.PASEO_HOME || join(homedir(), ".p
 
 interface Entry { turnId?: string | null; timestamp?: string | null; item?: unknown }
 export interface BriefAgent { id: string; parentAgentId: string | null; title: string | null; provider: string; background: boolean; metadata: Record<string, unknown> }
+interface Cursor { epoch: string; seq: number }
+interface TimelinePage { entries: readonly unknown[]; hasOlder?: boolean; startCursor?: Cursor | null; staleCursor?: boolean; gap?: boolean }
+interface FoundAgent { cwd?: string; title?: string | null; labels?: Record<string, string>; status?: string; pendingPermissions?: readonly { id: string; title?: string; name?: string }[]; model?: string | null; provider?: string; archivedAt?: string | null }
 interface HelperHandle { waitForFinish(timeoutMs?: number): Promise<{ status: string; error: string | null; lastMessage: string | null }>; archive(): Promise<unknown> }
 export interface BriefPaseo {
   agents: {
     ref(id: string): {
-      timeline: { refetch(options: { direction: "tail"; limit: number; wholeTurns?: boolean }): Promise<{ entries: readonly unknown[] }> };
-      refresh(): Promise<{ agent: { cwd?: string; title?: string | null; labels?: Record<string, string>; status?: string; pendingPermissions?: readonly { id: string; title?: string; name?: string }[]; model?: string | null; provider?: string; archivedAt?: string | null } } | null>;
+      timeline: { refetch(options: { direction: "tail" | "before"; cursor?: Cursor; limit: number; wholeTurns?: boolean }): Promise<TimelinePage> };
+      refresh(): Promise<{ agent: FoundAgent } | null>;
     };
     list(options: { filter: { labels?: Record<string, string>; includeArchived?: boolean; includeBackground?: boolean }; page?: { limit: number } }): Promise<{ entries: readonly { agent: { id: string; archivedAt?: string | null; background?: boolean } }[] }>;
     create(options: { config: { provider: string; modeId?: string; options?: Record<string, unknown>; mcpServers?: Record<string, never> }; env?: Record<string, string>; cwd: string; prompt: string; background: boolean; title: string; metadata: Record<string, true> }): Promise<HelperHandle>;
@@ -66,6 +72,12 @@ export function createBriefStore(deps: BriefDeps) {
   const pending = new Set<string>();
   const listeners = new Map<string, Set<() => void>>();
   const helping = new Set<string>();
+  // What reading a chat's older messages gave, for the next rebuild to join; the chats being read, and those whose read
+  // failed, which wait for their next turn.
+  const histories = new Map<string, Brief>();
+  const reading = new Set<string>();
+  const unread = new Set<string>();
+  const opened = new Set<string>();
   const prs = createPrStatus(deps);
   const lineListeners = new Set<() => void>();
 
@@ -133,9 +145,13 @@ export function createBriefStore(deps: BriefDeps) {
   async function build(agent: Pick<BriefAgent, "id" | "parentAgentId" | "title">): Promise<Brief | null> {
     if (stopped || archivedIds.has(agent.id)) return null;
     const handle = api().agents.ref(agent.id);
-    const { entries } = await handle.timeline.refetch({ direction: "tail", limit: READ_LIMIT, wholeTurns: true });
+    const page = await handle.timeline.refetch({ direction: "tail", limit: READ_LIMIT, wholeTurns: true });
+    const { entries } = page;
     const earlier = await readBrief(agent.id);
     let brief = buildBrief(agent, entries as Entry[], stateOf(agent.id), outcomes.get(agent.id) ?? new Map(), deps.now(), earlier);
+    const history = histories.get(agent.id);
+    if (page.hasOlder) brief = withOlder(brief, earlier, history);
+    else brief.whole = true;
     const latest = latestReply(entries as Entry[])?.key ?? null;
     const fresh = helperAnswers.get(agent.id);
     // The helper's fields belong to the reply it read: kept while that is still the latest reply and the helper is on,
@@ -146,10 +162,47 @@ export function createBriefStore(deps: BriefDeps) {
     if (stopped || archivedIds.has(agent.id)) return null;
     await allLines();
     await write(file(agent.id, "brief"), brief);
+    if (history) histories.delete(agent.id);
+    if (!brief.whole && page.startCursor) void readOlder(agent, page.startCursor);
     await updateLine(agent.id);
     emit(agent.id);
     if (agent.parentAgentId) emit(agent.parentAgentId);
     return brief;
+  }
+
+  /** The brief of the latest messages with what is known of the chat before them. */
+  function withOlder(brief: Brief, stored: Brief | null, history: Brief | undefined): Brief {
+    if (history) {
+      // Turns that ended while the older messages were read are in the stored brief only.
+      const newest = Date.parse(history.activity[0]?.at ?? "");
+      const since = stored && { ...stored, activity: stored.activity.filter((turn) => turn.at !== null && Date.parse(turn.at) > newest) };
+      return { ...joinBriefs(since ? joinBriefs(history, since) : history, brief), whole: true };
+    }
+    return stored ? { ...joinBriefs(stored, brief), whole: stored.whole && reaches(stored, brief) } : brief;
+  }
+
+  /** Reads the chat's messages before `cursor`, page by page, and rebuilds with them. Never awaited by a hook: a long chat takes a while. */
+  async function readOlder(agent: Pick<BriefAgent, "id" | "parentAgentId" | "title">, start: Cursor) {
+    if (reading.has(agent.id) || unread.has(agent.id)) return;
+    reading.add(agent.id);
+    try {
+      let cursor = start, history: Brief | null = null, complete = false;
+      for (let count = 0; count < MOST_PAGES && !complete; count++) {
+        const page = await api().agents.ref(agent.id).timeline.refetch({ direction: "before", cursor, limit: PAGE_LIMIT, wholeTurns: true });
+        if (stopped || archivedIds.has(agent.id)) return;
+        if (page.staleCursor || page.gap) throw new Error("the chat's history changed while it was read");
+        const older = buildBrief(agent, page.entries as Entry[], { running: false, outcome: null, since: null, permissions: [] }, outcomes.get(agent.id) ?? new Map(), deps.now());
+        history = history ? joinBriefs(older, history) : older;
+        complete = !page.hasOlder;
+        if (complete) break;
+        if (!page.startCursor || page.startCursor.seq >= cursor.seq) throw new Error("the chat's older messages could not be reached");
+        cursor = page.startCursor;
+      }
+      if (!history) return;
+      histories.set(agent.id, history);
+      await rebuild(agent);
+    } catch (error) { unread.add(agent.id); deps.log(`${agent.id}: older messages: ${error instanceof Error ? error.message : String(error)}`); }
+    finally { reading.delete(agent.id); }
   }
 
   /** Runs the helper once per new reply; on any failure the rule fields stay. Its answer is merged by the next locked rebuild. */
@@ -176,7 +229,7 @@ export function createBriefStore(deps: BriefDeps) {
         config: { provider: model ? `${providerName}/${model}` : agent.provider, ...(ASKING_MODE[base] && { modeId: ASKING_MODE[base] }), ...(lean && { options: lean.options, mcpServers: {} }) },
         ...(lean && { env: lean.env }),
         cwd: workdir.path,
-        prompt: helperPrompt(first ? promptText(first.item) ?? "" : "", reply.text),
+        prompt: helperPrompt((brief?.whole && brief.source?.text) || (first ? promptText(first.item) ?? "" : ""), reply.text),
         background: true,
         title: "Morphise Activities helper",
         metadata: { [BRIEF_HELPER]: true },
@@ -196,18 +249,32 @@ export function createBriefStore(deps: BriefDeps) {
     }
   }
 
+  const openPrompts = (found: FoundAgent): LiveState["permissions"] => (found.pendingPermissions ?? []).map((request) => ({ id: request.id, title: request.title || request.name || "Permission" }));
+
   // After a daemon restart the in-memory state is empty: a brief stored as working or waiting is checked against Paseo once.
   async function settle(id: string, brief: Brief | null): Promise<Brief | null> {
     if (!brief || live.has(id) || (brief.state !== "working" && brief.state !== "waiting") || !paseo) return brief;
     const found = (await paseo.agents.ref(id).refresh().catch(() => null))?.agent;
     if (!found) return brief;
-    live.set(id, { running: found.status === "running", outcome: null, since: brief.stateSince, permissions: (found.pendingPermissions ?? []).map((request) => ({ id: request.id, title: request.title || request.name || "Permission" })) });
+    live.set(id, { running: found.status === "running", outcome: null, since: brief.stateSince, permissions: openPrompts(found) });
     return (await rebuild({ id, parentAgentId: brief.parentAgentId, title: brief.title }).catch(() => null)) ?? brief;
+  }
+
+  /** A chat whose brief is missing, or does not cover all of it, is read once when it is opened. */
+  async function readWhenOpened(id: string, brief: Brief | null) {
+    if (brief?.whole || opened.has(id) || archivedIds.has(id) || !paseo) return;
+    opened.add(id);
+    const found = (await paseo.agents.ref(id).refresh().catch(() => null))?.agent;
+    if (!found || found.archivedAt) return;
+    // The rebuild keeps the state the stored brief had.
+    if (!live.has(id)) live.set(id, { running: found.status === "running", outcome: brief?.state === "failed" ? "failed" : brief?.state === "done" ? "completed" : null, since: brief?.stateSince ?? null, permissions: openPrompts(found) });
+    await rebuild({ id, parentAgentId: found.labels?.["paseo.parent-agent-id"] ?? null, title: found.title ?? null }).catch((error: unknown) => deps.log(`${id}: ${String(error)}`));
   }
 
   async function view(id: string): Promise<BriefView> {
     const helper = await deps.helperOn().catch(() => false);
     const brief = await settle(id, await readBrief(id));
+    void readWhenOpened(id, brief);
     const dismissed = await readDismissed(id);
     const members: BriefView["members"] = [];
     if (paseo) {
@@ -223,7 +290,7 @@ export function createBriefStore(deps: BriefDeps) {
     // The brief is shown at once; a status GitHub has yet to give follows as a change.
     const listed = { ...shown, prs: prs.attach(shown.prs), files: offersCleanUp({ brief: shown, members, helper }) ? (await planFiles(id, shown)).slice(-FILES_OFFERED) : [] };
     refreshPrs(id, shown.prs, "auto");
-    return { brief: listed, members, helper };
+    return { brief: withoutOldReplies(listed), members, helper };
   }
 
   async function planFiles(id: string, brief: Brief) {
@@ -252,6 +319,7 @@ export function createBriefStore(deps: BriefDeps) {
       if (skipped(agent)) return;
       // A prompt still open when its turn ends is gone with the turn, whether or not its own hook fired.
       setLive(agent.id, { running: false, outcome, permissions: [], since: new Date(deps.now()).toISOString() });
+      unread.delete(agent.id);
       if (turnId) { const known = outcomes.get(agent.id) ?? new Map(); known.set(turnId, outcome); if (known.size > 50) known.delete(known.keys().next().value!); outcomes.set(agent.id, known); }
       const brief = await rebuild(agent).catch((error: unknown) => { deps.log(`${agent.id}: ${String(error)}`); return null; });
       // The turn may have pushed or merged; only a chat someone is looking at is worth a call.
@@ -273,7 +341,7 @@ export function createBriefStore(deps: BriefDeps) {
       // No write after this: a rebuild in flight finishes first, and later ones and helper answers are refused.
       archivedIds.add(id);
       await running.get(id)?.catch(() => undefined);
-      live.delete(id); outcomes.delete(id); pending.delete(id); helperAnswers.delete(id); listeners.delete(id);
+      live.delete(id); outcomes.delete(id); pending.delete(id); helperAnswers.delete(id); histories.delete(id); listeners.delete(id);
       await Promise.all([rm(file(id, "brief"), { force: true }), rm(file(id, "dismissed"), { force: true })]).catch(() => undefined);
       await updateLine(id);
     },
@@ -287,6 +355,8 @@ export function createBriefStore(deps: BriefDeps) {
       return next;
     },
     dismiss,
+    /** One turn's reply, by when it was asked. */
+    async reply(id: string, at: string) { return (await readBrief(id))?.activity.find((turn) => turn.at === at)?.reply ?? null; },
     async trashFile(id: string, itemId: string) {
       // Only what the panel would be offered now: the chat may have started again since it was drawn.
       const found = (await view(id)).brief?.files.find((entry) => entry.id === itemId);

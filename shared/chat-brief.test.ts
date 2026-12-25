@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildBrief, chatLine, hideSecrets, looksSecret, memberOf, needsYou, parseHelperAnswer, visibleBrief, withHelper, type LiveState } from "./chat-brief";
+import { buildBrief, chatLine, hideSecrets, joinBriefs, looksSecret, memberOf, needsYou, parseHelperAnswer, visibleBrief, withHelper, withoutOldReplies, type LiveState } from "./chat-brief";
 
 const agent = { id: "chat", parentAgentId: null, title: "Fix login" };
 const idle: LiveState = { running: false, outcome: "completed", since: "2026-12-25T10:00:00Z", permissions: [] };
@@ -44,13 +44,58 @@ describe("rule-built brief", () => {
     expect(brief.prs).toEqual([]);
   });
 
-  it("reports the turn's edits and keeps the last 10 turns, newest first", () => {
+  it("reports the turn's edits and keeps every turn, newest first", () => {
     const entries: unknown[] = Array.from({ length: 12 }, (_, index) => [prompt(`ask ${index}`, index, `t${index}`), reply(`answer ${index}`, index, `t${index}`)]).flat();
     entries.push(edit("a.ts", "t11"), edit("b.ts", "t11"));
     const brief = buildBrief(agent, entries as never, idle, new Map([["t11", "failed" as const]]), Date.parse(at(30)));
-    expect(brief.activity).toHaveLength(10);
-    expect(brief.activity[0]).toMatchObject({ turnId: "t11", outcome: "failed", text: "answer 11" });
+    expect(brief.activity).toHaveLength(12);
+    expect(brief.activity[0]).toMatchObject({ turnId: "t11", outcome: "failed", request: "ask 11", text: "answer 11", edits: 2 });
+    expect(brief.activity.at(-1)).toMatchObject({ request: "ask 0", edits: 0 });
+    const sent = withoutOldReplies(brief);
+    expect(sent.activity[9]).toMatchObject({ reply: "answer 2", replyKept: false });
+    expect(sent.activity[10]).toMatchObject({ text: "answer 1", reply: null, replyKept: true });
     expect(brief.labels[0]).toBe("2 file changes");
+  });
+
+  it("says which steps each turn finished", () => {
+    const step = (text: string, status: string) => ({ text, status });
+    const entries = [
+      prompt("start", 1, "t1"), todo("t1", [step("A", "in_progress"), step("B", "pending"), step("C", "pending")]), todo("t1", [step("A", "completed"), step("B", "completed"), step("C", "pending")]),
+      prompt("go on", 9, "t2"), todo("t2", [step("A", "completed"), step("B", "completed"), step("C", "completed")]),
+      prompt("thanks", 12, "t3"),
+    ];
+    expect(buildBrief(agent, entries, idle, new Map(), 0).activity.map((turn) => turn.finished)).toEqual([[], ["C"], ["A", "B"]]);
+    // A plan first seen half done says nothing about which turn did it.
+    expect(buildBrief(agent, entries.slice(3), idle, new Map(), 0).activity.map((turn) => turn.finished)).toEqual([[], []]);
+  });
+
+  it("joins a later read to what is known of the chat before it, and drops turns that were taken back", () => {
+    const opened = (number: number, minute: number, turnId: string) => ({ turnId, timestamp: at(minute), item: { type: "tool_call", callId: `pr${number}`, status: "completed", detail: { type: "shell", command: "gh pr create", exitCode: 0, output: `https://github.com/acme/web/pull/${number}` } } });
+    const step = (status: string) => [{ text: "A", status }];
+    const first = [prompt("Fix the login", 1, "t1"), todo("t1", step("in_progress")), opened(1, 2, "t1"), reply("one", 3, "t1")];
+    const second = [prompt("again", 10, "t2"), todo("t2", step("completed")), opened(2, 11, "t2"), reply("two", 12, "t2")];
+    const third = [prompt("last", 20, "t3"), reply("three", 21, "t3")];
+    const build = (entries: unknown[]) => buildBrief(agent, entries as never, idle, new Map(), 0);
+    const joined = joinBriefs(build([...first, ...second]), build([...second, ...third]));
+    expect(joined.activity.map((turn) => turn.request)).toEqual(["last", "again", "Fix the login"]);
+    expect(joined.activity[1]!.finished).toEqual(["A"]);
+    expect(joined.prs.map((pr) => pr.number)).toEqual([1, 2]);
+    expect(joined.source?.text).toBe("Fix the login");
+    expect(joined.goal).toEqual({ text: "Fix the login", source: "prompt" });
+    // No plan in the last read: the steps stay.
+    expect(joinBriefs(joined, build(third))).toMatchObject({ steps: step("completed"), labels: ["No files changed", "1 of 1 steps done"] });
+    // The person went back to the second turn and asked something else: what followed is gone.
+    const other = joinBriefs(joined, build([prompt("instead", 15, "t4")]));
+    expect(other.activity.map((turn) => turn.request)).toEqual(["instead", "again", "Fix the login"]);
+    const back = joinBriefs(joined, build([prompt("instead", 5, "t4")]));
+    expect(back.activity.map((turn) => turn.request)).toEqual(["instead", "Fix the login"]);
+    expect(back.prs.map((pr) => pr.number)).toEqual([1]);
+  });
+
+  it("keeps an outcome only the stored brief knows", () => {
+    const entries = [prompt("a", 1, "t1"), prompt("b", 2, "t2")];
+    const stored = buildBrief(agent, entries, idle, new Map([["t1", "failed" as const]]), 0);
+    expect(buildBrief(agent, entries, idle, new Map(), 0, stored).activity.map((turn) => turn.outcome)).toEqual(["completed", "failed"]);
   });
 
   it("is waiting while a permission is open and working while a turn runs (mock-up F)", () => {

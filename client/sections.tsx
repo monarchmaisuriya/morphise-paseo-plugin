@@ -30,11 +30,11 @@ import { registerChatRows } from "./polish/rows/register";
 import { createDetailsPanel, DETAILS_PANEL_ID, detailsStore } from "./details-panel";
 import { readImage, revealFile } from "../shared/files";
 import { lastTurnMarkdown } from "../shared/chat-view";
-import { stepsOptions, stepsPlace, stepsRowsInChat, tasksPillCss } from "../shared/steps";
+import { stepsOptions, stepsRowsInChat, tasksPillCss } from "../shared/steps";
 import { applyStyleSheet } from "./web";
 import { jumpToPrompt } from "./polish/web/prompts";
 import { createActivitiesPanel, createActivitiesSidebar } from "./activities-panel";
-import { showActivitiesFirst } from "./activities-first";
+import { closeArtifactsTabs, showActivitiesFirst } from "./activities-first";
 import { copyText } from "@getpaseo/plugin/client/ui";
 import { useEffect } from "react";
 import { Appearance, Platform } from "react-native";
@@ -160,7 +160,8 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
   // is also where the workspace's right sidebar gets Activities (client/activities-first.ts).
   function RemindIcon({ workspaceId, size, color }: PluginButtonIconProps) {
     useEffect(() => {
-      showActivitiesFirst(workspaceId, client.workspaceLayout(workspaceId)).catch((error: unknown) => console.error("[morphise] Activities could not be put first in the sidebar", error));
+      const layout = client.workspaceLayout(workspaceId);
+      closeArtifactsTabs(layout).then(() => showActivitiesFirst(workspaceId, layout)).catch((error: unknown) => console.error("[morphise] Activities could not be put first in the sidebar", error));
     }, [workspaceId]);
     return <Icon name="AlarmClock" size={size} color={color} />;
   }
@@ -265,17 +266,16 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
       key: ({ profile }) => json([profile.chat, profile.sidebar.view.stepsCard, profile.sidebar.view.steps]),
       register({ profile }, track) {
         const steps = stepsOptions(profile.sidebar.view.steps);
-        const stepsInChat = profile.sidebar.view.stepsCard !== false && stepsRowsInChat(stepsPlace(steps.position, !!client.addChatFooterItem));
+        const stepsInChat = profile.sidebar.view.stepsCard !== false && stepsRowsInChat(steps.position);
         track(registerChatRows(client, rowActions, { chat: profile.chat, hidden: [], stepsInChat }));
       },
     },
     {
-      // While the plan shows as the card at the end of the chat, Paseo's own tasks pill above the composer repeats it.
+      // While the plan shows in Activities, Paseo's own tasks pill above the composer repeats it.
       name: "chat.tasksPill",
       key: ({ profile }) => json([profile.sidebar.view.stepsCard, profile.sidebar.view.steps]),
       register({ profile }, track) {
-        const place = stepsPlace(stepsOptions(profile.sidebar.view.steps).position, !!client.addChatFooterItem);
-        track(applyStyleSheet(tasksPillCss(place, profile.sidebar.view.stepsCard !== false)));
+        track(applyStyleSheet(tasksPillCss(stepsOptions(profile.sidebar.view.steps).position, profile.sidebar.view.stepsCard !== false)));
       },
     },
     {
@@ -381,13 +381,14 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
     },
     {
       name: "notes",
-      key: () => "always",
-      register(_input, track) {
+      key: ({ profile }) => String(extraOn(profile.chat, "artifacts")),
+      register({ profile }, track) {
+        const artifacts = extraOn(profile.chat, "artifacts");
         track(client.addAgentPanel({ id: "notes", title: "Notes", icon: "NotebookPen", Component: NotesPanel }));
-        track(client.addAgentPanel({ id: "activities", title: "Activities", icon: "Activity", Component: createActivitiesPanel(client) }));
+        track(client.addAgentPanel({ id: "activities", title: "Activities", icon: "Activity", Component: createActivitiesPanel(client, artifacts) }));
         // The right sidebar's "+" menu lists only workspace panels, so Activities there is a workspace panel that follows
         // the chat in focus.
-        track(client.addWorkspacePanel({ id: "activities-sidebar", title: "Activities", icon: "Activity", locations: ["explorer", "workspace"], Component: createActivitiesSidebar(client) }));
+        track(client.addWorkspacePanel({ id: "activities-sidebar", title: "Activities", icon: "Activity", locations: ["explorer", "workspace"], Component: createActivitiesSidebar(client, artifacts) }));
         track(
           client.addCommandCenterItem({
             id: "morphise-activities",

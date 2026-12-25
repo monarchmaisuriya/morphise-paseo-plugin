@@ -416,7 +416,7 @@ SOFTWARE.
 
 https://github.com/wlecki/paseo-project-artifacts (commit 2e577bee3299931efdf6a51bb6723af24752e5d3)
 
-`client/project-artifacts/`, `server/project-artifacts/` and `shared/project-artifacts/` are copied from that plugin's `client/`, `server/`, `shared/` and entry files. Changes: import paths, Paseo's API type taken from `@getpaseo/plugin/server`, icons from Morphise's kit, the settings screen id, and its hooks run only while the Project artifacts switch is on.
+`client/project-artifacts/`, `server/project-artifacts/` and `shared/project-artifacts/` are copied from that plugin's `client/`, `server/`, `shared/` and entry files. Changes: import paths, Paseo's API type taken from `@getpaseo/plugin/server`, icons from Morphise's kit, the settings screen id, its own panel replaced by a card in Morphise's Activities (`client/activities-artifacts.tsx`), and its hooks run only while the Project artifacts switch is on.
 
 MIT License
 

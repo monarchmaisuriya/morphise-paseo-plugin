@@ -1,17 +1,9 @@
-// Ported from Project artifacts (wlecki/paseo-project-artifacts 2e577be, MIT, see NOTICE.md): index.client.tsx; changed by import paths and the settings screen id
+// Ported from Project artifacts (wlecki/paseo-project-artifacts 2e577be, MIT, see NOTICE.md): index.client.tsx; changed by import paths, the settings screen id, and Activities in place of its own panel
 import type { PluginClientContext } from "@getpaseo/plugin/client";
-import { ArtifactsPanel } from "./artifacts-panel";
 import { ArtifactSettingsScreen } from "./settings-screen";
 import { artifactAttachmentSource } from "../../shared/project-artifacts/attach";
 
 export default function contribute(client: PluginClientContext) {
-  client.addWorkspacePanel({
-    id: "artifacts",
-    title: "Project artifacts",
-    icon: "Package",
-    locations: ["workspace", "explorer"],
-    Component: ArtifactsPanel,
-  });
   client.addSettingsScreen({
     id: "project-artifacts",
     title: "Project artifacts",
@@ -24,8 +16,9 @@ export default function contribute(client: PluginClientContext) {
     title: "Open project artifacts",
     icon: "Package",
     context: "workspace",
-    onSelect({ openPanel }) {
-      openPanel("artifacts");
+    onSelect({ workspaceLayout }) {
+      workspaceLayout.open({ panelId: "activities-sidebar" }, { placement: { type: "explorer" } });
+      workspaceLayout.explorer.show();
     },
   });
   return () => {};

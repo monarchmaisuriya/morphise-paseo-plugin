@@ -1,6 +1,6 @@
 import type { PluginWorkspaceLayoutState } from "@getpaseo/plugin/client";
 import { describe, expect, it } from "vitest";
-import { type ArrangedWorkspaces, showActivitiesFirst } from "./activities-first";
+import { type ArrangedWorkspaces, closeArtifactsTabs, showActivitiesFirst } from "./activities-first";
 
 type Tab = { id: string; paneId: string | null; panelId: string };
 type Options = { visible?: boolean; active?: string; loaded?: boolean };
@@ -106,5 +106,16 @@ describe("showActivitiesFirst", () => {
     await both;
     expect(w.order()).toEqual([ACTIVITIES, "paseo/files", "paseo/changes"]);
     expect(arranged.ids()).toEqual(["other", "w"]);
+  });
+});
+
+describe("closeArtifactsTabs", () => {
+  it("closes every tab of the panel Activities replaced, once the stored tabs have loaded, and no other", async () => {
+    const w = workspace([ACTIVITIES, "morphise/artifacts", { id: "second", paneId: "main", panelId: "morphise/artifacts" }, "paseo/files"], { loaded: false });
+    const closing = closeArtifactsTabs(w.layout);
+    w.load();
+    await closing;
+    await Promise.resolve();
+    expect(w.layout.get().tabs.map((tab) => tab.id)).toEqual([ACTIVITIES, "paseo/files"]);
   });
 });

@@ -116,7 +116,7 @@ export function outputInstructions(): string {
   return [
     "Project artifacts: always save every standalone deliverable you give me (research notes, a report,",
     "a written summary I asked for, an image, a chart, a spreadsheet, a PDF) with the artifacts_save tool,",
-    "without being asked, so it shows up in the Artifacts tab, shared by every workspace of this project.",
+    "without being asked, so it shows up in Activities, shared by every workspace of this project.",
     "Don't save source code, tests, project docs, or progress and status updates about the work itself;",
     "keep code and docs in the repository as usual.",
     "Pass `content` for Markdown or text, or `path` for a file you already generated.",

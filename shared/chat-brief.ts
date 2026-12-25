@@ -1,12 +1,12 @@
 // Activities: one chat's brief, beside the chat. Facts (state, steps, pull requests, failed commands, where it started,
-// recent turns, members) come from rules over the chat's own timeline; the goal, questions and text to paste come from
+// every turn, members) come from rules over the chat's own timeline; the goal, questions and text to paste come from
 // an optional model helper (off by default). Plan: docs/2026-12-24-2344_activities-panel_plan.md.
 import { defineRpc, defineSettings, defineSubscription } from "@getpaseo/plugin";
 import { z } from "zod";
 import { runningTask, readSteps, taskIndex } from "./steps";
 import { extractPrLinks, RecordedPrSchema } from "./workspace-pr";
 import { summarizeToolCall } from "./chat-view";
-import { collectEvidence, evidenceSchema } from "./evidence";
+import { collectEvidence, evidenceSchema, MAX_EVIDENCE } from "./evidence";
 import { commandTitle } from "./command-title";
 import { cutMarkdown, flattenMarkdown, plainLine } from "./markdown-text";
 import { hideSecrets, looksSecret } from "./secret-text";
@@ -15,7 +15,11 @@ import { exitCodeOf, plainText, runsTests, testOutcome, type ShellResult } from 
 export { hideSecrets, looksSecret };
 
 export const ACTIVITIES_PANEL_ID = "activities";
-export const MAX_ACTIVITY = 10;
+/** The newest turns a brief keeps, and how many of them carry their reply to the panel; it asks for an older one's. */
+export const MAX_TURNS = 200;
+export const REPLIES_SENT = 10;
+const MAX_PRS = 30;
+const MAX_FINISHED = 20;
 export const MAX_FAILED = 5;
 const MAX_FILES = 20;
 
@@ -35,8 +39,15 @@ export const prSchema = z.object({ url: z.string(), number: z.number(), repo: z.
 export const planFileSchema = z.object({ id: z.string(), name: z.string(), path: z.string(), created: z.boolean() });
 export type PlanFile = z.infer<typeof planFileSchema>;
 export const activitySchema = z.object({ turnId: z.string().nullable(), at: z.string().nullable(), outcome: z.enum(["completed", "failed", "canceled"]),
-  // One line of inline Markdown, and the reply itself (cut) to open; null when the turn has none.
-  text: z.string(), reply: z.string().nullable().default(null) });
+  // The reply as one line of inline Markdown, and the reply itself (cut) to open; null when the turn has none.
+  text: z.string(), reply: z.string().nullable().default(null),
+  // What was asked, in one line; empty in a brief stored before it was kept.
+  request: z.string().default(""),
+  // The turn's completed file edits, and the steps that became done in it.
+  edits: z.number().default(0), finished: z.array(z.string()).default([]),
+  // There is a reply, left out of what the panel was sent.
+  replyKept: z.boolean().default(false) });
+export type Turn = z.infer<typeof activitySchema>;
 export const permissionSchema = z.object({ id: z.string(), title: z.string() });
 
 export const briefSchema = z.object({
@@ -65,6 +76,8 @@ export const briefSchema = z.object({
   files: z.array(planFileSchema).default([]),
   // The reply the helper last read (its messageId, else its turn id); its questions and paste text belong to it.
   helperRead: z.string().nullable().default(null),
+  // Whether it covers the chat from its first message, not only the messages of the last read.
+  whole: z.boolean().default(false),
   updatedAt: z.string(),
 });
 export type Brief = z.infer<typeof briefSchema>;
@@ -81,6 +94,8 @@ export const briefRead = defineRpc({ name: "activities.read", input: agentInput,
 /** `fresh`: a person pressed Rebuild, so pull requests are checked again too. */
 export const briefRebuild = defineRpc({ name: "activities.rebuild", input: agentInput.extend({ fresh: z.boolean().optional() }), output: briefViewSchema });
 export const briefDismiss = defineRpc({ name: "activities.dismiss", input: agentInput.extend({ itemId: z.string().min(1).max(4200) }), output: z.object({ ok: z.literal(true) }) });
+/** The reply of a turn whose reply the panel was not sent. */
+export const briefReply = defineRpc({ name: "activities.reply", input: agentInput.extend({ at: z.string().min(1).max(64) }), output: z.object({ reply: z.string().nullable() }) });
 /** Moves a plan file the brief offers to the Trash; the daemon looks its path up again by the item's id. */
 export const briefTrashFile = defineRpc({ name: "activities.trash-file", input: agentInput.extend({ itemId: z.string().min(1).max(4200) }), output: z.object({ ok: z.literal(true) }) });
 /** What a chat's row in the sidebar says in place of its latest message: a question it asked, or text ready to send. */
@@ -209,6 +224,30 @@ function stepsRunning(entries: readonly Entry[]): Map<Entry, number> {
   return at;
 }
 
+/** The texts of the steps that became done in each turn. A plan first seen with steps already done says nothing about when. */
+function stepsFinished(all: readonly { entries: Entry[] }[]): string[][] {
+  let done: Set<string> | null = null;
+  return all.map((turn) => {
+    const finished = new Set<string>();
+    for (const entry of turn.entries) {
+      const steps = readSteps(entry.item);
+      if (!steps) continue;
+      const now = steps.filter((step) => step.status === "completed").map((step) => step.text);
+      if (done) for (const text of now) if (!done.has(text)) finished.add(text);
+      done = new Set(now);
+    }
+    return [...finished].slice(-MAX_FINISHED).map((text) => oneLine(hideSecrets(text), 200));
+  });
+}
+
+const fileChanges = (entries: readonly Entry[]) => [...toolCalls(entries).values()].filter((entry) => {
+  const call = summarizeToolCall(entry.item);
+  return (call?.detail === "edit" || call?.detail === "write") && call.status === "completed";
+}).length;
+
+const stepsLabel = (steps: Brief["steps"]) => (steps.length ? [`${steps.filter((step) => step.status === "completed").length} of ${steps.length} steps done`] : []);
+const promptGoal = (request: string): Brief["goal"] => (request.trim() ? { text: flattenMarkdown(hideSecrets(request), 160), source: "prompt" } : null);
+
 /** The rule-built brief from a chat's timeline (oldest first) and its live state. The model fields stay empty. `earlier`
  *  is the stored brief: evidence and plan files it holds stay when their messages are older than the entries read. */
 export function buildBrief(agent: { id: string; parentAgentId: string | null; title: string | null }, entries: readonly Entry[], live: LiveState, outcomes: ReadonlyMap<string, "completed" | "failed" | "canceled">, now: number, earlier: Brief | null = null): Brief {
@@ -239,11 +278,15 @@ export function buildBrief(agent: { id: string; parentAgentId: string | null; ti
   const firstText = first ? promptText(first.item) ?? "" : "";
   const firstItem = record(first?.item);
   const source = first ? { text: cutMarkdown(hideSecrets(firstText).trim(), PROMPT_CUT), at: first.timestamp ?? null, link: SOURCE_LINK.exec(firstText)?.[0] ?? null, messageId: str(firstItem?.messageId) || null } : null;
-  const activity: Brief["activity"] = all.slice(-MAX_ACTIVITY).reverse().map((turn) => {
+  const finished = stepsFinished(all);
+  const activity: Brief["activity"] = all.map((turn, index) => {
     const said = hideSecrets(str(record(lastAssistant(turn.entries)?.item)?.text)).trim();
     const turnId = turn.prompt.turnId ?? turn.entries.find((entry) => entry.turnId)?.turnId ?? null;
-    return { turnId, at: turn.prompt.timestamp ?? null, outcome: (turnId && outcomes.get(turnId)) || "completed", text: flattenMarkdown(said || hideSecrets(promptText(turn.prompt.item) ?? ""), 240), reply: said ? cutMarkdown(said, REPLY_CUT) : null };
-  });
+    // Outcomes come from hooks, so after a restart only the stored brief knows an older turn's.
+    const outcome = (turnId && (outcomes.get(turnId) ?? earlier?.activity.find((known) => known.turnId === turnId)?.outcome)) || "completed";
+    return { turnId, at: turn.prompt.timestamp ?? null, outcome, text: said ? flattenMarkdown(said, 240) : "", reply: said ? cutMarkdown(said, REPLY_CUT) : null,
+      request: flattenMarkdown(hideSecrets(promptText(turn.prompt.item) ?? ""), 200), edits: fileChanges(turn.entries.slice(1)), finished: finished[index]!, replyKept: false };
+  }).slice(-MAX_TURNS).reverse();
   const state: BriefState = live.permissions.length ? "waiting" : live.running ? "working" : live.outcome === "failed" ? "failed" : live.outcome ? "done" : all.length ? "done" : "idle";
   const labels: string[] = [];
   const latest = all.at(-1);
@@ -251,11 +294,11 @@ export function buildBrief(agent: { id: string; parentAgentId: string | null; ti
   let readOnly = false;
   if (latest) {
     const calls = [...toolCalls(latest.entries.slice(1)).values()].flatMap((entry) => summarizeToolCall(entry.item) ?? []);
-    edits = calls.filter((call) => (call.detail === "edit" || call.detail === "write") && call.status === "completed").length;
+    edits = fileChanges(latest.entries.slice(1));
     readOnly = !live.running && calls.every((call) => call.detail === "read" || call.detail === "search" || call.detail === "fetch");
     if (!live.running) labels.push(edits ? `${edits} file change${edits === 1 ? "" : "s"}` : "No files changed");
   }
-  if (steps.length) labels.push(`${steps.filter((step) => step.status === "completed").length} of ${steps.length} steps done`);
+  labels.push(...stepsLabel(steps));
   const calls = toolCalls(entries);
   const messages = entries.flatMap((entry) => {
     const text = promptText(entry.item) ?? (record(entry.item)?.type === "assistant_message" ? str(record(entry.item)?.text) : "");
@@ -268,12 +311,12 @@ export function buildBrief(agent: { id: string; parentAgentId: string | null; ti
     title: agent.title,
     state,
     stateSince: live.since,
-    goal: firstText.trim() ? { text: flattenMarkdown(hideSecrets(firstText), 160), source: "prompt" } : null,
+    goal: promptGoal(firstText),
     labels,
     questions: [],
     permissions: live.permissions.map((permission) => ({ id: permission.id, title: oneLine(hideSecrets(permission.title), 160) })),
     steps,
-    prs: prs.slice(-5),
+    prs: prs.slice(-MAX_PRS),
     failed,
     paste: [],
     source,
@@ -284,9 +327,44 @@ export function buildBrief(agent: { id: string; parentAgentId: string | null; ti
     evidence: collectEvidence(messages, earlier?.evidence),
     files: planFiles(calls.values(), earlier?.files ?? []),
     helperRead: null,
+    whole: false,
     updatedAt: new Date(now).toISOString(),
   };
 }
+
+/** `newer` with what `older` knows of the chat before it: its turns, pull requests, evidence, plan files, first message
+ *  and, when `newer` saw no plan, its steps. What `older` says about the time `newer` covers is dropped, so messages the
+ *  person took back with a rewind go too. */
+export function joinBriefs(older: Brief, newer: Brief): Brief {
+  const start = Date.parse(newer.activity.at(-1)?.at ?? "");
+  const before = (at: string | null) => !newer.activity.length || (at !== null && Date.parse(at) < start);
+  const source = older.source && before(older.source.at) ? older.source : newer.source;
+  const same = older.activity.find((turn) => turn.at !== null && turn.at === newer.activity.at(-1)?.at);
+  // The oldest turn of a read has no plan before it to compare with, so a step it finished at once shows only in `older`.
+  const activity = newer.activity.map((turn, index) => (index === newer.activity.length - 1 && same && same.finished.length > turn.finished.length ? { ...turn, finished: same.finished } : turn));
+  const steps = newer.steps.length ? newer.steps : older.steps;
+  const files = [...older.files, ...newer.files.filter((file) => !older.files.some((known) => sameFile(known.path, file.path)))];
+  return {
+    ...newer,
+    source,
+    goal: promptGoal(source?.text ?? ""),
+    activity: [...activity, ...older.activity.filter((turn) => before(turn.at))].slice(0, MAX_TURNS),
+    prs: [...older.prs.filter((pr) => before(pr.at) && !newer.prs.some((known) => known.url === pr.url)), ...newer.prs].slice(-MAX_PRS),
+    evidence: [...newer.evidence, ...older.evidence.filter((link) => !newer.evidence.some((known) => known.url === link.url))].slice(0, MAX_EVIDENCE),
+    files: files.slice(-MAX_FILES),
+    steps,
+    labels: newer.steps.length ? newer.labels : [...newer.labels, ...stepsLabel(steps)],
+  };
+}
+
+/** Whether `stored` reaches the turns of `read`, so nothing between them is missing. */
+export function reaches(stored: Brief, read: Brief): boolean {
+  const newest = Date.parse(stored.activity[0]?.at ?? ""), oldest = Date.parse(read.activity.at(-1)?.at ?? "");
+  return newest >= oldest;
+}
+
+/** The brief as the panel gets it: the newest replies, and only word of the older ones. */
+export const withoutOldReplies = (brief: Brief): Brief => ({ ...brief, activity: brief.activity.map((turn, index) => (index < REPLIES_SENT || !turn.reply ? turn : { ...turn, reply: null, replyKept: true })) });
 
 // ---- The model helper's answer ----------------------------------------------------------------------------------
 

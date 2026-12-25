@@ -159,14 +159,14 @@ function viewFields(form: Form): { [Key in keyof ViewConfig]-?: ReactNode } {
         onChange={(value) => setOptional("autoArchive", value === "off" ? undefined : { days: Number(value) }, undefined)}
       />
     ),
-    stepsCard: <SwitchField label="Show the steps card" hint="A chat's plan as a card, folded to the current step, for as long as the chat has a plan." value={view.stepsCard !== false} onChange={(value) => setOptional("stepsCard", value, true)} />,
+    stepsCard: <SwitchField label="Show the steps card" hint="A chat's plan where you choose below, and each update to it as a row in the chat. Activities lists the steps either way." value={view.stepsCard !== false} onChange={(value) => setOptional("stepsCard", value, true)} />,
     steps:
       view.stepsCard !== false ? (
         <SelectField
           label="Where"
           value={stepsOptions(view.steps).position}
           options={[
-            { value: "footer", label: "At the end of the chat (Paseo 0.20.3 or later)" },
+            { value: "footer", label: "In Activities, beside the chat" },
             { value: "chat", label: "In the chat, where the agent posts its plan" },
             { value: "bottom", label: "Bottom of the sidebar" },
             { value: "top", label: "Top of the sidebar" },
@@ -278,7 +278,7 @@ export function GeneralTab(form: Form): ReactNode {
       <ThemeSection form={form} />
       <ExtrasSection form={form} />
       <ActivityTabSetting />
-      <SettingsSection title="Steps card" info="A chat's plan as a card at the end of the chat, folded to the current step, for as long as the chat has a plan. While it is on, Claude agents start with Claude Code's task-list tools, and each new Claude chat is asked to keep its task list with them, so it publishes a plan.">
+      <SettingsSection title="Steps card" info="A chat's plan, in Activities unless you pick another place here. While it is on, Claude agents start with Claude Code's task-list tools, and each new Claude chat is asked to keep its task list with them, so it publishes a plan.">
         <SettingsCard>{VIEW_SECTIONS.steps.map((key) => view[key])}</SettingsCard>
       </SettingsSection>
       <CreditsSection form={form} />
@@ -336,7 +336,7 @@ const CREDITS: readonly { name: string; author: string; uses: string }[] = [
   { name: "Project Groups", author: "topar12", uses: "your own groups of projects in the sidebar" },
   { name: "Harness Stats", author: "kogekiplay", uses: "session stats from each chat's log" },
   { name: "Activity", author: "koinzhang", uses: "the Activity tab and the Tools counts in Stats" },
-  { name: "Project artifacts", author: "Wojciech Lecki", uses: "the Project artifacts tab and its agent tools" },
+  { name: "Project artifacts", author: "Wojciech Lecki", uses: "the project's artifacts in Activities and their agent tools" },
   { name: "Folder", author: "jjayjackie", uses: "the Folder file explorer" },
   { name: "A2UI", author: "Joe Hutchinson", uses: "agent UI cards (Apache-2.0)" },
   { name: "Contextualise", author: "monarchmaisuriya", uses: "the tabbed composer pill the Notes pill follows, as an idea; no code is copied" },
@@ -455,7 +455,7 @@ function ActivitiesHelperSetting() {
     void stored.save({ helper }, stored.revision).then((ok) => { if (!ok) setFailed(stored.saveError ?? "Another app saved this setting at the same moment; try again"); });
   };
   return (
-    <SettingsSection title="Activities helper" info="The Activities tab beside each chat shows its state, steps, pull requests, failed commands, where it started and its recent turns, all read from the chat itself. With this on, after each turn of a top-level chat a hidden helper agent, on that chat's own provider and model, also reads its latest reply for the chat's goal, the questions it asks you (with answer buttons) and text written for you to send someone. It costs one short model call per new reply. The helper is sent the chat's first message (up to 2,000 characters) and its latest reply (up to 8,000), with key-shaped text hidden first.">
+    <SettingsSection title="Activities helper" info="The Activities tab beside each chat shows its state, steps, pull requests, failed commands, where it started and every turn, all read from the chat itself. With this on, after each turn of a top-level chat a hidden helper agent, on that chat's own provider and model, also reads its latest reply for the chat's goal, the questions it asks you (with answer buttons) and text written for you to send someone. It costs one short model call per new reply. The helper is sent the chat's first message (up to 2,000 characters) and its latest reply (up to 8,000), with key-shaped text hidden first.">
       <SettingsCard>
         <SwitchField label="Read questions and text to paste from replies" error={failed} hint="Off by default. Answer buttons send a normal message to the chat; nothing is sent outside Paseo." value={stored.values.helper} onChange={set} />
       </SettingsCard>

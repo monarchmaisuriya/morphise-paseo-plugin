@@ -83,7 +83,7 @@ export const saveArtifactTool = defineAgentTool({
   title: "Save project artifact",
   description:
     "Save a standalone deliverable for the user (research notes, report, written summary the user " +
-    "asked for, image, chart, spreadsheet, PDF) to the Artifacts tab. Always save every standalone " +
+    "asked for, image, chart, spreadsheet, PDF) to the project's artifacts in Activities. Always save every standalone " +
     "deliverable you give the user, without being asked. Not for source code, tests, project docs, or " +
     "progress and status updates about the work itself; keep code and docs in the repository. " +
     "Every agent in every workspace of this project " +
@@ -92,7 +92,7 @@ export const saveArtifactTool = defineAgentTool({
     "artifact, call this again with its id as `replace_id`; don't edit the stored file in place.",
   input: z
     .object({
-      title: z.string().min(1).max(200).describe("Short human title shown in the Artifacts tab"),
+      title: z.string().min(1).max(200).describe("Short human title shown in Activities"),
       content: z.string().optional().describe("Markdown or text body. Use this or `path`."),
       path: z
         .string()
@@ -137,7 +137,7 @@ export const saveArtifactTool = defineAgentTool({
     });
     toolSaves.set(context.agent.id, { turnId, at: startedAt });
     return {
-      text: `Saved artifact ${record.id} "${record.title}" to the Artifacts tab.\n${describe(project.slug, record)}`,
+      text: `Saved artifact ${record.id} "${record.title}" to the project's artifacts in Activities.\n${describe(project.slug, record)}`,
       structuredContent: { id: record.id, path: artifactFilePath(project.slug, record) },
     };
   },
@@ -147,7 +147,7 @@ export const listArtifactsTool = defineAgentTool({
   name: "artifacts_list",
   title: "List project artifacts",
   description:
-    "List the deliverables saved to the Artifacts tab by any agent in any workspace of this project, newest first.",
+    "List the deliverables saved to the project's artifacts in Activities by any agent in any workspace of this project, newest first.",
   input: z.object({}),
   async execute(_input, context) {
     const { project } = await requireProject(context);
@@ -161,7 +161,7 @@ export const readArtifactTool = defineAgentTool({
   name: "artifacts_read",
   title: "Read project artifact",
   description:
-    "Read a deliverable from this project's Artifacts tab. Returns the text for Markdown and text " +
+    "Read a deliverable from this project's artifacts. Returns the text for Markdown and text " +
     "files, and the stored file path for images and other binary files so you can open them yourself.",
   input: z.object({ id: z.string().regex(ARTIFACT_ID_PATTERN).describe("Artifact id from artifacts_list") }),
   async execute({ id }, context) {

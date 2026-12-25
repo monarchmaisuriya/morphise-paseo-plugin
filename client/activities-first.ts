@@ -80,3 +80,11 @@ export async function showActivitiesFirst(workspaceId: string, layout: Layout, a
     arranging.delete(workspaceId);
   }
 }
+
+// The panel that listed the project's artifacts before Activities did. A tab of it left open says it is not available.
+const ARTIFACTS_PANEL = "morphise/artifacts";
+
+export async function closeArtifactsTabs(layout: Layout): Promise<void> {
+  if (!await layoutReaches(layout, (state) => state.tabs.length > 0, CLOSE_TIMEOUT_MS)) return;
+  for (const tab of layout.get().tabs) if (tab.panelId === ARTIFACTS_PANEL) layout.close(tab.id);
+}
