@@ -44,7 +44,7 @@ import { registerWeb } from "./client/polish/web.register";
 import { registerRenderers } from "./client/renderers";
 import { registerChatFooter } from "./client/steps-card";
 import { registerRun } from "./client/run/register";
-import { stepsOptions, stepsPlace } from "./shared/steps";
+import { stepsOptions } from "./shared/steps";
 import { chimeWav } from "./client/chime";
 import { type AttentionList, reduceAttention } from "./client/attention";
 import { followChatLines } from "./client/chat-lines";
@@ -255,20 +255,10 @@ export default function contribute(client: PluginClientContext) {
     reminderSettings: () => profileOf(store.get()).reminders,
   };
   // Row renderers first and synchronously, before any setting arrives (client/renderers.ts says why).
-  // The steps card's options, with its place as this app can draw it (shared/steps.ts stepsPlace).
-  const stepsShownHere = () => {
-    const options = stepsOptions(profileOf(store.get()).sidebar.view.steps);
-    return { ...options, position: stepsPlace(options.position, !!client.addChatFooterItem) };
-  };
+  const stepsShownHere = () => stepsOptions(profileOf(store.get()).sidebar.view.steps);
   const stopRenderers = registerRenderers(client, { tasks: surfaces, steps: stepsShownHere });
   releases.push(
-    registerChatFooter(client, {
-      paseo: client.paseo,
-      tasks: taskStore,
-      options: stepsShownHere,
-      stepsShown: () => profileOf(store.get()).sidebar.view.stepsCard !== false && stepsShownHere().position === "footer",
-      openTask: surfaces.openTask,
-    }),
+    registerChatFooter(client, { tasks: taskStore, openTask: surfaces.openTask }),
   );
   const reconciler = createReconciler(createSections(client, deps, surfaces), () => {});
   // The ported chat parts (credits in NOTICE.md); each follows the profile's chat

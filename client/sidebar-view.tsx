@@ -2634,7 +2634,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     };
 
     const steps = stepsOptions(config.steps);
-    // At the end of the chat or in the chat, the cards are drawn there instead (see the chat.timeline section).
+    // In Activities or in the chat, the plan is drawn there instead (see the chat.timeline section).
     const stepsCards = config.stepsCard !== false && (steps.position === "top" || steps.position === "bottom") ? <StepsCards open={props.active.agent ?? null} chats={workspaceChats} paseo={paseo} t={t} options={steps} onShown={setHasSteps} /> : null;
     const visibleAuxiliary = panelOrder.filter((id) => id !== "main" && (id === "reminders" ? dueEntries.length > 0 : id === "steps" ? !!stepsCards && hasSteps : id === "quick-chats" || id === "bots" || extraSections.includes(id)));
     const auxiliaryMaxHeight = sidebarHeight > 0 ? sidebarHeight * 0.6 / Math.max(1, visibleAuxiliary.length) : 160;

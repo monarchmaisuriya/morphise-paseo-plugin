@@ -3,8 +3,9 @@ import type React from "react";
 // react-dom is the host app's; the test bundles it from the Paseo checkout.
 declare function require(name: "react-dom/client"): { createRoot(element: unknown): { render(node: unknown): void } };
 const { createRoot } = require("react-dom/client");
-import { createActivitiesPanel } from "./activities-panel";
-import type { Brief, BriefView } from "../shared/chat-brief";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createActivitiesPanel, createActivitiesSidebar } from "./activities-panel";
+import type { Brief, BriefView, Turn } from "../shared/chat-brief";
 import type { Swarm } from "../shared/swarm";
 
 declare const window: Record<string, any>;
@@ -12,7 +13,8 @@ declare const document: { getElementById(id: string): unknown };
 
 const colors = { surface0: "#141414", surface1: "#222222", surface2: "#333333", foreground: "#eeeeee", foregroundMuted: "#aaaaaa", border: "#555555", accent: "#4c8dff", accentForeground: "#ffffff", statusWarning: "#e0b040", statusDanger: "#e06060", statusSuccess: "#60b080" };
 const at = "2026-12-25T09:00:00Z";
-const base: Brief = { version: 1, agentId: "chat", parentAgentId: null, title: "Fix login", state: "done", stateSince: at, goal: { text: "Fix the login bug", source: "model" }, labels: [], questions: [], permissions: [], steps: [], prs: [], failed: [], paste: [], source: { text: "Fix the login bug", at, link: null, messageId: "u1" }, activity: [{ turnId: "t1", at, outcome: "completed", text: "Fixed it", reply: "Fixed it" }], edits: 0, readOnly: false, tests: null, evidence: [], files: [], helperRead: null, updatedAt: at };
+const turn = (given: Partial<Turn>): Turn => ({ turnId: "t1", at, outcome: "completed", text: "Fixed it", reply: null, request: "", edits: 0, finished: [], replyKept: false, ...given });
+const base: Brief = { version: 1, whole: true, agentId: "chat", parentAgentId: null, title: "Fix login", state: "done", stateSince: at, goal: { text: "Fix the login bug", source: "model" }, labels: [], questions: [], permissions: [], steps: [], prs: [], failed: [], paste: [], source: { text: "Fix the login bug", at, link: null, messageId: "u1" }, activity: [turn({ reply: "Fixed it" })], edits: 0, readOnly: false, tests: null, evidence: [], files: [], helperRead: null, updatedAt: at };
 const ref = { messageId: "a1", turnId: "t1" };
 const failure = { ...ref, messageId: null, title: null, stepIndex: null, at, note: null };
 const planFile = { id: "file:/w/docs/export_plan.md", name: "export_plan.md", path: "/w/docs/export_plan.md", created: true };
@@ -25,7 +27,7 @@ export const situations: Record<string, { brief: Brief | null; members?: BriefVi
   quickfix: { brief: { ...base, prs: [{ url: "https://github.com/acme/web/pull/7", number: 7, repo: "acme/web", at, ...unknown }], failed: [{ id: "f1", ...failure, command: "npm run lint", exitCode: 2 }] } },
   question: { brief: { ...base, questions: [{ id: "q2", ...ref, text: "Want a write-up?", answers: ["Yes", "No"] }] } },
   working: { brief: { ...base, state: "working", steps: [{ text: "Build", status: "in_progress" }, { text: "Ship", status: "pending" }] } },
-  sidebar: { brief: { ...base, state: "working", title: "Paseo Plugins", goal: { text: "1-a, 2-a, 3-a, 4-b", source: "prompt" }, edits: null, steps: Array.from({ length: 118 }, (_, index) => ({ text: index === 115 ? "Fix leftover failed job rows" : `Step ${index + 1}`, status: index < 115 ? "completed" as const : index === 115 ? "in_progress" as const : "pending" as const })), prs: [{ url: "https://github.com/getpaseo/plugins/pull/6870", number: 6870, repo: "getpaseo/plugins", at, ...unknown }, { url: "https://github.com/monarchmaisuriya/morphise-paseo-plugin/pull/241", number: 241, repo: "monarchmaisuriya/morphise-paseo-plugin", at, ...unknown }], source: { text: "1-a, 2-a, 3-a, 4-b", at, link: null, messageId: "u1" }, activity: Array.from({ length: 8 }, (_, index) => ({ turnId: `t${index}`, at, outcome: "completed" as const, text: `Turn ${index}`, reply: null })) } },
+  sidebar: { brief: { ...base, state: "working", title: "Paseo Plugins", goal: { text: "1-a, 2-a, 3-a, 4-b", source: "prompt" }, edits: null, steps: Array.from({ length: 118 }, (_, index) => ({ text: index === 115 ? "Fix leftover failed job rows" : `Step ${index + 1}`, status: index < 115 ? "completed" as const : index === 115 ? "in_progress" as const : "pending" as const })), prs: [{ url: "https://github.com/getpaseo/plugins/pull/6870", number: 6870, repo: "getpaseo/plugins", at, ...unknown }, { url: "https://github.com/monarchmaisuriya/morphise-paseo-plugin/pull/241", number: 241, repo: "monarchmaisuriya/morphise-paseo-plugin", at, ...unknown }], source: { text: "1-a, 2-a, 3-a, 4-b", at, link: null, messageId: "u1" }, activity: Array.from({ length: 8 }, (_, index) => turn({ turnId: `t${index}`, text: `Turn ${index}`, request: `Request ${index}` })) } },
   stages: { brief: { ...base, edits: 3, tests: { outcome: "passed", command: "npm test", at },
     steps: Array.from({ length: 12 }, (_, index) => ({ text: `Stage step ${index + 1}`, status: index < 10 ? "completed" as const : "pending" as const })),
     failed: [{ id: "f2", ...failure, command: "npm run migrate", exitCode: 1, stepIndex: 1, note: "Error: registry not loaded" }, { id: "f3", ...failure, command: "npm run lint", exitCode: null }],
@@ -35,20 +37,27 @@ export const situations: Record<string, { brief: Brief | null; members?: BriefVi
     evidence: [{ id: "e1", url: "https://app.datadoghq.com/logs?query=x", label: "Queue depth before and after the fix", kind: "logs", at }, { id: "e2", url: "https://github.com/acme/web/actions/runs/1", label: "GitHub Actions run", kind: "run", at }] } },
   busy: { brief: { ...base, title: "Morphise", failed: ["npx vitest run --shard=1/3 --maxWorkers=3 2>&1 | tail -40", "git -C /w/morphise merge --ff-only origin/main", "wc -l docs/*.md", "npx tsc --noEmit"].map((command, index) => ({ ...failure, id: `old${index}`, turnId: "t0", command, exitCode: index % 2 ? 1 : null, note: "The command stopped with an error" })),
     prs: ([["getpaseo/plugins", 6870, "open"], ["acme/morphise", 241, "merged"], ["acme/morphise", 243, "merged"], ["acme/web", 42, "closed"], ["acme/web", 4, "merged"]] as const).map(([repo, number, state]) => ({ url: `https://github.com/${repo}/pull/${number}`, number, repo, at, status: { state, checks: "success" as const, review: null, fetchedAt: at } })),
-    activity: Array.from({ length: 8 }, (_, index) => ({ turnId: `t${index + 1}`, at, outcome: "completed" as const, text: `Turn ${index}`, reply: null })) } },
+    activity: Array.from({ length: 8 }, (_, index) => turn({ turnId: `t${index + 1}`, text: `Turn ${index}` })) } },
   // Replies, a prompt, a question and paste text written in Markdown, and commands with long beginnings.
   markdown: { brief: { ...base, title: "Morphise", goal: { text: "Make the **Activities** panel readable", source: "model" }, source: { ...base.source!, text: "Improve the rendering:\n\n- no raw `**` marks\n- clearer blocks" },
     failed: [["cd /Users/me/.claude/skills/orchestrator\ngrep -n colour craft.md", "grep: craft.md: No such file or directory", 2], ["git -C /Users/me/work/morphise merge --ff-only origin/main", "fatal: Not possible to fast-forward, aborting.", 128], ["rmdir /Users/me/work/morphise/.claude/worktrees", "rmdir: worktrees: Directory not empty", null]].map(([command, note, exitCode], index) => ({ ...failure, id: `long${index}`, command: command as string, note: note as string, exitCode: exitCode as number | null })),
     questions: [{ id: "q9", ...ref, text: "Merge **#244** and run `npm test`?", answers: ["Yes", "No"] }], paste: [{ id: "p9", ...ref, label: "Slack reply", text: "**Shipped.** The panel now:\n\n1. shows `code`\n2. opens replies" }],
     activity: [
-      { turnId: "t1", at, outcome: "completed", text: "**Bottom line:** All six items are done, and `0.209.0` is [released](https://example.com/r). Nothing else needs you **unless the revi…", reply: "**Bottom line:** All six items are done, and `0.209.0` is [released](https://example.com/r).\n\n## What changed\n\n| File | Why |\n| --- | --- |\n| `panel.tsx` | layout |\n\n- one\n- two\n\n```sh\nnpm test\n```" },
-      { turnId: "t2", at, outcome: "failed", text: "## Implementation: a calmer panel **Bottom line:** the new layout is built", reply: null }] } },
+      turn({ text: "**Bottom line:** All six items are done, and `0.209.0` is [released](https://example.com/r). Nothing else needs you **unless the revi…", reply: "**Bottom line:** All six items are done, and `0.209.0` is [released](https://example.com/r).\n\n## What changed\n\n| File | Why |\n| --- | --- |\n| `panel.tsx` | layout |\n\n- one\n- two\n\n```sh\nnpm test\n```" }),
+      turn({ turnId: "t2", outcome: "failed", text: "## Implementation: a calmer panel **Bottom line:** the new layout is built" })] } },
   finished: { brief: { ...base, steps: [{ text: "Fix", status: "completed" }], files: [planFile] }, workspace: {} },
   uncommitted: { brief: { ...base, files: [planFile] }, workspace: { gitRuntime: { currentBranch: "fix-login", isDirty: true, aheadOfOrigin: 2 } } },
   detached: { brief: base, workspace: { gitRuntime: { currentBranch: null, isDirty: false } } },
   unread: { brief: base, workspace: { gitRuntime: null } },
   checkout: { brief: base, workspace: { workspaceKind: "local_checkout", gitRuntime: { isPaseoOwnedWorktree: false } } },
   child: { brief: { ...base, parentAgentId: "lead" }, workspace: {} },
+  // A long chat at work: the running turn, turns with steps and edits, older ones whose reply is read on a press, many pull requests.
+  chat: { brief: { ...base, state: "working", title: "Release the export", steps: [{ text: "Write the export", status: "completed" }, { text: "Release it", status: "in_progress" }],
+    prs: Array.from({ length: 9 }, (_, index) => ({ url: `https://github.com/acme/web/pull/${index + 1}`, number: index + 1, repo: "acme/web", at, status: { state: index === 4 ? "open" as const : "merged" as const, checks: "success" as const, review: null, fetchedAt: at } })),
+    activity: [turn({ turnId: "t9", text: "", request: "Now **release** it" }),
+      turn({ turnId: "t8", at: "2026-12-25T08:30:00Z", text: "The export works.", request: "Add an export to the reports page", edits: 3, finished: ["Write the export"] }),
+      turn({ turnId: "t7", at: "2026-12-25T08:00:00Z", text: "Stopped halfway.", request: "Try the other library", outcome: "canceled" }),
+      ...Array.from({ length: 6 }, (_, index) => turn({ turnId: null, at: `2026-12-24T0${8 - index}:00:00Z`, text: `Answer ${6 - index}`, request: `Question ${6 - index}`, replyKept: true }))] } },
   empty: { brief: null },
   lead: { brief: base, members: [{ agentId: "kid-1", title: "API part", state: "working", goal: "Add the endpoint", needsYou: 0 }, { agentId: "kid-2", title: "UI part", state: "waiting", goal: "Add the button", needsYou: 1 }], swarm: { version: 1, leadId: "chat", status: "proposed", summary: "Add CSV export", parts: [{ title: "API", goal: "Add the endpoint", files: ["server/api.ts"], done: "tests pass" }, { title: "UI", goal: "Add the button", files: ["server/api.ts", "client/button.tsx"], done: "button shows" }], ownWorktrees: true, members: [], proposedAt: at, startedAt: null, resultsSentAt: null, error: null, model: "claude/opus-4", mode: "bypassPermissions" } },
 };
@@ -64,18 +73,41 @@ const client = {
     if (contract.name === "activities.read" || contract.name === "activities.rebuild") return { brief: current.brief && { ...current.brief, questions: current.brief.questions.filter((q) => !window.fixture.dismissed.includes(q.id)), failed: current.brief.failed.filter((f) => !window.fixture.dismissed.includes(f.id)), files: current.brief.files.filter((f) => !window.fixture.dismissed.includes(f.id) && !window.fixture.trashed.includes(f.id)) }, members: current.members ?? [], helper: true };
     if (contract.name === "activities.dismiss") { window.fixture.dismissed.push(input.itemId); return { ok: true }; }
     if (contract.name === "activities.trash-file") { window.fixture.trashed.push(input.itemId); return { ok: true }; }
+    if (contract.name === "activities.reply") { if (window.fixture.replyFails) throw new Error("offline"); return { reply: input.at === "2026-12-24T03:00:00Z" ? null : `## Reply of ${input.at}` }; }
     if (contract.name === "swarm.read") return current.swarm ?? null;
     if (contract.name === "swarm.start") { window.fixture.started.push(input); current.swarm = { ...current.swarm!, status: "running", members: [{ agentId: "kid-1", title: "API part", result: null, latest: null, gone: false }, { agentId: "kid-2", title: "UI part", result: "done", latest: null, gone: false }] }; return current.swarm; }
     if (contract.name === "swarm.finish") { window.fixture.finished = true; current.swarm = { ...current.swarm!, resultsSentAt: at }; return current.swarm; }
     if (contract.name === "swarm.discard") { current.swarm = { ...current.swarm!, status: "discarded" }; return current.swarm; }
     throw new Error(contract.name);
   },
-  paseo: { workspaces: { ref: (id: string) => ({ archive: async (options?: unknown) => { window.fixture.archives.push([id, options ?? null]); return window.fixture.answer ?? { archivedAt: at, error: null }; } }) }, agents: { ref: () => ({ send: async (text: string) => { window.fixture.sent.push(text); }, timeline: { subscribe: (handler: (update: unknown) => void) => { window.fixture.emit = handler; return () => { window.fixture.emit = null; }; } } }) } },
+  paseo: { workspaces: { ref: (id: string) => ({ archive: async (options?: unknown) => { window.fixture.archives.push([id, options ?? null]); return window.fixture.answer ?? { archivedAt: at, error: null }; } }) }, agents: { ref: () => ({ send: async (text: string) => { window.fixture.sent.push(text); }, timeline: { subscribe: (handler: (update: unknown) => void) => { window.fixture.emit = handler; return () => { window.fixture.emit = null; }; }, refetch: async () => ({ entries: window.fixture.situation === "chat" ? [{ item: { type: "tool_call", name: "Bash", status: "running", detail: { type: "shell", command: "npm run build" } } }] : [] }) } }) } },
 };
-const Panel = createActivitiesPanel(client as never) as unknown as (props: Record<string, unknown>) => React.ReactNode;
+// What the daemon answers for the project's artifacts; `fixture.artifacts` is the list.
+const artifact = (id: string, given: Record<string, unknown>) => ({ id, title: id, description: null, filename: `${id}.md`, kind: "markdown", mime: "text/markdown", size: 2048, createdAt: at, updatedAt: at, agentId: "chat", agentTitle: "Fix login", provider: "claude", workspaceId: "w1", workspaceName: "fix-login", sourcePath: null, origin: "tool", ...given });
+window.fixture.artifactSets = {
+  none: [],
+  some: [artifact("other-notes", { title: "Queue notes", agentId: "other", agentTitle: "Look into the queue", workspaceName: "queue" }), artifact("report", { title: "Export report", origin: "auto" }), ...Array.from({ length: 5 }, (_, index) => artifact(`old-${index}`, { title: `Old report ${index}`, agentId: "gone", agentTitle: null, kind: "image", filename: `old-${index}.png` }))],
+};
+window.fixture.artifacts = "none";
+window.host.rpc = async (name: string, input: Record<string, unknown>) => {
+  if (name === "artifacts.list") { if (window.fixture.artifacts === "broken") throw new Error("The store is locked."); return { projectName: "web", storeDir: "/s", artifacts: window.fixture.artifactSets[window.fixture.artifacts] }; }
+  if (name === "artifacts.preview") return { kind: "markdown", text: "# Export numbers", truncated: false };
+  if (name === "artifacts.delete") { window.fixture.artifactSets.some = window.fixture.artifactSets.some.filter((entry: { id: string }) => entry.id !== input.id); return { deleted: true }; }
+  if (name === "artifacts.open") { window.fixture.shown = input; return { path: "/s/report.md" }; }
+  return null;
+};
+const Panel = createActivitiesPanel(client as never, true) as unknown as (props: Record<string, unknown>) => React.ReactNode;
+const PanelWithoutArtifacts = createActivitiesPanel(client as never) as unknown as (props: Record<string, unknown>) => React.ReactNode;
+const Sidebar = createActivitiesSidebar(client as never, true) as unknown as (props: Record<string, unknown>) => React.ReactNode;
 const root = createRoot(document.getElementById("root") as never);
 const light = { surface0: "#ffffff", surface1: "#f4f4f5", surface2: "#e4e4e7", foreground: "#18181b", foregroundMuted: "#66666e", border: "#dcdce0", accent: "#1f5fd0", accentForeground: "#ffffff", statusWarning: "#9a6700", statusDanger: "#c0362c", statusSuccess: "#1a7f45" };
-window.render = (situation: string, compact: boolean, scheme: "dark" | "light" = "dark") => {
-  window.fixture.situation = situation;
-  root.render(<Panel key={situation} params={{ agentId: "chat" }} workspaceId="w1" host={{ id: "local", label: "This Mac" }} theme={{ colors: scheme === "light" ? light : colors } as never} layout={{ compact, platform: "web" }} tab={{ id: "tab", state: undefined, setModified: () => {}, setState: () => {}, setTitle: (title: string | null) => { window.fixture.title = title; } }} navigation={{ openAgent: ({ agentId }: { agentId: string }) => window.fixture.opened.push(agentId), openWorkspace: () => {} }} />);
+window.render = (situation: string, compact: boolean, scheme: "dark" | "light" = "dark", artifacts = "none") => {
+  window.fixture.situation = situation === "closed" ? "empty" : situation;
+  window.fixture.artifacts = artifacts;
+  const Shown = situation === "closed" ? Sidebar : artifacts === "off" ? PanelWithoutArtifacts : Panel;
+  root.render(
+    <QueryClientProvider key={`${situation}:${artifacts}`} client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <Shown params={{ agentId: "chat" }} workspaceId="w1" host={{ id: "local", label: "This Mac" }} theme={{ colors: scheme === "light" ? light : colors } as never} layout={{ compact, platform: "web" }} tab={{ id: "tab", state: undefined, setModified: () => {}, setState: () => {}, setTitle: (title: string | null) => { window.fixture.title = title; } }} navigation={{ openAgent: ({ agentId }: { agentId: string }) => window.fixture.opened.push(agentId), openWorkspace: () => {} }} />
+    </QueryClientProvider>,
+  );
 };

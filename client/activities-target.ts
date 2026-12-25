@@ -1,5 +1,7 @@
 import type { PluginWorkspaceLayoutState } from "@getpaseo/plugin/client";
-import type { BriefView } from "../shared/chat-brief";
+import type { Brief, BriefView, Turn } from "../shared/chat-brief";
+import { summarizeToolCall, toolVerb } from "../shared/chat-view";
+import { commandTitle } from "../shared/command-title";
 
 // What needs the person in a chat's Activities: prompts, questions and members waiting on them.
 export function activitiesCount(view: BriefView | null): number {
@@ -33,4 +35,34 @@ export function shownSteps<Step extends { status: string }>(steps: readonly Step
   const current = steps.findIndex((step) => step.status !== "completed");
   const start = current === -1 ? steps.length - STEPS_SHOWN : Math.max(0, Math.min(current - 1, steps.length - STEPS_SHOWN));
   return indexed.filter(({ index }) => (index >= start && index < start + STEPS_SHOWN) || keep.includes(index));
+}
+
+/** The turns that have ended, newest first: while the chat works, its newest turn is what happens now. */
+export const pastTurns = (brief: Pick<Brief, "state" | "activity">): Turn[] => (brief.state === "working" || brief.state === "waiting" ? brief.activity.slice(1) : brief.activity);
+
+/** One line for a tool call, such as "Running npm test" or "Read api.ts"; null for anything else. */
+export function actionLine(item: unknown): string | null {
+  const call = summarizeToolCall(item);
+  if (!call) return null;
+  const command = (item as { detail?: { command?: unknown } }).detail?.command;
+  const subject = call.path ? call.path.split("/").at(-1)! : call.detail === "shell" && typeof command === "string" ? commandTitle(command) : call.subject;
+  return `${toolVerb(call) || call.name} ${subject}`.trim();
+}
+
+/** The latest tool call since the last prompt, for a chat that was already working when its panel opened. */
+export function latestAction(entries: readonly { item: unknown }[]): string | null {
+  for (const { item } of [...entries].reverse()) {
+    if ((item as { type?: string } | null)?.type === "user_message") return null;
+    const line = actionLine(item);
+    if (line) return line;
+  }
+  return null;
+}
+
+/** What a list of pull requests shows before "Show all": every open one, and the newest finished ones. */
+export const FINISHED_PRS_SHOWN = 5;
+export function shownPrs<Pr extends Brief["prs"][number]>(prs: readonly Pr[], finished: (pr: Pr) => boolean, all: boolean): Pr[] {
+  const newest = [...prs].reverse();
+  const done = newest.filter(finished);
+  return [...newest.filter((pr) => !finished(pr)), ...(all ? done : done.slice(0, FINISHED_PRS_SHOWN))];
 }

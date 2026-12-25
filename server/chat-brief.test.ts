@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
@@ -177,4 +177,82 @@ it("hides secrets in permission titles and in what the helper is sent", async ()
   const sentPrompt = (fake.created[0] as { prompt: string }).prompt;
   expect(sentPrompt).not.toContain("sk-abcdefghijklmnopqrstuvwx");
   expect(sentPrompt).not.toContain("ghp_abcdefghijklmnopqrstuvwxyz12");
+});
+
+// A chat longer than one read: Paseo gives the last `limit` entries, or those before a cursor, from the start of a turn.
+function longChat(turnCount: number) {
+  const at = (minute: number) => new Date(Date.parse("2026-12-24T00:00:00Z") + minute * 60_000).toISOString();
+  const entries: { turnId: string; timestamp: string; item: unknown }[] = [];
+  const add = (index: number) => entries.push(
+    { turnId: `t${index}`, timestamp: at(index * 2), item: { type: "user_message", text: `ask ${index}`, messageId: `u${index}` } },
+    ...Array.from({ length: 8 }, (_, call) => ({ turnId: `t${index}`, timestamp: at(index * 2), item: { type: "tool_call", callId: `c${index}-${call}`, status: "completed", detail: { type: "read", filePath: `f${call}.ts` } } })),
+    { turnId: `t${index}`, timestamp: at(index * 2 + 1), item: { type: "assistant_message", text: `answer ${index}`, messageId: `a${index}` } });
+  for (let index = 0; index < turnCount; index++) add(index);
+  const reads: string[] = [];
+  let fail = false;
+  const fake = fakePaseo({ chat: entries }, {}, "", undefined, { status: "idle" });
+  const { ref } = fake.paseo.agents;
+  fake.paseo.agents.ref = (id) => ({ ...ref(id), timeline: { refetch: async ({ direction, cursor, limit }) => {
+    reads.push(direction);
+    if (fail && direction === "before") throw new Error("offline");
+    const end = direction === "tail" ? entries.length : cursor!.seq;
+    let start = Math.max(0, end - limit);
+    while (start > 0 && (entries[start]!.item as { type: string }).type !== "user_message") start--;
+    return { entries: entries.slice(start, end), hasOlder: start > 0, startCursor: { epoch: "e", seq: start } };
+  } } });
+  return { paseo: fake.paseo, add, reads, setFail: (value: boolean) => { fail = value; } };
+}
+
+it("covers a long chat from its first message, reading the older ones once", async () => {
+  const chat = longChat(120);
+  const store = storeWith(chat.paseo);
+  await store.turnEnded(agentOf("chat"), "t119", "completed");
+  await settleSoon();
+  const { brief } = await store.view("chat");
+  expect(brief).toMatchObject({ whole: true, source: { text: "ask 0" }, goal: { text: "ask 0" } });
+  expect(brief!.activity.map((turn) => turn.request)).toEqual(Array.from({ length: 120 }, (_, index) => `ask ${119 - index}`));
+  expect(chat.reads.filter((read) => read === "before")).toHaveLength(2);
+  // An older turn's reply stays on the daemon until it is opened.
+  expect(brief!.activity[100]).toMatchObject({ reply: null, replyKept: true });
+  expect(await store.reply("chat", brief!.activity[100]!.at!)).toBe("answer 19");
+  chat.add(120);
+  await store.turnEnded(agentOf("chat"), "t120", "completed");
+  await settleSoon();
+  expect((await store.view("chat")).brief).toMatchObject({ whole: true, source: { text: "ask 0" }, activity: { length: 121 } });
+  expect(chat.reads.filter((read) => read === "before")).toHaveLength(2);
+});
+
+it("reads a chat once when it is opened if its brief is missing or covers only its end, and keeps its state", async () => {
+  const chat = longChat(60);
+  const never = storeWith(chat.paseo);
+  expect((await never.view("chat")).brief).toBeNull();
+  await settleSoon();
+  expect((await never.view("chat")).brief).toMatchObject({ whole: true, activity: { length: 60 } });
+
+  // As an earlier version stored it: the last turns only, and nothing that says so.
+  const path = join(dir, "chat.brief.json");
+  const { whole: _whole, ...stored } = JSON.parse(await readFile(path, "utf8"));
+  await writeFile(path, JSON.stringify({ ...stored, state: "failed", stateSince: "2026-12-24T09:00:00Z", activity: stored.activity.slice(0, 10).map(({ request: _request, ...turn }: { request: string }) => turn) }));
+  const later = storeWith(chat.paseo);
+  await later.view("chat");
+  await settleSoon();
+  const { brief } = await later.view("chat");
+  expect(brief).toMatchObject({ whole: true, state: "failed", stateSince: "2026-12-24T09:00:00Z" });
+  expect(brief!.activity.map((turn) => turn.request)).toEqual(Array.from({ length: 60 }, (_, index) => `ask ${59 - index}`));
+});
+
+it("shows the latest turns when the older messages cannot be read, and tries again after the next turn", async () => {
+  const chat = longChat(60);
+  chat.setFail(true);
+  const store = storeWith(chat.paseo);
+  await store.turnEnded(agentOf("chat"), "t59", "completed");
+  await settleSoon();
+  await store.view("chat");
+  await settleSoon();
+  expect((await store.view("chat")).brief).toMatchObject({ whole: false, activity: { length: 20 } });
+  expect(chat.reads.filter((read) => read === "before")).toHaveLength(1);
+  chat.setFail(false);
+  await store.turnEnded(agentOf("chat"), "t59", "completed");
+  await settleSoon();
+  expect((await store.view("chat")).brief).toMatchObject({ whole: true, activity: { length: 60 } });
 });

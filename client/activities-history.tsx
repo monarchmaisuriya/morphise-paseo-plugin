@@ -1,0 +1,79 @@
+// The whole chat in Activities: what the agent is doing now, and every turn before that with what was asked and done.
+import { useState } from "react";
+import { Text, View } from "react-native";
+import type { Brief, Turn } from "../shared/chat-brief";
+import { plainLine } from "../shared/markdown-text";
+import { formatElapsed } from "../shared/time-text";
+import { FirstLine, Group, ICON, indent, RichText, Row, Section, TextButton } from "./activities-parts";
+import { pastTurns } from "./activities-target";
+import { Prose } from "./polish/rows/prose";
+import { Icon, type Tokens } from "./ui/kit";
+
+export const ago = (at: string | null, now: Date) => { if (!at) return null; const elapsed = formatElapsed(at, now); return elapsed === "now" ? "just now" : `${elapsed} ago`; };
+
+const OUTCOME = { completed: null, failed: "Failed", canceled: "Stopped" } as const;
+const TURNS_SHOWN = 5;
+const count = (value: number, one: string) => `${value} ${one}${value === 1 ? "" : "s"}`;
+
+/** What was asked last and the latest tool call for it, while the chat works. */
+export function NowCard({ t, brief, action }: { t: Tokens; brief: Brief; action: string | null }) {
+  const request = brief.state === "working" || brief.state === "waiting" ? brief.activity[0]?.request : undefined;
+  if (request === undefined || (!request && !action)) return null;
+  return (
+    <Section t={t} icon="Activity" title="Now" gap={t.space.xs}>
+      {request ? <RichText t={t} selectable numberOfLines={3} text={request} /> : null}
+      {action ? <Text numberOfLines={1} style={t.text.meta}>{action}</Text> : null}
+    </Section>
+  );
+}
+
+// What was asked, the start of the reply, and what the turn did; on a press the steps it finished and the whole reply.
+function PastTurn({ t, turn, now, readReply }: { t: Tokens; turn: Turn; now: Date; readReply(at: string): Promise<string | null> }) {
+  const [open, setOpen] = useState(false);
+  const [read, setRead] = useState<{ reply: string | null } | "reading" | "failed" | null>(null);
+  const outcome = OUTCOME[turn.outcome];
+  const said = turn.text || "(no reply)";
+  const facts = [ago(turn.at, now), turn.edits ? count(turn.edits, "file change") : null, turn.finished.length ? `${count(turn.finished.length, "step")} finished` : null].filter(Boolean).join(" · ");
+  const more = turn.replyKept || (!!turn.reply && turn.reply !== plainLine(turn.text));
+  const canOpen = more || turn.finished.length > 0;
+  const fetchReply = () => {
+    if (!turn.replyKept || !turn.at || read === "reading" || (read && read !== "failed")) return;
+    setRead("reading");
+    readReply(turn.at).then((reply) => setRead({ reply }), () => setRead("failed"));
+  };
+  const reply = turn.reply ?? (typeof read === "object" ? read?.reply : null);
+  return (
+    <View>
+      <Row t={t} top onPress={canOpen ? () => { if (!open) fetchReply(); setOpen(!open); } : undefined} expanded={canOpen ? open : undefined} label={`${open ? "Hide" : "Show"} turn: ${plainLine(turn.request || said).slice(0, 80)}`}>
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <RichText t={t} numberOfLines={open ? undefined : 2} text={turn.request || said} />
+          {turn.request && !(open && more) ? <RichText t={t} style={t.text.meta} numberOfLines={open ? undefined : 1} text={said} /> : null}
+          <Text style={t.text.meta}>{outcome ? <Text style={{ color: t.c.statusDanger }}>{outcome}{facts ? " · " : ""}</Text> : null}{facts}</Text>
+        </View>
+        {canOpen ? <FirstLine t={t}><Icon name={open ? "ChevronDown" : "ChevronRight"} size={ICON} color={t.c.foregroundMuted} /></FirstLine> : null}
+      </Row>
+      {open ? (
+        <View style={{ gap: t.space.sm, paddingBottom: t.space.md }}>
+          {turn.finished.length ? <View>{turn.finished.map((step, index) => <Row key={`${index}:${step}`} t={t}><Icon name="CircleCheck" size={ICON} color={t.c.statusSuccess} /><RichText t={t} style={{ flex: 1 }} text={step} /></Row>)}</View> : null}
+          {more && reply ? <Prose text={reply} /> : null}
+          {read === "reading" ? <Text style={t.text.meta}>Reading the reply…</Text> : null}
+          {read === "failed" ? <View><Text accessibilityRole="alert" style={t.text.danger}>The reply could not be read.</Text><TextButton t={t} label="Try again" onPress={fetchReply} /></View> : null}
+          {typeof read === "object" && read && read.reply === null ? <Text style={t.text.meta}>The reply is no longer kept here. It is in the chat.</Text> : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+export function History({ t, brief, now, readReply }: { t: Tokens; brief: Brief; now: Date; readReply(at: string): Promise<string | null> }) {
+  const [all, setAll] = useState(false);
+  const turns = pastTurns(brief);
+  if (!turns.length) return null;
+  return (
+    <Group t={t} icon="History" title="History" summary={count(turns.length, "turn")} gap={t.space.xs}>
+      {(all ? turns : turns.slice(0, TURNS_SHOWN)).map((turn, index) => <PastTurn key={`${turn.at}:${turn.turnId ?? turns.length - index}`} t={t} turn={turn} now={now} readReply={readReply} />)}
+      {turns.length > TURNS_SHOWN ? <TextButton t={t} icon={all ? "ChevronUp" : "ChevronDown"} label={all ? "Show fewer turns" : `Show all ${turns.length} turns`} onPress={() => setAll(!all)} /> : null}
+      {brief.whole ? null : <Text style={t.text.meta}>Earlier turns of this chat are not listed yet.</Text>}
+    </Group>
+  );
+}

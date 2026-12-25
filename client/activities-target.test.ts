@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { activitiesChat, shownSteps } from "./activities-target";
+import { actionLine, activitiesChat, latestAction, pastTurns, shownPrs, shownSteps } from "./activities-target";
 
 const tab = (id: string, paneId: string, panelId: string, agentId?: string) => ({ id, paneId, panelId, params: agentId ? { agentId } : {}, locations: ["workspace"] as const, title: id, modified: false });
 
@@ -30,4 +30,33 @@ it("shows a long plan around the step under way, and all of it when asked", asyn
   expect(shownSteps(steps.slice(0, 4), false)).toHaveLength(4);
   // A step that holds a failure is listed even when the fold would leave it out, in the list's own order.
   expect(shownSteps(steps, false, [2, 14]).map(({ index }) => index)).toEqual([2, 11, 12, 13, 14, 15, 16]);
+});
+
+it("says what a tool call does in one line, and nothing for other items", () => {
+  const call = (status: string, detail: object, name = "Tool") => actionLine({ type: "tool_call", name, status, detail });
+  expect(call("running", { type: "shell", command: "cd /w && npm test" })).toBe("Running npm test");
+  expect(call("completed", { type: "read", filePath: "/w/server/api.ts" })).toBe("Read api.ts");
+  expect(call("running", { type: "unknown" }, "Lookup")).toBe("Lookup");
+  expect(actionLine({ type: "assistant_message", text: "Hi" })).toBeNull();
+});
+
+it("leaves the running turn out of the history until it ends", () => {
+  const activity = [{ turnId: "new" }, { turnId: "old" }] as never;
+  expect((["working", "waiting", "done", "failed"] as const).map((state) => pastTurns({ state, activity }).length)).toEqual([1, 1, 2, 2]);
+});
+
+it("shows every open pull request and the newest five finished ones, newest first", () => {
+  const prs = Array.from({ length: 9 }, (_, index) => ({ number: index + 1 })) as never as Parameters<typeof shownPrs>[0];
+  const finished = (pr: { number: number }) => pr.number !== 2;
+  expect(shownPrs(prs, finished, false).map((pr) => pr.number)).toEqual([2, 9, 8, 7, 6, 5]);
+  expect(shownPrs(prs, finished, true)).toHaveLength(9);
+});
+
+it("finds the call under way in a chat that was already working, but not one from before the last prompt", () => {
+  const call = { item: { type: "tool_call", name: "Bash", status: "running", detail: { type: "shell", command: "npm run build" } } };
+  const said = { item: { type: "assistant_message", text: "Building." } };
+  const asked = { item: { type: "user_message", text: "Build it" } };
+  expect(latestAction([asked, call, said])).toBe("Running npm run build");
+  expect(latestAction([call, asked, said])).toBeNull();
+  expect(latestAction([])).toBeNull();
 });

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.212.0 - 2026-12-25
+
+- **Activities covers the whole chat.** **Now** shows what you asked last and the tool call under way. **History** replaces Recent turns: every turn from the first message (up to 200), with what you asked, how the reply starts, file changes and the steps it finished. Press a turn for those steps and its reply. Pull requests, evidence, plan files and the first message also come from the whole chat, not only its latest messages. A chat from an earlier version is read once when you open it.
+- **Project artifacts are in Activities.** Its own tab is gone. The **Artifacts** card lists this chat's artifacts first, then those of the project's other chats. Press one to preview, open, show in folder, copy, delete or add it to a chat, as before. An open Project artifacts tab closes by itself, and "Open project artifacts" in the Command Center opens Activities.
+- **The plan is no longer repeated at the end of the chat.** Activities has it as **Steps**. The setting "At the end of the chat" is now "In Activities"; the sidebar and in-chat choices are unchanged. The end of the chat still shows the open follow-up task. The card's duration per step and its "planned" and "revisions" facts are gone with it.
+- **A long list of pull requests is short at first.** Open ones and the newest 5 finished show; a button shows the rest.
+- **Activities is the first tab of the right sidebar.** The first time you open each workspace on a device, Activities is added before Files and Changes and selected. The sidebar stays open or hidden as it was, and folders open in Files stay open. If you close or move Activities later, it stays that way. In the iOS and Android apps, add it from the sidebar's **+** menu as before.
+
 ## 0.211.0 - 2026-12-25
 
 - **Activities blocks are gray cards.** Each block has a soft gray fill, a step off the background in the sidebar and in a tab, in dark and light themes. Only **Needs you** and a proposed swarm keep a line around them.

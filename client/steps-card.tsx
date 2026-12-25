@@ -5,9 +5,8 @@ import { Animated, Pressable, ScrollView, Text, View } from "react-native";
 import { z } from "zod";
 import { chatName } from "../shared/chat-status";
 import { footerInset, footerTask, turnInProgress } from "../shared/chat-footer";
-import { formatDuration } from "../shared/run/view";
 import type { Reminder } from "../shared/reminders";
-import { cardMode, footerPlanHeading, footerSteps, isLiveUpdate, isPrompt, latestPlan, listedSteps, planFacts, planFactsText, type PlanFacts, planSpan, type StepTime, stepTimes, stepTimeText, planHeadline, readSteps, type Step, stepCounts, type StepsOptions, timeOf } from "../shared/steps";
+import { cardMode, isLiveUpdate, latestPlan, listedSteps, planHeadline, readSteps, type Step, stepCounts, type StepsOptions, timeOf } from "../shared/steps";
 import { createValueStore, useValue, type ValueStore } from "./profile-store";
 import { useReminderClock } from "./reminder-clock";
 import { type TaskStore, tasksOf } from "./task-store";
@@ -37,15 +36,9 @@ interface Plan {
   steps: Step[] | null;
   latestAt: number | null;
   finishedAt: number | null;
-  // When each step started and finished, in the order of `steps` (shared/steps.ts stepTimes); null when unknown.
-  times: StepTime[] | null;
-  // The plan's own facts across its updates (shared/steps.ts planFacts).
-  facts: PlanFacts | null;
-  // A prompt came after the plan's last update: a new turn about other work (shared/steps.ts footerSteps).
-  promptedSince: boolean;
 }
 
-const NO_PLAN: Plan = { status: "loading", steps: null, latestAt: null, finishedAt: null, times: null, facts: null, promptedSince: false };
+const NO_PLAN: Plan = { status: "loading", steps: null, latestAt: null, finishedAt: null };
 
 // The chat a feed follows: its host and id. Two hosts can have chats with the same id.
 export interface PlanTarget {
@@ -82,26 +75,20 @@ function startFeed(paseo: Paseo, agentId: string): Feed {
   // Live plans seen so far: a history read that started before one of them is older and must not
   // replace it.
   let liveSeen = 0;
-  // Every plan update seen, oldest first, so each step's start and finish can be read back (stepTimes).
-  let updates: { item: unknown; at: number | null }[] = [];
-  const apply = (steps: Step[] | null, latestAt: number | null, live: boolean, promptedSince = false) => {
+  const apply = (steps: Step[] | null, latestAt: number | null, live: boolean) => {
     if (!alive) return;
     const current = store.get();
     const wasOpen = current.steps?.some((step) => step.status !== "completed") ?? false;
     const nowDone = !!steps && steps.length > 0 && steps.every((step) => step.status === "completed");
-    store.set({ status: "ready", steps, latestAt, finishedAt: live && wasOpen && nowDone ? Date.now() : current.finishedAt, times: stepTimes(updates), facts: planFacts(updates), promptedSince });
+    store.set({ status: "ready", steps, latestAt, finishedAt: live && wasOpen && nowDone ? Date.now() : current.finishedAt });
   };
   const load = () => {
     const seenAtStart = liveSeen;
     void handle.timeline.refetch({ direction: "tail", limit: TAIL }).then(
       (page) => {
         if (liveSeen !== seenAtStart) return;
-        updates = page.entries.flatMap((entry) => {
-          const row = record(entry);
-          return readSteps(row?.item) ? [{ item: row?.item, at: timeOf(row?.timestamp) }] : [];
-        });
         const plan = latestPlan(page.entries);
-        apply(plan?.steps ?? null, plan?.at ?? null, false, plan?.promptedSince ?? false);
+        apply(plan?.steps ?? null, plan?.at ?? null, false);
       },
       (error: unknown) => {
         console.error("[morphise] Could not read the chat's steps", error);
@@ -115,16 +102,10 @@ function startFeed(paseo: Paseo, agentId: string): Feed {
     // After a replacement or a reconnect, live events may have been missed: read history again.
     if (event?.type === "replacement" || event?.type === "subscription_restored") return void load();
     if (event?.type !== "timeline") return;
-    if (isPrompt(event.item)) {
-      if (!store.get().promptedSince) store.set({ ...store.get(), promptedSince: true });
-      return;
-    }
     const steps = readSteps(event.item);
     if (!steps) return;
     liveSeen++;
     const at = timeOf(record(update)?.timestamp) ?? timeOf(event.timestamp);
-    // A live update with no stored time is stamped now, which is when it arrived.
-    updates = [...updates, { item: event.item, at: at ?? Date.now() }].slice(-TAIL);
     apply(steps, at, true);
   });
   return {
@@ -221,7 +202,7 @@ function InlinePlan({ steps, mode, theme, compact, startFolded }: { steps: reado
   );
 }
 
-function InlineStep({ step, theme, textStyle, meta = null }: { step: Step; theme: PluginTheme; textStyle: object; meta?: string | null }) {
+function InlineStep({ step, theme, textStyle }: { step: Step; theme: PluginTheme; textStyle: object }) {
   const c = theme.colors;
   const pulse = usePulse(step.status === "in_progress");
   const now = step.status === "in_progress";
@@ -239,7 +220,6 @@ function InlineStep({ step, theme, textStyle, meta = null }: { step: Step; theme
       <Text style={[textStyle, { flex: 1, lineHeight: 18, color: now ? c.foreground : c.foregroundMuted, fontWeight: now ? "500" : "400", opacity: step.status === "completed" ? 0.75 : 1 }]} numberOfLines={2}>
         {step.text}
       </Text>
-      {meta ? <Text style={[textStyle, { lineHeight: 18, color: c.foregroundMuted, opacity: 0.75, flexShrink: 0 }]}>{meta}</Text> : null}
     </View>
   );
 }
@@ -374,7 +354,7 @@ export function createChatStepsRow(paseo: Paseo, options: () => StepsOptions) {
     const t = useTokens(theme, layout.compact);
     const plan = usePlan({ hostId: host.id, agentId }, paseo);
     const own = item.data.steps;
-    // Only the newest plan update is the live card (none while the card is at the end of the chat). Until the chat's plan
+    // Only the newest plan update is the live card (none while the plan is in Activities). Until the chat's plan
     // is read, or when it cannot be, every update is one line, so a chat never shows two live cards.
     const shown = options();
     const current = isLiveUpdate(shown.position, plan, own, timestamp.getTime());
@@ -388,110 +368,50 @@ export function createChatStepsRow(paseo: Paseo, options: () => StepsOptions) {
   };
 }
 
-// ---------- At the end of the chat ----------
+// ---------- The follow-up task at the end of the chat ----------
 
 export interface ChatFooterDeps {
-  paseo: Paseo;
   tasks: TaskStore;
-  options(): StepsOptions;
-  // Whether the steps card is on and set to the end of the chat; the task line shows either way.
-  stepsShown(): boolean;
   openTask(taskId: string): void;
 }
 
-// The plan at the end of the chat, in the same box as the chat's other review cards (Memorise's "memories to review"):
-// a thin border and one line, "4 tasks · 2 done · current step", with a monochrome list icon first and the fold
-// chevron at the right end; pressing it lists every task. No fill and no dismiss: "When" and "After the last step"
-// decide whether it shows at all.
-export function FooterPlan({ steps, times, facts, theme, startFolded }: { steps: readonly Step[]; times: readonly StepTime[] | null; facts: PlanFacts | null; theme: PluginTheme; startFolded: boolean }) {
-  const [open, setOpen] = useState(!startFolded);
-  const c = theme.colors;
-  const { done, total } = stepCounts(steps);
-  const s = useStyles(theme);
-  const span = planSpan(steps, times);
-  const heading = footerPlanHeading(steps, span === null ? null : formatDuration(span), planFactsText(facts, Date.now(), clockText, formatDuration));
-  return (
-    <View accessibilityLabel={`Plan, ${done} of ${total} done`} style={{ borderWidth: 1, borderColor: c.border, borderRadius: 10, padding: 12 }}>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={open ? "Fold the plan" : "Show every task in the plan"} onPress={() => setOpen(!open)} hitSlop={6} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        <Icon name={done === total ? "ListChecks" : "ListTodo"} size={15} color={c.foregroundMuted} />
-        <Text style={{ flex: 1, minWidth: 0, fontSize: 13, color: c.foregroundMuted }} numberOfLines={1}>
-          <Text style={{ color: c.foreground }}>{heading.lead}</Text>
-          {heading.rest}
-        </Text>
-        <Icon name={open ? "ChevronDown" : "ChevronRight"} size={15} color={c.foregroundMuted} />
-      </Pressable>
-      {open ? (
-        <View style={{ paddingTop: 8, paddingLeft: 23, gap: 2 }}>
-          {steps.map((step, index) => (
-            <InlineStep key={`${index}:${step.text}`} step={step} theme={theme} textStyle={s.target} meta={stepTimeText(step, times?.[index], clockText, formatDuration, finishedText)} />
-          ))}
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
-const clockText = (at: number) => new Date(at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-// When a task was ticked off: the clock time today, and the day too on another day, so an old plan's times never read as today's.
-const finishedText = (at: number) => {
-  const time = clockText(at);
-  return new Date(at).toDateString() === new Date().toDateString() ? time : `${new Date(at).toLocaleDateString(undefined, { day: "numeric", month: "short" })} ${time}`;
-};
-
-// The chat's footer (Paseo 0.20.3 and later): the live plan, then the chat's open follow-up
-// task. Nothing when the chat has neither, so an empty chat keeps Paseo's own prompts.
+// The chat's footer (Paseo 0.20.3 and later): the chat's open follow-up task. Nothing when it has none,
+// so an empty chat keeps Paseo's own prompts. The chat's plan is in Activities (client/activities-panel.tsx).
 export function createChatFooter(deps: ChatFooterDeps) {
-  return function ChatFooter({ agentId, host, theme, layout }: PluginChatFooterItemProps) {
+  return function ChatFooter({ agentId, theme, layout }: PluginChatFooterItemProps) {
     const t = useTokens(theme, layout.compact);
-    const showSteps = deps.stepsShown();
-    const plan = usePlan(showSteps ? { hostId: host.id, agentId } : null, deps.paseo);
     const taskList = tasksOf(useValue(deps.tasks));
     const reminders = taskList.tasks.flatMap((task): Reminder[] => (task.links.agentId === agentId && task.reminder ? [task.reminder] : []));
     const now = useReminderClock(reminders, false);
     const status = useAgent(agentId, (agent) => agent.status);
     const task = turnInProgress(status) ? null : footerTask(taskList, agentId, now);
-    const options = deps.options();
     const rowSpacing = useSpacing();
-    // Redrawn when "After the last step" runs out, so a finished plan leaves on time.
-    const [planClock, setPlanClock] = useState(Date.now());
-    const doneForMs = options.doneSeconds * 1000;
-    useEffect(() => {
-      if (plan.finishedAt === null) return;
-      const timer = setTimeout(() => setPlanClock(Date.now()), Math.max(0, doneForMs - (Date.now() - plan.finishedAt)) + 50);
-      return () => clearTimeout(timer);
-    }, [plan.finishedAt, doneForMs]);
-    const steps = showSteps ? footerSteps(plan, options, planClock, turnInProgress(status)) : null;
-    const card = steps ? <FooterPlan steps={steps} times={plan.times} facts={plan.facts} theme={theme} startFolded={options.startFolded} /> : null;
-    if (!task && !card) return null;
+    if (!task) return null;
     // Lined up with the review cards above it (shared/chat-footer.ts footerInset).
     return (
-      <View style={{ ...footerInset(rowSpacing?.marginBottom), gap: 8 }}>
-        {card}
-        {task ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Open the follow-up task ${task.title}`}
-            onPress={() => deps.openTask(task.id)}
-            hitSlop={6}
-            style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 32, paddingLeft: 12, paddingRight: 4 }}
-          >
-            <Icon name="ListTodo" size={16} color={t.c.foregroundMuted} />
-            <Text style={{ flex: 1, fontSize: fontSize.base, color: t.c.foregroundMuted }} numberOfLines={1}>
-              {task.title}
-            </Text>
-            {task.checklist ? <Text style={{ fontSize: fontSize.sm, color: t.c.foregroundMuted }}>{task.checklist}</Text> : null}
-            {task.when ? <Text style={{ fontSize: fontSize.sm, color: t.c.foregroundMuted }}>{task.when}</Text> : null}
-            <Icon name="ChevronRight" size={14} color={t.c.foregroundMuted} />
-          </Pressable>
-        ) : null}
+      <View style={footerInset(rowSpacing?.marginBottom)}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Open the follow-up task ${task.title}`}
+          onPress={() => deps.openTask(task.id)}
+          hitSlop={6}
+          style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 32, paddingLeft: 12, paddingRight: 4 }}
+        >
+          <Icon name="ListTodo" size={16} color={t.c.foregroundMuted} />
+          <Text style={{ flex: 1, fontSize: fontSize.base, color: t.c.foregroundMuted }} numberOfLines={1}>
+            {task.title}
+          </Text>
+          {task.checklist ? <Text style={{ fontSize: fontSize.sm, color: t.c.foregroundMuted }}>{task.checklist}</Text> : null}
+          {task.when ? <Text style={{ fontSize: fontSize.sm, color: t.c.foregroundMuted }}>{task.when}</Text> : null}
+          <Icon name="ChevronRight" size={14} color={t.c.foregroundMuted} />
+        </Pressable>
       </View>
     );
   };
 }
 
-// The steps card and the follow-up task at the end of each chat. Paseo before 0.20.3 has no chat footer; there the card
-// stays in the chat (shared/steps.ts stepsPlace).
+// The follow-up task at the end of each chat. Paseo before 0.20.3 has no chat footer.
 export function registerChatFooter(client: PluginClientContext, deps: ChatFooterDeps): () => void {
   if (!client.addChatFooterItem) return () => {};
-  return client.addChatFooterItem({ id: "plan-and-task", Component: createChatFooter(deps) });
+  return client.addChatFooterItem({ id: "follow-up-task", Component: createChatFooter(deps) });
 }

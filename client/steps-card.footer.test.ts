@@ -6,14 +6,14 @@ vi.mock("./ui/kit", () => ({ Icon: () => null, IconButton: () => null, useTokens
 vi.mock("./ui/pulse", () => ({ usePulse: () => 1 }));
 vi.mock("./polish/rows/row", () => ({ alpha: () => "", Expand: () => null, Row: () => null, useIndent: () => 0, useSpacing: () => ({}), useStyles: () => ({}) }));
 
-const deps = { paseo: {} as never, tasks: {} as never, options: () => ({}) as never, stepsShown: () => true, openTask: () => {} };
+const deps = { tasks: {} as never, openTask: () => {} };
 
 describe("the chat footer", () => {
   it("registers one footer item where Paseo has chat footers, and its cleanup removes it", () => {
     const remove = vi.fn();
     const addChatFooterItem = vi.fn(() => remove);
     const stop = registerChatFooter({ addChatFooterItem } as never, deps);
-    expect(addChatFooterItem).toHaveBeenCalledWith(expect.objectContaining({ id: "plan-and-task" }));
+    expect(addChatFooterItem).toHaveBeenCalledWith(expect.objectContaining({ id: "follow-up-task" }));
     stop();
     expect(remove).toHaveBeenCalled();
   });

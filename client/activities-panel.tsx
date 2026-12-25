@@ -1,25 +1,28 @@
-// Activities: what a chat is for, what needs you, its steps, pull requests, failed commands, text to paste, where it
-// started, its recent turns and its members, beside the chat. A swarm the chat proposed is reviewed and started here.
+// Activities: the whole chat beside it. What it is for, what needs you, what happens now, its steps, pull requests, failed
+// commands, text to paste, the project's artifacts, every turn, where it started and its members. A swarm the chat
+// proposed is reviewed and started here.
 import { openExternalUrl, type PluginAgentPanelProps, type PluginClientContext, type PluginWorkspacePanelProps, useSubscription, useWorkspaceLayout } from "@getpaseo/plugin/client";
 import { copyText, useToast } from "@getpaseo/plugin/client/ui";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
-import { briefChanges, briefDismiss, briefRead, briefRebuild, briefTrashFile, type Brief, type BriefState, type BriefView, type Member } from "../shared/chat-brief";
+import { briefChanges, briefDismiss, briefRead, briefRebuild, briefReply, briefTrashFile, type Brief, type BriefState, type BriefView, type Member } from "../shared/chat-brief";
 import { briefPills } from "../shared/brief-pills";
 import { PR_STATUS_AGE_MS, prStages, prStanding, type PrStage } from "../shared/pr-stages";
 import { overlaps, swarmDiscard, swarmFinish, swarmRead, swarmStart, type Swarm } from "../shared/swarm";
-import { formatElapsed } from "../shared/time-text";
 import { stillOpen } from "../shared/workspace-pr";
 import { commandTitle } from "../shared/command-title";
 import { plainLine } from "../shared/markdown-text";
-import { Prose } from "./polish/rows/prose";
 import { Button, Icon, IconButton, useTokens, type Tokens } from "./ui/kit";
 import { CleanUp } from "./activities-clean-up";
 import { Excerpt, FirstLine, Group, ICON, indent, RichText, Row, Section, surface, TextButton } from "./activities-parts";
-import { activitiesChat, activitiesCount, shownSteps, STEPS_SHOWN } from "./activities-target";
+import { WithArtifacts } from "./activities-artifacts";
+import { ago, History, NowCard } from "./activities-history";
+import { actionLine, activitiesChat, activitiesCount, latestAction, shownPrs, shownSteps, STEPS_SHOWN } from "./activities-target";
 
 // A little longer than a status is good for, so each read finds it due.
 const PR_REFRESH_MS = PR_STATUS_AGE_MS + 10_000;
+// How many of the chat's latest messages are read to find the tool call under way.
+const ACTION_TAIL = 20;
 
 export const STATE_LABEL: Record<BriefState, string> = { working: "Working", waiting: "Waiting on you", failed: "Failed", done: "Done", idle: "Not started" };
 
@@ -27,9 +30,8 @@ function stateColor(t: Tokens, state: BriefState) {
   return state === "waiting" ? t.c.statusWarning : state === "failed" ? t.c.statusDanger : state === "working" ? t.c.accent : state === "done" ? t.c.statusSuccess : t.c.foregroundMuted;
 }
 
-const ago = (at: string | null, now: Date) => { if (!at) return null; const elapsed = formatElapsed(at, now); return elapsed === "now" ? "just now" : `${elapsed} ago`; };
-
-export function createActivitiesPanel(client: PluginClientContext) {
+/** `artifacts`: whether the project's artifacts are listed too. */
+export function createActivitiesPanel(client: PluginClientContext, artifacts = false) {
   function Body({ agentId, theme, layout, navigation, tab, workspaceId, host }: { agentId: string } & Pick<PluginAgentPanelProps, "theme" | "layout" | "navigation" | "tab" | "workspaceId" | "host">) {
     const t = useTokens(theme, layout.compact);
     const toast = useToast();
@@ -39,6 +41,7 @@ export function createActivitiesPanel(client: PluginClientContext) {
     const [busy, setBusy] = useState<string | null>(null);
     const [ownWorktrees, setOwnWorktrees] = useState(true);
     const [now, setNow] = useState(() => new Date());
+    const [action, setAction] = useState<string | null>(null);
     const generation = useRef(0);
     const load = useCallback(async () => {
       const mine = ++generation.current;
@@ -51,17 +54,25 @@ export function createActivitiesPanel(client: PluginClientContext) {
     useEffect(() => { void load(); }, [load]);
     const watch = useSubscription(briefChanges, { agentId }, () => void load());
     useEffect(() => { if (watch.status === "live") void load(); }, [watch.status, load]);
-    // During a turn, a new plan or a failed command rebuilds the brief (at most every 3 seconds); the helper's fields wait for the turn's end.
+    // The running turn's latest tool call is shown as it comes. A new prompt, plan or failed command rebuilds the brief (at most every 3 seconds); the helper's fields wait for the turn's end.
     useEffect(() => {
       let timer: ReturnType<typeof setTimeout> | null = null;
-      const handle = client.paseo.agents.ref(agentId) as unknown as { timeline?: { subscribe(handler: (update: unknown) => void): () => void } };
+      const handle = client.paseo.agents.ref(agentId) as unknown as { timeline?: { subscribe(handler: (update: unknown) => void): () => void; refetch(options: { direction: "tail"; limit: number }): Promise<{ entries: readonly { item: unknown }[] }> } };
       if (!handle.timeline?.subscribe) return;
+      let heard = false;
       const unsubscribe = handle.timeline.subscribe((update) => {
         const event = (update as { event?: { type?: string; item?: { type?: string; status?: string } } })?.event;
-        if (event?.type !== "timeline" || !(event.item?.type === "todo" || (event.item?.type === "tool_call" && event.item.status === "failed"))) return;
+        if (event?.type !== "timeline") return;
+        heard = true;
+        if (event.item?.type === "user_message") setAction(null);
+        const line = actionLine(event.item);
+        if (line) setAction(line);
+        if (!(event.item?.type === "todo" || event.item?.type === "user_message" || (event.item?.type === "tool_call" && event.item.status === "failed"))) return;
         timer ??= setTimeout(() => { timer = null; const mine = ++generation.current; void client.rpc(briefRebuild, { agentId }).then((next) => { if (mine === generation.current) setView(next); }, () => undefined); }, 3000);
       });
-      return () => { if (timer) clearTimeout(timer); unsubscribe(); };
+      // What was already under way when the panel opened, unless something newer has come since.
+      void handle.timeline.refetch({ direction: "tail", limit: ACTION_TAIL }).then((page) => { if (!heard) setAction(latestAction(page.entries)); }, () => undefined);
+      return () => { heard = true; if (timer) clearTimeout(timer); unsubscribe(); };
     }, [agentId]);
     useEffect(() => { const timer = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(timer); }, []);
     // Reading an open pull request also asks for its stage again, so an open panel follows it to its merge.
@@ -83,22 +94,27 @@ export function createActivitiesPanel(client: PluginClientContext) {
     const send = (text: string) => act(`send:${text}`, () => client.paseo.agents.ref(agentId).send(text), "Sent to the chat");
     const dismiss = (...itemIds: string[]) => act(`dismiss:${itemIds.join()}`, async () => { for (const itemId of itemIds) await client.rpc(briefDismiss, { agentId, itemId }); });
 
-    if (error && !view) return <View style={{ padding: t.inset, gap: t.space.sm }}><Text accessibilityRole="alert" style={t.text.danger}>Activities could not load: {error}</Text><Button t={t} label="Try again" onPress={() => void load()} /></View>;
-    if (!view) return <View style={{ padding: t.inset }}><Text style={t.text.meta}>Loading…</Text></View>;
-    const brief = view.brief;
-    return (
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: t.space.md, gap: t.space.sm }}>
-        <Header t={t} brief={brief} now={now} onRebuild={() => act("rebuild", () => client.rpc(briefRebuild, { agentId, fresh: true }), "Rebuilt from the chat")} busy={busy === "rebuild"} />
-        {swarm && swarm.status !== "discarded" ? <SwarmBlock t={t} swarm={swarm} ownWorktrees={ownWorktrees} setOwnWorktrees={setOwnWorktrees} busy={busy}
-          onStart={() => act("swarm:start", () => client.rpc(swarmStart, { leadId: agentId, ownWorktrees }), "Swarm started")}
-          onDiscard={() => act("swarm:discard", () => client.rpc(swarmDiscard, { leadId: agentId }), "Split discarded")}
-          onFinish={() => act("swarm:finish", () => client.rpc(swarmFinish, { leadId: agentId }), "Sent what has come in")}
-          openAgent={navigation ? (id) => navigation.openAgent({ agentId: id }) : undefined} /> : null}
-        {brief ? <BriefBlocks t={t} brief={brief} helper={view.helper} busy={busy} send={send} dismiss={dismiss} now={now} copy={(text) => void copyText(text).then(() => toast.show("Copied"), (cause: unknown) => toast.error(String(cause)))} /> : null}
-        {view.members.length ? <Members t={t} members={view.members} openAgent={navigation ? (id) => navigation.openAgent({ agentId: id }) : undefined} /> : null}
-        <CleanUp t={t} client={client} view={view} hostId={host.id} workspaceId={workspaceId} busy={busy} act={act} keep={(file) => void dismiss(file.id)} trash={(file) => void act(`trash:${file.id}`, () => client.rpc(briefTrashFile, { agentId, itemId: file.id }), `Moved ${file.name} to the Trash`)} />
-      </ScrollView>
-    );
+    const readReply = async (at: string) => (await client.rpc(briefReply, { agentId, at })).reply;
+
+    const content = (artifactsCard: ReactNode) => {
+      if (error && !view) return <View style={{ padding: t.inset, gap: t.space.sm }}><Text accessibilityRole="alert" style={t.text.danger}>Activities could not load: {error}</Text><Button t={t} label="Try again" onPress={() => void load()} /></View>;
+      if (!view) return <View style={{ padding: t.inset }}><Text style={t.text.meta}>Loading…</Text></View>;
+      const brief = view.brief;
+      return (
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: t.space.md, gap: t.space.sm }}>
+          <Header t={t} brief={brief} now={now} onRebuild={() => act("rebuild", () => client.rpc(briefRebuild, { agentId, fresh: true }), "Rebuilt from the chat")} busy={busy === "rebuild"} />
+          {swarm && swarm.status !== "discarded" ? <SwarmBlock t={t} swarm={swarm} ownWorktrees={ownWorktrees} setOwnWorktrees={setOwnWorktrees} busy={busy}
+            onStart={() => act("swarm:start", () => client.rpc(swarmStart, { leadId: agentId, ownWorktrees }), "Swarm started")}
+            onDiscard={() => act("swarm:discard", () => client.rpc(swarmDiscard, { leadId: agentId }), "Split discarded")}
+            onFinish={() => act("swarm:finish", () => client.rpc(swarmFinish, { leadId: agentId }), "Sent what has come in")}
+            openAgent={navigation ? (id) => navigation.openAgent({ agentId: id }) : undefined} /> : null}
+          {brief ? <BriefBlocks t={t} brief={brief} helper={view.helper} busy={busy} send={send} dismiss={dismiss} now={now} action={action} artifactsCard={artifactsCard} readReply={readReply} copy={(text) => void copyText(text).then(() => toast.show("Copied"), (cause: unknown) => toast.error(String(cause)))} /> : artifactsCard}
+          {view.members.length ? <Members t={t} members={view.members} openAgent={navigation ? (id) => navigation.openAgent({ agentId: id }) : undefined} /> : null}
+          <CleanUp t={t} client={client} view={view} hostId={host.id} workspaceId={workspaceId} busy={busy} act={act} keep={(file) => void dismiss(file.id)} trash={(file) => void act(`trash:${file.id}`, () => client.rpc(briefTrashFile, { agentId, itemId: file.id }), `Moved ${file.name} to the Trash`)} />
+        </ScrollView>
+      );
+    };
+    return <WithArtifacts on={artifacts} theme={theme} layout={layout} workspaceId={workspaceId} tab={tab} agentId={agentId}>{content}</WithArtifacts>;
   }
   return function ActivitiesPanel(props: PluginAgentPanelProps) {
     return <Body key={props.params.agentId} agentId={props.params.agentId} theme={props.theme} layout={props.layout} navigation={props.navigation} tab={props.tab} workspaceId={props.workspaceId} host={props.host} />;
@@ -106,14 +122,25 @@ export function createActivitiesPanel(client: PluginClientContext) {
 }
 
 // Activities in the right sidebar: one per workspace, showing the chat in focus (see activitiesChat).
-export function createActivitiesSidebar(client: PluginClientContext) {
-  const Panel = createActivitiesPanel(client);
+export function createActivitiesSidebar(client: PluginClientContext, artifacts = false) {
+  const Panel = createActivitiesPanel(client, artifacts);
   return function ActivitiesSidebar(props: PluginWorkspacePanelProps) {
     const last = useRef<string | null>(null);
     const agentId = useWorkspaceLayout(props.workspaceId, (state) => activitiesChat(state, last.current));
     last.current = agentId;
     const t = useTokens(props.theme, props.layout.compact);
-    if (!agentId) return <View style={{ padding: t.inset }}><Text style={t.text.meta}>Open a chat in this workspace to see its Activities here.</Text></View>;
+    if (!agentId) {
+      return (
+        <WithArtifacts on={artifacts} theme={props.theme} layout={props.layout} workspaceId={props.workspaceId} tab={props.tab} agentId={null}>
+          {(card) => (
+            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: t.space.md, gap: t.space.md }}>
+              <Text style={[t.text.meta, { paddingHorizontal: t.space.xs }]}>Open a chat in this workspace to see its Activities here.</Text>
+              {card}
+            </ScrollView>
+          )}
+        </WithArtifacts>
+      );
+    }
     return <Panel {...(props as unknown as PluginAgentPanelProps)} params={{ agentId }} agentId={agentId} context="agent" />;
   };
 }
@@ -183,29 +210,6 @@ function FailedCommand({ t, failed, marked, now, busy, send, dismiss, copy }: { 
   );
 }
 
-const OUTCOME = { completed: null, failed: "Failed", canceled: "Stopped" } as const;
-
-// One reply: its first lines without marks, and on a press the reply as the chat shows it.
-function Turn({ t, turn, now }: { t: Tokens; turn: Brief["activity"][number]; now: Date }) {
-  const [open, setOpen] = useState(false);
-  const outcome = OUTCOME[turn.outcome];
-  const words = turn.text || "(no reply)";
-  const meta = <Text style={t.text.meta}>{outcome ? <Text style={{ color: t.c.statusDanger }}>{outcome}</Text> : null}{[outcome && "", ago(turn.at, now)].filter((value) => value !== null).join(" · ")}</Text>;
-  const canOpen = !!turn.reply && turn.reply !== plainLine(turn.text);
-  return (
-    <View>
-      <Row t={t} top onPress={canOpen ? () => setOpen(!open) : undefined} expanded={canOpen ? open : undefined} label={`${open ? "Hide" : "Show"} reply: ${plainLine(words).slice(0, 80)}`}>
-        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          {meta}
-          {open ? null : <RichText t={t} numberOfLines={2} text={words} />}
-        </View>
-        {canOpen ? <FirstLine t={t}><Icon name={open ? "ChevronDown" : "ChevronRight"} size={ICON} color={t.c.foregroundMuted} /></FirstLine> : null}
-      </Row>
-      {open && turn.reply ? <View style={{ paddingBottom: t.space.sm }}><Prose text={turn.reply} /></View> : null}
-    </View>
-  );
-}
-
 const stageColor = (t: Tokens, state: PrStage["state"]) => state === "done" ? t.c.statusSuccess : state === "current" ? t.c.statusWarning : state === "failed" ? t.c.statusDanger : surface.mark(t);
 
 // How far a pull request is: one bar and its words per stage.
@@ -254,8 +258,9 @@ const EVIDENCE: Record<Brief["evidence"][number]["kind"], { label: string; icon:
   issue: { label: "Issue", icon: "CircleDot" }, run: { label: "Run", icon: "CirclePlay" }, other: { label: "Link", icon: "Link" },
 };
 
-function BriefBlocks({ t, brief, helper, busy, send, dismiss, copy, now }: { t: Tokens; brief: Brief; helper: boolean; busy: string | null; send(text: string): void; dismiss(...ids: string[]): void; copy(text: string): void; now: Date }) {
+function BriefBlocks({ t, brief, helper, busy, send, dismiss, copy, now, action, artifactsCard, readReply }: { action: string | null; artifactsCard: ReactNode; readReply(at: string): Promise<string | null>; t: Tokens; brief: Brief; helper: boolean; busy: string | null; send(text: string): void; dismiss(...ids: string[]): void; copy(text: string): void; now: Date }) {
   const [stepsOpen, setStepsOpen] = useState(false);
+  const [allPrs, setAllPrs] = useState(false);
   const asks = brief.permissions.length + brief.questions.length;
   // A failure sits under the step it happened in; one whose step is not known, or gone, is listed on its own.
   const ofStep = brief.failed.flatMap((failed) => (failed.stepIndex !== null && failed.stepIndex < brief.steps.length ? [{ failed, index: failed.stepIndex }] : []));
@@ -263,7 +268,7 @@ function BriefBlocks({ t, brief, helper, busy, send, dismiss, copy, now }: { t: 
   // A failure of the latest turn is about how the chat stands now; an older one waits behind its title.
   const isCurrent = (failed: Brief["failed"][number]) => brief.state === "failed" || (failed.turnId !== null && failed.turnId === brief.activity[0]?.turnId);
   const stepsDone = brief.steps.filter((step) => step.status === "completed").length;
-  const prs = [...brief.prs].sort((a, b) => Number(isFinished(a)) - Number(isFinished(b)));
+  const prs = shownPrs(brief.prs, isFinished, allPrs);
   const prFacts = briefPills(brief).filter((pill) => PR_PILLS.includes(pill.key)).map((pill) => pill.text);
   const failedCommand = (failed: Brief["failed"][number], marked: boolean) => <FailedCommand key={failed.id} t={t} failed={failed} marked={marked} now={now} busy={busy} send={send} dismiss={dismiss} copy={copy} />;
   return (
@@ -280,6 +285,7 @@ function BriefBlocks({ t, brief, helper, busy, send, dismiss, copy, now }: { t: 
           </View>
         ))}
       </Section>}
+      <NowCard t={t} brief={brief} action={action} />
       {brief.steps.length ? (
         <Group t={t} icon="ListChecks" title="Steps" summary={`${stepsDone} of ${brief.steps.length} done${ofStep.length ? ` · ${ofStep.length} failed` : ""}`} defaultOpen={stepsDone < brief.steps.length || ofStep.some((entry) => isCurrent(entry.failed))}>
           <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: brief.steps.length, now: stepsDone }} style={{ height: 4, marginBottom: t.space.sm, borderRadius: 2, backgroundColor: surface.mark(t), overflow: "hidden" }}>
@@ -300,6 +306,7 @@ function BriefBlocks({ t, brief, helper, busy, send, dismiss, copy, now }: { t: 
       {brief.prs.length ? (
         <Group t={t} icon="GitPullRequest" title="Pull requests" summary={(prFacts.some((fact) => fact.endsWith(" merged")) ? prFacts : [brief.prs.length, ...prFacts]).join(" · ")}>
           {prs.map((pr) => <PullRequest key={pr.url} t={t} pr={pr} now={now} />)}
+          {allPrs || prs.length < brief.prs.length ? <TextButton t={t} icon={allPrs ? "ChevronUp" : "ChevronDown"} label={allPrs ? "Show fewer pull requests" : `Show all ${brief.prs.length} pull requests`} onPress={() => setAllPrs(!allPrs)} /> : null}
         </Group>
       ) : null}
       {loose.length ? (
@@ -330,11 +337,8 @@ function BriefBlocks({ t, brief, helper, busy, send, dismiss, copy, now }: { t: 
           ))}
         </Group>
       ) : null}
-      {brief.activity.length ? (
-        <Group t={t} icon="History" title="Recent turns" summary={brief.activity.length} gap={t.space.xs} defaultOpen={false}>
-          {brief.activity.map((turn, index) => <Turn key={turn.turnId ?? index} t={t} turn={turn} now={now} />)}
-        </Group>
-      ) : null}
+      {artifactsCard}
+      <History t={t} brief={brief} now={now} readReply={readReply} />
       {brief.source ? (
         <Group t={t} icon="Flag" title="Started from" defaultOpen={false} gap={t.space.xs} summary={ago(brief.source.at, now)}>
           <Excerpt t={t} text={brief.source.text} name="the first message" />
