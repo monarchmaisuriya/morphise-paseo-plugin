@@ -7,7 +7,7 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import { briefChanges, briefDismiss, briefRead, briefRebuild, type Brief, type BriefState, type BriefView, type Member } from "../shared/chat-brief";
 import { overlaps, swarmDiscard, swarmFinish, swarmRead, swarmStart, type Swarm } from "../shared/swarm";
 import { formatElapsed } from "../shared/time-text";
-import { Button, Icon, useTokens, type Tokens } from "./ui/kit";
+import { Button, Icon, IconButton, useTokens, type Tokens } from "./ui/kit";
 import { activitiesChat, activitiesCount, shownSteps, STEPS_SHOWN } from "./activities-target";
 
 export const STATE_LABEL: Record<BriefState, string> = { working: "Working", waiting: "Waiting on you", failed: "Failed", done: "Done", idle: "Not started" };
@@ -86,7 +86,7 @@ export function createActivitiesPanel(client: PluginClientContext) {
     if (!view) return <View style={{ padding: t.inset }}><Text style={t.text.meta}>Loading…</Text></View>;
     const brief = view.brief;
     return (
-      <ScrollView style={{ flex: 1, backgroundColor: t.c.surface0 }} contentContainerStyle={{ padding: t.inset, gap: t.space.xl }}>
+      <ScrollView style={{ flex: 1, backgroundColor: t.c.surface0 }} contentContainerStyle={{ padding: t.inset, gap: t.space.lg }}>
         <Header t={t} brief={brief} now={now} onRebuild={() => act("rebuild", () => client.rpc(briefRebuild, { agentId }), "Rebuilt from the chat")} busy={busy === "rebuild"} />
         {swarm && swarm.status !== "discarded" ? <SwarmBlock t={t} swarm={swarm} ownWorktrees={ownWorktrees} setOwnWorktrees={setOwnWorktrees} busy={busy}
           onStart={() => act("swarm:start", () => client.rpc(swarmStart, { leadId: agentId, ownWorktrees }), "Swarm started")}
@@ -128,7 +128,7 @@ function Header({ t, brief, now, onRebuild, busy }: { t: Tokens; brief: Brief | 
         <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: stateColor(t, state) }} />
         <Text style={[t.text.heading, { color: stateColor(t, state) }]}>{STATE_LABEL[state]}</Text>
         <View style={{ flex: 1 }} />
-        <IconButton t={t} icon="RefreshCw" label={busy ? "Rebuilding" : "Rebuild from the chat"} disabled={busy} onPress={onRebuild} />
+        <IconButton t={t} size="sm" icon="RefreshCw" label={busy ? "Rebuilding" : "Rebuild from the chat"} disabled={busy} onPress={onRebuild} />
       </View>
       {brief?.title ? <Text selectable numberOfLines={2} style={[t.text.heading, { fontWeight: "500" }]}>{brief.title}</Text> : null}
       {brief?.goal?.source === "model" ? <Text selectable style={t.text.meta}>{brief.goal.text}</Text> : null}
@@ -138,18 +138,14 @@ function Header({ t, brief, now, onRebuild, busy }: { t: Tokens; brief: Brief | 
   );
 }
 
-function IconButton({ t, icon, label, onPress, disabled }: { t: Tokens; icon: string; label: string; onPress(): void; disabled?: boolean }) {
-  return <Button t={t} size="sm" variant="ghost" icon={icon} accessibilityLabel={label} disabled={disabled} onPress={onPress} />;
-}
-
 // A one-line header that opens to show more, for blocks most people read rarely.
 function Fold({ t, title, summary, children }: { t: Tokens; title: string; summary?: string | null; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
-    <View style={{ gap: t.space.sm, borderTopWidth: 1, borderTopColor: t.c.border, paddingTop: t.space.sm }}>
+    <View style={{ gap: t.space.sm }}>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${open ? "Hide" : "Show"} ${title}`} onPress={() => setOpen(!open)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: t.space.sm, minHeight: t.compact ? 44 : 28, opacity: pressed ? 0.7 : 1 })}>
         <Icon name={open ? "ChevronDown" : "ChevronRight"} size={14} color={t.c.foregroundMuted} />
-        <Text style={[t.text.label, { color: t.c.foreground, fontWeight: "600" }]}>{title}</Text>
+        <Text style={t.text.heading}>{title}</Text>
         {summary ? <Text numberOfLines={1} style={[t.text.meta, { flex: 1 }]}>{summary}</Text> : null}
       </Pressable>
       {open ? children : null}
@@ -185,7 +181,7 @@ function BriefBlocks({ t, brief, helper, busy, send, dismiss, copy, now }: { t: 
               <Text style={[t.text.body, { flex: 1 }, step.status === "completed" && { color: t.c.foregroundMuted }]}>{step.text}{step.status === "in_progress" ? " (running)" : ""}</Text>
             </Row>
           ))}
-          {brief.steps.length > STEPS_SHOWN ? <Button t={t} size="sm" variant="ghost" icon={stepsOpen ? "ChevronUp" : "ChevronDown"} label={stepsOpen ? "Show fewer steps" : `Show all ${brief.steps.length} steps`} onPress={() => setStepsOpen(!stepsOpen)} /> : null}
+          {brief.steps.length > STEPS_SHOWN ? <View style={{ flexDirection: "row" }}><Button t={t} size="sm" variant="ghost" icon={stepsOpen ? "ChevronUp" : "ChevronDown"} label={stepsOpen ? "Show fewer steps" : `Show all ${brief.steps.length} steps`} onPress={() => setStepsOpen(!stepsOpen)} /></View> : null}
         </Section>
       ) : null}
       {brief.prs.length ? (
