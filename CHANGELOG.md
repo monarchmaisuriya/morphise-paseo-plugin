@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.219.1 - 2026-12-25
+
+- **Sidebar: chats under a workspace sit on a block.** The chats listed under an open workspace now share a slightly lighter block, so they read as one group. Sub-agent rows and the "Show more" row stay inside it.
+- **Sidebar: provider mark beside the chat icon.** Each listed chat opens with its provider's mark in a column of its own, left of its source icon. The mark no longer overlaps the icon's corner. The provider marks under a workspace's icon are unchanged.
+
 ## 0.219.0 - 2026-12-25
 
 - **Activities: Next.** A new first card says the one thing to do next: answer a permission prompt or a question, look at a failed turn, command or test run, fix failing checks or requested changes on a pull request, get it reviewed or merge it, answer the question the reply ended on, review changed files, or nothing. Its header is amber when it needs you and red when something failed.
