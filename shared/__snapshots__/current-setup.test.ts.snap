@@ -193,6 +193,7 @@ exports[`draws the owner's current setup exactly as recorded 1`] = `
     "sidebarRailFill": "bordered",
     "sidebarRailIconSize": 16,
     "sidebarRailIconWeight": 1.5,
+    "sidebarRailIcons": "outlined",
     "sidebarRailStyle": "line",
     "sidebarRailWidth": 44,
     "sidebarStatus": undefined,

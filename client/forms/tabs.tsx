@@ -530,6 +530,7 @@ function RailDesignSetting({ form }: { form: Form }) {
     <SettingsSection title="App rail" info="The column of icons at the sidebar's left edge, on desktop and web. Bordered draws each button as a card; Minimal has no borders, a narrower column and the same small space on every side.">
       <SettingsCard>
         <SelectField label="Rail design" value={prefs.sidebarRailFill === "minimal" ? "minimal" : "bordered"} options={[{ value: "bordered", label: "Bordered" }, { value: "minimal", label: "Minimal" }]} onChange={(value) => set("railDesign", value)} />
+        {prefs.sidebarRailFill === "minimal" ? <SelectField label="Icons" value={prefs.sidebarRailIcons} options={[{ value: "outlined", label: "Outlined" }, { value: "filled", label: "Filled" }]} onChange={(value) => set("railIcons", value)} /> : null}
       </SettingsCard>
     </SettingsSection>
   );

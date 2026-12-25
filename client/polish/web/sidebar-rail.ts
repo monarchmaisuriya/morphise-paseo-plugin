@@ -1,10 +1,11 @@
 import { Platform } from "react-native";
 import { applyStyleSheet } from "../../web";
+import { RAIL_SOLID_CSS, SOLID_GAUGE } from "./rail-solid-icons";
 import { watchDom, type DomElement, type WebDocument } from "./dom";
 import { currentPrefs, subscribePrefs } from "../prefs";
 // Lucide "circle-gauge" (ISC), Paseo's Usage icon (sidebar-nav/model.ts), drawn in the rail where the summary would not fit.
 const GAUGE = "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M15.6 2.7a10 10 0 1 0 5.7 5.7'/><circle cx='12' cy='12' r='2'/><path d='M13.4 10.6 19 5'/></svg>\")";
-// Rail icons are outlined and dim at rest; hover, keyboard focus and the open screen bring them to full strength.
+// Rail icons are dim at rest (outlined, or filled on the Minimal rail when chosen); hover, keyboard focus and the open screen bring them to full strength.
 const ICON_REST = 0.55;
 
 declare const document: WebDocument;
@@ -35,6 +36,8 @@ const RAIL = "data-morphise-rail";
 const STATIC = "data-morphise-rail-static";
 const FILL = "data-morphise-rail-fill";
 const STYLE = "data-morphise-rail-style";
+// "filled" while the Minimal rail draws filled icons.
+const ICONS = "data-morphise-rail-icons";
 const HIDE = "data-morphise-rail-hide";
 // Paseo's Usage footer row (usage/sidebar-item.tsx): a button holding the usage summary, with no icon of its own once loaded.
 const USAGE = '[data-testid="sidebar-usage"]';
@@ -130,6 +133,7 @@ export const SIDEBAR_RAIL_CSS = `
 :is([${RAIL}="row"], [${RAIL}="footer"]) svg * { stroke: var(--colors-foreground-muted, var(--colors-foreground)) !important; stroke-width: var(--morphise-rail-stroke, 2.25px) !important; transition: stroke 120ms ease; }
 :is([${RAIL}="row"]:hover, [${RAIL}="row"]:focus-within, [${RAIL}="row"][aria-selected="true"], [${RAIL}="row"]:has(> [${RAIL}="press"][aria-selected="true"]), [${RAIL}="footer"] [role="button"]:hover, [${RAIL}="footer"] [role="button"]:focus-visible) svg { opacity: 1; }
 :is([${RAIL}="row"]:hover, [${RAIL}="row"]:focus-within, [${RAIL}="row"][aria-selected="true"], [${RAIL}="row"]:has(> [${RAIL}="press"][aria-selected="true"]), [${RAIL}="footer"] [role="button"]:hover, [${RAIL}="footer"] [role="button"]:focus-visible) svg * { stroke: var(--colors-foreground) !important; }
+${RAIL_SOLID_CSS(`[${ICONS}="filled"] :is([${RAIL}="row"], [${RAIL}="footer"])`, `[${ICONS}="filled"] :is([${RAIL}="row"][aria-selected="true"], [${RAIL}="row"]:has(> [${RAIL}="press"][aria-selected="true"]))`)}
 [${STATIC}] { position: static !important; }
 [${STATIC}="empty"] { border-top-width: 0 !important; }
 [${RAIL}="footer"] { position: absolute !important; left: 0; bottom: 0; width: ${FOOTER_MEASURE_WIDTH}px !important; min-height: 0 !important; display: grid !important; grid-template-columns: ${W} minmax(0, 1fr); justify-items: center; align-items: center; row-gap: 4px; padding: 8px 0 !important; box-sizing: border-box; pointer-events: none; z-index: 2; }
@@ -173,6 +177,7 @@ export const SIDEBAR_RAIL_CSS = `
 [${GLYPH}] > * { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip: rect(0, 0, 0, 0) !important; }
 [${GLYPH}]::before { content: ""; width: var(--morphise-rail-icon, 16px); height: var(--morphise-rail-icon, 16px); background-color: var(--colors-foreground-muted, var(--colors-foreground)); -webkit-mask: ${GAUGE} center / contain no-repeat; mask: ${GAUGE} center / contain no-repeat; opacity: ${ICON_REST}; transition: opacity 120ms ease, background-color 120ms ease; }
 [${GLYPH}]:hover::before { background-color: var(--colors-foreground); opacity: 1; }
+[${ICONS}="filled"] [${GLYPH}]::before { -webkit-mask-image: ${SOLID_GAUGE}; mask-image: ${SOLID_GAUGE}; }
 [data-morphise-rail-tip] { position: fixed; z-index: 2147483000; pointer-events: none; transform: translateY(-50%); padding: 4px 8px; border-radius: 6px; border: 1px solid var(--colors-border); background: var(--colors-popover, var(--colors-surface2)); color: var(--colors-popover-foreground, var(--colors-foreground)); font-size: 12px; line-height: 16px; white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3); }
 `;
 
@@ -296,6 +301,7 @@ export function installSidebarRail() {
       put(nextAttributes, box, RAIL, "box");
       put(nextAttributes, box, FILL, prefs.sidebarRailFill);
       put(nextAttributes, box, STYLE, prefs.sidebarRailStyle);
+      put(nextAttributes, box, ICONS, prefs.sidebarRailFill === "minimal" ? prefs.sidebarRailIcons : "outlined");
       put(nextStyles, box, "--morphise-rail-icon", `${prefs.sidebarRailIconSize}px`);
       put(nextStyles, box, "--morphise-rail-stroke", `${prefs.sidebarRailIconWeight}px`);
       // Filled buttons need 36px + 8px on each side; the container needs the same minimum to contain its buttons.

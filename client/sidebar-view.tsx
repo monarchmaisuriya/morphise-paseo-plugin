@@ -1093,6 +1093,8 @@ function WorkspaceRow({ reference, visiting = false, shared }: { reference: Work
   const section = marked ? undefined : shared.section;
   const listedTree = shared.section ? (section ? sectionTree(tree, (key) => section.of.get(key) === section.id) : tree) : shared.statuses.length ? matchingTree(tree, matchingKeys) : tree;
   const chats = listedTree.top;
+  // In a Status section (or with a status filter) the row stands for its listed chats, so pressing it opens the latest of them.
+  const pressOpens = (section || (!shared.section && shared.statuses.length)) && chats[0] ? chats[0] : null;
   const leadChat = (visiting ? chats[0] : tree.top[0]) ?? null;
   // The workspace's source: its latest top-level chat's (Botwise marks its chats), read from the chat's title, then from its
   // first message; the workspace's own title stands in until a chat exists.
@@ -1115,7 +1117,10 @@ function WorkspaceRow({ reference, visiting = false, shared }: { reference: Work
   const indicator = visiting && latestChat ? withPermission(latestChat.indicator, observed, latestChat.id) : effectiveIndicator(workspace.indicator, workspace.since, mark);
   // Screen selection owns row emphasis; background execution and attention only own status indicators.
   const muting = styles.muteInactive && !selecting;
-  const active = isOpen;
+  // In Status sections the chats unfold only in the section that holds the open chat (with no chat open, in the workspace's
+  // own section); everywhere else the workspace row stays collapsed and dimmed like any row that is not open.
+  const openHere = !section || (props.active.agent ? owningRowKey(listedTree, props.active.agent.key, true) !== null : !visiting);
+  const active = isOpen && openHere;
   const workspaceText = muting && active ? c.foreground : undefined;
   if (workspaceText) styles = { ...styles, label: { ...styles.label, color: workspaceText }, meta: { ...styles.meta, color: workspaceText }, time: { ...styles.time, color: workspaceText }, added: { ...styles.added, color: workspaceText }, removed: { ...styles.removed, color: workspaceText } };
   const rowShared = workspaceText ? { ...shared, styles, workspaceText } : shared;
@@ -1126,9 +1131,6 @@ function WorkspaceRow({ reference, visiting = false, shared }: { reference: Work
   const markedDone = applies && mark.kind === "done" && workspace.indicator !== "done";
   const markedUnread = applies && mark.kind === "unread" && workspace.indicator !== "attention";
   // A workspace's only chat needs no row of its own; one left by the filter does, since it says which chat it is.
-  // In Status sections the chats unfold only in the section that holds the open chat (with no chat open, in the workspace's
-  // own section); everywhere else the workspace row stays collapsed.
-  const openHere = !section || (props.active.agent ? owningRowKey(listedTree, props.active.agent.key, true) !== null : !visiting);
   const chatsShown = isOpen && openHere && listsChats(visiting || tree.top.length > 1 ? "show" : "hide", chats, listedTree.children, shared.listing);
   // Exactly one row is highlighted: the open chat or sub-agent when it is listed here, else the
   // workspace. `openChat` is the listed chat that holds it, and stays listed past the limit.
@@ -1344,7 +1346,7 @@ function WorkspaceRow({ reference, visiting = false, shared }: { reference: Work
           selected={selecting ? picked : selected}
           checked={selecting ? picked : undefined}
           label={selecting ? `Select ${workspace.title}` : `Open workspace ${workspace.title}, ${STATUS_TITLES[indicator]}${spoken ? `, ${spoken}` : ""}`}
-          onPress={() => (selecting ? toggleSelected(reference.key) : props.navigation.openWorkspace(reference))}
+          onPress={() => (selecting ? toggleSelected(reference.key) : pressOpens ? props.navigation.openAgent(pressOpens) : props.navigation.openWorkspace(reference))}
           onLongPress={() => (selecting ? toggleSelected(reference.key) : setMenu("actions"))}
           onHover={hover}
           stem={chatsShown && !reminding ? styles.branch.chat.x : undefined}
