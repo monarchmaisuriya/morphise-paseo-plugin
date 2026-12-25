@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.218.6 - 2026-12-25
+
+- **App rail: Rows icons start at the left.** In the Rows design the icons of both rows now sit next to each other from the cards' left edge, instead of being spread across the width. The list now ends as far above the bottom row as it starts below the top row.
+
 ## 0.218.5 - 2026-12-25
 
 - **App rail: Rows design.** Settings → Sidebar → App rail → Rail design has a third choice, Rows. It has no column: the navigation icons sit in a row above the list and the footer icons in a row below it, each spread evenly across the width, so there is no empty stretch between them and the list takes the full width. The Icons choice (Outlined or Filled) applies to it too.

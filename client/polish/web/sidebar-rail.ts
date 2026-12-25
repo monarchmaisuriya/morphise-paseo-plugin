@@ -40,13 +40,14 @@ const STYLE = "data-morphise-rail-style";
 const ICONS = "data-morphise-rail-icons";
 const HIDE = "data-morphise-rail-hide";
 // The designs that show a button as its icon alone: the Minimal column, and Rows, which has no column (a row of icons above
-// the list and one below it, each spread evenly between the list's left and right edges).
+// the list and one below it, both starting at the list's left edge).
 const bare = (fill: string) => fill === "minimal" || fill === "rows";
 const BARE = `:is([${FILL}="minimal"], [${FILL}="rows"])`;
 const ROWS = `[${RAIL}="box"][${FILL}="rows"]`;
-// A footer icon's left edge in the Rows design: the icons share the width between the cards' edges (8px in on each side)
-// equally, the first on the left edge and the last on the right.
-const ROW_LEFT = `calc(8px + var(--morphise-rail-inset, 0px) + var(--morphise-rail-order, 0) * (100% - 16px - 2 * var(--morphise-rail-inset, 0px) - var(--morphise-rail-button, 36px)) / max(1, var(--morphise-rail-items, 1) - 1))`;
+// One icon to the next in a row: the button, the 4px its frame adds, and the gap.
+const ROW_STEP = `calc(var(--morphise-rail-button, 36px) + 4px + var(--morphise-rail-gap))`;
+// A footer icon's left edge in the Rows design: the first icon's edge is on the cards' left edge (8px in), the rest follow one step apart.
+const ROW_LEFT = `calc(8px + var(--morphise-rail-inset, 0px) + var(--morphise-rail-order, 0) * ${ROW_STEP})`;
 // Paseo's Usage footer row (usage/sidebar-item.tsx): a button holding the usage summary, with no icon of its own once loaded.
 const USAGE = '[data-testid="sidebar-usage"]';
 const GLYPH = "data-morphise-rail-glyph";
@@ -171,14 +172,17 @@ ${BARE} [${RAIL}="badge"] { top: -4px !important; right: -4px !important; }
 [${RAIL}="box"][${STYLE}="container"]::before { left: 8px; width: calc(${W} - 12px); top: calc(var(--morphise-rail-top, 0px) + 4px); bottom: 6px; z-index: 0; box-sizing: border-box; border: 1px solid var(--colors-border); border-radius: 6px; background: var(--colors-surface1, var(--colors-surface2)); }
 [${RAIL}="box"][${STYLE}="container"] > [${RAIL}="nav"] { padding-left: 4px; }
 [${RAIL}="box"][${STYLE}="container"] [${RAIL}="footer"] { grid-template-columns: calc(${W} + 4px) minmax(0, 1fr); }
-/* Rows: no column. The header icons are a row above the list and the footer icons a row below it; in both the icons are
-   spread evenly from the cards' left edge to their right edge (8px in), and the list takes the sidebar's full width. */
+/* Rows: no column. The header icons are a row above the list and the footer icons a row below it; in both the first icon's
+   left edge is on the cards' left edge (8px in) and the rest follow it, and the list takes the sidebar's full width. */
 ${ROWS} > [${RAIL}="nav"] { position: relative !important; top: auto; bottom: auto; width: 100% !important; flex: 0 0 auto !important; overflow: visible; padding: var(--morphise-rail-head, 8px) calc(6px + ${INSET}) 4px; }
-${ROWS} [${RAIL}="nav"] [${RAIL}="group"] { flex-direction: row !important; justify-content: space-between !important; }
+${ROWS} [${RAIL}="nav"] [${RAIL}="group"] { flex-direction: row !important; flex-wrap: wrap !important; justify-content: flex-start !important; }
 /* A row with no frame of its own takes the 2px a frame gives on each side, so every icon is one step from the next. */
 ${ROWS} [${RAIL}="nav"] [${RAIL}="group"] > [${RAIL}="row"] { margin: 0 2px !important; }
-${ROWS} { padding-bottom: calc(var(--morphise-rail-line, 0px) + ${B} + 4px); }
-${ROWS} [${RAIL}="footer"] { width: 100% !important; display: flex !important; flex-direction: row; justify-content: space-between; padding: 0 calc(8px + ${INSET}) var(--morphise-rail-line, 0px) !important; }
+${ROWS} { padding-bottom: calc(var(--morphise-rail-line, 0px) + ${B}); }
+/* The list ends as far above the bottom row as it starts below the top row. */
+${ROWS} [data-testid="morphise-sidebar-bottom"] { margin-bottom: 0 !important; }
+${ROWS} [data-testid="morphise-workspace-scroll"] > div { padding-bottom: 8px !important; }
+${ROWS} [${RAIL}="footer"] { width: 100% !important; display: flex !important; flex-direction: row; justify-content: flex-start; gap: var(--morphise-rail-gap); padding: 0 0 var(--morphise-rail-line, 0px) calc(8px + ${INSET} + var(--morphise-rail-items, 0) * ${ROW_STEP}) !important; }
 ${ROWS} [${RAIL}="footer-item"] { left: ${ROW_LEFT}; bottom: var(--morphise-rail-line, 0px) !important; width: ${B} !important; }
 ${ROWS} [${RAIL}="footer"] > [${RAIL}="footer-button"] { left: ${ROW_LEFT}; bottom: var(--morphise-rail-line, 0px) !important; }
 [${HIDE}] { display: none !important; }
