@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.211.0 - 2026-12-25
+
+- **Activities blocks are gray cards.** Each block has a soft gray fill, a step off the background in the sidebar and in a tab, in dark and light themes. Only **Needs you** and a proposed swarm keep a line around them.
+- **Activities says each thing once.** The chat's facts are one line under its goal. The number of failed commands shows on their card, not also at the top. A failed command shows its error line; its exit code and time show when you open it (the exit code stays on the line when there is no error text). Finished pull requests are gray, so colour marks the open ones.
+
 ## 0.210.0 - 2026-12-25
 
 - **Activities shows formatted text instead of Markdown marks.** Bold and code are drawn in the goal, steps, questions and **Recent turns**. **Started from** and **Ready to paste** are drawn like a chat message, with **Show more** for long text. Press a turn to read the reply (its first 2,000 characters); a turn recorded by an earlier version opens after you press **Rebuild**.
