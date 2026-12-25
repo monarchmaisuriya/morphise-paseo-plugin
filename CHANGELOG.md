@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.209.0 - 2026-12-25
+
+- **Activities is calmer, with everything still there.** Blocks share one header that folds them; **Needs you** always stays open. A pull request is one line with one word for where it stands (Merged, CI failed, Needs review); its stages show by themselves while it is open. A failed command is one line that opens to its error and buttons. Failures of earlier turns and finished steps start folded, and **Dismiss all** clears a list of failures.
+- **Pull requests a chat only read about are gone.** The list takes links only from `gh pr create` and `gh pr edit`, not from a file the chat printed. A chat from before this version updates on its next turn, or when you press **Rebuild**.
+- **No false "No file edits" or "Last tests failed".** The first showed when a chat changed files through the shell. The second stayed when a later test run sat inside a loop or a condition.
+- **Project artifacts and Side chat have the same background as the other panels** in the right sidebar and in a tab.
+- **Security: only Morphise's own artifact tools are approved without asking.** With **Approve artifact tools without asking** on (the default), a tool from another MCP server could be approved by using the same title. Approval now needs the server and tool identity that Paseo reports; a request without it waits for you.
+
 ## 0.208.0 - 2026-12-25
 
 - **Activities says how a chat stands in pills.** "Last tests passed", "1 command failed", "1 of 2 merged", "3 file changes", "Read only". A failed command sits under the step it happened in, with its error line and **Copy command**.

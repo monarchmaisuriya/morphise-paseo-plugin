@@ -16,3 +16,10 @@ export function prStages(status: PrStatus): PrStage[] {
   stages.push({ key: "merged", label: merged ? "Merged" : "Not merged", state: merged ? "done" : "next" });
   return stages;
 }
+
+/** Where a pull request stands, in one of its stages: what stops it, else what it waits for, else the last stage it passed. */
+export function prStanding(stages: readonly PrStage[]): PrStage | null {
+  const passed = stages.filter((stage) => stage.state === "done");
+  if (passed.at(-1)?.key === "merged") return passed.at(-1)!;
+  return stages.find((stage) => stage.state === "failed") ?? stages.find((stage) => stage.state === "current") ?? passed.at(-1) ?? null;
+}

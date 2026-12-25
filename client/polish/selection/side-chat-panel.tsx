@@ -94,7 +94,7 @@ function SideChatBody({ agentId, theme, compact, navigation }: { agentId: string
     const { c } = t;
     const pad = compact ? t.space.md : 14;
     return {
-      screen: { flex: 1, backgroundColor: c.surface0 },
+      screen: { flex: 1 },
       header: { flexDirection: "row" as const, alignItems: "center" as const, gap: t.space.sm, paddingHorizontal: pad, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: c.border },
       title: { ...t.text.heading, flex: 1, fontSize: fontSize.base },
       listContent: { padding: pad, gap: 14 },

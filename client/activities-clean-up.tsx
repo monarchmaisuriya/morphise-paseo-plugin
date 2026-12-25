@@ -51,24 +51,19 @@ export function CleanUp({ t, client, view, hostId, workspaceId, busy, act, keep,
     <View style={{ gap: t.space.sm }}>
       <Text accessibilityRole="header" style={t.text.heading}>Clean up</Text>
       {files.map((file) => (
-        <View key={file.id} style={{ gap: t.space.xs }}>
-          <View style={{ flexDirection: "row", alignItems: "flex-start", gap: t.space.sm }}>
+        <View key={file.id} style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: t.space.xs }}>
+          <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 140, minWidth: 0, flexDirection: "row", alignItems: "center", gap: t.space.sm }}>
             <Icon name="FileText" size={14} color={t.c.foregroundMuted} />
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text selectable style={t.text.body}>{file.name}</Text>
-              <Text style={t.text.meta}>Keep this file?</Text>
-            </View>
+            <Text selectable style={[t.text.body, { flex: 1, minWidth: 0 }]}>{file.name}</Text>
           </View>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.space.xs }}>
-            <Button t={t} size="sm" label="Keep" accessibilityLabel={`Keep ${file.name}`} disabled={!!busy} onPress={() => keep(file)} />
-            <ConfirmButton t={t} icon="Trash2" label="Move to Trash" confirmLabel="Press again to move it" disabled={!!busy} onConfirm={() => trash(file)} />
-          </View>
+          <Button t={t} size="sm" variant="ghost" label="Keep" accessibilityLabel={`Keep ${file.name}`} disabled={!!busy} onPress={() => keep(file)} />
+          <ConfirmButton t={t} icon="Trash2" label="Move to Trash" confirmLabel="Press again to move it" disabled={!!busy} onConfirm={() => trash(file)} />
         </View>
       ))}
       {worktree ? (
         <View style={{ gap: t.space.xs }}>
           <View style={{ flexDirection: "row" }}><ConfirmButton t={t} icon="FolderX" label="Remove worktree" confirmLabel="Press again to remove" disabled={!!busy || worktree.blocked !== null} onConfirm={() => void remove()} /></View>
-          {(worktree.blocked ? [worktree.blocked] : worktree.notes).map((note) => <Text key={note} style={t.text.meta}>{note}</Text>)}
+          {worktree.blocked || worktree.notes.length ? <Text style={t.text.meta}>{worktree.blocked ?? worktree.notes.join(" ")}</Text> : null}
         </View>
       ) : null}
     </View>

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { PrUrlSchema } from "./auto-fix/types";
+import { commandsIn } from "./test-run";
 
 // The newest pull request a workspace's chats opened or linked, which the daemon keeps on the workspace's
 // metadata under this key. Paseo knows only the checked-out branch's pull request; chats often open theirs
@@ -47,17 +48,21 @@ export interface PrLink { url: string; owner: string; repo: string; number: numb
 
 const record = (value: unknown) => (typeof value === "object" && value !== null ? (value as Record<string, unknown>) : null);
 
+// The commands that print the link of the pull request they opened or edited. Any other command's links are only text it read (a file, a list).
+const OWN_PR = /^(?:\S*\/)?gh\s+(?:(?:-R|--repo)\s+\S+\s+)?pr\s+(?:(?:-R|--repo)\s+\S+\s+)?(?:create|new|edit)(?=\s|$)(?!.*\s(?:--help|-h)(?=\s|$))/;
+
 // Text a chat produced itself: its replies and its shell commands' output. The user's own messages are left
 // out, so a link pasted to ask about someone else's pull request never becomes the workspace's.
 function producedText(item: Record<string, unknown> | null, commandsOnly: boolean): string {
   if (!commandsOnly && item?.type === "assistant_message" && typeof item.text === "string") return item.text;
   if (item?.type !== "tool_call") return "";
   const detail = record(item.detail);
-  return detail?.type === "shell" && typeof detail.output === "string" ? detail.output : "";
+  if (detail?.type !== "shell" || typeof detail.output !== "string") return "";
+  return !commandsOnly || (typeof detail.command === "string" && commandsIn(detail.command).some((ran) => OWN_PR.test(ran))) ? detail.output : "";
 }
 
 /** Pull request links in timeline entries, in timeline order, each cut to its base address. */
-// commandsOnly: read only command output (what `gh pr create` printed), not replies, which also quote other people's PRs.
+// commandsOnly: read only what commands that open or edit a pull request printed, not replies or other commands, which also quote other people's PRs.
 export function extractPrLinks(entries: readonly unknown[], commandsOnly = false): PrLink[] {
   const links: PrLink[] = [];
   for (const entry of entries) {

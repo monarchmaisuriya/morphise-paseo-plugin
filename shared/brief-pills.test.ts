@@ -11,7 +11,8 @@ describe("briefPills", () => {
   it("says what the last turn did to files, once it ended", () => {
     expect(texts({ edits: 1 })).toEqual(["muted: 1 file change"]);
     expect(texts({ edits: 0, readOnly: true })).toEqual(["muted: Read only"]);
-    expect(texts({ edits: 0 })).toEqual(["muted: No file edits"]);
+    // Files changed through the shell are not counted, so no edit seen is not "no edits".
+    expect(texts({ edits: 0 })).toEqual([]);
     expect(texts({ edits: 0, state: "working" })).toEqual([]);
   });
   it("counts failures of the latest turn only", () => {

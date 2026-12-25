@@ -26,8 +26,8 @@ function split(command: string): Parts {
   segments.push(bare.slice(from));
   const parts: Parts = { segments: [], separators: [], hidden: false };
   segments.forEach((segment, index) => {
-    // The brackets of a group, leading variables, and wrappers that hand the exit code on.
-    const inner = segment.trim().replace(/^[({\s]+/, "").replace(/[)\s]+$/, "");
+    // The brackets of a group, a loop's or condition's words, leading variables, and wrappers that hand the exit code on.
+    const inner = segment.trim().replace(/^(?:[({\s]|(?:do|then|else|elif|if|while|until)(?=[\s(]))+/, "").replace(/[)\s]+$/, "");
     const text = inner.replace(/^(?:(?:!|[A-Za-z_]\w*=\S*|env|time|command|exec|sudo|timeout\s+(?:-[ks]\s+\S+\s+|--?\S+\s+)*[\d.]+[smhd]?)\s+)+/, "");
     if (!text) return;
     // `!` turns the exit code around, so it hides it like a pipe does.
@@ -38,6 +38,16 @@ function split(command: string): Parts {
   // A trailing `&` leaves the command running.
   if (separators.length && !segments.at(-1)!.trim() && separators.at(-1) === "&") parts.separators.push("&");
   return parts;
+}
+/** Each command a shell line runs, without its variables and wrappers. Quoted text is no command, except what `sh -c` and `$(...)` run. */
+export function commandsIn(command: string): string[] {
+  const inner: string[] = [];
+  const take = (text: string) => { inner.push(text); return " _ "; };
+  let text = command.replace(/<<-?\s*(["']?)(\w+)\1([^\n]*)\n(?:[\s\S]*?\n)??[ \t]*\2(?=\s|$)/g, "$3")
+    .replace(/\b(?:ba|z|da)?sh\s+(?:-\w+\s+)*-\w*c\s+(?:'([^']*)'|"((?:\\.|[^"\\])*)")/g, (_, single?: string, double?: string) => take(single ?? double ?? ""))
+    .replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, (quoted) => { if (quoted[0] === '"') inner.push(...quoted.slice(1, -1).split("$(").slice(1)); return "_"; });
+  for (let before = ""; before !== text;) { before = text; text = text.replace(/\$\(([^()]*)\)|`([^`]*)`/g, (_, group?: string, ticks?: string) => { inner.push(group ?? ticks ?? ""); return "_"; }); }
+  return [...split(text).segments, ...inner.flatMap(commandsIn)];
 }
 const isRun = (segment: string) => (RUNNER.test(segment) || PACKAGE_TEST.test(segment)) && !NOT_A_RUN.test(segment);
 

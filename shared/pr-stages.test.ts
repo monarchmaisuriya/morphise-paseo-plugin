@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { prStages, type PrStatus } from "./pr-stages";
+import { prStages, prStanding, type PrStatus } from "./pr-stages";
 
 const status = (extra: Partial<PrStatus>): PrStatus => ({ state: "open", checks: "none", review: null, fetchedAt: "2026-12-25T09:00:00Z", ...extra });
 const read = (extra: Partial<PrStatus>) => prStages(status(extra)).map((stage) => `${stage.label}:${stage.state}`);
@@ -13,3 +13,12 @@ it("ends at Merged, and never calls an unreviewed merge reviewed", () => {
   expect(read({ state: "merged", review: "pending" })).toEqual(["Open:done", "Not reviewed:next", "Merged:done"]);
 });
 it("shows only Closed for one closed without a merge", () => expect(read({ state: "closed", checks: "success" })).toEqual(["Closed:failed"]));
+it("says in one word where a pull request stands", () => {
+  const standing = (extra: Partial<PrStatus>) => prStanding(prStages(status(extra)))?.label;
+  expect(standing({ checks: "failure", review: "pending" })).toBe("CI failed");
+  expect(standing({ checks: "success", review: "pending" })).toBe("Needs review");
+  expect(standing({ checks: "success", review: "approved" })).toBe("Approved");
+  expect(standing({ state: "merged", checks: "failure", review: "changes_requested" })).toBe("Merged");
+  expect(standing({ state: "closed" })).toBe("Closed");
+  expect(standing({})).toBe("Open");
+});

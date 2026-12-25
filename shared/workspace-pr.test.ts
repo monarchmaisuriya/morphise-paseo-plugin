@@ -24,6 +24,12 @@ describe("pull request links in a chat", () => {
     expect(extractPrLinks([user("what about https://github.com/DTSL/forms-backend-v2/pull/996")])).toEqual([]);
   });
 
+  it("reads only commands that open or edit a pull request when asked for the chat's own", () => {
+    const ran = (command: string) => extractPrLinks([{ item: { type: "tool_call", callId: "c", detail: { type: "shell", command, output: "https://github.com/acme/web/pull/42" } }, timestamp: at(0) }], true).length;
+    for (const command of ["gh pr create --fill", "git push -u origin fix && gh pr create", "cat > body.md <<'EOF'\ntext\nEOF\ngh pr create --body-file body.md", "url=$(gh pr create --fill)", "GH_TOKEN=x gh pr edit 42 --title y", "bash -lc 'gh pr create'", "GH_TOKEN=$(gh auth token --user me) gh pr create --fill", "if gh pr create --fill; then echo ok; fi", "for b in a b; do gh pr create --head $b; done", "{ gh pr create; }", "timeout 60 gh pr create", "env X=y gh pr create", "/opt/homebrew/bin/gh pr create", "gh pr -R a/b create", "url=\"$(gh pr create --title \"a b\")\"", "cat > body.md <<'EOF'\nIt doesn't fail\nEOF\ngh pr create --title 'x'"]) expect([command, ran(command)]).toEqual([command, 1]);
+    for (const command of ["cat client/panel.fixture.tsx", "gh pr list", "gh pr view 42", "cat links.md; gh pr edit --help | head -5", "grep -rn \"gh pr create\" docs", "rg -n 'gh pr edit|gh pr create' .", "rg 'a\ngh pr create' .", "cat > notes.md <<EOF\ngh pr create\nEOF\ncat links.md", "npm test"]) expect([command, ran(command)]).toEqual([command, 0]);
+  });
+
   it("keeps the last link in the checkout's repository only, in any case", () => {
     const links = extractPrLinks([reply("https://github.com/DTSL/forms-backend-v2/pull/1017"), reply("https://github.com/DTSL/tf-org-sync/pull/2747")]);
     expect(newestInRepo(links, "dtsl/Forms-Backend-V2")?.number).toBe(1017);

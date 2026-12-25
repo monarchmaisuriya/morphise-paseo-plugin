@@ -8,57 +8,14 @@ type PermissionRequest = PluginHookPayload<"agent.permission.before">["request"]
 /** Paseo delivers plugin tools through its own MCP server, registered under this name. */
 const PASEO_SERVER = "paseo";
 const TOOL_NAMES = new Set(artifactTools.map((tool) => tool.name));
-const TOOL_TITLES = new Set(artifactTools.map((tool) => tool.title).filter((title) => !!title));
 
 /**
- * The whole string is "<server><separator><tool>": mcp__paseo__x, paseo__x, paseo-x or paseo.x.
- * Anchored and without "/", so a file path like /home/me/paseo/artifacts_save never matches.
- */
-const QUALIFIED_TOOL = new RegExp(`^(?:mcp__)?${PASEO_SERVER}(?:__|[-.])([a-z_]+)$`);
-/** A quoted tool name inside a sentence, e.g. 'run tool "artifacts_save"?'. */
-const QUOTED_TOOL = /"([a-z_]+)"/g;
-
-function field(record: unknown, ...path: string[]): string | null {
-  let value: unknown = record;
-  for (const key of path) {
-    if (!value || typeof value !== "object") return null;
-    value = (value as Record<string, unknown>)[key];
-  }
-  return typeof value === "string" ? value : null;
-}
-
-function qualifiedTool(text: string | null): string | null {
-  const match = text ? QUALIFIED_TOOL.exec(text) : null;
-  return match ? match[1] : null;
-}
-
-/**
- * True only when the request clearly names one of this plugin's tools. Providers describe tool
- * permissions in different ways, so several forms are accepted, each of them strict:
- * 1. The tool name qualified with Paseo's MCP server, in the request name or detail path.
- * 2. The request says it comes from Paseo's MCP server and quotes one of our tool names.
- * 3. The request title is one of our tool titles, and the provider's raw tool call has the same title.
+ * True only when Paseo itself identifies the request as one of this plugin's tools on its own MCP
+ * server. Names, titles and descriptions are text another server can copy, so they never count.
  * Anything else stays pending for the user.
  */
 export function isOwnToolRequest(request: PermissionRequest): boolean {
-  if (request.kind !== "tool") return false;
-
-  for (const text of [request.name, field(request.detail, "filePath")]) {
-    const tool = qualifiedTool(text);
-    if (tool !== null) return TOOL_NAMES.has(tool);
-  }
-
-  if (field(request.metadata, "serverName") === PASEO_SERVER) {
-    if (TOOL_NAMES.has(request.name)) return true;
-    const quoted = [...(request.description ?? "").matchAll(QUOTED_TOOL)].map((match) => match[1]);
-    return quoted.length === 1 && TOOL_NAMES.has(quoted[0]);
-  }
-
-  if (request.title !== undefined && TOOL_TITLES.has(request.title)) {
-    return field(request.metadata, "rawRequest", "toolCall", "title") === request.title;
-  }
-
-  return false;
+  return request.kind === "tool" && request.mcp?.server === PASEO_SERVER && TOOL_NAMES.has(request.mcp.tool);
 }
 
 /** Picks a one-time allow when the provider offers named actions, else a plain allow. */
