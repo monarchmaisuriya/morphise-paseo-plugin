@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.219.0 - 2026-12-25
+
+- **Activities: Next.** A new first card says the one thing to do next: answer a permission prompt or a question, look at a failed turn, command or test run, fix failing checks or requested changes on a pull request, get it reviewed or merge it, answer the question the reply ended on, review changed files, or nothing. Its header is amber when it needs you and red when something failed.
+- **Activities: Timeline.** One thin bar shows how the chat's time was spent: working, waiting on you, idle and failed, with the total of each under it. It covers the turns whose start and end are known, so turns stored before this version are left out.
+- **Activities: Files changed.** A new card lists the files the chat edited or wrote, the latest first, each marked New or Edited with the time. It keeps the last 60.
+- **Activities: decisions in History.** A turn whose reply ended on a question now shows what was asked and what you answered, or "Not answered yet". The History header counts them, and "Show only the decisions" keeps just those turns.
+- **Section titles line up.** The arrow in front of Awaiting, Ongoing, Completed and Quick Chats took a 24 px column, which pushed the title further right than the Bots section's. It now takes 12 px, so the titles start at the same place.
+
 ## 0.218.8 - 2026-12-25
 
 - **Rows rail design: one row.** Rows now puts every icon, the navigation icons and then the footer icons, in one centred row above the list, with no row below it. The icons move closer together when the sidebar is too narrow for all of them.

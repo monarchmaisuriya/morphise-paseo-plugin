@@ -1,6 +1,7 @@
 // The whole chat in Activities: what the agent is doing now, and every turn before that with what was asked and done.
 import { useState } from "react";
 import { Text, View } from "react-native";
+import { decisions } from "../shared/activity-insights";
 import type { Brief, Turn } from "../shared/chat-brief";
 import { plainLine } from "../shared/markdown-text";
 import { formatElapsed } from "../shared/time-text";
@@ -35,7 +36,7 @@ function TurnMark({ t, outcome }: { t: Tokens; outcome: Turn["outcome"] }) {
 }
 
 // What was asked, the start of the reply, and what the turn did; on a press the steps it finished and the whole reply.
-function PastTurn({ t, turn, last, now, readReply }: { t: Tokens; turn: Turn; last: boolean; now: Date; readReply(at: string): Promise<string | null> }) {
+function PastTurn({ t, turn, answer, last, now, readReply }: { t: Tokens; turn: Turn; answer: string | null; last: boolean; now: Date; readReply(at: string): Promise<string | null> }) {
   const [open, setOpen] = useState(false);
   const [read, setRead] = useState<{ reply: string | null } | "reading" | "failed" | null>(null);
   const outcome = OUTCOME[turn.outcome];
@@ -60,6 +61,12 @@ function PastTurn({ t, turn, last, now, readReply }: { t: Tokens; turn: Turn; la
           <RichText t={t} numberOfLines={open ? undefined : 2} text={title} />
           {turn.request && turn.text && !(open && more) ? <Text numberOfLines={open ? undefined : 1} style={t.text.meta}>{plainLine(turn.text)}</Text> : null}
           {facts ? <Text style={[t.text.meta, turn.outcome === "failed" && { color: t.c.statusDanger }]}>{facts}</Text> : null}
+          {turn.asked ? (
+            <View style={{ gap: 2, marginTop: 2, paddingLeft: t.space.sm, borderLeftWidth: 2, borderLeftColor: surface.mark(t) }}>
+              <Text numberOfLines={open ? undefined : 2} style={t.text.meta}><Text style={{ fontWeight: "600" }}>Asked </Text>{turn.asked}</Text>
+              <Text numberOfLines={open ? undefined : 2} style={t.text.meta}><Text style={{ fontWeight: "600" }}>{answer ? "Answered " : ""}</Text>{answer ? plainLine(answer) : "Not answered yet"}</Text>
+            </View>
+          ) : null}
         </View>
         <RowEnd t={t} time={turn.at && formatElapsed(turn.at, now)} open={canOpen ? open : undefined} />
       </Row>
@@ -78,12 +85,18 @@ function PastTurn({ t, turn, last, now, readReply }: { t: Tokens; turn: Turn; la
 
 export function History({ t, brief, now, readReply }: { t: Tokens; brief: Brief; now: Date; readReply(at: string): Promise<string | null> }) {
   const [all, setAll] = useState(false);
-  const turns = pastTurns(brief);
-  if (!turns.length) return null;
+  const [onlyDecisions, setOnlyDecisions] = useState(false);
+  const past = pastTurns(brief);
+  if (!past.length) return null;
+  // A question's answer is the message after it, which may be the turn that runs now.
+  const answers = new Map(decisions(brief).map((decision) => [decision.at, decision.answer]));
+  const decided = past.filter((turn) => turn.asked);
+  const turns = onlyDecisions && decided.length ? decided : past;
   const shown = all ? turns : turns.slice(0, TURNS_SHOWN);
   return (
-    <Group t={t} icon="History" title="History" summary={count(turns.length, "turn")}>
-      {shown.map((turn, index) => <PastTurn key={`${turn.at}:${turn.turnId ?? turns.length - index}`} t={t} turn={turn} last={index === shown.length - 1} now={now} readReply={readReply} />)}
+    <Group t={t} icon="History" title="History" summary={[count(past.length, "turn"), decided.length ? count(decided.length, "decision") : null].filter(Boolean).join(" · ")}>
+      {decided.length ? <TextButton t={t} icon={onlyDecisions ? "List" : "MessageCircleQuestionMark"} label={onlyDecisions ? "Show every turn" : `Show only the ${count(decided.length, "decision")}`} onPress={() => setOnlyDecisions(!onlyDecisions)} /> : null}
+      {shown.map((turn, index) => <PastTurn key={`${turn.at}:${turn.turnId ?? turns.length - index}`} t={t} turn={turn} answer={answers.get(turn.at) ?? null} last={index === shown.length - 1} now={now} readReply={readReply} />)}
       {turns.length > TURNS_SHOWN ? <TextButton t={t} icon={all ? "ChevronUp" : "ChevronDown"} label={all ? "Show fewer turns" : `Show all ${turns.length} turns`} onPress={() => setAll(!all)} /> : null}
       {brief.whole ? null : <Text style={t.text.meta}>Earlier turns of this chat are not listed yet.</Text>}
     </Group>

@@ -8,9 +8,37 @@ const prompt = (text: string, minute: number, turnId: string) => ({ turnId, time
 const reply = (text: string, minute: number, turnId: string) => ({ turnId, timestamp: at(minute), item: { type: "assistant_message", text, messageId: `a-${turnId}` } });
 const shell = (command: string, exitCode: number, turnId: string, callId: string, status = exitCode ? "failed" : "completed") => ({ turnId, timestamp: at(5), item: { type: "tool_call", callId, status, detail: { type: "shell", command, exitCode, output: "" } } });
 const edit = (path: string, turnId: string) => ({ turnId, timestamp: at(6), item: { type: "tool_call", callId: `e-${path}`, status: "completed", detail: { type: "edit", filePath: path, unifiedDiff: "@@\n-a\n+b" } } });
+const write = (path: string, turnId: string, minute = 6) => ({ turnId, timestamp: at(minute), item: { type: "tool_call", callId: `w-${path}-${minute}`, status: "completed", detail: { type: "write", filePath: path, content: "x" } } });
+const read = (path: string, turnId: string) => ({ turnId, timestamp: at(2), item: { type: "tool_call", callId: `r-${path}`, status: "completed", detail: { type: "read", filePath: path, content: "x" } } });
 const todo = (turnId: string, items: { text: string; status: string }[]) => ({ turnId, timestamp: at(7), item: { type: "todo", items } });
 
 describe("rule-built brief", () => {
+  it("keeps when each turn ended and the question its reply ended on", () => {
+    const entries = [
+      prompt("Add an export", 1, "t1"), edit("src/a.ts", "t1"), reply("I can use either id.\n\n**Which id should it use?**", 8, "t1"),
+      prompt("The short one", 9, "t2"), reply("Is it done? Yes.\n\nThe export works.", 12, "t2"),
+    ];
+    const brief = buildBrief(agent, entries, idle, new Map(), Date.parse(at(13)));
+    expect(brief.activity.map((turn) => [turn.endedAt, turn.asked])).toEqual([[at(12), null], [at(8), "Which id should it use?"]]);
+  });
+
+  it("lists the files the chat changed, each once, newest change last, and whether the chat made it", () => {
+    const entries = [
+      prompt("Add an export", 1, "t1"), read("src/old.ts", "t1"), write("src/old.ts", "t1", 3), write("/repo/src/new.ts", "t1", 4), edit("src/a.ts", "t1"),
+      { turnId: "t1", timestamp: at(7), item: { type: "tool_call", callId: "bad", status: "failed", detail: { type: "edit", filePath: "src/no.ts" } } },
+      write("src/new.ts", "t1", 7), reply("done", 8, "t1"),
+    ];
+    const brief = buildBrief(agent, entries, idle, new Map(), Date.parse(at(9)));
+    expect(brief.changed).toEqual([
+      { path: "src/old.ts", name: "old.ts", created: false, at: at(3) },
+      { path: "src/a.ts", name: "a.ts", created: false, at: at(6) },
+      { path: "/repo/src/new.ts", name: "new.ts", created: true, at: at(7) },
+    ]);
+    const later = buildBrief(agent, [prompt("more", 20, "t2"), write("src/new.ts", "t2", 21), reply("ok", 22, "t2")], idle, new Map(), Date.parse(at(23)), brief);
+    expect(later.changed.at(-1)).toEqual({ path: "/repo/src/new.ts", name: "new.ts", created: true, at: at(21) });
+    expect(joinBriefs(brief, buildBrief(agent, [prompt("more", 20, "t2"), write("src/new.ts", "t2", 21), reply("ok", 22, "t2")], idle, new Map(), Date.parse(at(23)))).changed.map((file) => [file.name, file.created])).toEqual([["old.ts", false], ["a.ts", false], ["new.ts", true]]);
+  });
+
   it("shows a plan, a pull request and a source link (mock-up A)", () => {
     const entries = [
       prompt("Fix the login bug from https://acme.slack.com/archives/C1/p123", 1, "t1"),

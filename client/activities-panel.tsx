@@ -24,6 +24,7 @@ import { WithArtifacts } from "./activities-artifacts";
 import { StatsCard } from "./activities-stats";
 import { useDeviceValue } from "./device-choices";
 import { ago, History, NowCard } from "./activities-history";
+import { ChangedFiles, NextCard, TimelineCard } from "./activities-insights";
 import { actionLine, activitiesChat, activitiesCount, latestAction, shownPrs, shownSteps, STEPS_SHOWN } from "./activities-target";
 
 // A little longer than a status is good for, so each read finds it due.
@@ -367,6 +368,9 @@ function BriefBlocks({ t, brief, helper, busy, send, answer, dismiss, copy, now,
   const failedCommand = (failed: Brief["failed"][number]) => <FailedCommand key={failed.id} t={t} failed={failed} now={now} busy={busy} send={send} dismiss={dismiss} copy={copy} />;
   const cards: Partial<Record<ActivityCard, ReactNode>> = {
       ...others,
+      next: <NextCard t={t} brief={brief} />,
+      timeline: <TimelineCard t={t} brief={brief} now={now} />,
+      "files-changed": <ChangedFiles t={t} brief={brief} now={now} />,
       "needs-you": asks === 0 ? null : <Section t={t} icon="Hand" title={`Needs you · ${asks}`} tone={t.c.statusWarning} gap={t.space.md}>
         {brief.permissions.map((permission) => <Row key={permission.id} t={t}><Icon name="ShieldAlert" size={ICON} color={t.c.statusWarning} /><Text style={[t.text.body, { flex: 1 }]}>Permission: {permission.title}. Answer it in the chat.</Text></Row>)}
         <Questions t={t} questions={brief.questions} busy={busy} answer={answer} dismiss={dismiss} />

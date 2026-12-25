@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { briefPills } from "./brief-pills";
 import { buildBrief, type Brief } from "./chat-brief";
 
-const base: Brief = { ...buildBrief({ id: "a", parentAgentId: null, title: null }, [], { running: false, outcome: "completed", since: null, permissions: [] }, new Map(), 0), activity: [{ turnId: "t2", at: null, outcome: "completed", text: "", reply: null, request: "", edits: 0, finished: [], replyKept: false }] };
+const base: Brief = { ...buildBrief({ id: "a", parentAgentId: null, title: null }, [], { running: false, outcome: "completed", since: null, permissions: [] }, new Map(), 0), activity: [{ turnId: "t2", at: null, outcome: "completed", text: "", reply: null, request: "", edits: 0, finished: [], endedAt: null, asked: null, replyKept: false }] };
 const texts = (patch: Partial<Brief>) => briefPills({ ...base, ...patch }).map((pill) => `${pill.tone}: ${pill.text}`);
 const failure = (turnId: string, command = "make") => ({ id: turnId, messageId: null, turnId, command, title: null, exitCode: 1, stepIndex: null, at: null, note: null });
 const pr = (repo: string, state: "open" | "merged" | null) => ({ url: repo, number: 1, repo, at: null, status: state && { state, checks: "success" as const, review: null, fetchedAt: "" } });
