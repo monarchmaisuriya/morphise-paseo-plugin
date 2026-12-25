@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Activities is the first tab of the right sidebar.** The first time you open each workspace on a device, Activities is added before Files and Changes and selected. The sidebar stays open or hidden as it was, and folders open in Files stay open. If you close or move Activities later, it stays that way. In the iOS and Android apps, add it from the sidebar's **+** menu as before.
+
 ## 0.211.0 - 2026-12-25
 
 - **Activities blocks are gray cards.** Each block has a soft gray fill, a step off the background in the sidebar and in a tab, in dark and light themes. Only **Needs you** and a proposed swarm keep a line around them.

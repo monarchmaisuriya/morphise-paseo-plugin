@@ -1,4 +1,4 @@
-import type { PluginButton, PluginClientContext } from "@getpaseo/plugin/client";
+import type { PluginButton, PluginButtonIconProps, PluginClientContext } from "@getpaseo/plugin/client";
 import { SidebarRow, useToast } from "@getpaseo/plugin/client/ui";
 import type { Prompt } from "../shared/document";
 import { type Profile, RESERVED_SLASH_COMMANDS } from "../shared/profile";
@@ -34,7 +34,9 @@ import { stepsOptions, stepsPlace, stepsRowsInChat, tasksPillCss } from "../shar
 import { applyStyleSheet } from "./web";
 import { jumpToPrompt } from "./polish/web/prompts";
 import { createActivitiesPanel, createActivitiesSidebar } from "./activities-panel";
+import { showActivitiesFirst } from "./activities-first";
 import { copyText } from "@getpaseo/plugin/client/ui";
+import { useEffect } from "react";
 import { Appearance, Platform } from "react-native";
 import { POLISH_DEFAULTS, type PolishSettings, type Prefs, polishPrefs } from "../shared/polish/prefs";
 import { setPrefs } from "./polish/prefs";
@@ -45,6 +47,7 @@ import registerA2ui from "./a2ui/register";
 import registerFolder from "./folder/register";
 import { MORPHISE_THEME, THEME_ID } from "../shared/polish/theme";
 import { installGlass } from "./glass/web";
+import { Icon } from "./ui/kit";
 import { addStatsHeaderButton, createStatsPanel, STATS_PANEL_ID, statsReader } from "./stats/session-stats";
 import { startStatsStrip } from "./stats/strip";
 import { SIDEBAR_VIEW_ID, sidebarToggleItem, sidebarViewOf } from "./sidebar-view-choice";
@@ -153,7 +156,15 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
   const rowActions = createRowActions(client, tasks);
   // A workspace's header button opens the reminder picker for its open chat.
   const ChatPopover = createChatPopover(tasks);
-  const remindButton: PluginButton = { title: "Remind me", icon: "AlarmClock", behavior: { kind: "popover", Content: ChatPopover } };
+  // Paseo draws a workspace's header buttons once that workspace is opened, whichever sidebar view is in use, so this icon
+  // is also where the workspace's right sidebar gets Activities (client/activities-first.ts).
+  function RemindIcon({ workspaceId, size, color }: PluginButtonIconProps) {
+    useEffect(() => {
+      showActivitiesFirst(workspaceId, client.workspaceLayout(workspaceId)).catch((error: unknown) => console.error("[morphise] Activities could not be put first in the sidebar", error));
+    }, [workspaceId]);
+    return <Icon name="AlarmClock" size={size} color={color} />;
+  }
+  const remindButton: PluginButton = { title: "Remind me", icon: RemindIcon, behavior: { kind: "popover", Content: ChatPopover } };
   return [
     {
       // Project artifacts (client/project-artifacts, MIT, see NOTICE.md), while its switch in Settings is on.
