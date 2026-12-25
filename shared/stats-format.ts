@@ -119,19 +119,16 @@ export function tokenParts(stats: Pick<SessionCounters, "inputTokens" | "cachedT
 }
 
 const plural = (count: number, word: string) => `${formatCount(count)} ${word}${count === 1 ? "" : "s"}`;
-// Readings on one line, which breaks between them and never between a number and its unit.
-const readings = (items: readonly (string | null)[]) => items.flatMap((item) => (item ? [item.replaceAll(" ", "\u00a0")] : [])).join(" · ");
 
-// The Activities card's pace line: turns, steps, then first token and speed when the log gives them.
-export function paceLine(stats: SessionCounters): string {
-  const ttft = timeToFirstToken(stats);
-  const speed = outputSpeed(stats);
-  return readings([plural(stats.turns, "turn"), plural(stats.steps, "step"), ttft === null ? null : `${formatDuration(ttft)} first token`, speed === null ? null : formatSpeed(speed)]);
-}
-
-// The Activities card's time line: model time and tool time, or null when neither was measured.
-export function timeLine(stats: SessionCounters): string | null {
-  return stats.modelMs + stats.toolMs > 0 ? readings([`Model ${formatDuration(stats.modelMs || null)}`, `Tools ${formatDuration(stats.toolMs || null)}`]) : null;
+// The Activities card's pace: turns and steps, then first token and speed when the log gives them.
+export function paceRows(stats: SessionCounters): Row[] {
+  const ttft = timeToFirstToken(stats), speed = outputSpeed(stats);
+  return [
+    ["Turns", formatCount(stats.turns)],
+    ["Steps", formatCount(stats.steps)],
+    ...(ttft === null ? [] : [["First token", formatDuration(ttft)] as const]),
+    ...(speed === null ? [] : [["Speed", formatSpeed(speed)] as const]),
+  ];
 }
 
 // The Stats page's turn table, most recent turn first. `took`: from the turn's opening line to its last counted line.

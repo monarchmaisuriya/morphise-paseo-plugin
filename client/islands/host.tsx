@@ -1,14 +1,12 @@
 // Ported from Floating Islands (jeroenfrenken/islands, MIT, see NOTICE.md): client/host.tsx
-import { type PluginScreenProps, type PluginSidebarItemProps, useSettings } from "@getpaseo/plugin/client";
+import type { PluginScreenProps, PluginSidebarItemProps } from "@getpaseo/plugin/client";
 import { useEffect, useMemo, useState } from "react";
 import { Modal, Pressable, View } from "react-native";
-import { islandSettings } from "../../shared/islands/settings";
 import { NewWorkspaceComposer } from "./composer";
 import type { DialogSwitch } from "./dialog";
 import { closeNewWorkspace, registerHost, requestCloseNewWorkspace, useModalState } from "./store";
-import { WorkspaceSwitcher } from "./switcher";
-import { islandSeaFor, type ThemeSwitch } from "./themes";
-import { setIslands } from "./web";
+import { useIslandLayout } from "./layout";
+import type { ThemeSwitch } from "./themes";
 
 /**
  * An invisible sidebar item that hosts the dialog: it stays mounted on desktop, so the Modal it
@@ -96,17 +94,9 @@ export function NewWorkspaceScreen({ theme, host, layout, params }: PluginScreen
 
 /** Keeps the layout, its themes and the dialog in step with the device settings and the active theme. */
 function IslandsSync({ theme, themes, dialog }: HostProps) {
-  const stored = useSettings(islandSettings);
-  const values = stored.status === "ready" ? stored.values : null;
-  const { surface0, surface1, surface2, border } = theme.colors;
-  const layout = values?.layout, spacing = values?.spacing, header = values?.header;
-  useEffect(() => {
-    // Until the settings load, the layout restored from the last start stays (restoreIslandsFromCache).
-    if (layout === undefined || !spacing || header === undefined) return;
-    setIslands(layout, spacing, { sea: islandSeaFor(surface0, surface2) ?? surface2 ?? surface1, surface: surface0, border }, header);
-  }, [layout, spacing, header, surface0, surface1, surface2, border]);
+  const values = useIslandLayout(theme);
+  const layout = values?.layout, dialogOn = values?.dialog;
   useEffect(() => { if (layout !== undefined) themes.set(layout); }, [themes, layout]);
-  const dialogOn = values?.dialog;
   useEffect(() => { if (dialogOn !== undefined) dialog.set(dialogOn); }, [dialog, dialogOn]);
-  return <WorkspaceSwitcher enabled={Boolean(layout && header && values?.switcher)} />;
+  return null;
 }

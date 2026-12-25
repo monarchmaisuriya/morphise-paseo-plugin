@@ -83,10 +83,9 @@ import { Button, Dropdown, Field, Icon as KitIcon, IconButton, MenuItem, Popover
 import { isDarkSurface, PURPLE, REMINDER_DUE, statusColor, tileColor, withAlpha } from "./ui/hues";
 import { usePulse } from "./ui/pulse";
 import { SidebarStatusMark } from "./sidebar-status-mark";
-import { SourceTile, TILE_SIZE, useChatSource } from "./source-tile";
+import { CHAT_TILE_SIZE, SourceTile, TILE_SIZE, useChatSource } from "./source-tile";
 import { PROVIDER_STACK_CHATS, ProviderStack } from "./provider-stack";
 // A chat row's tile, sized to its smaller text.
-const CHAT_TILE_SIZE = 18;
 import { isBotChat } from "../shared/chat-source";
 import { StepsCards } from "./steps-card";
 import { DISPATCH_ICON, DISPATCH_SCREEN_ID, screenOpener } from "./dispatch";
@@ -219,6 +218,8 @@ const toggleSelected = (workspaceKey: string) => {
   viewUi.set({ ...ui, selected: ui.selected.includes(workspaceKey) ? ui.selected.filter((key) => key !== workspaceKey) : [...ui.selected, workspaceKey] });
 };
 
+// Where a chat's and a sub-agent's icon starts, from the row's padding: each stands under its parent's name.
+const COLUMN = { gap: 8, chat: TILE_SIZE + 8, sub: TILE_SIZE + 8 + CHAT_TILE_SIZE + 8 } as const;
 // Sizes match Paseo's own sidebar (measured on 0.16.0-beta.1): 36px rows inset 8px with an 8px
 // radius, 14px titles, 12px muted section labels and dimmer 12px times; the selected row uses
 // surface2. "Comfortable" density adds 4px to each row.
@@ -226,8 +227,6 @@ function viewStyles(theme: Theme, config: ViewConfig, look: ReturnType<typeof si
   const c = theme.colors;
   // "Compact" is Paseo's own 36px row; "comfortable" adds air.
   const { height, childHeight, textSize, groupGap, rowPad, branchLines, branchRadius } = look;
-  // Rows and their chat lines move in by the indent beyond the usual 8.
-  const shift = rowPad - 8;
   // Text follows Paseo's text size setting; the row text keeps this device's own size, scaled the same way.
   const size = (key: "sm" | "base") => scaledFont(theme, key);
   const rowText = scaledFont(theme, "base", textSize);
@@ -239,9 +238,10 @@ function viewStyles(theme: Theme, config: ViewConfig, look: ReturnType<typeof si
     heading: { flexDirection: "row" as const, alignItems: "center" as const, gap: 6, minHeight: TOUCH ? 40 : 28, paddingLeft: 16, paddingRight: 12, marginTop: groupGap },
     headingText: { color: c.foregroundMuted, fontSize: size("sm"), flexShrink: 1, fontWeight: look.boldGroups ? ("600" as const) : ("400" as const) },
     count: { color: c.foregroundMuted, fontSize: size("sm"), opacity: 0.6 },
-    // Paseo's measured columns: tiles and status dots share a 16px slot at x=16; text starts at x=40.
-    project: { flexDirection: "row" as const, alignItems: "center" as const, minHeight: TOUCH ? 44 : 40, marginHorizontal: 8, marginTop: 10, paddingLeft: rowPad, paddingRight: 4, borderRadius: radius.lg, gap: 2 },
-    projectMain: { flex: 1, minWidth: 0, flexDirection: "row" as const, alignItems: "center" as const, gap: 8, minHeight: TOUCH ? 44 : 40 },
+    // One grid for every row (COLUMN): icons centred in a 24px column at the row's start, names 8px after it.
+    project: { flexDirection: "row" as const, alignItems: "center" as const, minHeight: TOUCH ? 44 : childHeight, marginHorizontal: 8, marginTop: 6, paddingLeft: rowPad, paddingRight: 4, borderRadius: radius.lg, gap: 2 },
+    projectMain: { flex: 1, minWidth: 0, flexDirection: "row" as const, alignItems: "center" as const, gap: COLUMN.gap, minHeight: TOUCH ? 44 : childHeight },
+    iconColumn: { width: TILE_SIZE, minHeight: STATUS_LINE, alignItems: "center" as const, justifyContent: "center" as const, flexShrink: 0 },
     tile: { width: 16, height: 16, borderRadius: radius.base, alignItems: "center" as const, justifyContent: "center" as const },
     // This device's "Folder icons": off skips folder images and shows the project's initial (its fold chevron still shows on hover).
     projectIcons: look.projectIcons,
@@ -251,7 +251,7 @@ function viewStyles(theme: Theme, config: ViewConfig, look: ReturnType<typeof si
     tileText: { fontSize: size("sm"), fontWeight: "600" as const },
     projectText: { color: c.foregroundMuted, fontSize: size("base"), flexShrink: 1 },
     row: { minHeight: height, marginHorizontal: 8, paddingLeft: rowPad, paddingRight: 6, borderRadius: radius.lg, flexDirection: "row" as const, alignItems: "center" as const, gap: 2 },
-    rowMain: { flex: 1, minWidth: 0, minHeight: height, flexDirection: "row" as const, alignItems: "center" as const, gap: 8 },
+    rowMain: { flex: 1, minWidth: 0, minHeight: height, flexDirection: "row" as const, alignItems: "center" as const, gap: COLUMN.gap },
     // Two-line rows: the status mark and time line up with the title line.
     twoLine: { alignItems: "flex-start" as const, paddingVertical: 6 },
     // ...and so do the row's buttons: centred on that 20pt line (6pt down), not on the whole row.
@@ -268,16 +268,16 @@ function viewStyles(theme: Theme, config: ViewConfig, look: ReturnType<typeof si
     // Where each kind of row's line sits: x of the line, x where the row's status slot starts, and the row's middle
     // (every chat and sub-agent row is `childHeight` tall, set by `child` and `childMain`).
     branch: {
-      chat: { x: 23 + shift, to: 32 + shift, middle: childHeight / 2 },
-      sub: { x: 39 + shift, to: 52 + shift, middle: childHeight / 2 },
+      chat: { x: 8 + rowPad + TILE_SIZE / 2, to: 8 + rowPad + COLUMN.chat, middle: childHeight / 2 },
+      sub: { x: 8 + rowPad + COLUMN.chat + CHAT_TILE_SIZE / 2, to: 8 + rowPad + COLUMN.sub, middle: childHeight / 2 },
       more: TOUCH ? 20 : 14,
       // The "Branch lines" display setting: off, no piece of line is drawn and rows keep their indent.
       shown: branchLines,
     },
     slot: { width: 16, alignItems: "center" as const, justifyContent: "center" as const },
-    child: { paddingLeft: 24 + shift, minHeight: childHeight },
+    child: { paddingLeft: rowPad + COLUMN.chat, minHeight: childHeight },
     // A sub-agent sits one step further in, under its parent chat.
-    grandchild: { paddingLeft: 44 + shift, minHeight: childHeight },
+    grandchild: { paddingLeft: rowPad + COLUMN.sub, minHeight: childHeight },
     // The pressable inside a chat or sub-agent row: as tall as the row, not a workspace row's `height`.
     childMain: { minHeight: childHeight },
     // The open row: the theme's second surface, softened so it does not weigh more than the rows around it.
@@ -286,11 +286,13 @@ function viewStyles(theme: Theme, config: ViewConfig, look: ReturnType<typeof si
     label: { color: c.foreground, fontSize: rowText, flexShrink: 1 },
     childLabel: { color: c.foregroundMuted, fontSize: rowText, flexShrink: 1 },
     secondary: { color: c.foregroundMuted, fontSize: size("sm"), flexShrink: 1, opacity: 0.75 },
-    time: { color: c.foregroundMuted, fontSize: size("sm"), opacity: 0.7, marginLeft: "auto" as const },
+    time: { color: c.foregroundMuted, fontSize: size("sm"), marginLeft: "auto" as const, flexShrink: 0 },
+    // Short times share a right edge and a width, so what stands before them lines up too.
+    timeColumn: { minWidth: 24, textAlign: "right" as const },
     added: { color: c.statusSuccess, fontSize: size("sm") },
     removed: { color: c.statusDanger, fontSize: size("sm") },
     dot: { width: 7, height: 7, borderRadius: 4 },
-    more: { flexDirection: "row" as const, alignItems: "center" as const, gap: 10, minHeight: TOUCH ? 40 : 32, marginHorizontal: 8, paddingLeft: 10, borderRadius: radius.lg },
+    more: { flexDirection: "row" as const, alignItems: "center" as const, gap: COLUMN.gap, minHeight: TOUCH ? 40 : 32, marginHorizontal: 8, paddingLeft: rowPad, borderRadius: radius.lg },
     moreText: { color: c.foregroundMuted, fontSize: rowText },
     bulk: { flexDirection: "row" as const, alignItems: "center" as const, gap: 2, minHeight: 40, paddingLeft: 16, paddingRight: 8, borderTopWidth: 1, borderTopColor: c.border, backgroundColor: c.surface1 },
     empty: { color: c.foregroundMuted, fontSize: rowText, paddingHorizontal: 16, paddingVertical: 12 },
@@ -398,7 +400,7 @@ function useRemindToggle() {
 // `stem`: the x of the line its children hang on (`branch.chat.x` or `branch.sub.x`), when it has children listed; the
 // line then starts under this row's dot (`parentStem`).
 // `checked`: set in selection mode, where the row is a checkbox instead of a button.
-export function RowShell({ selected, checked, child, grandchild, twoLine, actionRows = 1, label, onPress, onLongPress, main, trailing, keepTrailing = false, actions, showActions, disabled, rowRef, onHover, stem, dim = false, shared }: { selected: boolean; checked?: boolean; child?: boolean; twoLine?: boolean; actionRows?: number; label: string; onPress(): void; onLongPress?(): void; main: ReactNode; trailing?: ReactNode; keepTrailing?: boolean; actions?: ReactNode; showActions?: boolean; disabled?: boolean; rowRef?: RefObject<View | null>; onHover?(on: boolean): void; grandchild?: boolean; stem?: number; dim?: boolean; shared: Shared }) {
+export function RowShell({ selected, checked, child, grandchild, nameOnly, twoLine, actionRows = 1, label, onPress, onLongPress, main, trailing, keepTrailing = false, actions, showActions, disabled, rowRef, onHover, stem, dim = false, shared }: { selected: boolean; checked?: boolean; child?: boolean; nameOnly?: boolean; twoLine?: boolean; actionRows?: number; label: string; onPress(): void; onLongPress?(): void; main: ReactNode; trailing?: ReactNode; keepTrailing?: boolean; actions?: ReactNode; showActions?: boolean; disabled?: boolean; rowRef?: RefObject<View | null>; onHover?(on: boolean): void; grandchild?: boolean; stem?: number; dim?: boolean; shared: Shared }) {
   const { styles } = shared;
   const key = useId();
   const hovered = useHovered(shared.hover, key);
@@ -420,8 +422,8 @@ export function RowShell({ selected, checked, child, grandchild, twoLine, action
   const contextMenu = onLongPress && Platform.OS === "web" ? { onContextMenu: (event: { preventDefault(): void }) => (event.preventDefault(), onLongPress()) } : {};
   return (
     // A plain View, not a Pressable: on web a Pressable becomes a Tab stop even when told not to.
-    <View ref={root} onPointerMove={() => shared.hover.mark(key)} style={[styles.row, child ? styles.child : null, grandchild ? styles.grandchild : null, stableHeight ? { minHeight: stableHeight } : null, selected ? styles.selected : hovered ? styles.hovered : null]}>
-      <Pressable accessibilityRole={disabled ? "text" : checked !== undefined ? "checkbox" : "button"} accessibilityState={checked !== undefined ? { checked } : { selected }} accessibilityLabel={label} disabled={disabled} onPress={onPress} onLongPress={onLongPress} style={[styles.rowMain, child || grandchild ? styles.childMain : null, twoLine ? styles.twoLine : null, stableHeight ? { minHeight: stableHeight } : null]} {...contextMenu}><MutedContent.Provider value={dim && !hovered && !focused ? styles.muting : null}>
+    <View ref={root} onPointerMove={() => shared.hover.mark(key)} style={[styles.row, nameOnly ? styles.childMain : null, child ? styles.child : null, grandchild ? styles.grandchild : null, stableHeight ? { minHeight: stableHeight } : null, selected ? styles.selected : hovered ? styles.hovered : null]}>
+      <Pressable accessibilityRole={disabled ? "text" : checked !== undefined ? "checkbox" : "button"} accessibilityState={checked !== undefined ? { checked } : { selected }} accessibilityLabel={label} disabled={disabled} onPress={onPress} onLongPress={onLongPress} style={[styles.rowMain, child || grandchild || nameOnly ? styles.childMain : null, twoLine ? styles.twoLine : null, stableHeight ? { minHeight: stableHeight } : null]} {...contextMenu}><MutedContent.Provider value={dim && !hovered && !focused ? styles.muting : null}>
         {main}
         {actionsShown && !keepTrailing ? null : trailing}
       </MutedContent.Provider></Pressable>
@@ -449,7 +451,7 @@ function LoadingRows({ shared }: { shared: Shared }) {
       {[72, 50, 64, 42, 58].map((width) => (
         <View key={width} style={styles.row}>
           <View style={[styles.rowMain, { gap: 8 }]}>
-            <View style={styles.slot}>
+            <View style={styles.iconColumn}>
               <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: fill }} />
             </View>
             <View style={{ height: 10, borderRadius: 5, width: `${width}%`, backgroundColor: fill }} />
@@ -464,8 +466,8 @@ function LoadingRows({ shared }: { shared: Shared }) {
 function MoreRow({ label, spoken, icon, count, child, grandchild, onPress, shared }: { label: string; spoken: string; icon: string; count?: number; child?: boolean; grandchild?: boolean; onPress(): void; shared: Shared }) {
   const { styles, props } = shared;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={spoken} onPress={onPress} style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.more, child || grandchild ? { paddingLeft: grandchild ? 46 : 26, minHeight: TOUCH ? 40 : 28 } : null, pressed || hovered ? styles.hovered : null]}>
-      <Icon name={icon} size={child || grandchild ? 12 : 14} color={props.theme.colors.foregroundMuted} />
+    <Pressable accessibilityRole="button" accessibilityLabel={spoken} onPress={onPress} style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.more, child || grandchild ? { paddingLeft: (grandchild ? styles.grandchild : styles.child).paddingLeft, minHeight: TOUCH ? 40 : 28 } : null, pressed || hovered ? styles.hovered : null]}>
+      <View style={[styles.iconColumn, grandchild ? { width: styles.slot.width } : child ? { width: CHAT_TILE_SIZE } : null]}><Icon name={icon} size={child || grandchild ? 12 : 14} color={props.theme.colors.foregroundMuted} /></View>
       <Text style={styles.moreText}>{label}</Text>
       {count ? <Text style={styles.count}>{count}</Text> : null}
     </Pressable>
@@ -552,7 +554,7 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
   const { props, styles, now } = shared;
   const chat = useAgent(reference, (item) => ({ name: chatName(item), indicator: chatIndicator(item), workspaceId: item.workspaceId, last: item.lastActivityAt, title: item.title, bot: isBotChat(item.metadata), provider: item.provider }));
   // A chat under its workspace shows where it came from on its source tile, with its own status dot on the tile's lower-right
-  // corner and its provider on the lower-left; a sub-agent keeps its status dot.
+  // corner, and its provider before the time; a sub-agent keeps its status dot.
   const source = useChatSource(sub ? null : reference, { title: chat?.title ?? null, bot: chat?.bot ?? false, ownBranch: false });
   const remind = useRemindToggle();
   const attention = shared.attentionOf(reference.hostId);
@@ -580,7 +582,7 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
         showActions={linksTasks(shared, reference.hostId) && shared.chatReminders.has(reference.id)}
         main={
           <>
-            {sub ? <StatusMark indicator={indicator} branch shared={shared} reason={attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title} /> : <View style={{ width: CHAT_TILE_SIZE, height: 20, alignItems: "center", justifyContent: "center", flexShrink: 0 }}><MutedMark status><SourceTile source={source} status={{ indicator, reason: attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title, now: +now }} provider={{ provider: chat.provider, hostId: reference.hostId }} colors={props.theme.colors} size={CHAT_TILE_SIZE} /></MutedMark></View>}
+            {sub ? <StatusMark indicator={indicator} branch shared={shared} reason={attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title} /> : <View style={{ width: CHAT_TILE_SIZE, height: 20, alignItems: "center", justifyContent: "center", flexShrink: 0 }}><MutedMark status><SourceTile source={source} status={{ indicator, reason: attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title, now: +now }} colors={props.theme.colors} size={CHAT_TILE_SIZE} /></MutedMark></View>}
             <Text style={[styles.childLabel, onActivePath ? { color: props.theme.colors.foreground } : null, indicator === "attention" ? { fontWeight: "600", color: props.theme.colors.foreground } : null]} numberOfLines={1}>
               {chat.name}
             </Text>
@@ -593,7 +595,7 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
             ) : null}
           </>
         }
-        trailing={elapsed || chatReminder ? <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><ReminderMark reminder={chatReminder} now={now} shared={shared} />{elapsed ? <Text style={[styles.time, onActivePath ? { color: props.theme.colors.foreground, opacity: 1 } : null]}>{elapsed}</Text> : null}</View> : null}
+        trailing={elapsed || chatReminder || !sub ? <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginLeft: "auto", flexShrink: 0 }}><ReminderMark reminder={chatReminder} now={now} shared={shared} />{sub ? null : <MutedMark><ProviderStack providers={[chat.provider]} hostId={reference.hostId} colors={props.theme.colors} testID={`chat-provider-${reference.key}`} /></MutedMark>}{elapsed ? <Text style={[styles.time, styles.timeColumn, onActivePath ? { color: props.theme.colors.foreground } : null]}>{elapsed}</Text> : null}</View> : null}
         actions={TOUCH ? undefined : <RemindButton chat={reference}label={chat.name} onPress={remind.toggle} shared={shared} />}
         shared={shared}
       />
@@ -1111,7 +1113,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   const muting = styles.muteInactive && !selecting;
   const active = isOpen;
   const workspaceText = muting && active ? c.foreground : undefined;
-  if (workspaceText) styles = { ...styles, label: { ...styles.label, color: workspaceText }, meta: { ...styles.meta, color: workspaceText }, time: { ...styles.time, color: workspaceText, opacity: 1 }, added: { ...styles.added, color: workspaceText }, removed: { ...styles.removed, color: workspaceText } };
+  if (workspaceText) styles = { ...styles, label: { ...styles.label, color: workspaceText }, meta: { ...styles.meta, color: workspaceText }, time: { ...styles.time, color: workspaceText }, added: { ...styles.added, color: workspaceText }, removed: { ...styles.removed, color: workspaceText } };
   const rowShared = workspaceText ? { ...shared, styles, workspaceText } : shared;
   // Marks only offered where they change what the row shows: never on a row that needs the user,
   // no "Mark as done" on a done row, and undoing only a mark that is in force and visible.
@@ -1487,8 +1489,8 @@ function SplitWorkspaceRow({ reference, section, shared }: { reference: Workspac
   const active = props.active.workspace?.key === reference.key;
   const openChat = owningRowKey(listed, props.active.agent?.key ?? null, true);
   return <View testID={`morphise-split-workspace-${reference.key}`}>
-    <RowShell selected={false} dim={styles.muteInactive && !active} stem={styles.branch.chat.x} label={`Open workspace ${workspace.title}, listed for its ${STATUS_SECTION_TITLES[section.id].toLowerCase()} chats`} onPress={() => props.navigation.openWorkspace(reference)} shared={shared}
-      main={<><View style={{ width: TILE_SIZE, height: 20, alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Icon name="Folder" size={14} color={props.theme.colors.foregroundMuted} /></View><Text style={[styles.label, { color: active && styles.muteInactive ? props.theme.colors.foreground : props.theme.colors.foregroundMuted }]} numberOfLines={1}>{workspace.title}</Text></>} />
+    <RowShell nameOnly selected={false} dim={styles.muteInactive && !active} stem={styles.branch.chat.x} label={`Open workspace ${workspace.title}, listed for its ${STATUS_SECTION_TITLES[section.id].toLowerCase()} chats`} onPress={() => props.navigation.openWorkspace(reference)} shared={shared}
+      main={<><View style={styles.iconColumn}><Icon name="Folder" size={14} color={props.theme.colors.foregroundMuted} /></View><Text style={[styles.label, { color: active && styles.muteInactive ? props.theme.colors.foreground : props.theme.colors.foregroundMuted }]} numberOfLines={1}>{workspace.title}</Text></>} />
     <WorkspaceChats workspaceKey={`${section.id}:${reference.key}`} chats={listed.top} subsOf={listed.children} openKey={openChat ?? props.active.agent?.key ?? null} shared={shared} />
   </View>;
 }
@@ -1554,7 +1556,7 @@ function ChatRow({ reference, shared }: { reference: AgentRef; shared: Shared })
         showActions={linksTasks(shared, reference.hostId) && shared.chatReminders.has(reference.id)}
         main={
           <>
-            <StatusMark indicator={indicator} shared={shared} reason={attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title} />
+            <View style={styles.iconColumn}><StatusMark indicator={indicator} shared={shared} reason={attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title} /></View>
             <Text style={[styles.label, indicator === "attention" ? { fontWeight: "600" } : null]} numberOfLines={1}>
               {chat.name}
             </Text>
@@ -1808,7 +1810,7 @@ function ProjectHeading({ title, first, projectRef = null, count, collapsed, onT
         style={styles.projectMain}
         {...contextMenu}
       >
-        {chevron ? (
+        <View style={styles.iconColumn}>{chevron ? (
           <View style={styles.tile}>
             <Icon name={collapsed ? "ChevronRight" : "ChevronDown"} size={13} color={props.theme.colors.foregroundMuted} />
           </View>
@@ -1821,7 +1823,7 @@ function ProjectHeading({ title, first, projectRef = null, count, collapsed, onT
           ) : iconSource === "folder" && project ? (
             <View style={styles.tile}><ProjectFolderIcon project={project} githubAvatar={styles.githubAvatars} fallback={letterTile} /></View>
           ) : letterTile
-        )}
+        )}</View>
         <Text style={styles.projectText} numberOfLines={1}>
           {title}
         </Text>

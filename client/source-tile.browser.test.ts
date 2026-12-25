@@ -18,7 +18,7 @@ createRoot(document.getElementById('root')).render(<View style={{gap:8,padding:8
 <Row id="a2" title="Explain simply how the recovery will work" status={{indicator:'attention'}}/>
 <Row id="a3" title="Stage Klaviyo to Brevo branches" ownBranch status={{indicator:'needs_input'}}/>
 <Row id="a4" title="Nightly triage" bot status={null}/>
-<View testID="chat-row"><SourceTile source="slack" size={18} status={{indicator:'running'}} provider={{provider:'codex',hostId:'h'}} colors={colors}/></View>
+<View testID="chat-row"><SourceTile source="slack" size={18} status={{indicator:'running'}} colors={colors}/></View>
 </View>);`;
     const result = await build({ stdin: { contents: entry, loader: "tsx", resolveDir: root }, bundle: true, write: false, platform: "browser", format: "iife", define: { "process.env.NODE_ENV": '"development"', __DEV__: "true" }, plugins: [{ name: "runtime", setup(b) {
       b.onResolve({ filter: /^(react|react-dom)(\/.*)?$/ }, (args) => ({ path: require.resolve(args.path, { paths: [runtime] }) }));
@@ -36,9 +36,8 @@ assert.deepEqual(g.map(r=>r.dot),['running','done_unread','waiting_on_you',null]
 assert.ok(g.slice(0,3).every(r=>r.corner[0]>=0&&r.corner[1]>=0),'the dot stays inside the tile '+JSON.stringify(g.map(r=>r.corner)));assert.ok(g.slice(0,3).every(r=>r.overlap[0]>=1&&r.overlap[0]<=4&&r.overlap[1]>=1&&r.overlap[1]<=4),'the dot slightly overlaps the source icon\\u2019s lower-right corner '+JSON.stringify(g.map(r=>r.overlap)));
 assert.ok(g.every(r=>r.tile===24),'tiles are 24px');assert.deepEqual(g.slice(0,3).map(r=>r.dotSize),['8,12','8,12','8,12'],'an 8px spinner in its 2px disc');
 assert.ok(g.every(r=>r.iconColor==='rgb(238, 238, 238)'),'the source icon is monochrome white whatever the status '+JSON.stringify(g.map(r=>r.iconColor)));
-const c=await p.evaluate(()=>{const row=document.querySelector('[data-testid="chat-row"]'),t=row.querySelector('[data-testid^="morphise-source-tile-"]').getBoundingClientRect(),pv=row.querySelector('[data-testid="morphise-source-provider-codex"]').getBoundingClientRect(),d=row.querySelector('[data-status-dot]').getBoundingClientRect();return{tile:Math.round(t.width),provider:[Math.round(t.left-pv.left),Math.round(pv.bottom-t.bottom)],dot:[Math.round(t.right-d.right),Math.round(t.bottom-d.bottom)],state:row.querySelector('[data-status-dot]').getAttribute('data-status-dot')}});
-assert.equal(c.tile,18,'a chat row\u2019s tile is 18px');assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('[data-testid="chat-row"] [data-testid="morphise-source-provider-codex"]')).backgroundColor),'rgba(0, 0, 0, 0)','no disc behind the corner provider icon');assert.equal(c.state,'running','the chat\u2019s own status dot');
-assert.ok(c.provider.every(v=>v>=1&&v<=4)&&c.dot.every(v=>v>=0&&v<=4),'provider on the lower-left corner, status on the lower-right '+JSON.stringify(c));
+const c=await p.evaluate(()=>{const row=document.querySelector('[data-testid="chat-row"]'),t=row.querySelector('[data-testid^="morphise-source-tile-"]').getBoundingClientRect(),d=row.querySelector('[data-status-dot]').getBoundingClientRect();return{tile:Math.round(t.width),dot:[Math.round(t.right-d.right),Math.round(t.bottom-d.bottom)],state:row.querySelector('[data-status-dot]').getAttribute('data-status-dot')}});
+assert.equal(c.tile,18,'a chat row’s tile is 18px');assert.equal(c.state,'running','the chat’s own status dot');assert.ok(c.dot.every(v=>v>=0&&v<=4),'status on the lower-right '+JSON.stringify(c));
 assert.deepEqual(errors,[]);console.log('PASS source tile')}finally{await browser.close();server.close()}})().catch(e=>{console.error(e);process.exitCode=1});`;
     await writeFile(join(temp, "run.cjs"), runner);
     const { stdout } = await promisify(execFile)(process.execPath, [join(temp, "run.cjs"), join(temp, "app.js")], { timeout: 45000, env: process.env });

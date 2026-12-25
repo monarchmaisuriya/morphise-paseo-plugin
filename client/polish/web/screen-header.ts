@@ -2,7 +2,6 @@ import { Platform } from "react-native";
 import { applyStyleSheet } from "../../web";
 import { headerRow, watchDom, type DomElement, type WebDocument } from "./dom";
 import { currentPrefs, subscribePrefs } from "../prefs";
-import { FLOATING_HEADER_ROOT } from "../../islands/web";
 
 declare const document: WebDocument;
 declare const window: { addEventListener(type: "resize", listener: () => void): void; removeEventListener(type: "resize", listener: () => void): void };
@@ -60,20 +59,12 @@ export function installScreenHeader() {
   let clearStyle: (() => void) | null = null;
   const balanced = new Set<DomElement>();
 
-  const unbalance = () => {
-    for (const row of balanced) { row.removeAttribute('data-morphise-tabs-balanced'); row.style.removeProperty('--morphise-tabs-offset'); row.removeAttribute('data-morphise-header-even'); row.style.removeProperty('--morphise-header-shift'); }
-    balanced.clear();
-  };
-
   const sync = () => {
     // A workspace header stacks the title row (title and its buttons) over the tab row. Space them evenly: the gap from the
     // header's top to the buttons, from the buttons to the tabs, and from the tabs to the tab row's foot are all equal. Both
     // rows move by a translate, measured from where Paseo put them (the previous translate taken off), so the result does not
     // depend on padding such as "Space above the buttons".
-    // While Islands floats the header (client/islands/web.ts), it places these rows itself.
-    const floating = document.querySelector(`html[${FLOATING_HEADER_ROOT}]`) !== null;
-    if (floating) unbalance();
-    for (const row of floating ? [] : Array.from(document.querySelectorAll('[data-testid="workspace-tabs-row"]'))) {
+    for (const row of Array.from(document.querySelectorAll('[data-testid="workspace-tabs-row"]'))) {
       const tab = row.querySelector('[data-testid^="workspace-tab-agent_"], [data-testid^="workspace-tab-terminal_"], [data-testid^="workspace-tab-file_"], [data-testid^="workspace-tab-browser_"]');
       if (!tab) continue;
       let scope = row.parentElement;
@@ -116,7 +107,7 @@ export function installScreenHeader() {
         const right = row.children.length >= 2 ? row.lastElementChild : null;
         if (!right) continue;
         put(right, RIGHT, prefs.headerButtons ? "" : "hidden");
-        if (prefs.headerButtonsTop > 0 && !floating) nextStyled.set(right, `${prefs.headerButtonsTop}px`);
+        if (prefs.headerButtonsTop > 0) nextStyled.set(right, `${prefs.headerButtonsTop}px`);
         // ScreenHeader wraps workspace-screen's headerRight in its own right group. Find the group of action slots,
         // not the single wrapper around all of them, so hiding Git cannot hide every neighbouring button too.
         const actions = right.children.length === 1 && right.firstElementChild && !right.firstElementChild.matches('[role="button"], [role="toolbar"]') ? right.firstElementChild : right;
@@ -151,7 +142,8 @@ export function installScreenHeader() {
   return watchDom({ settled: sync }, () => {
     unsubscribe();
     window.removeEventListener("resize", sync);
-    unbalance();
+    for (const row of balanced) { row.removeAttribute('data-morphise-tabs-balanced'); row.style.removeProperty('--morphise-tabs-offset'); row.removeAttribute('data-morphise-header-even'); row.style.removeProperty('--morphise-header-shift'); }
+    balanced.clear();
     for (const [element, names] of tagged) for (const name of names.keys()) element.removeAttribute(name);
     for (const element of styled.keys()) element.style.removeProperty("--morphise-header-top");
     tagged = new Map();

@@ -1,7 +1,7 @@
 import type { RefObject } from "react";
 import { type GestureResponderHandlers, Pressable, Text, View } from "react-native";
-import { SectionCount, SectionTitle } from "./sidebar-accordion";
-import { Icon, IconButton, type Tokens } from "./ui/kit";
+import { SectionArrow, SectionCount, SectionTitle } from "./sidebar-accordion";
+import { IconButton, type Tokens } from "./ui/kit";
 
 // The same card as the Bots, Quick Chats and Reminders headers: 36px (44px on touch), 8px corners, a chevron on the left
 // and the count in a pill beside the title, then an optional muted summary. No state icon or state colour: each row already shows its own.
@@ -9,7 +9,7 @@ export function SidebarSectionHeader({ title, count, detail, collapsed, toggle, 
   const height = t.compact ? 44 : 36;
   return <View ref={anchor} testID={`morphise-status-heading-${title.toLowerCase()}`} {...drag} style={{ flexDirection: "row", alignItems: "center", gap: 2, marginHorizontal: 8, marginBottom: 4, paddingHorizontal: 4, height, borderRadius: 8, backgroundColor: t.c.surface1 }}>
     <Pressable accessibilityRole="button" accessibilityLabel={`${collapsed ? "Expand" : "Collapse"} ${title}, ${count} items`} accessibilityState={{ expanded: !collapsed }} onPress={toggle} onLongPress={onLongPress} style={({ pressed }) => ({ flex: 1, minWidth: 0, height, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 4, opacity: pressed ? 0.7 : 1 })}>
-      <Icon name={collapsed ? "ChevronRight" : "ChevronDown"} size={12} color={t.c.foregroundMuted} />
+      <SectionArrow t={t} open={!collapsed} />
       <View style={{ flexShrink: 0 }}><SectionTitle t={t} title={title} /></View>
       <SectionCount t={t} count={count} />
       {/* Muted, one line, and the first thing to shorten on a narrow sidebar; the title and count always stay whole. */}

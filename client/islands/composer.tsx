@@ -23,7 +23,7 @@ import { openSettingsPage } from "../settings-navigation";
 import { attachmentsSupported, chooseFiles, type DraftAttachment, formatSize, listenForFiles } from "./attachments";
 import { getClient, getDraft, getDraftAttachments, setDraft, setDraftAttachments, setEscapeHandler } from "./store";
 import { ModelPicker } from "./model-picker";
-import { openWorkspace } from "./switcher";
+import { openWorkspace } from "./open-workspace";
 import { activeWorkspaceIdFromRoute } from "./web";
 
 type Theme = PluginHostProps["theme"];

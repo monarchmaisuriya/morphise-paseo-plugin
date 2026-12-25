@@ -49,7 +49,7 @@ export function sidebarLook(look: Pick<ViewState, "muteInactive" | "mutedMonochr
     projectIcons: true,
     githubAvatars: true,
     muteInactive: look.muteInactive,
-    mutedRowOpacity: 0.6,
+    mutedRowOpacity: 0.75,
     mutedMonochrome: look.mutedMonochrome,
     branchLines: false,
     branchRadius: 0,

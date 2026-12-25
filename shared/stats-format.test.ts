@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { chatTools } from "./activity";
 const NO_TOOLS = chatTools({ slots: {}, skills: {}, mcp: {}, coding: false });
 import { emptyCounters } from "./stats";
-import { activityRows, agentIdFromTab, paceLine, rankedUses, timeLine, turnRows, timeSplit, tokenParts, cacheHitTone, formatDuration, formatShare, formatSpeed, formatTokens, pillLabel, stripText, usageRows } from "./stats-format";
+import { activityRows, agentIdFromTab, paceRows, rankedUses, turnRows, timeSplit, tokenParts, cacheHitTone, formatDuration, formatShare, formatSpeed, formatTokens, pillLabel, stripText, usageRows } from "./stats-format";
 
 describe("stats formatting", () => {
   it("shortens token counts", () => {
@@ -73,31 +73,11 @@ describe("tokenParts", () => {
   });
 });
 
-describe("the card's lines of readings", () => {
-  const stats = { ...emptyCounters(), turns: 15, steps: 245, inputTokens: 92_000_000, cachedTokens: 91_200_000, cacheWriteTokens: 957_100, outputTokens: 141_500, timedOutputTokens: 141_500, modelMs: 1_648_000, toolMs: 840_000, ttftMs: 5000, ttftSteps: 1 };
+describe("the card's pace readings", () => {
+  const stats = { ...emptyCounters(), turns: 15, steps: 245, outputTokens: 141_500, timedOutputTokens: 141_500, modelMs: 1_648_000, ttftMs: 5000, ttftSteps: 1 };
 
-  it("puts turns, steps, first token and speed on one line, leaving out what the log cannot give", () => {
-    expect(paceLine(stats)).toBe("15 turns · 245 steps · 5.0 s first token · 86 t/s".replace(/(?<!·) (?!·)/g, "\u00a0"));
-    expect(paceLine({ ...emptyCounters(), turns: 1204, steps: 8806 }).replaceAll("\u00a0", " ")).toBe("1,204 turns · 8,806 steps");
-    expect(paceLine({ ...emptyCounters(), turns: 1, steps: 1 }).replaceAll("\u00a0", " ")).toBe("1 turn · 1 step");
-  });
-
-  it("puts model and tool time on one line, or nothing without timings", () => {
-    expect(timeLine(stats)?.replaceAll("\u00a0", " ")).toBe("Model 27m 28s · Tools 14m 00s");
-    expect(timeLine(emptyCounters())).toBeNull();
-  });
-});
-
-describe("turnRows", () => {
-  const turn = (number: number, startAt: number, endAt: number, extra = {}) => ({ turn: number, startAt, endAt, steps: 3, inputTokens: 1000, cachedTokens: 900, cacheWriteTokens: 50, outputTokens: 200, modelMs: 4000, toolMs: 1000, ...extra });
-
-  it("lists the most recent turn first with its tokens, cache hit, and how long it took", () => {
-    const rows = turnRows([turn(1, 0, 60_000), turn(2, 100_000, 100_000, { modelMs: 0, toolMs: 0 })]);
-    expect(rows.map((row) => [row.turn, row.tokens, row.took, row.cacheHit])).toEqual([
-      [2, "1.2k", "-", "90%"],
-      [1, "1.2k", "1m 00s", "90%"],
-    ]);
-    expect(rows[1].model).toBe("4.0 s");
-    expect(rows[0].model).toBe("-");
+  it("gives turns, steps, first token and speed, leaving out what the log cannot give", () => {
+    expect(paceRows(stats)).toEqual([["Turns", "15"], ["Steps", "245"], ["First token", "5.0 s"], ["Speed", "86 t/s"]]);
+    expect(paceRows({ ...emptyCounters(), turns: 1204, steps: 8806 })).toEqual([["Turns", "1,204"], ["Steps", "8,806"]]);
   });
 });

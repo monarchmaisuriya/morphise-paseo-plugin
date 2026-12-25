@@ -21,7 +21,7 @@ export function NowCard({ t, brief, action }: { t: Tokens; brief: Brief; action:
   const request = brief.state === "working" || brief.state === "waiting" ? brief.activity[0]?.request : undefined;
   if (request === undefined || (!request && !action)) return null;
   return (
-    <Section t={t} icon="Activity" hue="work" title="Now" gap={t.space.xs}>
+    <Section t={t} icon="Activity" title="Now" gap={t.space.xs}>
       {request ? <RichText t={t} selectable numberOfLines={3} text={request} /> : null}
       {action ? <Text numberOfLines={1} style={t.text.meta}>{action}</Text> : null}
     </Section>

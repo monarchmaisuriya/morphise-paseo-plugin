@@ -14,7 +14,7 @@ export const SETTINGS_DIRECTORY = [
   { id: "auto-fix", title: "Auto-fix", scope: "Host: PR watching preferences; enabling remains per agent", topics: "autofix auto fix pull request detection" },
   { id: "new-workspace-defaults", title: "New workspace", scope: "Host: each project's starting checkout mode and base", topics: "new workspace defaults worktree project directory base branch primary main isolation reset" },
   { id: "add-project", title: "Add project", scope: "Device: Morphise's Add project dialog; host: independent projects", topics: "add project dialog open folder clone new folder independent project multi repo repository repositories worktree task folder git url orca" },
-  { id: "islands", title: "Islands", scope: "Device: the floating layout and the New workspace dialog", topics: "floating islands layout rounded panels spacing gap header panes switcher recent workspaces new workspace dialog popup command center theme night day" },
+  { id: "islands", title: "Islands", scope: "Device: the floating layout and the New workspace dialog", topics: "floating islands layout rounded panels spacing custom gap new workspace dialog popup command center theme night day" },
   { id: "branch-cleanup", title: "Branch cleanup", scope: "Host: explicit local Git branch deletion", topics: "git branch plus cleanup stale merged unpushed delete worktree" },
   { id: "machine-cleaner", title: "Machine cleaner", scope: "Host: what the machine cleaner scans and protects", topics: "disk space cleanup cache caches orphaned worktrees broken workspaces plugin leftovers logs backups large files excluded paths" },
 ] as const;
