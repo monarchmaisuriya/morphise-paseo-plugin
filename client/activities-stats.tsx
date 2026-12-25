@@ -3,9 +3,10 @@ import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { Text, View } from "react-native";
 import { cacheHitShare, totalTokens } from "../shared/stats";
 import { formatShare, formatTokens, paceLine, timeLine } from "../shared/stats-format";
-import { Section, surface } from "./activities-parts";
+import { Fill } from "./activities-look";
+import { ICON, Section, surface } from "./activities-parts";
 import { hitColor, STATS_PANEL_ID, statsReader, useSessionStats } from "./stats/session-stats";
-import { IconButton, type Tokens } from "./ui/kit";
+import { Icon, IconButton, type Tokens } from "./ui/kit";
 
 function Reading({ t, value, label, color }: { t: Tokens; value: string; label: string; color?: string }) {
   return (
@@ -21,9 +22,11 @@ export function StatsCard({ t, client, agentId, workspaceId }: { t: Tokens; clie
   if (result?.status === "unavailable") return null;
   const stats = result?.status === "ready" ? result.stats : null;
   const hit = stats && cacheHitShare(stats);
-  const lines = stats ? [paceLine(stats), timeLine(stats), result?.status === "ready" && result.partial ? "Still reading a long log; the numbers grow as it goes." : null] : ["Reading the chat's log…"];
+  const lines: { icon: string; text: string | null }[] = stats
+    ? [{ icon: "Zap", text: paceLine(stats) }, { icon: "Clock", text: timeLine(stats) }, { icon: "ScrollText", text: result?.status === "ready" && result.partial ? "Still reading a long log; the numbers grow as it goes." : null }]
+    : [{ icon: "ScrollText", text: "Reading the chat's log…" }];
   return (
-    <Section t={t} icon="Gauge" title="Session stats" gap={t.space.sm}
+    <Section t={t} icon="Gauge" hue="output" title="Session stats" gap={t.space.sm}
       action={<IconButton t={t} size={t.compact ? "md" : "sm"} icon="PanelRight" label="Open the Stats panel" onPress={() => client.openPanel(STATS_PANEL_ID, { workspaceId, agentId })} />}>
       {result?.status === "error" ? <Text accessibilityRole="alert" style={t.text.danger}>This chat's log could not be read: {result.error}</Text> : (
         <>
@@ -32,9 +35,14 @@ export function StatsCard({ t, client, agentId, workspaceId }: { t: Tokens; clie
             <Reading t={t} value={formatShare(hit)} label="cache hit" color={hitColor(t, hit)} />
           </View>
           <View style={{ height: 4, borderRadius: 2, backgroundColor: surface.mark(t), overflow: "hidden" }}>
-            <View style={{ height: 4, width: `${100 * (hit ?? 0)}%`, backgroundColor: hitColor(t, hit) }} />
+            <Fill share={hit ?? 0} height={4} color={hitColor(t, hit)} />
           </View>
-          <View style={{ gap: 2 }}>{lines.map((line) => (line ? <Text key={line} style={[t.text.meta, { fontVariant: ["tabular-nums"] }]}>{line}</Text> : null))}</View>
+          <View style={{ gap: 2 }}>{lines.map(({ icon, text }) => (text ? (
+            <View key={icon} style={{ flexDirection: "row", alignItems: "center", gap: t.space.xs + 2 }}>
+              <Icon name={icon} size={ICON - 2} color={t.c.foregroundMuted} />
+              <Text style={[t.text.meta, { flex: 1, fontVariant: ["tabular-nums"] }]}>{text}</Text>
+            </View>
+          ) : null))}</View>
         </>
       )}
     </Section>
