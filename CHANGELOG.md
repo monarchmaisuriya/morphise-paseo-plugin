@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.215.1 - 2026-12-25
+
+- **The Minimal app rail is tighter and even.** Its buttons were evenly spaced, but without borders the space you see is between the icons: 15 px at the sides and 26 px between them. It is now 12 px on every side, and the rail is 38 px wide instead of 44. The first and last icons stay level with the cards beside them.
+
 ## 0.215.0 - 2026-12-25
 
 - **Awaiting, Ongoing and Completed list only what matches.** The chats and sub-agents under an open workspace are now in the section's state too, so a finished chat no longer shows under Ongoing. Classic's status filter now covers sub-agents as well.
