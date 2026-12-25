@@ -7,6 +7,8 @@ import { runningTask, readSteps, taskIndex } from "./steps";
 import { extractPrLinks, RecordedPrSchema } from "./workspace-pr";
 import { summarizeToolCall } from "./chat-view";
 import { collectEvidence, evidenceSchema } from "./evidence";
+import { commandTitle } from "./command-title";
+import { cutMarkdown, flattenMarkdown, plainLine } from "./markdown-text";
 import { hideSecrets, looksSecret } from "./secret-text";
 import { exitCodeOf, plainText, runsTests, testOutcome, type ShellResult } from "./test-run";
 
@@ -21,7 +23,9 @@ const stepSchema = z.object({ text: z.string(), status: z.enum(["pending", "in_p
 const itemRef = { id: z.string(), messageId: z.string().nullable(), turnId: z.string().nullable() };
 export const questionSchema = z.object({ ...itemRef, text: z.string(), answers: z.array(z.string().max(40)).max(4) });
 export const pasteSchema = z.object({ ...itemRef, label: z.string(), text: z.string() });
-export const failedSchema = z.object({ ...itemRef, command: z.string(), exitCode: z.number().nullable(),
+export const failedSchema = z.object({ ...itemRef, command: z.string(),
+  // The part of the command that says what it does; null in a brief stored before it was kept.
+  title: z.string().nullable().default(null), exitCode: z.number().nullable(),
   // The step of `steps` that was running when it failed, when it failed, and its first line that reads like an error.
   stepIndex: z.number().nullable().default(null), at: z.string().nullable().default(null), note: z.string().nullable().default(null) });
 export const prSchema = z.object({ url: z.string(), number: z.number(), repo: z.string(), at: z.string().nullable(),
@@ -30,7 +34,9 @@ export const prSchema = z.object({ url: z.string(), number: z.number(), repo: z.
 /** A plan file the chat touched. `created`: the chat wrote it before it read or edited it, so it is the chat's own. */
 export const planFileSchema = z.object({ id: z.string(), name: z.string(), path: z.string(), created: z.boolean() });
 export type PlanFile = z.infer<typeof planFileSchema>;
-export const activitySchema = z.object({ turnId: z.string().nullable(), at: z.string().nullable(), outcome: z.enum(["completed", "failed", "canceled"]), text: z.string() });
+export const activitySchema = z.object({ turnId: z.string().nullable(), at: z.string().nullable(), outcome: z.enum(["completed", "failed", "canceled"]),
+  // One line of inline Markdown, and the reply itself (cut) to open; null when the turn has none.
+  text: z.string(), reply: z.string().nullable().default(null) });
 export const permissionSchema = z.object({ id: z.string(), title: z.string() });
 
 export const briefSchema = z.object({
@@ -141,7 +147,11 @@ function shellResult(item: unknown): ShellResult | null {
   return summary?.detail === "shell" ? { command: str(detail?.command), output: str(detail?.output), status: summary.status, exitCode: typeof detail?.exitCode === "number" ? detail.exitCode : null } : null;
 }
 
-const COMMAND_CUT = 200;
+const COMMAND_CUT = 600;
+const PROMPT_CUT = 1200;
+const REPLY_CUT = 2000;
+/** A command as the brief holds it: its own lines, cut. */
+const heldCommand = (command: string) => { const whole = hideSecrets(command).trim(); return whole.length > COMMAND_CUT ? `${whole.slice(0, COMMAND_CUT - 1)}…` : whole; };
 const ERROR_LINE = /\b(?:error|fatal|failed|failure|panic|exception|assert\w*|cannot|not found|denied|refused|timed out)\b|\w(?:Error|Exception)\b|[✗✘×]/i;
 /** The line of a failed command that says why: the first that reads like an error, else the last. */
 function failureNote(output: string): string | null {
@@ -157,7 +167,7 @@ function lastTests(calls: Iterable<Entry>): Brief["tests"] {
     const shell = shellResult(entry.item);
     if (shell && runsTests(shell.command)) {
       const outcome = testOutcome(shell);
-      tests = outcome && { outcome, command: oneLine(hideSecrets(shell.command), COMMAND_CUT), at: entry.timestamp ?? null };
+      tests = outcome && { outcome, command: heldCommand(shell.command), at: entry.timestamp ?? null };
     } else if (tests?.outcome === "passed") {
       const summary = summarizeToolCall(entry.item);
       if ((summary?.detail === "edit" || summary?.detail === "write") && summary.status === "completed") tests = null;
@@ -220,7 +230,7 @@ export function buildBrief(agent: { id: string; parentAgentId: string | null; ti
     for (const [callId, entry] of [...toolCalls(turn.entries)].reverse()) {
       const shell = shellResult(entry.item);
       if (shell?.status !== "failed") continue;
-      failed.push({ id: `failed:${entry.turnId ?? ""}:${callId}`, messageId: null, turnId: entry.turnId ?? null, command: oneLine(hideSecrets(shell.command.trim().split("\n")[0]!), COMMAND_CUT), exitCode: exitCodeOf(shell), stepIndex: stepAt.get(entry) ?? null, at: entry.timestamp ?? null, note: failureNote(shell.output) });
+      failed.push({ id: `failed:${entry.turnId ?? ""}:${callId}`, messageId: null, turnId: entry.turnId ?? null, command: heldCommand(shell.command), title: commandTitle(hideSecrets(shell.command)), exitCode: exitCodeOf(shell), stepIndex: stepAt.get(entry) ?? null, at: entry.timestamp ?? null, note: failureNote(shell.output) });
       if (failed.length >= MAX_FAILED) break;
     }
     if (failed.length) break;
@@ -228,11 +238,11 @@ export function buildBrief(agent: { id: string; parentAgentId: string | null; ti
   const first = all[0]?.prompt ?? null;
   const firstText = first ? promptText(first.item) ?? "" : "";
   const firstItem = record(first?.item);
-  const source = first ? { text: oneLine(hideSecrets(firstText), 280), at: first.timestamp ?? null, link: SOURCE_LINK.exec(firstText)?.[0] ?? null, messageId: str(firstItem?.messageId) || null } : null;
+  const source = first ? { text: cutMarkdown(hideSecrets(firstText).trim(), PROMPT_CUT), at: first.timestamp ?? null, link: SOURCE_LINK.exec(firstText)?.[0] ?? null, messageId: str(firstItem?.messageId) || null } : null;
   const activity: Brief["activity"] = all.slice(-MAX_ACTIVITY).reverse().map((turn) => {
-    const reply = lastAssistant(turn.entries);
+    const said = hideSecrets(str(record(lastAssistant(turn.entries)?.item)?.text)).trim();
     const turnId = turn.prompt.turnId ?? turn.entries.find((entry) => entry.turnId)?.turnId ?? null;
-    return { turnId, at: turn.prompt.timestamp ?? null, outcome: (turnId && outcomes.get(turnId)) || "completed", text: oneLine(hideSecrets(str(record(reply?.item)?.text) || (promptText(turn.prompt.item) ?? "")), 160) };
+    return { turnId, at: turn.prompt.timestamp ?? null, outcome: (turnId && outcomes.get(turnId)) || "completed", text: flattenMarkdown(said || hideSecrets(promptText(turn.prompt.item) ?? ""), 240), reply: said ? cutMarkdown(said, REPLY_CUT) : null };
   });
   const state: BriefState = live.permissions.length ? "waiting" : live.running ? "working" : live.outcome === "failed" ? "failed" : live.outcome ? "done" : all.length ? "done" : "idle";
   const labels: string[] = [];
@@ -258,7 +268,7 @@ export function buildBrief(agent: { id: string; parentAgentId: string | null; ti
     title: agent.title,
     state,
     stateSince: live.since,
-    goal: firstText.trim() ? { text: oneLine(hideSecrets(firstText), 160), source: "prompt" } : null,
+    goal: firstText.trim() ? { text: flattenMarkdown(hideSecrets(firstText), 160), source: "prompt" } : null,
     labels,
     questions: [],
     permissions: live.permissions.map((permission) => ({ id: permission.id, title: oneLine(hideSecrets(permission.title), 160) })),
@@ -337,7 +347,7 @@ export const needsYou = (brief: Brief) => brief.permissions.length + brief.quest
 export function chatLine(brief: Brief): ChatLine | null {
   if (brief.parentAgentId || brief.state === "working" || brief.state === "waiting") return null;
   const question = brief.questions[0], paste = brief.paste[0];
-  if (question) return { agentId: brief.agentId, kind: "question", text: oneLine(question.text, 160) };
+  if (question) return { agentId: brief.agentId, kind: "question", text: oneLine(plainLine(question.text), 160) };
   return paste ? { agentId: brief.agentId, kind: "paste", text: oneLine(paste.label, 80) } : null;
 }
 

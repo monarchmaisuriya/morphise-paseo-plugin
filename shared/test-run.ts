@@ -16,10 +16,14 @@ const NOT_A_RUN = /\s(?:--help|--version|--list|--listTests|--collect-only|--no-
 // Filters that can drop the line naming a failure, so a "passed" line after them proves nothing.
 const HIDES_LINES = /^(?:grep|egrep|rg|sed|awk|head|cut|jq)\b/;
 
+// Text handed to a command in place (`cat <<EOF`): it is no command, and a quote in it is only a character.
+const HEREDOC = /<<-?\s*(["']?)(\w+)\1([^\n]*)\n(?:[\s\S]*?\n)??[ \t]*\2(?=\s|$)/g;
+const withoutHeredocs = (command: string) => command.replace(HEREDOC, "$3");
+
 interface Parts { segments: string[]; separators: string[]; hidden: boolean }
 /** The command's parts and what joins them; quoted text and redirections (`2>&1`) never count as a join. */
 function split(command: string): Parts {
-  const bare = command.replace(/\\\r?\n/g, " ").replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, "_").replace(/&?[0-9]*>{1,2}(?:&[0-9-]|\s*[^\s|;&]+)?/g, " ");
+  const bare = withoutHeredocs(command).replace(/\\\r?\n/g, " ").replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, "_").replace(/&?[0-9]*>{1,2}(?:&[0-9-]|\s*[^\s|;&]+)?/g, " ");
   const segments: string[] = [], separators: string[] = [];
   let from = 0;
   for (const match of bare.matchAll(/&&|\|\||\|&?|;|&|\r?\n/g)) { segments.push(bare.slice(from, match.index)); separators.push(match[0].trim() || ";"); from = match.index + match[0].length; }
@@ -43,7 +47,7 @@ function split(command: string): Parts {
 export function commandsIn(command: string): string[] {
   const inner: string[] = [];
   const take = (text: string) => { inner.push(text); return " _ "; };
-  let text = command.replace(/<<-?\s*(["']?)(\w+)\1([^\n]*)\n(?:[\s\S]*?\n)??[ \t]*\2(?=\s|$)/g, "$3")
+  let text = withoutHeredocs(command)
     .replace(/\b(?:ba|z|da)?sh\s+(?:-\w+\s+)*-\w*c\s+(?:'([^']*)'|"((?:\\.|[^"\\])*)")/g, (_, single?: string, double?: string) => take(single ?? double ?? ""))
     .replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, (quoted) => { if (quoted[0] === '"') inner.push(...quoted.slice(1, -1).split("$(").slice(1)); return "_"; });
   for (let before = ""; before !== text;) { before = text; text = text.replace(/\$\(([^()]*)\)|`([^`]*)`/g, (_, group?: string, ticks?: string) => { inner.push(group ?? ticks ?? ""); return "_"; }); }

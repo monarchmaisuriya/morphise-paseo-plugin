@@ -3,6 +3,7 @@ import { type PluginClientContext, useAgents } from "@getpaseo/plugin/client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { offersCleanUp, type PlanFile, type BriefView } from "../shared/chat-brief";
+import { Section } from "./activities-parts";
 import { archiveOutcome, blockedMessage } from "./archive-result";
 import { removeWorktree } from "./clean-up";
 import { useHostWorkspaces } from "./host-workspaces";
@@ -48,8 +49,7 @@ export function CleanUp({ t, client, view, hostId, workspaceId, busy, act, keep,
     if (outcome.kind === "failed") throw new Error(`Could not remove the worktree: ${outcome.error}`);
   }, `Archived ${name}`);
   return (
-    <View style={{ gap: t.space.sm }}>
-      <Text accessibilityRole="header" style={t.text.heading}>Clean up</Text>
+    <Section t={t} icon="Sparkles" title="Clean up" gap={t.space.sm}>
       {files.map((file) => (
         <View key={file.id} style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: t.space.xs }}>
           <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 140, minWidth: 0, flexDirection: "row", alignItems: "center", gap: t.space.sm }}>
@@ -66,6 +66,6 @@ export function CleanUp({ t, client, view, hostId, workspaceId, busy, act, keep,
           {worktree.blocked || worktree.notes.length ? <Text style={t.text.meta}>{worktree.blocked ?? worktree.notes.join(" ")}</Text> : null}
         </View>
       ) : null}
-    </View>
+    </Section>
   );
 }

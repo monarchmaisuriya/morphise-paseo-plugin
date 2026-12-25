@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.210.0 - 2026-12-25
+
+- **Activities shows formatted text instead of Markdown marks.** Bold and code are drawn in the goal, steps, questions and **Recent turns**. **Started from** and **Ready to paste** are drawn like a chat message, with **Show more** for long text. Press a turn to read the reply (its first 2,000 characters); a turn recorded by an earlier version opens after you press **Rebuild**.
+- **A failed command says what failed without a press.** Its line starts at the command that matters (`git merge`, not `cd` or `git -C` with a long path), with the error line and the exit code. Press it for the whole command.
+- **Activities is easier to scan.** Each block has a thin frame and an icon, the chat's title comes first, **Needs you** stands out, and rows react to the pointer.
+- **No false "Last tests failed" after a command that also writes a file.** An apostrophe in the text of a heredoc hid the test run that followed it, so an older failure stayed.
+
 ## 0.209.0 - 2026-12-25
 
 - **Activities is calmer, with everything still there.** Blocks share one header that folds them; **Needs you** always stays open. A pull request is one line with one word for where it stands (Merged, CI failed, Needs review); its stages show by themselves while it is open. A failed command is one line that opens to its error and buttons. Failures of earlier turns and finished steps start folded, and **Dismiss all** clears a list of failures.
