@@ -6,7 +6,7 @@ import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import { briefSchema, buildBrief, helperPrompt, latestReply, memberOf, parseHelperAnswer, visibleBrief, withHelper, type Brief, type BriefView, type LiveState } from "../shared/chat-brief";
+import { briefSchema, buildBrief, promptText, helperPrompt, latestReply, memberOf, parseHelperAnswer, visibleBrief, withHelper, type Brief, type BriefView, type LiveState } from "../shared/chat-brief";
 import { ASKING_MODE, emptyWorkdir, LEAN, TITLE_HELPER } from "./titles";
 import { baseProvider } from "./polish/pages/html-tool";
 
@@ -114,7 +114,7 @@ export function createBriefStore(deps: BriefDeps) {
     try {
       const { entries } = await api().agents.ref(agent.id).timeline.refetch({ direction: "tail", limit: READ_LIMIT, wholeTurns: true });
       const reply = latestReply(entries as Entry[]);
-      const first = (entries as Entry[]).find((entry) => (entry.item as { type?: string } | undefined)?.type === "user_message");
+      const first = (entries as Entry[]).find((entry) => promptText(entry.item) !== null);
       if (!reply) return;
       const brief = await readBrief(agent.id);
       if (brief?.questions.some((question) => question.messageId && question.messageId === reply.messageId)) return;
@@ -127,7 +127,7 @@ export function createBriefStore(deps: BriefDeps) {
         config: { provider: agent.provider, ...(ASKING_MODE[base] && { modeId: ASKING_MODE[base] }), ...(lean && { options: lean.options, mcpServers: {} }) },
         ...(lean && { env: lean.env }),
         cwd: workdir.path,
-        prompt: helperPrompt(String((first?.item as { text?: string } | undefined)?.text ?? ""), reply.text),
+        prompt: helperPrompt(first ? promptText(first.item) ?? "" : "", reply.text),
         background: true,
         title: "Morphise Activities helper",
         metadata: { [BRIEF_HELPER]: true },

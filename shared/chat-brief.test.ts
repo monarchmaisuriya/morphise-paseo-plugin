@@ -55,6 +55,15 @@ describe("rule-built brief", () => {
     expect(buildBrief(agent, [], { running: false, outcome: null, since: null, permissions: [] }, new Map(), 0)).toMatchObject({ state: "idle", goal: null, source: null });
   });
 
+  it("counts a message from another agent as a turn's prompt (a sub-agent or swarm member)", () => {
+    const fromLead = (text: string, minute: number, turnId: string) => ({ turnId, timestamp: at(minute), item: { type: "tool_call", callId: `paseo-agent-message:${turnId}`, name: "agent_message", status: "completed", agentMessage: { event: "message", sender: { id: "lead", title: "Lead" }, text }, detail: { type: "plain_text", text } } });
+    const brief = buildBrief({ ...agent, parentAgentId: "lead" }, [fromLead("Add the endpoint", 1, "t1"), reply("OK", 2, "t1"), fromLead("Now test it", 3, "t2"), reply("Tested", 4, "t2")] as never, idle, new Map(), 0);
+    expect(brief.goal).toEqual({ text: "Add the endpoint", source: "prompt" });
+    expect(brief.source).toMatchObject({ text: "Add the endpoint", messageId: null });
+    expect(brief.activity.map((turn) => turn.text)).toEqual(["Tested", "OK"]);
+    expect(brief.labels).toEqual(["No files changed"]);
+  });
+
   it("hides key-shaped text in what it keeps", () => {
     const brief = buildBrief(agent, [prompt("use sk-abcdefghijklmnopqrstuvwx to call it", 1, "t1"), shell("curl -H 'Authorization: ghp_abcdefghijklmnopqrstuvwxyz12' x", 1, "t1", "c1")], idle, new Map(), 0);
     expect(brief.goal?.text).toBe("use [hidden] to call it");

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.207.1 - 2026-12-25
+
+- **Activities reads chats another agent started.** A sub-agent's or swarm member's prompt arrives as a message from the other agent, not as your message, so its brief had no goal, no "Started from" and no recent turns. Those messages now count as prompts.
+
 ## 0.207.0 - 2026-12-25
 
 - **Activities beside each chat.** A new Activities tab shows where a chat stands without scrolling: its state and since when, its goal, what needs you, its steps, the pull requests it linked, failed commands (with "Ask the agent to fix"), text ready to paste, where it started, its last 10 turns and its sub-agents. Blocks show only when they have something. The tab title counts what needs you. Everything is read from the chat itself, except the goal, questions and paste text, which come from an optional helper (Settings, Chat, off by default) that reads only the latest reply. Key-shaped text is hidden.
