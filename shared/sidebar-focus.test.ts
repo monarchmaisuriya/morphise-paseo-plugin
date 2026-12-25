@@ -87,6 +87,8 @@ it("gives a row's second line to what needs the person, then to its latest messa
   const preview = "Latest message";
   const question = { agentId: "a", kind: "question" as const, text: "Merge it?" }, paste = { agentId: "a", kind: "paste" as const, text: "Slack reply" };
   expect(rowLine("needs_input", "Run npm test", question, preview)).toEqual({ text: "Permission needed · Run npm test", tone: "warning" });
+  expect(rowLine("needs_input", null, question, preview)).toEqual({ text: "Waiting on you · Merge it?", tone: "warning" });
+  expect(rowLine("needs_input", null, null, preview)).toEqual({ text: "Permission needed", tone: "warning" });
   expect(rowLine("failed", null, question, preview)).toEqual({ text: "Failed", tone: "danger" });
   expect(rowLine("attention", null, question, preview)).toEqual({ text: "Waiting on you · Merge it?", tone: "warning" });
   expect(rowLine("done", null, question, preview)?.text).toBe("Waiting on you · Merge it?");

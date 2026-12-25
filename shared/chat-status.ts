@@ -22,6 +22,12 @@ export function chatIndicator(chat: ChatStatusFields): Indicator {
   return "done";
 }
 
+// A chat that ended its turn on a question waits on the user as one with a pending permission request does, though Paseo
+// reports it as finished. It stops waiting once a turn runs or fails.
+export function askingIndicator(indicator: Indicator, asks: boolean): Indicator {
+  return asks && (indicator === "done" || indicator === "attention") ? "needs_input" : indicator;
+}
+
 // Daemon agent records keep a sub-agent's parent in a label, as Paseo writes it (protocol
 // agent-labels.ts); Paseo's plugin snapshots resolve it into `parentAgentId` already.
 export const PARENT_AGENT_ID_LABEL = "paseo.parent-agent-id";

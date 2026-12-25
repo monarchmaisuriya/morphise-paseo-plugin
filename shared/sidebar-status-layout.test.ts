@@ -36,7 +36,7 @@ it("counts awaiting, running and settled states honestly including empty input",
 
 it("summarises each section for its header: why items wait, the longest run, the latest finish", () => {
   const now = new Date("2026-12-11T12:00:00Z");
-  expect(statusSectionDetail("awaiting", [{ indicator: "needs_input", since: null }, { indicator: "needs_input", since: null }, { indicator: "failed", since: null }, { indicator: "attention", since: null }], now)).toBe("2 permission \u00b7 1 failed \u00b7 1 unread");
+  expect(statusSectionDetail("awaiting", [{ indicator: "needs_input", since: null }, { indicator: "needs_input", since: null }, { indicator: "failed", since: null }, { indicator: "attention", since: null }], now)).toBe("2 waiting on you \u00b7 1 failed \u00b7 1 unread");
   expect(statusSectionDetail("awaiting", [{ indicator: "attention", since: null }], now)).toBe("1 unread");
   expect(statusSectionDetail("ongoing", [{ indicator: "running", since: "2026-12-11T11:50:00Z" }, { indicator: "running", since: "2026-12-11T10:05:00Z" }, { indicator: "running", since: null }], now)).toBe("longest 1h 55m");
   expect(statusSectionDetail("completed", [{ indicator: "done", since: "2026-12-10T12:00:00Z" }, { indicator: "done", since: "2026-12-11T11:57:00Z" }], now)).toBe("latest 3m");

@@ -56,7 +56,7 @@ import { DecorIcon, DecorPicker } from "./decor-picker";
 import type { RemoveProjectResult } from "../shared/project-actions";
 import { type DragApi, DragGhost, useBoardDrag, useCardDragHandlers } from "./board/drag";
 import { attentionOrder, needsAttention, nextAttention } from "../shared/attention";
-import { chatGroupKey, chatIndicator, chatMatches, chatName, compareChats, isSidebarChat } from "../shared/chat-status";
+import { askingIndicator, chatGroupKey, chatIndicator, chatMatches, chatName, compareChats, isSidebarChat } from "../shared/chat-status";
 import { branchSegments, parentStem } from "../shared/tree-lines";
 import { INDICATORS, type Indicator, type Profile } from "../shared/profile";
 import { stepsOptions } from "../shared/steps";
@@ -336,7 +336,7 @@ interface Shared {
   chatLines: ValueStore<ChatLines>;
   // A host's chats waiting on the user, with their pending permission requests, which Paseo's
   // snapshots do not carry.
-  attentionOf(hostId: string): AttentionList;
+  attentionOf: Waiting;
   hosts: readonly PluginHostSummary[];
   // Every label in use, for the row menu's Labels list.
   labels: readonly string[];
@@ -1114,7 +1114,8 @@ function WorkspaceRow({ reference, visiting = false, shared }: { reference: Work
   const isOpen = props.active.workspace?.key === reference.key;
   const mark = info?.mark ?? null;
   if (!workspace) return null;
-  const indicator = visiting && latestChat ? withPermission(latestChat.indicator, observed, latestChat.id) : effectiveIndicator(workspace.indicator, workspace.since, mark);
+  const indicator = visiting && latestChat ? askingIndicator(withPermission(latestChat.indicator, observed, latestChat.id), shared.attentionOf.asks(reference.hostId, latestChat.id))
+    : markApplies(workspace.indicator, workspace.since, mark) ? effectiveIndicator(workspace.indicator, workspace.since, mark) : askingIndicator(workspace.indicator, shared.attentionOf.asksIn(reference.key));
   // Screen selection owns row emphasis; background execution and attention only own status indicators.
   const muting = styles.muteInactive && !selecting;
   // In Status sections the chats unfold only in the section that holds the open chat (with no chat open, in the workspace's
@@ -1499,7 +1500,7 @@ function QuickChatRow({ reference, shared, previewVisible }: { reference: AgentR
   const source = useChatSource(chat ? reference : null, { title: chat?.title ?? null, bot: false, ownBranch: false });
   if (!chat) return null;
   const attention = shared.attentionOf(reference.hostId).get(reference.id);
-  const indicator = withPermission(chat.indicator, shared.attentionOf(reference.hostId), reference.id);
+  const indicator = askingIndicator(withPermission(chat.indicator, shared.attentionOf(reference.hostId), reference.id), shared.attentionOf.asks(reference.hostId, reference.id));
   const elapsed = sidebarTime(indicator, null, chat.last, now, false);
   const host = shared.hosts.length > 1 ? shared.hosts.find((host) => host.serverId === reference.hostId)?.label ?? reference.hostId : null;
   const label = `Open Quick Chat: ${chat.title}${host ? ` on ${host}` : ""}`;
@@ -2078,8 +2079,25 @@ function withHidden<Ref extends { key: string }>(shown: readonly Ref[], all: rea
   return [...shown, ...all.filter((ref) => !keys.has(ref.key))];
 }
 
+// What waits on the user: each host's chats with a pending permission request, the chats that ended their turn on a
+// question, and the workspaces holding one of those.
+type Waiting = ((hostId: string) => AttentionList) & { asks(hostId: string, agentId: string): boolean; asksIn(workspaceKey: string): boolean };
+
+function useWaiting(attentionOf: (hostId: string) => AttentionList, lines: ValueStore<ChatLines>, taskHost: string | null): Waiting {
+  const all = useValue(lines);
+  const asking = useMemo(() => new Set([...all.values()].filter((line) => line.kind === "question").map((line) => line.agentId)), [all]);
+  const idle = (agent: PluginAgentSnapshot) => asking.has(agent.id) && askingIndicator(chatIndicator(agent), true) === "needs_input";
+  const keys = useAgents({ where: (agent) => agent.hostId === taskHost && !agent.background && idle(agent), groupBy: (agent) => ({ key: agent.workspace.key }) }).map((group) => group.key).join("\n");
+  return useMemo(() => {
+    const workspaces = new Set(keys ? keys.split("\n") : []);
+    return Object.assign((hostId: string) => attentionOf(hostId), { asks: (hostId: string, agentId: string) => hostId === taskHost && asking.has(agentId), asksIn: (key: string) => workspaces.has(key) });
+  }, [attentionOf, asking, keys, taskHost]);
+}
+
+// A chat's snapshot with what Paseo's snapshot leaves out: a pending permission request, or a turn that ended on a question.
 function permissionSnapshot(chat: PluginAgentSnapshot, attentionOf: Shared["attentionOf"]): PluginAgentSnapshot {
-  return attentionOf(chat.hostId).get(chat.id)?.reason === "permission" ? { ...chat, attentionReason: "permission", requiresAttention: true } : chat;
+  const waits = attentionOf(chat.hostId).get(chat.id)?.reason === "permission" || (attentionOf.asks(chat.hostId, chat.id) && askingIndicator(chatIndicator(chat), true) === "needs_input");
+  return waits ? { ...chat, attentionReason: "permission", requiresAttention: true } : chat;
 }
 
 // The group key for top-level agents when agents are grouped by parent; agent ids are UUIDs, so it
@@ -2097,11 +2115,12 @@ function parentsOf(groups: readonly { key: string; items: readonly { id: string 
 // A workspace not loaded yet shows no mark, as before its host's first snapshot.
 // The workspace as the sidebar sorts and groups it: its Morphise mark applied to its state, and its last activity (the
 // time its row shows) beside Paseo's last prompt, so ordering by activity follows that time.
-function withMark(workspace: PluginWorkspaceSnapshot, infoOf: Shared["infoOf"]): PluginWorkspaceSnapshot & { lastActivityAt: string | null } {
+function withMark(workspace: PluginWorkspaceSnapshot, infoOf: Shared["infoOf"], waiting?: Waiting): PluginWorkspaceSnapshot & { lastActivityAt: string | null } {
   const info = infoOf(workspace.ref);
   const known = info && info !== "loading" ? info : null;
   const mark = known ? known.mark : null;
-  const indicator = mark ? effectiveIndicator(workspace.indicator, workspace.statusEnteredAt, mark) : workspace.indicator;
+  // A Done or Unread mark is the user's own word on the workspace, so it wins over a question still open in it.
+  const indicator = markApplies(workspace.indicator, workspace.statusEnteredAt, mark) ? effectiveIndicator(workspace.indicator, workspace.statusEnteredAt, mark) : askingIndicator(workspace.indicator, waiting?.asksIn(workspace.ref.key) ?? false);
   return { ...workspace, indicator, lastActivityAt: known ? known.lastActive : null };
 }
 
@@ -2150,7 +2169,7 @@ function workspaceRows(config: ViewConfig) {
   // "Your groups" groups workspaces by project first, then places the projects under the user's groups.
   const custom = config.groupBy === "custom";
   const keyConfig: ViewConfig = custom ? { ...config, groupBy: "project" } : config;
-    const marked = (workspace: PluginWorkspaceSnapshot) => withMark(workspace, infoOf);
+    const marked = (workspace: PluginWorkspaceSnapshot) => withMark(workspace, infoOf, attentionOf);
     const compare = (left: PluginWorkspaceSnapshot, right: PluginWorkspaceSnapshot) => compareBase(marked(left), marked(right));
     // A workspace is listed in the section of its own state, and in every other section that some of its chats or sub-agents
     // belong in. A Done or Unread mark speaks for the whole workspace, so a marked one stays whole.
@@ -2397,7 +2416,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     const hosts = useHosts();
     const onlineHosts = hosts.filter((host) => host.status === "online").map((host) => host.serverId);
     const { infoOf, all: workspaceInfos } = useHostWorkspaces(onlineHosts);
-    const attentionOf = useHostAttention(onlineHosts);
+    const attentionOf = useWaiting(useHostAttention(onlineHosts), deps.chatLines, useValue(deps.taskHost));
     // The open workspace by host and id: the same id can be another host's workspace.
     const openWorkspace = props.active.workspace;
     if (openedAt.key !== openWorkspaceKey) Object.assign(openedAt, { key: openWorkspaceKey, at: Date.now() });
@@ -2469,7 +2488,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     const recentKeys = new Set(config.list === "chats" ? recentAgentRefs.map((ref) => ref.key) : [...recentWorkspaceRefs.map((ref) => ref.key), ...recentWorkspacesFromAgents.map((group) => group.key)]);
     const recentProtectedKeys = new Set([...source.protectedKeys, ...(config.list === "chats" ? runningAgentRefs : runningWorkspaceRefs).map((ref) => ref.key), ...(props.active.workspace ? [props.active.workspace.key] : []), ...(props.active.agent ? [props.active.agent.key] : [])]);
     const baseFilter = { ...filter, statuses: [] };
-    const workspaceStates = useWorkspaces({ where: (item) => config.list === "workspaces" && isVisible(item, state.showBackground) && matchesFilter(withMark(item, infoOf), baseFilter), groupBy: (item) => ({ key: JSON.stringify([projectKeyOf(item), withMark(item, infoOf).indicator]) }) });
+    const workspaceStates = useWorkspaces({ where: (item) => config.list === "workspaces" && isVisible(item, state.showBackground) && matchesFilter(withMark(item, infoOf, attentionOf), baseFilter), groupBy: (item) => ({ key: JSON.stringify([projectKeyOf(item), withMark(item, infoOf, attentionOf).indicator]) }) });
     const chatStates = useAgents({ where: (item) => {
       const info = infoOf(item.workspace);
       return config.list === "chats" && isSidebarChat(item) && (!info || info === "loading" || info.open || (state.showBackground && info.background)) && chatMatches(permissionSnapshot(item, attentionOf), baseFilter);
