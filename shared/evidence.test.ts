@@ -7,13 +7,13 @@ describe("readEvidence", () => {
   it.each([
     ["https://app.datadoghq.com/dashboard/abc-def/api", "Datadog dashboard"], ["https://us5.datadoghq.com/logs?query=service%3Aapi&from_ts=1", "Datadog logs"],
     ["https://acme.datadoghq.eu/apm/trace/123", "Datadog trace"], ["https://acme.sentry.io/issues/4501/", "Sentry issue"], ["https://acme.grafana.net/d/xyz/api", "Grafana dashboard"],
-    ["https://github.com/acme/web/actions/runs/99", "GitHub Actions run"], ["https://eu-west-1.console.aws.amazon.com/cloudwatch/home?region=eu-west-1#logsV2:log-groups", "CloudWatch logs"],
+    ["https://acme.grafana.net/d/1?var-key=web", "Grafana dashboard"], ["https://github.com/acme/web/actions/runs/99", "GitHub Actions run"], ["https://eu-west-1.console.aws.amazon.com/cloudwatch/home?region=eu-west-1#logsV2:log-groups", "CloudWatch logs"],
   ])("names %s", (url, label) => expect(read(url)?.label).toBe(label));
   it.each([
     "https://docs.datadoghq.com/logs/", "https://example.com/dashboard/1", "https://github.com/acme/web/pull/4", "https://datadoghq.com.evil.test/dashboard/1", "http://app.datadoghq.com/dashboard/1",
     "https://app.datadoghq.com/dashboard/1?token=abc", "https://app.datadoghq.com/dashboard/1?api_key=abc", "https://app.datadoghq.com/dashboard/1?accessToken=abc", "https://app.datadoghq.com/dashboard/1#token=abc", "https://us.posthog.com/shared/abc", "https://p.datadoghq.com/sb/abc",
     "https://acme.grafana.net/public-dashboards/abc", "https://me:pw@app.datadoghq.com/dashboard/1", "https://app.datadoghq.com/logs?query=ghp_abcdefghijklmnopqrstuvwxyz12",
-    "https://console.aws.amazon.com/cloudwatch/home?X-Amz-Signature=abc", "https://app.datadoghq.com/",
+    "https://console.aws.amazon.com/cloudwatch/home?X-Amz-Signature=abc", "https://app.datadoghq.com/", "https://http-intake.logs.datadoghq.com/v1/input/0123456789abcdef0123456789abcdef", "https://browser-intake-us5.datadoghq.com/api/v2/logs", "https://api.datadoghq.com/api/v1/dashboard/1", "https://app.datadoghq.com/dashboard/1?key=0123456789abcdef", "https://acme.grafana.net/d/1?jwt=abc",
   ])("leaves out %s", (url) => expect(read(url)).toBeNull());
 });
 

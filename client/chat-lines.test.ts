@@ -39,3 +39,14 @@ it("keeps the newest answer when an older one arrives late, and the last one whe
   await settle();
   expect(store.get().get("a")?.text).toBe("New");
 });
+
+it("keeps the object of a line that did not change, so its row is not redrawn", async () => {
+  const fake = fakeClient([async () => ({ lines: [line("Merge?"), { agentId: "b", kind: "paste", text: "RCA" }] }), async () => ({ lines: [line("Merge?"), { agentId: "b", kind: "paste", text: "PR" }] })]);
+  const { store } = followChatLines(fake.client as never);
+  await settle();
+  const before = store.get();
+  fake.push();
+  await settle();
+  expect(store.get().get("a")).toBe(before.get("a"));
+  expect(store.get().get("b")?.text).toBe("PR");
+});

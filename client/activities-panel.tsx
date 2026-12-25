@@ -6,15 +6,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { briefChanges, briefDismiss, briefRead, briefRebuild, briefTrashFile, type Brief, type BriefState, type BriefView, type Member } from "../shared/chat-brief";
 import { briefPills, type BriefPill } from "../shared/brief-pills";
-import { prStages, type PrStage, type PrStatus } from "../shared/pr-stages";
+import { PR_STATUS_AGE_MS, prStages, type PrStage, type PrStatus } from "../shared/pr-stages";
 import { overlaps, swarmDiscard, swarmFinish, swarmRead, swarmStart, type Swarm } from "../shared/swarm";
 import { formatElapsed } from "../shared/time-text";
+import { stillOpen } from "../shared/workspace-pr";
 import { Button, Icon, IconButton, Tag, useTokens, type Tokens } from "./ui/kit";
 import { CleanUp } from "./activities-clean-up";
 import { activitiesChat, activitiesCount, shownSteps, STEPS_SHOWN } from "./activities-target";
 
-// As long as the daemon keeps a pull request's stage before it asks GitHub again.
-const PR_REFRESH_MS = 5 * 60_000;
+// A little longer than a status is good for, so each read finds it due.
+const PR_REFRESH_MS = PR_STATUS_AGE_MS + 10_000;
 
 export const STATE_LABEL: Record<BriefState, string> = { working: "Working", waiting: "Waiting on you", failed: "Failed", done: "Done", idle: "Not started" };
 
@@ -74,7 +75,7 @@ export function createActivitiesPanel(client: PluginClientContext) {
     }, [agentId]);
     useEffect(() => { const timer = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(timer); }, []);
     // Reading an open pull request also asks for its stage again, so an open panel follows it to its merge.
-    const openPrs = !!view?.brief?.prs.some((pr) => pr.status?.state !== "merged" && pr.status?.state !== "closed");
+    const openPrs = !!view?.brief?.prs.some((pr) => !pr.status || stillOpen(pr.status));
     useEffect(() => { if (!openPrs) return; const timer = setInterval(() => void load(), PR_REFRESH_MS); return () => clearInterval(timer); }, [openPrs, load]);
     // The tab's count: things that need the person here (prompts, questions, members waiting on them).
     const asks = activitiesCount(view);

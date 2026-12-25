@@ -52,3 +52,12 @@ it("keeps the last status when GitHub cannot be reached, logs a reason once, and
   expect(logs).toHaveLength(1);
   expect(store.attach([pr(1)])[0]!.status?.state).toBe("open");
 });
+
+it("counts the 5 minutes from the question, however long GitHub takes to answer", async () => {
+  let now = 0, calls = 0;
+  const store = createPrStatus({ now: () => now, log: () => {}, gh: async () => { calls++; now += 20_000; return JSON.stringify({ number: 1, url: url(1), title: "x", state: "OPEN", statusCheckRollup: [] }); } });
+  await store.refresh([pr(1)], "auto");
+  now = 5 * MINUTE;
+  await store.refresh([pr(1)], "auto");
+  expect(calls).toBe(2);
+});

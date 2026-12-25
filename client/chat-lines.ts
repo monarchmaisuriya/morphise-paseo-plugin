@@ -13,7 +13,10 @@ export function followChatLines(client: Pick<PluginClientContext, "rpc" | "subsc
     const mine = ++newest;
     try {
       const { lines } = await client.rpc(briefLines, {});
-      if (!stopped && mine === newest) store.set(new Map(lines.map((line) => [line.agentId, line])));
+      if (stopped || mine !== newest) return;
+      // A line that says the same keeps its object, so its row is not drawn again.
+      const before = store.get();
+      store.set(new Map(lines.map((line) => { const old = before.get(line.agentId); return [line.agentId, old && old.kind === line.kind && old.text === line.text ? old : line]; })));
     } catch (error) { if (!stopped) console.error("[morphise] what chats ask could not be read; sidebar rows keep what they show", error); }
   };
   const closed = (error: unknown) => { if (error && !stopped) console.error("[morphise] sidebar rows stopped following what chats ask", error); };

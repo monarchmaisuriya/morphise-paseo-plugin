@@ -1,5 +1,8 @@
 import type { RecordedPr } from "./workspace-pr";
 
+/** How long a status is good for: GitHub is asked again no sooner than this, unless a turn ended or a person asks. */
+export const PR_STATUS_AGE_MS = 5 * 60_000;
+
 export type PrStatus = Pick<RecordedPr, "state" | "checks" | "review" | "fetchedAt">;
 export interface PrStage { key: "open" | "ci" | "review" | "merged" | "closed"; label: string; state: "done" | "current" | "failed" | "next" }
 

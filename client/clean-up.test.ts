@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import type { Brief, BriefView } from "../shared/chat-brief";
-import { offersCleanUp, removeWorktree } from "./clean-up";
+import { offersCleanUp } from "../shared/chat-brief";
+import { removeWorktree } from "./clean-up";
 import type { WorkspaceInfo } from "./workspaces";
 
 const info = (value: Partial<WorkspaceInfo> = {}) => ({ id: "w1", name: "fix-login", paseoWorktree: true, branch: "fix-login", dirty: false, ahead: 0, ...value }) as WorkspaceInfo;

@@ -14,6 +14,8 @@ export function registerActivities(server: PluginServerContext) {
   const asAgent = (agent: { id: string; parentAgentId: string | null; title: string | null; provider: string; background: boolean; metadata: Record<string, unknown> }): BriefAgent => agent;
   const swarmHook = swarmToolHook(createSwarmTool(swarms));
   const stops = [
+    // Lines are given only while the helper is on, so turning it on or off changes them all.
+    settings.subscribe(() => store.linesChanged()),
     server.addHook("agent.turn.before", async ({ agent }, { paseo }) => { connect(paseo); await store.turnStarted(asAgent(agent)); }),
     server.addHook("agent.turn.after", async ({ agent, turnId, outcome }, { paseo }) => {
       connect(paseo);
@@ -42,7 +44,11 @@ export function registerActivities(server: PluginServerContext) {
   });
   server.handle(briefLinesChanged, async (_input, { push, signal, paseo }) => {
     connect(paseo);
-    await untilLeft(signal, store.listenLines((agentId) => { if (!signal.aborted) void push({ agentId }); }));
+    const again = () => { if (!signal.aborted) void push({}); };
+    const stop = store.listenLines(again);
+    // Changes made while the app was not connected are never sent, so every new stream starts with a read.
+    again();
+    await untilLeft(signal, stop);
   });
   server.handle(swarmRead, async ({ leadId }, { paseo }) => { connect(paseo); return swarms.read(leadId); });
   server.handle(swarmStart, async ({ leadId, ownWorktrees }, { paseo }) => { connect(paseo); return swarms.start(leadId, ownWorktrees); });

@@ -5,8 +5,8 @@ const ran = (command: string, extra: Partial<ShellResult> = {}): ShellResult => 
 const failed = (command: string, extra: Partial<ShellResult> = {}) => ran(command, { status: "failed", exitCode: 1, ...extra });
 
 describe("runsTests", () => {
-  it.each(["npm test", "npm run test:unit", "pnpm -s test", "yarn test", "npx vitest run a.test.ts", "CI=1 npx jest", "python3 -m pytest -q", "uv run pytest", "go test ./...", "cargo test", "cd app && npm test 2>&1 | tail -5", "npm ci\nnpm test"])("sees tests in %s", (command) => expect(runsTests(command)).toBe(true));
-  it.each(["npm run build", "cat vitest.config.ts", "git commit -m 'npm test'", "echo \"run npm test\"", "vitest --version", "npm run testimonials", "grep -r jest ."])("sees none in %s", (command) => expect(runsTests(command)).toBe(false));
+  it.each(["npm test", "npm run test:unit", "pnpm -s test", "yarn test", "npx vitest run a.test.ts", "CI=1 npx jest", "python3 -m pytest -q", "uv run pytest", "go test ./...", "cargo test", "cd app && npm test 2>&1 | tail -5", "npm ci\nnpm test", "timeout 120 npm test", "timeout -k 5 2m npx vitest run", "pnpm --filter web test", "pnpm --filter=web run test", "pnpm -r test", "npm --prefix client test", "npm test -w web", "yarn workspace web test", "node --test", "node --import tsx --test a.ts", "(npm test)", "(cd web && npm test)", "! npm test"])("sees tests in %s", (command) => expect(runsTests(command)).toBe(true));
+  it.each(["npm run build", "cat vitest.config.ts", "git commit -m 'npm test'", "echo \"run npm test\"", "vitest --version", "npm run testimonials", "grep -r jest .", "pnpm --filter test build", "node test.js", "timeout 5 npm run build"])("sees none in %s", (command) => expect(runsTests(command)).toBe(false));
 });
 
 describe("testOutcome", () => {
@@ -39,6 +39,19 @@ describe("testOutcome", () => {
     expect(testOutcome(failed("npm test", { exitCode: null, output: "The user doesn't want to proceed with this tool use." }))).toBeNull();
     expect(testOutcome(ran("npm test", { status: "canceled" }))).toBeNull();
     expect(testOutcome(ran("npm test", { status: "running" }))).toBeNull();
+  });
+  it("reads a wrapped, grouped or filtered run", () => {
+    for (const command of ["timeout 120 npm test", "(cd web && npm test)", "pnpm --filter web test"]) { expect(testOutcome(ran(command))).toBe("passed"); expect(testOutcome(failed(command))).toBe("failed"); }
+  });
+  it("does not read a negated run's exit code, nor one that says the command never ran or was stopped", () => {
+    expect(testOutcome(ran("! npm test"))).toBeNull();
+    expect(testOutcome(failed("! npm test"))).toBeNull();
+    for (const exitCode of [124, 126, 127, 130, 137, 143]) expect(testOutcome(failed("timeout 5 npm test", { exitCode }))).toBeNull();
+  });
+  it("reads a long run of blank lines quickly", () => {
+    const from = performance.now();
+    testOutcome(ran("npm test | tail", { output: "\n".repeat(50_000) }));
+    expect(performance.now() - from).toBeLessThan(500);
   });
   it("reads Claude's calls, which carry no exit code of their own", () => {
     expect(testOutcome(ran("npm test", { exitCode: null, output: "all good" }))).toBe("passed");

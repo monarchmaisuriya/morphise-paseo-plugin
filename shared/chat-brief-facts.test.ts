@@ -32,6 +32,11 @@ describe("a failure's step", () => {
     const brief = build([prompt("t1"), shell("t1", "make", "Exit code 7\n\u001b[31mfatal: bad key ghp_abcdefghijklmnopqrstuvwxyz12\u001b[0m", "failed", null)]);
     expect(brief.failed[0]).toMatchObject({ note: "fatal: bad key [hidden]", exitCode: 7 });
   });
+  it("hides a key that the cut would have shortened", () => {
+    const [failed] = build([prompt("t1"), shell("t1", `${"x ".repeat(90)}ghp_abcdefghijklmnopqrstuvwxyz12`, `error ${"y ".repeat(90)}ghp_abcdefghijklmnopqrstuvwxyz12`, "failed")]).failed;
+    expect(failed!.note).not.toContain("ghp_");
+    expect(failed!.command).not.toContain("ghp_");
+  });
 });
 
 describe("the last test run", () => {
@@ -70,6 +75,11 @@ describe("evidence and plan files", () => {
     const write = (filePath: string) => call("t1", { type: "write", filePath });
     const brief = build([prompt("t1"), write("/w/docs/x_plan.md"), write("/w/plans/next.md"), call("t1", { type: "read", filePath: "/w/old-plan.md" }), write("/w/old-plan.md"), write("/w/README.md"), write("/w/planet.md"), write("/w/plan.ts")]);
     expect(brief.files.map((file) => [file.name, file.created])).toEqual([["x_plan.md", true], ["next.md", true], ["old-plan.md", false]]);
+  });
+  it("knows a file by its relative and its full path", () => {
+    const touch = (type: string, filePath: string) => call("t1", { type, filePath });
+    const brief = build([prompt("t1"), touch("read", "docs/a_plan.md"), touch("write", "/w/docs/a_plan.md"), touch("read", "/w/docs/b_plan.md"), touch("write", "./docs/b_plan.md"), touch("write", "/w/other/a_plan.md")]);
+    expect(brief.files.map((file) => [file.path, file.created])).toEqual([["docs/a_plan.md", false], ["/w/docs/b_plan.md", false], ["/w/other/a_plan.md", true]]);
   });
   it("keeps both once they leave the entries read, and what was first known about a file", () => {
     const first = build([prompt("t1", "https://acme.grafana.net/d/1"), call("t1", { type: "write", filePath: "/w/a_plan.md" }), call("t1", { type: "read", filePath: "/w/b_plan.md" })]);

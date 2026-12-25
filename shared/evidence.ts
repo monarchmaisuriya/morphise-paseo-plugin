@@ -9,7 +9,8 @@ export type Evidence = z.infer<typeof evidenceSchema>;
 
 type Known = { host: RegExp; name: string; path?: RegExp };
 const KNOWN: Known[] = [
-  { host: /^(?!docs\.|www\.|status\.|p\.)(?:[a-z0-9-]+\.)*datadoghq\.(?:com|eu)$/, name: "Datadog" },
+  // Not the addresses programs send data to or read it from: their paths hold keys, and a person cannot open them.
+  { host: /^(?!docs\.|www\.|status\.|p\.|api\.|.*\bintake\b)(?:[a-z0-9-]+\.)*datadoghq\.(?:com|eu)$/, name: "Datadog" },
   { host: /^(?!docs\.|www\.|status\.|develop\.|blog\.)(?:[a-z0-9-]+\.)*sentry\.io$/, name: "Sentry", path: /\/(?:issues|performance|traces|explore|dashboards?|replays)\b/ },
   { host: /^[a-z0-9-]+\.grafana\.net$/, name: "Grafana" },
   { host: /^ui(?:\.eu1)?\.honeycomb\.io$/, name: "Honeycomb" },
@@ -20,7 +21,7 @@ const KNOWN: Known[] = [
   { host: /^console\.cloud\.google\.com$/, name: "Google Cloud", path: /^\/(?:logs|monitoring|traces|errors)\b/ },
   { host: /^github\.com$/, name: "GitHub Actions", path: /^\/[^/]+\/[^/]+\/actions\/runs\/\d+/ },
 ];
-const GIVES_ACCESS = /(?:^|[-_.])(?:token|sig|signature|secret|password|passwd|auth|credential|api[-_]?key|access[-_]?key|session[-_]?id)(?:$|[-_.])/i;
+const GIVES_ACCESS = /(?:^|[-_.])(?:token|sig|signature|secret|password|passwd|auth|credential|api[-_]?key|access[-_]?key|session[-_]?id|jwt)(?:$|[-_.])|^key$/i;
 const PUBLIC_SHARE = /\/(?:share|shared|public|public-dashboards|embed|embedded|snapshot|sb)(?:\/|$)/i;
 
 const LINK = /\[([^\]\n]{1,200})\]\((https:\/\/[^\s)<>]+)\)|(https:\/\/[^\s<>"'`\]]+)/g;

@@ -33,3 +33,13 @@ it("offers a file in a folder without git, and nothing when git cannot answer", 
   expect(await ownPlanFiles([file("a_plan.md")], dir, git)).toHaveLength(1);
   expect(await ownPlanFiles([file("a_plan.md")], dir, async () => null)).toEqual([]);
 });
+
+it("offers nothing when git fails inside a repository", async () => {
+  await run("git", ["init", "-q"], { cwd: dir });
+  await mkdir(join(dir, "docs"));
+  await writeFile(join(dir, "docs/a_plan.md"), "x");
+  await run("git", ["add", "docs/a_plan.md"], { cwd: dir });
+  await writeFile(join(dir, ".git", "index"), "broken");
+  expect(await git(dir, ["ls-files"])).toBe(128);
+  expect(await ownPlanFiles([file("docs/a_plan.md")], dir, git)).toEqual([]);
+});

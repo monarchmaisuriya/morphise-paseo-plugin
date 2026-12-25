@@ -1,24 +1,30 @@
 // The end of a finished chat's Activities: the plan files it made, and the worktree it ran in.
 import { type PluginClientContext, useAgents } from "@getpaseo/plugin/client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Text, View } from "react-native";
-import type { PlanFile, BriefView } from "../shared/chat-brief";
+import { offersCleanUp, type PlanFile, type BriefView } from "../shared/chat-brief";
 import { archiveOutcome, blockedMessage } from "./archive-result";
-import { offersCleanUp, removeWorktree } from "./clean-up";
+import { removeWorktree } from "./clean-up";
 import { useHostWorkspaces } from "./host-workspaces";
 import { Button, Icon, type Tokens } from "./ui/kit";
 
-const FILES_OFFERED = 5;
+// A second press sooner than this is a double click, not a decision.
+const DOUBLE_CLICK_MS = 500;
 
 /** Acts on the second press; the first one is forgotten after 4 seconds. */
 function ConfirmButton({ t, icon, label, confirmLabel, disabled, onConfirm }: { t: Tokens; icon: string; label: string; confirmLabel: string; disabled: boolean; onConfirm(): void }) {
   const [armed, setArmed] = useState(false);
+  const armedAt = useRef(0);
   useEffect(() => {
     if (!armed) return;
     const timer = setTimeout(() => setArmed(false), 4000);
     return () => clearTimeout(timer);
   }, [armed]);
-  return <Button t={t} size="sm" icon={icon} variant={armed ? "danger" : "secondary"} label={armed ? confirmLabel : label} disabled={disabled} onPress={() => { if (!armed) return setArmed(true); setArmed(false); onConfirm(); }} />;
+  return <Button t={t} size="sm" icon={icon} variant={armed ? "danger" : "secondary"} label={armed ? confirmLabel : label} disabled={disabled} onPress={() => {
+    if (!armed) { armedAt.current = Date.now(); return setArmed(true); }
+    if (Date.now() - armedAt.current < DOUBLE_CLICK_MS) return;
+    setArmed(false); onConfirm();
+  }} />;
 }
 
 export function CleanUp({ t, client, view, hostId, workspaceId, busy, act, keep, trash }: {
@@ -28,10 +34,11 @@ export function CleanUp({ t, client, view, hostId, workspaceId, busy, act, keep,
   const hostIds = useMemo(() => [hostId], [hostId]);
   const info = useHostWorkspaces(hostIds).infoOf({ hostId, id: workspaceId });
   const chatId = view.brief?.agentId;
-  // Sub-agents close with the chat that started them, so only other top-level chats are counted.
-  const others = useAgents({ hosts: hostIds, where: (agent) => agent.workspaceId === workspaceId && agent.id !== chatId && !agent.parentAgentId }).length;
+  // A sub-agent closes with the chat that started it, so it counts only when that chat is in another workspace.
+  const here = new Set(useAgents({ hosts: hostIds, where: (agent) => agent.workspaceId === workspaceId }).map((agent) => agent.id));
+  const others = useAgents({ hosts: hostIds, where: (agent) => agent.workspaceId === workspaceId && agent.id !== chatId && !(agent.parentAgentId && here.has(agent.parentAgentId)) }).length;
   if (!view.brief || !offersCleanUp(view)) return null;
-  const files = view.brief.files.slice(0, FILES_OFFERED);
+  const { files } = view.brief;
   const worktree = removeWorktree(info, others);
   const name = info && info !== "loading" ? info.name : "this worktree";
   if (!files.length && !worktree) return null;

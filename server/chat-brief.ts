@@ -6,7 +6,7 @@ import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promise
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import { briefSchema, buildBrief, chatLine, promptText, type HelperAnswer, helperPrompt, latestReply, memberOf, parseHelperAnswer, visibleBrief, withHelper, type Brief, type BriefView, type ChatLine, type LiveState } from "../shared/chat-brief";
+import { briefSchema, buildBrief, chatLine, offersCleanUp, promptText, type HelperAnswer, helperPrompt, latestReply, memberOf, parseHelperAnswer, visibleBrief, withHelper, type Brief, type BriefView, type ChatLine, type LiveState } from "../shared/chat-brief";
 import { ASKING_MODE, emptyWorkdir, LEAN, TITLE_HELPER } from "./titles";
 import { baseProvider } from "./polish/pages/html-tool";
 import { execCommand } from "@getpaseo/plugin/server";
@@ -67,7 +67,7 @@ export function createBriefStore(deps: BriefDeps) {
   const listeners = new Map<string, Set<() => void>>();
   const helping = new Set<string>();
   const prs = createPrStatus(deps);
-  const lineListeners = new Set<(id: string) => void>();
+  const lineListeners = new Set<() => void>();
 
   const file = (id: string, kind: "brief" | "dismissed") => { if (!SAFE_ID.test(id)) throw new Error("Not an agent id"); return join(deps.dir(), `${id}.${kind}.json`); };
   async function write(path: string, value: unknown) {
@@ -100,12 +100,13 @@ export function createBriefStore(deps: BriefDeps) {
       return new Map(found.flatMap((line) => (line ? [[line.agentId, line] as const] : [])));
     })();
   }
+  const linesChanged = () => { for (const listener of lineListeners) listener(); };
   async function updateLine(id: string) {
     const all = await allLines(), before = all.get(id);
     // Read last, so two updates at once both end on what is stored now.
     const line = await lineOf(id);
     if (line) all.set(id, line); else all.delete(id);
-    if (JSON.stringify(before ?? null) !== JSON.stringify(line)) for (const listener of lineListeners) listener(id);
+    if (JSON.stringify(before ?? null) !== JSON.stringify(line)) linesChanged();
   }
   function refreshPrs(id: string, list: Brief["prs"], why: Parameters<typeof prs.refresh>[1]) {
     if (list.length) void prs.refresh(list, why).then((changed) => { if (changed && !stopped) emit(id); });
@@ -220,7 +221,7 @@ export function createBriefStore(deps: BriefDeps) {
     if (!brief) return { brief: null, members, helper };
     const shown = visibleBrief(brief, dismissed);
     // The brief is shown at once; a status GitHub has yet to give follows as a change.
-    const listed = { ...shown, prs: prs.attach(shown.prs), files: (await planFiles(id, shown)).slice(-FILES_OFFERED) };
+    const listed = { ...shown, prs: prs.attach(shown.prs), files: offersCleanUp({ brief: shown, members, helper }) ? (await planFiles(id, shown)).slice(-FILES_OFFERED) : [] };
     refreshPrs(id, shown.prs, "auto");
     return { brief: listed, members, helper };
   }
@@ -287,21 +288,22 @@ export function createBriefStore(deps: BriefDeps) {
     },
     dismiss,
     async trashFile(id: string, itemId: string) {
-      const brief = await readBrief(id);
-      const found = brief && (await planFiles(id, visibleBrief(brief, await readDismissed(id)))).find((entry) => entry.id === itemId);
-      if (!found) throw new Error("This plan file is no longer there to move, or git tracks it now");
+      // Only what the panel would be offered now: the chat may have started again since it was drawn.
+      const found = (await view(id)).brief?.files.find((entry) => entry.id === itemId);
+      if (!found) throw new Error("This plan file is no longer offered: it is gone, git tracks it now, or the chat is working again");
       const outcome = await deps.trash(found.path);
       if (!outcome.ok) throw new Error(outcome.message ?? "The file could not be moved to the Trash");
       await dismiss(id, itemId);
     },
     /** The sidebar lines of every chat; none while the helper that finds questions is off. */
     async lines() { return (await deps.helperOn().catch(() => false)) ? [...(await allLines()).values()] : []; },
-    listenLines(listener: (id: string) => void) { lineListeners.add(listener); return () => { lineListeners.delete(listener); }; },
+    listenLines(listener: () => void) { lineListeners.add(listener); return () => { lineListeners.delete(listener); }; },
     listen(id: string, listener: () => void) {
       const set = listeners.get(id) ?? new Set();
       set.add(listener); listeners.set(id, set);
       return () => { set.delete(listener); if (!set.size) listeners.delete(id); };
     },
+    linesChanged,
     readBrief,
     notify: emit,
     stop() { stopped = true; listeners.clear(); lineListeners.clear(); },

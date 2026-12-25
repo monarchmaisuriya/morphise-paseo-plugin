@@ -1,12 +1,12 @@
 // The status of the pull requests Activities lists, from the signed-in `gh`. Kept in memory: a restart costs one call each.
 import type { Brief } from "../shared/chat-brief";
-import { prStages, type PrStatus } from "../shared/pr-stages";
+import { PR_STATUS_AGE_MS, prStages, type PrStatus } from "../shared/pr-stages";
 import { GH_PR_FIELDS, recordFromGh, stillOpen, type GhPrView } from "../shared/workspace-pr";
 
 type Prs = Brief["prs"];
 /** Why a status is wanted: the panel's own reads, the end of a turn (which may have pushed or merged), or a person's press. */
 export type PrRefresh = "auto" | "turn" | "press";
-const LEAST_AGE: Record<PrRefresh, number> = { auto: 5 * 60_000, turn: 30_000, press: 30_000 };
+const LEAST_AGE: Record<PrRefresh, number> = { auto: PR_STATUS_AGE_MS, turn: 30_000, press: 30_000 };
 const KEPT = 200;
 
 export interface PrStatusDeps { gh(args: string[]): Promise<string>; now(): number; log(message: string): void }
@@ -19,7 +19,7 @@ export function createPrStatus(deps: PrStatusDeps) {
   const shown = (status: PrStatus | null) => JSON.stringify(status && prStages(status));
 
   async function ask(url: string): Promise<boolean> {
-    const before = known.get(url)?.status ?? null;
+    const before = known.get(url)?.status ?? null, askedAt = deps.now();
     let status = before;
     try {
       const { state, checks, review, fetchedAt } = recordFromGh(JSON.parse(await deps.gh(["pr", "view", url, "--json", GH_PR_FIELDS])) as GhPrView, "", new Date(deps.now()).toISOString());
@@ -29,7 +29,7 @@ export function createPrStatus(deps: PrStatusDeps) {
       if (!logged.has(message)) { logged.add(message); deps.log(`pull request status: ${message}`); }
     }
     known.delete(url);
-    known.set(url, { status, askedAt: deps.now() });
+    known.set(url, { status, askedAt });
     if (known.size > KEPT) known.delete(known.keys().next().value!);
     return shown(before) !== shown(status);
   }

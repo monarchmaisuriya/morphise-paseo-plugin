@@ -51,17 +51,17 @@ it("gives the sidebar a chat's question or ready text, and says when it changes"
   const entries = [user, answer("a1")];
   const reply = JSON.stringify({ questions: [{ text: "Which one?", answers: [] }], paste: [{ label: "RCA", text: "draft" }] });
   const store = setup(entries, {}, reply);
-  const changed: string[] = [];
-  store.listenLines((id) => changed.push(id));
+  let changed = 0;
+  store.listenLines(() => changed++);
   await store.turnEnded(agent, "t1", "completed");
-  await expect.poll(() => changed.length).toBe(1);
+  await expect.poll(() => changed).toBe(1);
   expect(await store.lines()).toEqual([{ agentId: "chat", kind: "question", text: "Which one?" }]);
   const { brief } = await store.view("chat");
   await store.dismiss("chat", brief!.questions[0]!.id);
   expect(await store.lines()).toEqual([{ agentId: "chat", kind: "paste", text: "RCA" }]);
   await store.archived("chat");
   expect(await store.lines()).toEqual([]);
-  expect(changed).toHaveLength(3);
+  expect(changed).toBe(3);
 });
 
 it("reads the lines of chats stored before a restart, and gives none while the helper is off", async () => {
@@ -82,4 +82,18 @@ it("shows the brief first and the pull request's status when GitHub answers", as
   expect((await store.view("chat")).brief!.prs[0]!.status).toBeNull();
   await expect.poll(() => changes).toBe(1);
   expect((await store.view("chat")).brief!.prs[0]!.status?.state).toBe("open");
+});
+
+it("offers and moves no file while the chat works again", async () => {
+  const mine = join(cwd, "x_plan.md");
+  await writeFile(mine, "x");
+  let asked = 0;
+  const binned: string[] = [];
+  const store = setup([user, wrote(mine)], { git: async () => { asked++; return 1; }, trash: async (path) => { binned.push(path); return { ok: true, location: null, message: null }; } });
+  await store.turnStarted(agent);
+  expect((await store.view("chat")).brief!.files).toEqual([]);
+  await expect(store.trashFile("chat", `file:${mine}`)).rejects.toThrow("no longer");
+  expect([asked, binned]).toEqual([0, []]);
+  await store.turnEnded(agent, "t1", "completed");
+  expect((await store.view("chat")).brief!.files).toHaveLength(1);
 });

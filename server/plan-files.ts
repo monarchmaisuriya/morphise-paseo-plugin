@@ -1,13 +1,19 @@
 /// <reference types="node" />
 // Which of the plan files a chat touched may be offered for the Trash: its own, still there, in its folder, outside git.
 import { lstat, realpath } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import type { PlanFile } from "../shared/chat-brief";
 import { isInside } from "./machine-cleaner/fs";
 
 /** Runs git and gives its exit code; null when it could not run. */
 export type Git = (cwd: string, args: string[]) => Promise<number | null>;
-const NOT_A_REPOSITORY = 128;
+const UNTRACKED = 1, FATAL = 128;
+
+/** Whether a folder or one above it holds a `.git`. Git's own code 128 cannot tell: every fatal error has it. */
+async function inRepository(folder: string): Promise<boolean> {
+  const found = await lstat(join(folder, ".git")).then(() => true, (error: NodeJS.ErrnoException) => { if (error.code === "ENOENT") return false; throw error; });
+  return found || (dirname(folder) !== folder && inRepository(dirname(folder)));
+}
 
 /** The real path of a plan file that may be offered; null for any other. */
 async function offered(file: PlanFile, cwd: string, git: Git): Promise<string | null> {
@@ -19,7 +25,7 @@ async function offered(file: PlanFile, cwd: string, git: Git): Promise<string | 
     if (!isInside(real, await realpath(cwd))) return null;
     // A tracked file is part of the work: it goes with a commit, not to the Trash.
     const tracked = await git(dirname(real), ["--literal-pathspecs", "ls-files", "--error-unmatch", "--", real]);
-    return tracked === 1 || tracked === NOT_A_REPOSITORY ? real : null;
+    return tracked === UNTRACKED || (tracked === FATAL && !(await inRepository(dirname(real)))) ? real : null;
   } catch { return null; }
 }
 
