@@ -21,6 +21,10 @@ function themeStyle(value: unknown) {
   return typeof value === "string" && RETIRED_THEMES.has(value) ? "glass" : value;
 }
 
+// The app rail's looks: buttons drawn as bordered cards 8px apart, or bare icons with 4px around each.
+export const RAIL_DESIGNS = ["bordered", "minimal"] as const;
+export type RailDesign = (typeof RAIL_DESIGNS)[number];
+
 export const HIDEABLE = ["read", "search", "fetch", "task", "todo"] as const;
 export type Hideable = (typeof HIDEABLE)[number];
 export const RICH_TEXT = ["quote", "table", "code", "inline", "heading", "list", "callout", "rule"] as const;
@@ -63,6 +67,8 @@ export const polishSchema = tolerant({
   runButtons: z.boolean().optional(),
   // The colours of Morphise's theme (THEME_STYLES in ./theme).
   theme: z.preprocess(themeStyle, z.enum(THEME_STYLE_VALUES).optional()),
+  // Web: the app rail's look (RAIL_DESIGNS).
+  railDesign: z.enum(RAIL_DESIGNS).optional(),
   // Features ported from other plugins, each with its own switch (EXTRAS in ../extras).
   artifacts: z.boolean().optional(),
   folder: z.boolean().optional(),
@@ -77,7 +83,7 @@ export type PolishSettings = z.output<typeof polishSchema>;
 
 // Each switch's default; a saved value equal to it is removed (older Morphise versions reject keys
 // they do not know, so an unchanged profile carries none).
-export const POLISH_DEFAULTS: Partial<Record<keyof PolishSettings, unknown>> = { restyle: false, selection: true, imageStacks: false, html: true, linkIcons: true, hoverPreviews: false, tableCopy: false, runButtons: true, theme: "morphise", artifacts: true, folder: true, a2ui: true, notes: true, phoneNotify: false, phoneNotifySubagents: false, phoneNotifyCanceled: false };
+export const POLISH_DEFAULTS: Partial<Record<keyof PolishSettings, unknown>> = { restyle: false, selection: true, imageStacks: false, html: true, linkIcons: true, hoverPreviews: false, tableCopy: false, runButtons: true, theme: "morphise", railDesign: "bordered", artifacts: true, folder: true, a2ui: true, notes: true, phoneNotify: false, phoneNotifySubagents: false, phoneNotifyCanceled: false };
 
 // What the restyle's sub-options and the other fixed choices resolve to; read by code that compares a choice with its
 // unchanged value.
@@ -90,7 +96,7 @@ export interface Prefs {
   sidebarNavigation: boolean;
   sidebarRail: boolean;
   sidebarRailWidth: 44 | 52 | 60 | 68;
-  sidebarRailFill: "empty" | "bordered" | "filled";
+  sidebarRailFill: "empty" | "filled" | RailDesign;
   sidebarRailStyle: "line" | "container";
   sidebarRailIconSize: 14 | 16 | 18 | 20 | 22;
   sidebarRailIconWeight: 1.5 | 2 | 2.25 | 2.5;
@@ -178,7 +184,7 @@ export function polishPrefs(chat: ChatSettings | undefined): Prefs {
     sidebarNavigation: true,
     sidebarRail: true,
     sidebarRailWidth: 44,
-    sidebarRailFill: "bordered",
+    sidebarRailFill: polish.railDesign ?? "bordered",
     sidebarRailStyle: "line",
     sidebarRailIconSize: 14,
     sidebarRailIconWeight: 1.5,

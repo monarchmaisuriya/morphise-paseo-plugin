@@ -14,7 +14,14 @@ it.each([
   ["npm ci\nnpm test", "npm ci …"],
   ["cd /w/app", "cd /w/app"],
   ["A=1", "A=1"],
+  ["python3 - <<'E'\nimport json, os\npath = 'a.json'\nfor row in json.load(open(path)): print(row)\nE", "python3: for row in json.load(open(path)): print(row)"],
+  ["cd /w && python3 -I - <<'PY'\n# Count the rows\nprint(1)\nPY\nnpm test", "python3 -I: Count the rows"],
+  ["node <<EOF\nconst fs = require('fs')\nfs.rmSync('x')\nEOF", "node: fs.rmSync('x')"],
+  ["python3 - <<'E'\nimport os\nE", "python3 …"],
+  ["cat > notes.md <<'E'\n# Title\nE", "cat > notes.md …"],
 ])("names %j by its telling part", (command, title) => { expect(commandTitle(command)).toBe(title); });
+
+it("has no title for an empty command", () => { expect([commandTitle(""), commandTitle("  \n ")]).toEqual(["", ""]); });
 
 it("reads a long run of assignments quickly", () => {
   const start = Date.now();

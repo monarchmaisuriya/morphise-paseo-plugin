@@ -42,7 +42,7 @@ export interface BriefPaseo {
       timeline: { refetch(options: { direction: "tail" | "before"; cursor?: Cursor; limit: number; wholeTurns?: boolean }): Promise<TimelinePage> };
       refresh(): Promise<{ agent: FoundAgent } | null>;
     };
-    list(options: { filter: { labels?: Record<string, string>; includeArchived?: boolean; includeBackground?: boolean }; page?: { limit: number; cursor?: string } }): Promise<{ entries: readonly { agent: { id: string; archivedAt?: string | null; background?: boolean; cwd?: string; status?: string; labels?: Record<string, string> } }[]; pageInfo?: { hasMore: boolean; nextCursor: string | null } }>;
+    list(options: { filter: { labels?: Record<string, string>; includeArchived?: boolean; includeBackground?: boolean }; page?: { limit: number; cursor?: string } }): Promise<{ entries: readonly { agent: { id: string; title?: string | null; archivedAt?: string | null; background?: boolean; cwd?: string; status?: string; labels?: Record<string, string> } }[]; pageInfo?: { hasMore: boolean; nextCursor: string | null } }>;
     create(options: { config: { provider: string; modeId?: string; options?: Record<string, unknown>; mcpServers?: Record<string, never> }; env?: Record<string, string>; cwd: string; prompt: string; background: boolean; title: string; metadata: Record<string, true> }): Promise<HelperHandle>;
   };
   config: { get(): Promise<{ config: { providers?: unknown } }> };
@@ -158,12 +158,15 @@ export function createBriefStore(deps: BriefDeps) {
     const history = histories.get(agent.id);
     if (page.hasOlder) brief = withOlder(brief, earlier, history);
     else brief.whole = true;
-    const latest = latestReply(entries as Entry[])?.key ?? null;
+    const latest = latestReply(entries as Entry[]);
     const fresh = helperAnswers.get(agent.id);
-    // The helper's fields belong to the reply it read: kept while that is still the latest reply and the helper is on,
-    // dropped once a newer reply arrives (answering a question makes one) or the helper is turned off.
-    if (fresh && fresh.reply.key === latest) brief = withHelper(brief, fresh.answer, fresh.reply);
-    else if (earlier?.helperRead && earlier.helperRead === latest && (await deps.helperOn().catch(() => false))) brief = { ...brief, goal: earlier.goal?.source === "model" ? earlier.goal : brief.goal, questions: earlier.questions, paste: earlier.paste, helperRead: earlier.helperRead };
+    const kept = earlier && (earlier.helperRead || earlier.goal?.source === "model") && (await deps.helperOn().catch(() => false)) ? earlier : null;
+    // What the chat is for outlives the reply it was read from. The questions and text to paste belong to that reply:
+    // they go once a newer one arrives, and the questions already when the chat gets its next message.
+    if (kept?.goal?.source === "model") brief = { ...brief, goal: kept.goal };
+    if (fresh && latest && fresh.reply.key === latest.key) brief = withHelper(brief, fresh.answer, fresh.reply);
+    else if (kept?.helperRead && latest && kept.helperRead === latest.key) brief = { ...brief, questions: kept.questions, paste: kept.paste, helperRead: kept.helperRead };
+    if (latest?.answered) brief = { ...brief, questions: [] };
     helperAnswers.delete(agent.id);
     if (stopped || archivedIds.has(agent.id)) return null;
     await allLines();
@@ -288,11 +291,13 @@ export function createBriefStore(deps: BriefDeps) {
       for (const { agent } of entries) {
         if (agent.archivedAt || agent.background) continue;
         const child = await settle(agent.id, await readBrief(agent.id));
-        if (child) members.push(memberOf(child, await readDismissed(agent.id)));
+        if (child) members.push(memberOf({ ...child, title: agent.title ?? child.title }, await readDismissed(agent.id)));
       }
     }
     if (!brief) return { brief: null, members, helper };
-    const shown = visibleBrief(brief, dismissed);
+    // A chat renamed since the last rebuild shows its new title.
+    const title = (await paseo?.agents.ref(id).refresh().catch(() => null))?.agent.title ?? brief.title;
+    const shown = { ...visibleBrief(brief, dismissed), title };
     // The brief is shown at once; a status GitHub has yet to give follows as a change.
     const listed = { ...shown, prs: prs.attach(shown.prs), files: offersCleanUp({ brief: shown, members, helper }) ? (await planFiles(id, shown)).slice(-FILES_OFFERED) : [] };
     refreshPrs(id, shown.prs, "auto");

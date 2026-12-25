@@ -5,8 +5,9 @@ import { openExternalUrl, type PluginAgentPanelProps, type PluginClientContext, 
 import { copyText, useToast } from "@getpaseo/plugin/client/ui";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
+import { startTitle, titleStatus } from "../shared/agent-titles";
 import { type ActivityCard, activityCardSettings, cardOrder } from "../shared/activities-cards";
-import { briefChanges, briefDismiss, briefRead, briefRebuild, briefReply, briefTrashFile, type Brief, type BriefState, type BriefView, type Member } from "../shared/chat-brief";
+import { briefChanges, briefDismiss, briefRead, briefRebuild, briefReply, briefTrashFile, chatHeading, type Brief, type BriefState, type BriefView, type Member } from "../shared/chat-brief";
 import { briefPills } from "../shared/brief-pills";
 import { PR_STATUS_AGE_MS, prStages, prStanding, type PrStage } from "../shared/pr-stages";
 import { overlaps, swarmDiscard, swarmFinish, swarmRead, swarmStart, type Swarm } from "../shared/swarm";
@@ -16,7 +17,8 @@ import { plainLine } from "../shared/markdown-text";
 import { Button, Icon, IconButton, useTokens, type Tokens } from "./ui/kit";
 import { CardList, CardScroller } from "./activities-cards";
 import { CleanUp } from "./activities-clean-up";
-import { Excerpt, FirstLine, Group, ICON, indent, RichText, Row, Section, surface, TextButton } from "./activities-parts";
+import { formatElapsed } from "../shared/time-text";
+import { CardButton, Excerpt, FirstLine, Group, ICON, indent, RichText, Row, RowEnd, Section, surface, TextButton } from "./activities-parts";
 import { WithArtifacts } from "./activities-artifacts";
 import { StatsCard } from "./activities-stats";
 import { useDeviceValue } from "./device-choices";
@@ -27,6 +29,8 @@ import { actionLine, activitiesChat, activitiesCount, latestAction, shownPrs, sh
 const PR_REFRESH_MS = PR_STATUS_AGE_MS + 10_000;
 // How many of the chat's latest messages are read to find the tool call under way.
 const ACTION_TAIL = 20;
+// How often a title being written is asked for, and for how long.
+const NAME_POLL_MS = 1500, NAME_POLLS = 120;
 
 export const STATE_LABEL: Record<BriefState, string> = { working: "Working", waiting: "Waiting on you", failed: "Failed", done: "Done", idle: "Not started" };
 
@@ -45,6 +49,7 @@ export function createActivitiesPanel(client: PluginClientContext, { artifacts =
     const [swarm, setSwarm] = useState<Swarm | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState<string | null>(null);
+    const [naming, setNaming] = useState(false);
     const [ownWorktrees, setOwnWorktrees] = useState(true);
     const [now, setNow] = useState(() => new Date());
     const [action, setAction] = useState<string | null>(null);
@@ -102,7 +107,28 @@ export function createActivitiesPanel(client: PluginClientContext, { artifacts =
       finally { await load(); setBusy(null); }
     };
     const send = (text: string) => act(`send:${text}`, () => client.paseo.agents.ref(agentId).send(text), "Sent to the chat");
-    const dismiss = (...itemIds: string[]) => act(`dismiss:${itemIds.join()}`, async () => { for (const itemId of itemIds) await client.rpc(briefDismiss, { agentId, itemId }); });
+    const dismissAll = async (itemIds: readonly string[]) => { for (const itemId of itemIds) await client.rpc(briefDismiss, { agentId, itemId }); };
+    const dismiss = (...itemIds: string[]) => act(`dismiss:${itemIds.join()}`, () => dismissAll(itemIds));
+    // An answered question goes at once; one whose answer could not be sent stays.
+    const answer = (text: string, ...itemIds: string[]) => act("answer", async () => { await client.paseo.agents.ref(agentId).send(text); await dismissAll(itemIds); }, "Sent to the chat");
+    // Writing a name takes a while, and nothing else has to wait for it.
+    const nameChat = async () => {
+      if (naming) return;
+      setNaming(true);
+      try { toast.show(`Named "${await newName()}"`); }
+      catch (cause) { toast.error(cause instanceof Error ? cause.message : String(cause)); }
+      finally { await load(); setNaming(false); }
+    };
+    const newName = async () => {
+      const { jobId } = await client.rpc(startTitle, { agentId });
+      for (let polls = 0; polls < NAME_POLLS; polls++) {
+        await new Promise((resolve) => setTimeout(resolve, NAME_POLL_MS));
+        const job = await client.rpc(titleStatus, { jobId });
+        if (job.state === "failed") throw new Error(`The chat could not be named: ${job.error}`);
+        if (job.state === "done") return job.title;
+      }
+      throw new Error("Naming the chat is taking long. The name shows here if it still arrives.");
+    };
 
     const readReply = async (at: string) => (await client.rpc(briefReply, { agentId, at })).reply;
 
@@ -126,11 +152,11 @@ export function createActivitiesPanel(client: PluginClientContext, { artifacts =
         <View style={{ flex: 1, minHeight: 0 }}>
         {/* The header stays while the cards scroll under it, with a line between them once they do. */}
         <View style={{ paddingHorizontal: t.space.md, paddingTop: t.space.md, borderBottomWidth: 1, borderBottomColor: scrolled ? t.c.border : "transparent" }}>
-          <Header t={t} brief={brief} now={now} onRebuild={() => act("rebuild", () => client.rpc(briefRebuild, { agentId, fresh: true }), "Rebuilt from the chat")} busy={busy === "rebuild"} arranging={arranging} onArrange={() => setArranging(!arranging)} />
+          <Header t={t} brief={brief} now={now} onRebuild={() => act("rebuild", () => client.rpc(briefRebuild, { agentId, fresh: true }), "Rebuilt from the chat")} busy={busy === "rebuild"} naming={naming} onName={() => void nameChat()} arranging={arranging} onArrange={() => setArranging(!arranging)} />
         </View>
         <CardScroller t={t} order={order} onOrder={saveOrder} saveError={orderError} arranging={arranging} onArranged={() => setArranging(false)} onScrolled={setScrolled}>
-          {brief?.goal?.source === "model" ? <RichText t={t} selectable style={{ color: t.c.foregroundMuted, paddingHorizontal: t.space.xs, paddingBottom: t.space.xs }} text={brief.goal.text} /> : null}
-          {brief ? <BriefBlocks t={t} brief={brief} helper={view.helper} busy={busy} send={send} dismiss={dismiss} now={now} action={action} others={others} readReply={readReply} copy={(text) => void copyText(text).then(() => toast.show("Copied"), (cause: unknown) => toast.error(String(cause)))} /> : <CardList t={t} cards={others} />}
+          {brief?.goal?.source === "model" && chatHeading(brief).from !== "goal" ? <RichText t={t} selectable style={{ color: t.c.foregroundMuted, paddingHorizontal: t.space.xs, paddingBottom: t.space.xs }} text={brief.goal.text} /> : null}
+          {brief ? <BriefBlocks t={t} brief={brief} helper={view.helper} busy={busy} send={send} answer={answer} dismiss={dismiss} now={now} action={action} others={others} readReply={readReply} copy={(text) => void copyText(text).then(() => toast.show("Copied"), (cause: unknown) => toast.error(String(cause)))} /> : <CardList t={t} cards={others} />}
         </CardScroller>
         </View>
       );
@@ -173,22 +199,24 @@ const CARD_PILLS = [...PR_PILLS, "failed"];
 
 // The chat's name, its state and since when, and short facts. What it is for scrolls with the cards, and only when the
 // helper wrote it: the first message is often an answer ("1-a, 2-b"), and Started from holds it.
-function Header({ t, brief, now, onRebuild, busy, arranging, onArrange }: { t: Tokens; brief: Brief | null; now: Date; onRebuild(): void; busy: boolean; arranging: boolean; onArrange(): void }) {
+function Header({ t, brief, now, onRebuild, onName, busy, naming, arranging, onArrange }: { t: Tokens; brief: Brief | null; now: Date; onRebuild(): void; onName(): void; busy: boolean; naming: boolean; arranging: boolean; onArrange(): void }) {
   const state = brief?.state ?? "idle";
+  const heading = brief ? chatHeading(brief) : null;
   const since = brief?.stateSince ? ago(brief.stateSince, now) : null;
-  const facts = brief ? briefPills(brief).filter((pill) => !CARD_PILLS.includes(pill.key)) : [];
+  const facts: { key: string; text: string; tone?: string }[] = [...(since ? [{ key: "since", text: since }] : []), ...(brief ? briefPills(brief).filter((pill) => !CARD_PILLS.includes(pill.key)) : [])];
   return (
     <View style={{ gap: t.space.xs, paddingHorizontal: t.space.xs, paddingBottom: t.space.sm }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.sm }}>
-        <Text accessibilityRole="header" selectable numberOfLines={2} style={{ flex: 1, minWidth: 0, color: t.c.foreground, fontSize: t.size("lg"), fontWeight: "600" }}>{brief?.title ?? "Untitled chat"}</Text>
+        <Text accessibilityRole="header" selectable numberOfLines={3} style={{ flex: 1, minWidth: 0, color: t.c.foreground, fontSize: t.size("lg"), fontWeight: "600" }}>{heading?.text ?? "Untitled chat"}</Text>
+        {brief?.source && heading?.from !== "title" ? <IconButton t={t} size="sm" icon="Sparkles" label={naming ? "Naming this chat" : "Name this chat"} disabled={naming} onPress={onName} /> : null}
         <IconButton t={t} size="sm" icon="ArrowUpDown" tone={arranging ? t.c.accent : undefined} label={arranging ? "Done arranging cards" : "Arrange cards"} onPress={onArrange} />
         <IconButton t={t} size="sm" icon="RefreshCw" label={busy ? "Rebuilding" : "Rebuild from the chat"} disabled={busy} onPress={onRebuild} />
       </View>
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: t.space.sm, rowGap: 2 }}>
         <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: stateColor(t, state) }} />
         <Text style={[t.text.meta, { color: stateColor(t, state), fontWeight: "600" }]}>{STATE_LABEL[state]}</Text>
-        {since ? <Text style={t.text.meta}>{since}</Text> : null}
-        {facts.map((fact) => <Text key={fact.key} style={[t.text.meta, fact.tone === "danger" && { color: t.c.statusDanger }]}>{`· ${fact.text}`}</Text>)}
+        {/* The dot ends a fact, so a wrapped line never starts with one. */}
+        {facts.map((fact, index) => <Text key={fact.key} style={[t.text.meta, fact.tone === "danger" && { color: t.c.statusDanger }]}>{index < facts.length - 1 ? `${fact.text} ·` : fact.text}</Text>)}
       </View>
       {!brief ? <Text style={t.text.meta}>No messages yet. This fills in after the first turn.</Text> : null}
     </View>
@@ -203,27 +231,27 @@ const fixRequest = (failed: Brief["failed"][number]) => {
 };
 
 // What the command does and the line that says why it failed; on a press the whole command and what to do about it.
-function FailedCommand({ t, failed, marked, now, busy, send, dismiss, copy }: { t: Tokens; marked: boolean; failed: Brief["failed"][number]; now: Date; busy: string | null; send(text: string): void; dismiss(...ids: string[]): void; copy(text: string): void }) {
+function FailedCommand({ t, failed, now, busy, send, dismiss, copy }: { t: Tokens; failed: Brief["failed"][number]; now: Date; busy: string | null; send(text: string): void; dismiss(...ids: string[]): void; copy(text: string): void }) {
   const [open, setOpen] = useState(false);
   const title = failed.title ?? commandTitle(failed.command);
   return (
     <View>
       <Row t={t} top onPress={() => setOpen(!open)} expanded={open} label={`${open ? "Hide" : "Show"} failed command ${title}, ${exitText(failed.exitCode)}`}>
-        {marked ? <FirstLine t={t}><Icon name="CircleX" size={ICON} color={t.c.statusDanger} /></FirstLine> : null}
+        <FirstLine t={t}><Icon name="CircleX" size={ICON} color={t.c.statusDanger} /></FirstLine>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <Text numberOfLines={open ? undefined : 1} style={[t.text.body, { fontFamily: "monospace", fontSize: t.size("code") }]}>{title}</Text>
-          {failed.note || !open ? <Text selectable={open} numberOfLines={open ? undefined : 1} style={t.text.meta}>{failed.note ?? exitText(failed.exitCode)}</Text> : null}
+          {failed.note || (!open && failed.exitCode !== null) ? <Text selectable={open} numberOfLines={open ? undefined : 2} style={t.text.meta}>{failed.note ?? exitText(failed.exitCode)}</Text> : null}
         </View>
-        <FirstLine t={t}><Icon name={open ? "ChevronDown" : "ChevronRight"} size={ICON} color={t.c.foregroundMuted} /></FirstLine>
+        <RowEnd t={t} time={failed.at && formatElapsed(failed.at, now)} open={open} />
       </Row>
       {open ? (
-        <View style={{ gap: t.space.sm, paddingLeft: marked ? indent(t) : 0, paddingTop: t.space.xs, paddingBottom: t.space.sm }}>
+        <View style={{ gap: t.space.sm, paddingLeft: indent(t), paddingTop: t.space.xs, paddingBottom: t.space.sm }}>
           {failed.command !== title ? <Text selectable style={{ color: t.c.foreground, fontFamily: "monospace", fontSize: t.size("code"), padding: t.space.sm, borderRadius: t.radius.control, backgroundColor: surface.mark(t) }}>{failed.command}</Text> : null}
           <Text style={t.text.meta}>{[exitText(failed.exitCode), ago(failed.at, now)].filter(Boolean).join(" · ")}</Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.space.xs }}>
-            <Button t={t} size="sm" label="Ask the agent to fix" disabled={!!busy} onPress={() => send(fixRequest(failed))} />
-            <Button t={t} size="sm" variant="ghost" icon="Copy" label="Copy command" onPress={() => copy(failed.command)} />
-            <Button t={t} size="sm" variant="ghost" label="Dismiss" disabled={!!busy} onPress={() => dismiss(failed.id)} />
+            <CardButton t={t} label="Ask the agent to fix" disabled={!!busy} onPress={() => send(fixRequest(failed))} />
+            <CardButton t={t} variant="ghost" icon="Copy" label="Copy command" onPress={() => copy(failed.command)} />
+            <CardButton t={t} variant="ghost" label="Dismiss" disabled={!!busy} onPress={() => dismiss(failed.id)} />
           </View>
         </View>
       ) : null}
@@ -279,7 +307,39 @@ const EVIDENCE: Record<Brief["evidence"][number]["kind"], { label: string; icon:
   issue: { label: "Issue", icon: "CircleDot" }, run: { label: "Run", icon: "CirclePlay" }, other: { label: "Link", icon: "Link" },
 };
 
-function BriefBlocks({ t, brief, helper, busy, send, dismiss, copy, now, action, others, readReply }: { action: string | null; others: Partial<Record<ActivityCard, ReactNode>>; readReply(at: string): Promise<string | null>; t: Tokens; brief: Brief; helper: boolean; busy: string | null; send(text: string): void; dismiss(...ids: string[]): void; copy(text: string): void; now: Date }) {
+// A press answers the only question. Several are answered in one message, since any message settles them all: each press
+// picks an answer, and one button sends what was picked.
+function Questions({ t, questions, busy, answer, dismiss }: { t: Tokens; questions: Brief["questions"]; busy: string | null; answer(text: string, ...ids: string[]): void; dismiss(...ids: string[]): void }) {
+  const [picked, setPicked] = useState<Record<string, string>>({});
+  const several = questions.length > 1;
+  const chosen = questions.filter((question) => question.answers.includes(picked[question.id] ?? ""));
+  const choices = questions.filter((question) => question.answers.length).length;
+  return (
+    <>
+      {questions.map((question) => (
+        <View key={question.id} style={{ gap: t.space.sm }}>
+          <RichText t={t} selectable text={question.text} />
+          <View accessibilityRole={several && question.answers.length ? "radiogroup" : undefined} accessibilityLabel={several ? plainLine(question.text) : undefined} style={{ flexDirection: "row", flexWrap: "wrap", gap: t.space.xs }}>
+            {question.answers.map((text) => {
+              const checked = picked[question.id] === text;
+              return <CardButton key={text} t={t} label={text} disabled={!!busy} accessibilityLabel={`Answer ${text}`} variant={several && checked ? "primary" : "secondary"} checked={several ? checked : undefined}
+                onPress={() => (several ? setPicked({ ...picked, [question.id]: text }) : answer(text, question.id))} />;
+            })}
+            <CardButton t={t} variant="ghost" label="Dismiss" disabled={!!busy} onPress={() => dismiss(question.id)} />
+          </View>
+        </View>
+      ))}
+      {several && choices ? (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: t.space.sm }}>
+          <CardButton t={t} variant="primary" icon="Send" label={busy === "answer" ? "Sending…" : "Send answers"} disabled={!!busy || !chosen.length} onPress={() => answer(chosen.map((question) => `${plainLine(question.text)}\n${picked[question.id]}`).join("\n\n"), ...questions.map((question) => question.id))} />
+          <Text style={t.text.meta}>{`${chosen.length} of ${choices} picked`}</Text>
+        </View>
+      ) : null}
+    </>
+  );
+}
+
+function BriefBlocks({ t, brief, helper, busy, send, answer, dismiss, copy, now, action, others, readReply }: { action: string | null; others: Partial<Record<ActivityCard, ReactNode>>; readReply(at: string): Promise<string | null>; t: Tokens; brief: Brief; helper: boolean; busy: string | null; send(text: string): void; answer(text: string, ...ids: string[]): void; dismiss(...ids: string[]): void; copy(text: string): void; now: Date }) {
   const [stepsOpen, setStepsOpen] = useState(false);
   const [allPrs, setAllPrs] = useState(false);
   const asks = brief.permissions.length + brief.questions.length;
@@ -288,27 +348,20 @@ function BriefBlocks({ t, brief, helper, busy, send, dismiss, copy, now, action,
   const loose = brief.failed.filter((failed) => !ofStep.some((entry) => entry.failed === failed));
   // A failure of the latest turn is about how the chat stands now; an older one waits behind its title.
   const isCurrent = (failed: Brief["failed"][number]) => brief.state === "failed" || (failed.turnId !== null && failed.turnId === brief.activity[0]?.turnId);
+  const stepsFailed = ofStep.filter((entry) => isCurrent(entry.failed)).length;
   const stepsDone = brief.steps.filter((step) => step.status === "completed").length;
   const prs = shownPrs(brief.prs, isFinished, allPrs);
   const prFacts = briefPills(brief).filter((pill) => PR_PILLS.includes(pill.key)).map((pill) => pill.text);
-  const failedCommand = (failed: Brief["failed"][number], marked: boolean) => <FailedCommand key={failed.id} t={t} failed={failed} marked={marked} now={now} busy={busy} send={send} dismiss={dismiss} copy={copy} />;
+  const failedCommand = (failed: Brief["failed"][number]) => <FailedCommand key={failed.id} t={t} failed={failed} now={now} busy={busy} send={send} dismiss={dismiss} copy={copy} />;
   const cards: Partial<Record<ActivityCard, ReactNode>> = {
       ...others,
       "needs-you": asks === 0 ? null : <Section t={t} icon="Hand" title={`Needs you · ${asks}`} tone={t.c.statusWarning} gap={t.space.md}>
         {brief.permissions.map((permission) => <Row key={permission.id} t={t}><Icon name="ShieldAlert" size={ICON} color={t.c.statusWarning} /><Text style={[t.text.body, { flex: 1 }]}>Permission: {permission.title}. Answer it in the chat.</Text></Row>)}
-        {brief.questions.map((question) => (
-          <View key={question.id} style={{ gap: t.space.sm }}>
-            <RichText t={t} selectable text={question.text} />
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.space.xs }}>
-              {question.answers.map((answer) => <Button key={answer} t={t} size="sm" label={answer} disabled={!!busy} accessibilityLabel={`Answer ${answer}`} onPress={() => send(answer)} />)}
-              <Button t={t} size="sm" variant="ghost" label="Dismiss" disabled={!!busy} onPress={() => dismiss(question.id)} />
-            </View>
-          </View>
-        ))}
+        <Questions t={t} questions={brief.questions} busy={busy} answer={answer} dismiss={dismiss} />
       </Section>,
       now: <NowCard t={t} brief={brief} action={action} />,
       steps: brief.steps.length ? (
-        <Group t={t} icon="ListChecks" title="Steps" summary={`${stepsDone} of ${brief.steps.length} done${ofStep.length ? ` · ${ofStep.length} failed` : ""}`} defaultOpen={stepsDone < brief.steps.length || ofStep.some((entry) => isCurrent(entry.failed))}>
+        <Group t={t} icon="ListChecks" title="Steps" summary={`${stepsDone} of ${brief.steps.length} done${stepsFailed ? ` · ${stepsFailed} failed` : ""}`} defaultOpen={stepsDone < brief.steps.length || stepsFailed > 0}>
           <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: brief.steps.length, now: stepsDone }} style={{ height: 4, marginBottom: t.space.sm, borderRadius: 2, backgroundColor: surface.mark(t), overflow: "hidden" }}>
             <View style={{ height: 4, width: `${(100 * stepsDone) / brief.steps.length}%`, backgroundColor: t.c.statusSuccess }} />
           </View>
@@ -316,9 +369,9 @@ function BriefBlocks({ t, brief, helper, busy, send, dismiss, copy, now, action,
             <View key={`${index}:${step.text}`}>
             <Row t={t}>
               <Icon name={step.status === "completed" ? "CircleCheck" : step.status === "in_progress" ? "CircleDot" : "Circle"} size={ICON} color={step.status === "completed" ? t.c.statusSuccess : step.status === "in_progress" ? t.c.accent : t.c.foregroundMuted} />
-              <RichText t={t} style={[{ flex: 1 }, step.status === "completed" && { color: t.c.foregroundMuted }]} text={`${step.text}${step.status === "in_progress" ? " (running)" : ""}`} />
+              <RichText t={t} style={[{ flex: 1 }, step.status === "completed" && { color: t.c.foregroundMuted }]} text={`${step.text}${step.status !== "in_progress" ? "" : brief.state === "working" || brief.state === "waiting" ? " (running)" : " (not finished)"}`} />
             </Row>
-            {ofStep.some((entry) => entry.index === index) ? <View style={{ paddingLeft: indent(t) }}>{ofStep.filter((entry) => entry.index === index).map((entry) => failedCommand(entry.failed, true))}</View> : null}
+            {ofStep.some((entry) => entry.index === index) ? <View style={{ paddingLeft: indent(t) }}>{ofStep.filter((entry) => entry.index === index).map((entry) => failedCommand(entry.failed))}</View> : null}
             </View>
           ))}
           {brief.steps.length > STEPS_SHOWN ? <TextButton t={t} icon={stepsOpen ? "ChevronUp" : "ChevronDown"} label={stepsOpen ? "Show fewer steps" : `Show all ${brief.steps.length} steps`} onPress={() => setStepsOpen(!stepsOpen)} /> : null}
@@ -331,8 +384,8 @@ function BriefBlocks({ t, brief, helper, busy, send, dismiss, copy, now, action,
         </Group>
       ) : null,
       failed: loose.length ? (
-        <Group t={t} icon="SquareTerminal" tone={loose.some(isCurrent) ? t.c.statusDanger : undefined} title="Failed commands" summary={loose.length} gap={t.space.xs} defaultOpen={loose.some(isCurrent)}>
-          {loose.map((failed) => failedCommand(failed, false))}
+        <Group t={t} icon="SquareTerminal" tone={loose.some(isCurrent) ? t.c.statusDanger : undefined} title="Failed commands" summary={loose.length} defaultOpen={loose.some(isCurrent)}>
+          {loose.map((failed) => failedCommand(failed))}
           {loose.length > 1 ? <TextButton t={t} label="Dismiss all" accessibilityLabel="Dismiss all failed commands" disabled={!!busy} onPress={() => dismiss(...loose.map((failed) => failed.id))} /> : null}
         </Group>
       ) : null,
@@ -353,7 +406,7 @@ function BriefBlocks({ t, brief, helper, busy, send, dismiss, copy, now, action,
             <View key={item.id} style={{ gap: t.space.sm }}>
               <Text style={t.text.label}>{item.label}</Text>
               <Excerpt t={t} text={item.text} name={item.label} />
-              <View style={{ flexDirection: "row", gap: t.space.xs }}><Button t={t} size="sm" icon="Copy" label="Copy" onPress={() => copy(item.text)} /><Button t={t} size="sm" variant="ghost" label="Dismiss" disabled={!!busy} onPress={() => dismiss(item.id)} /></View>
+              <View style={{ flexDirection: "row", gap: t.space.xs }}><CardButton t={t} icon="Copy" label="Copy" onPress={() => copy(item.text)} /><CardButton t={t} variant="ghost" label="Dismiss" disabled={!!busy} onPress={() => dismiss(item.id)} /></View>
             </View>
           ))}
         </Group>
@@ -396,7 +449,7 @@ function SwarmBlock({ t, swarm, ownWorktrees, setOwnWorktrees, busy, onStart, on
         <Text style={t.text.meta}>{swarm.resultsSentAt ? "Results were sent to this chat." : `${reported} of ${swarm.members.length} parts reported. Results go to this chat when all have.`}</Text>
         {swarm.error ? <Text accessibilityRole="alert" style={t.text.danger}>{swarm.error}</Text> : null}
         {swarm.members.map((member) => <Row key={member.agentId} t={t} onPress={openAgent ? () => openAgent(member.agentId) : undefined} label={`Open ${member.title}`}><Icon name={member.result !== null ? "CircleCheck" : member.latest || member.gone ? "CircleAlert" : "CircleDot"} size={ICON} color={member.result !== null ? t.c.statusSuccess : member.latest || member.gone ? t.c.statusWarning : t.c.accent} /><Text style={[t.text.body, { flex: 1 }]}>{member.title}</Text><Text style={t.text.meta}>{state(member)}</Text></Row>)}
-        {!swarm.resultsSentAt ? <View style={{ flexDirection: "row" }}><Button t={t} size="sm" variant="secondary" label={busy === "swarm:finish" ? "Sending…" : "Finish now"} disabled={!!busy} accessibilityLabel="Finish now: send the parts that reported, and stop waiting for the rest" onPress={onFinish} /></View> : null}
+        {!swarm.resultsSentAt ? <View style={{ flexDirection: "row" }}><CardButton t={t} variant="secondary" label={busy === "swarm:finish" ? "Sending…" : "Finish now"} disabled={!!busy} accessibilityLabel="Finish now: send the parts that reported, and stop waiting for the rest" onPress={onFinish} /></View> : null}
       </Group>
     );
   }
@@ -413,7 +466,7 @@ function SwarmBlock({ t, swarm, ownWorktrees, setOwnWorktrees, busy, onStart, on
         </View>
       ))}
       {clash.length ? <Text accessibilityRole="alert" style={{ color: t.c.statusWarning, fontSize: t.text.meta.fontSize }}>Overlap: {clash.map((entry) => `${entry.file} is in ${entry.parts.join(" and ")}`).join("; ")}. Two agents editing one file can undo each other's work.</Text> : null}
-      <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: ownWorktrees }} onPress={() => setOwnWorktrees(!ownWorktrees)} style={{ flexDirection: "row", alignItems: "center", gap: t.space.sm, minHeight: t.compact ? 44 : 28 }}>
+      <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: ownWorktrees }} aria-checked={ownWorktrees} onPress={() => setOwnWorktrees(!ownWorktrees)} style={{ flexDirection: "row", alignItems: "center", gap: t.space.sm, minHeight: t.compact ? 44 : 28 }}>
         <Icon name={ownWorktrees ? "SquareCheck" : "Square"} size={16} color={ownWorktrees ? t.c.accent : t.c.foregroundMuted} />
         <Text style={[t.text.body, { flex: 1 }]}>Give each agent its own worktree (a separate copy of the code on its own branch)</Text>
       </Pressable>

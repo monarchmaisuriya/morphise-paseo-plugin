@@ -37,6 +37,10 @@ it("says what a tool call does in one line, and nothing for other items", () => 
   expect(call("running", { type: "shell", command: "cd /w && npm test" })).toBe("Running npm test");
   expect(call("completed", { type: "read", filePath: "/w/server/api.ts" })).toBe("Read api.ts");
   expect(call("running", { type: "unknown" }, "Lookup")).toBe("Lookup");
+  // A call whose input is still being written has nothing to name yet.
+  expect(call("running", { type: "shell", command: "" })).toBe("Running a command");
+  expect(call("completed", { type: "read", filePath: "" })).toBe("Read a file");
+  expect(call("running", { type: "search", query: "" })).toBe("Searching");
   expect(actionLine({ type: "assistant_message", text: "Hi" })).toBeNull();
 });
 

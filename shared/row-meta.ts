@@ -147,6 +147,17 @@ export function chatTree<Ref extends { key: string; id: string }>(latestFirst: r
   return { top, children };
 }
 
+// The tree with only the agents that match a filter. A chat that does not match stays while one of its sub-agents does, so
+// that sub-agent still has its place under it.
+export function matchingTree<Ref extends { key: string; id: string }>(tree: { top: readonly Ref[]; children: ReadonlyMap<string, readonly Ref[]> }, matches: ReadonlySet<string>): { top: Ref[]; children: Map<string, Ref[]> } {
+  const children = new Map<string, Ref[]>();
+  for (const [id, subs] of tree.children) {
+    const kept = subs.filter((sub) => matches.has(sub.key));
+    if (kept.length) children.set(id, kept);
+  }
+  return { top: tree.top.filter((chat) => matches.has(chat.key) || children.has(chat.id)), children };
+}
+
 // `since` is the workspace's statusEnteredAt when the mark was made: the mark holds while that has
 // not moved, so any status change ends it, and the host's and the app's clocks never meet.
 export type WorkspaceMark = { kind: "done" | "unread"; at: string; since: string | null };

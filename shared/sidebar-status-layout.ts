@@ -2,7 +2,8 @@ import type { Indicator } from "./profile";
 import { formatDuration } from "./time-text";
 import { type StatusSection, STATUS_SECTION_TITLES } from "./sidebar-sections";
 
-const members: Record<StatusSection, readonly string[]> = { awaiting: ["status:needs_input", "status:failed", "status:attention"], ongoing: ["status:running", "status:waiting"], completed: ["status:done"] };
+/** The states each Status section holds, for its rows and for the chats listed under them. */
+export const STATUS_SECTION_STATES: Record<StatusSection, readonly Indicator[]> = { awaiting: ["needs_input", "failed", "attention"], ongoing: ["running", "waiting"], completed: ["done"] };
 
 export function statusLayoutKey(indicator: Indicator) {
   // Awaiting holds everything that needs you: a permission request, a failure, or a finished result you have not read.
@@ -12,7 +13,7 @@ export function statusLayoutKey(indicator: Indicator) {
 export function statusLayoutGroups<Ref extends { key: string }>(sections: readonly { key: string; items: readonly Ref[] }[], order: readonly StatusSection[]) {
   return order.map((id) => {
     const seen = new Set<string>();
-    const items = sections.filter((section) => section.key === `status-layout:${id}` || members[id].includes(section.key)).flatMap((section) => section.items).filter((ref) => {
+    const items = sections.filter((section) => section.key === `status-layout:${id}` || STATUS_SECTION_STATES[id].some((state) => section.key === `status:${state}`)).flatMap((section) => section.items).filter((ref) => {
       if (seen.has(ref.key)) return false;
       seen.add(ref.key);
       return true;

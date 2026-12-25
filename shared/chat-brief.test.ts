@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildBrief, chatLine, hideSecrets, joinBriefs, looksSecret, memberOf, needsYou, parseHelperAnswer, visibleBrief, withHelper, withoutOldReplies, type LiveState } from "./chat-brief";
+import { buildBrief, chatHeading, chatLine, hideSecrets, joinBriefs, looksSecret, memberOf, needsYou, parseHelperAnswer, visibleBrief, withHelper, withoutOldReplies, type LiveState } from "./chat-brief";
 
 const agent = { id: "chat", parentAgentId: null, title: "Fix login" };
 const idle: LiveState = { running: false, outcome: "completed", since: "2026-12-25T10:00:00Z", permissions: [] };
@@ -42,6 +42,15 @@ describe("rule-built brief", () => {
     expect(brief.failed).toEqual([{ id: "failed:t2:c3", messageId: null, turnId: "t2", command: "npm run lint", title: "npm run lint", exitCode: 2, stepIndex: null, at: at(5), note: null }]);
     expect(brief.steps).toEqual([]);
     expect(brief.prs).toEqual([]);
+  });
+
+  it.each([
+    ["text", "Exit code 1\nTraceback (most recent call last):\n  File \"<stdin>\", line 1\nModuleNotFoundError: No module named 'PIL'"],
+    ["text blocks", [{ type: "text", text: "Exit code 1" }, { type: "text", text: "ModuleNotFoundError: No module named 'PIL'" }]],
+  ])("reads why a Claude command failed from its error, given as %s", (_, content) => {
+    const call = { turnId: "t1", timestamp: at(5), item: { type: "tool_call", callId: "c1", name: "Bash", status: "failed", error: { type: "tool_result", is_error: true, content }, detail: { type: "shell", command: "python3 draw.py" } } };
+    const brief = buildBrief(agent, [prompt("draw it", 1, "t1"), call], idle, new Map(), Date.parse(at(6)));
+    expect(brief.failed).toMatchObject([{ exitCode: 1, note: "ModuleNotFoundError: No module named 'PIL'" }]);
   });
 
   it("reports the turn's edits and keeps every turn, newest first", () => {
@@ -152,6 +161,35 @@ describe("helper answers", () => {
     const shown = visibleBrief(brief, new Set([brief.questions[0]!.id]));
     expect(shown.questions).toEqual([]);
     expect(memberOf(brief, new Set())).toEqual({ agentId: "chat", title: "Fix login", state: "done", goal: "Explain X", needsYou: 1 });
+  });
+});
+
+describe("a chat's heading", () => {
+  const long = "Please look at the export page because it hangs when a report has more than a thousand rows";
+  const of = (title: string | null, first = long, goal?: string) => {
+    const brief = buildBrief({ ...agent, title }, [prompt(first, 1, "t1")], idle, new Map(), 0);
+    return chatHeading(goal ? { ...brief, goal: { text: goal, source: "model" } } : brief);
+  };
+  it("is the title a person or model gave", () => {
+    expect(of("Export hangs")).toEqual({ text: "Export hangs", from: "title" });
+    expect(of("Fix the export", "Fix the export")).toEqual({ text: "Fix the export", from: "title" });
+    expect(of("Fix the export", "Fix the export\nIt hangs on big reports")).toEqual({ text: "Fix the export", from: "title" });
+  });
+  it("is what the chat is for when the title is only the cut start of its first message", () => {
+    expect(of(long.slice(0, 60), long, "Fix the export hang")).toEqual({ text: "Fix the export hang", from: "goal" });
+    expect(of(`  ${long}`.trim().slice(0, 60), `\n  ${long.replace("look at", "look   at")}`, "Fix the export hang").from).toBe("goal");
+    expect(of(null, long, "Fix the export hang").from).toBe("goal");
+  });
+  it("ends at a whole word when only the first message is known", () => {
+    expect(of(long.slice(0, 60))).toEqual({ text: "Please look at the export page because it hangs when a…", from: "message" });
+    expect(of(null)).toEqual({ text: "Please look at the export page because it hangs when a…", from: "message" });
+    expect(of(null, "Fix **login**")).toEqual({ text: "Fix login", from: "message" });
+    expect(of(null, "x".repeat(200)).text).toBe(`${"x".repeat(59)}…`);
+    expect(of("  ", "").text).toBe("Untitled chat");
+  });
+  it("names a member the same way, without saying it twice", () => {
+    const brief = buildBrief({ ...agent, title: long.slice(0, 60) }, [prompt(long, 1, "t1")], idle, new Map(), 0);
+    expect(memberOf(brief, new Set())).toMatchObject({ title: "Please look at the export page because it hangs when a…", goal: null });
   });
 });
 

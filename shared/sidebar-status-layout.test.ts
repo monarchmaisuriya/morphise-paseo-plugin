@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { statusLayoutGroups, statusLayoutKey, statusLayoutSummary, statusSectionDetail } from "./sidebar-status-layout";
+import { STATUS_SECTION_STATES, statusLayoutGroups, statusLayoutKey, statusLayoutSummary, statusSectionDetail } from "./sidebar-status-layout";
 
 it("combines status groups without duplicating references and follows the selected group order", () => {
   expect(statusLayoutGroups([
@@ -20,6 +20,11 @@ it("keeps query-owned order in combined groups so pin and name ordering span sta
   expect(statusLayoutKey("done")).toBe("status-layout:completed");
   expect(statusLayoutKey("failed")).toBe("status-layout:awaiting");
   expect(statusLayoutGroups([{ key: "status-layout:completed", items: [{ key: "pinned-done" }, { key: "unread" }, { key: "done" }] }], ["awaiting", "ongoing", "completed"])).toEqual([{ key: "status-layout:completed", title: "Completed", items: [{ key: "pinned-done" }, { key: "unread" }, { key: "done" }] }]);
+});
+
+it("lists each section's states where that state's rows go", () => {
+  for (const [id, states] of Object.entries(STATUS_SECTION_STATES)) for (const state of states) expect(statusLayoutKey(state)).toBe(`status-layout:${id}`);
+  expect(Object.values(STATUS_SECTION_STATES).flat()).toHaveLength(6);
 });
 
 it("counts awaiting, running and settled states honestly including empty input", () => {

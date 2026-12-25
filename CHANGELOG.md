@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.215.0 - 2026-12-25
+
+- **Awaiting, Ongoing and Completed list only what matches.** The chats and sub-agents under an open workspace are now in the section's state too, so a finished chat no longer shows under Ongoing. Classic's status filter now covers sub-agents as well.
+- **Project icons are one size in the sidebar.** A GitHub avatar chosen as a project's icon was 14 px beside the 16 px pictures of other projects. All are now 16 px.
+- **A Minimal design for the app rail.** Settings → Sidebar → App rail → Rail design. It removes the buttons' borders, narrows the rail from 52 to 44 px and leaves the same 4 px on every side of a button. Bordered stays the default.
+- **An answered question goes.** It stayed under **Needs you** after you pressed an answer, or replied in the chat, until the agent's next reply had been read. Now it goes at once, and stays only if the answer could not be sent. With several questions you pick the answers and **Send answers** sends them in one message.
+- **The chat's heading is no longer a sentence cut mid-word.** When the title is only the start of the first message, Activities shows what the chat is for, or that message cut at a whole word. **Name this chat** beside it writes a real title. A renamed chat shows its new title without a rebuild, and sub-agents get the same headings.
+- **Numbers and labels in Activities read correctly.** Long times show hours ("18h 29m"), large counts have separators, and a wrapped line no longer splits a value from its unit or starts with a dot. "Steps" counts only the failures of the current turn, and a step left open when the chat stopped reads "not finished", not "running". A command that has not arrived yet reads "Running a command".
+- A picked option is announced as picked by screen readers in the desktop and web apps, wherever Morphise uses its own option buttons.
+- **The Artifacts card is shorter.** Each artifact is one line: its title and how long ago. File names show when you open one. This chat's artifacts come alone, and "Show all" adds those of the project's other chats. Copy output instructions and Refresh are small buttons beside it.
+- **History reads as a timeline.** Turns hang on one line, with a dot, or an icon for a turn that failed or was stopped. The time is at the right, and "(no reply)" shows only for a turn with nothing else to show.
+- **Failed commands say why in Claude chats.** They showed only "failed", because Claude's error text was not read. Each now has its error line, its exit code and how long ago. "Last tests" can now tell a failed run in these chats too. A chat's earlier failures get theirs after its next turn or **Rebuild**.
+- A script typed into a command (`python3 - <<'E'`) is named by its opening comment or first telling line.
+- The keyboard's focus ring on a card's header shows whole. Only its lower edge did, as a gray bar.
+
 ## 0.214.0 - 2026-12-25
 
 - **Activities cards can be reordered.** Drag a card by its header (press and hold first in the iOS and Android apps); a line shows where it lands. The order is kept on each device, for every chat, and a card with nothing to show keeps its place. **Arrange cards**, at the top, shows only the headers with arrows to move them, and has **Default order**.

@@ -145,6 +145,12 @@ function record(value: unknown): Record<string, unknown> | null {
 }
 
 const text = (value: unknown) => (typeof value === "string" ? value : "");
+/** Why a call failed, as its provider gave it: a string, a message, or content as a string or text blocks (Claude). */
+export function errorText(error: unknown): string {
+  if (typeof error === "string") return error;
+  const given = record(error)?.content ?? record(error)?.message;
+  return Array.isArray(given) ? given.map((block) => text(record(block)?.text)).filter(Boolean).join("\n") : text(given);
+}
 const num = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
 const cut = (value: string, max: number) => (value.length > max ? `${value.slice(0, max - 3)}...` : value);
 
@@ -326,7 +332,7 @@ export function summarizeToolCall(item: unknown): ToolSummary | null {
     default:
       break;
   }
-  const error = status === "failed" ? (typeof call.error === "string" ? call.error : record(call.error) ? text(record(call.error)?.message) || "Failed" : "Failed") : "";
+  const error = status === "failed" ? errorText(call.error) || "Failed" : "";
   // An edit that failed changed nothing.
   if (status === "failed" && (detailType === "edit" || detailType === "write")) facts.unshift("Not applied");
   const firstLine = subject.split("\n")[0] ?? "";

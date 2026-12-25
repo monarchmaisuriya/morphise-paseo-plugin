@@ -4,7 +4,7 @@ import { Text, View } from "react-native";
 import type { Brief, Turn } from "../shared/chat-brief";
 import { plainLine } from "../shared/markdown-text";
 import { formatElapsed } from "../shared/time-text";
-import { FirstLine, Group, ICON, indent, RichText, Row, Section, TextButton } from "./activities-parts";
+import { FirstLine, Group, ICON, indent, RichText, Row, RowEnd, Section, surface, TextButton } from "./activities-parts";
 import { pastTurns } from "./activities-target";
 import { Prose } from "./polish/rows/prose";
 import { Icon, type Tokens } from "./ui/kit";
@@ -27,13 +27,19 @@ export function NowCard({ t, brief, action }: { t: Tokens; brief: Brief; action:
   );
 }
 
+// How a turn ended, on the line that runs down the history: a dot, or an icon when it failed or was stopped.
+function TurnMark({ t, outcome }: { t: Tokens; outcome: Turn["outcome"] }) {
+  if (outcome === "completed") return <View style={{ width: ICON, alignItems: "center" }}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: t.c.foregroundMuted }} /></View>;
+  return <Icon name={outcome === "failed" ? "CircleX" : "CircleSlash"} size={ICON} color={outcome === "failed" ? t.c.statusDanger : t.c.foregroundMuted} />;
+}
+
 // What was asked, the start of the reply, and what the turn did; on a press the steps it finished and the whole reply.
-function PastTurn({ t, turn, now, readReply }: { t: Tokens; turn: Turn; now: Date; readReply(at: string): Promise<string | null> }) {
+function PastTurn({ t, turn, last, now, readReply }: { t: Tokens; turn: Turn; last: boolean; now: Date; readReply(at: string): Promise<string | null> }) {
   const [open, setOpen] = useState(false);
   const [read, setRead] = useState<{ reply: string | null } | "reading" | "failed" | null>(null);
   const outcome = OUTCOME[turn.outcome];
-  const said = turn.text || "(no reply)";
-  const facts = [ago(turn.at, now), turn.edits ? count(turn.edits, "file change") : null, turn.finished.length ? `${count(turn.finished.length, "step")} finished` : null].filter(Boolean).join(" · ");
+  const title = turn.request || turn.text || "(no reply)";
+  const facts = [outcome, turn.edits ? count(turn.edits, "file change") : null, turn.finished.length ? `${count(turn.finished.length, "step")} finished` : null].filter(Boolean).join(" · ");
   const more = turn.replyKept || (!!turn.reply && turn.reply !== plainLine(turn.text));
   const canOpen = more || turn.finished.length > 0;
   const fetchReply = () => {
@@ -42,18 +48,22 @@ function PastTurn({ t, turn, now, readReply }: { t: Tokens; turn: Turn; now: Dat
     readReply(turn.at).then((reply) => setRead({ reply }), () => setRead("failed"));
   };
   const reply = turn.reply ?? (typeof read === "object" ? read?.reply : null);
+  // The line runs from under this turn's mark to over the next one's.
+  const markMiddle = 6 + t.text.body.lineHeight / 2, clear = ICON / 2 + 3;
   return (
     <View>
-      <Row t={t} top onPress={canOpen ? () => { if (!open) fetchReply(); setOpen(!open); } : undefined} expanded={canOpen ? open : undefined} label={`${open ? "Hide" : "Show"} turn: ${plainLine(turn.request || said).slice(0, 80)}`}>
-        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <RichText t={t} numberOfLines={open ? undefined : 2} text={turn.request || said} />
-          {turn.request && !(open && more) ? <RichText t={t} style={t.text.meta} numberOfLines={open ? undefined : 1} text={said} /> : null}
-          <Text style={t.text.meta}>{outcome ? <Text style={{ color: t.c.statusDanger }}>{outcome}{facts ? " · " : ""}</Text> : null}{facts}</Text>
+      {last ? null : <View pointerEvents="none" style={{ position: "absolute", left: ICON / 2 - 0.5, top: markMiddle + clear, bottom: clear - markMiddle, width: 1, backgroundColor: surface.line(t) }} />}
+      <Row t={t} top onPress={canOpen ? () => { if (!open) fetchReply(); setOpen(!open); } : undefined} expanded={canOpen ? open : undefined} label={`${open ? "Hide" : "Show"} turn: ${plainLine(title).slice(0, 80)}`}>
+        <FirstLine t={t}><TurnMark t={t} outcome={turn.outcome} /></FirstLine>
+        <View style={{ flex: 1, minWidth: 0, gap: 2, paddingBottom: t.space.xs }}>
+          <RichText t={t} numberOfLines={open ? undefined : 2} text={title} />
+          {turn.request && turn.text && !(open && more) ? <Text numberOfLines={open ? undefined : 1} style={t.text.meta}>{plainLine(turn.text)}</Text> : null}
+          {facts ? <Text style={[t.text.meta, turn.outcome === "failed" && { color: t.c.statusDanger }]}>{facts}</Text> : null}
         </View>
-        {canOpen ? <FirstLine t={t}><Icon name={open ? "ChevronDown" : "ChevronRight"} size={ICON} color={t.c.foregroundMuted} /></FirstLine> : null}
+        <RowEnd t={t} time={turn.at && formatElapsed(turn.at, now)} open={canOpen ? open : undefined} />
       </Row>
       {open ? (
-        <View style={{ gap: t.space.sm, paddingBottom: t.space.md }}>
+        <View style={{ gap: t.space.sm, paddingLeft: indent(t), paddingBottom: t.space.md }}>
           {turn.finished.length ? <View>{turn.finished.map((step, index) => <Row key={`${index}:${step}`} t={t}><Icon name="CircleCheck" size={ICON} color={t.c.statusSuccess} /><RichText t={t} style={{ flex: 1 }} text={step} /></Row>)}</View> : null}
           {more && reply ? <Prose text={reply} /> : null}
           {read === "reading" ? <Text style={t.text.meta}>Reading the reply…</Text> : null}
@@ -69,9 +79,10 @@ export function History({ t, brief, now, readReply }: { t: Tokens; brief: Brief;
   const [all, setAll] = useState(false);
   const turns = pastTurns(brief);
   if (!turns.length) return null;
+  const shown = all ? turns : turns.slice(0, TURNS_SHOWN);
   return (
-    <Group t={t} icon="History" title="History" summary={count(turns.length, "turn")} gap={t.space.xs}>
-      {(all ? turns : turns.slice(0, TURNS_SHOWN)).map((turn, index) => <PastTurn key={`${turn.at}:${turn.turnId ?? turns.length - index}`} t={t} turn={turn} now={now} readReply={readReply} />)}
+    <Group t={t} icon="History" title="History" summary={count(turns.length, "turn")}>
+      {shown.map((turn, index) => <PastTurn key={`${turn.at}:${turn.turnId ?? turns.length - index}`} t={t} turn={turn} last={index === shown.length - 1} now={now} readReply={readReply} />)}
       {turns.length > TURNS_SHOWN ? <TextButton t={t} icon={all ? "ChevronUp" : "ChevronDown"} label={all ? "Show fewer turns" : `Show all ${turns.length} turns`} onPress={() => setAll(!all)} /> : null}
       {brief.whole ? null : <Text style={t.text.meta}>Earlier turns of this chat are not listed yet.</Text>}
     </Group>

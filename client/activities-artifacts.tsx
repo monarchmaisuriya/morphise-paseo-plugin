@@ -7,10 +7,11 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { z } from "zod";
 import { type ArtifactRecord, listArtifactsRpc, outputInstructions, watchArtifactsSubscription } from "../shared/project-artifacts/artifacts";
+import { formatElapsed } from "../shared/time-text";
 import { FirstLine, Group, ICON, Row, TextButton } from "./activities-parts";
 import { ArtifactView } from "./project-artifacts/artifacts-panel";
-import { formatWhen, kindIcon } from "./project-artifacts/format";
-import { Icon, type Tokens, useTokens } from "./ui/kit";
+import { kindIcon } from "./project-artifacts/format";
+import { Icon, IconButton, type Tokens, useTokens } from "./ui/kit";
 
 type Props = Pick<PluginWorkspacePanelProps, "theme" | "layout" | "workspaceId" | "tab"> & {
   /** The chat the panel shows; null when none is open. */
@@ -55,9 +56,11 @@ function ArtifactsCard({ t, agentId, artifacts, projectName, error, onOpen, onRe
   const own = (artifacts ?? []).filter((artifact) => agentId !== null && artifact.agentId === agentId);
   const others = (artifacts ?? []).filter((artifact) => !own.includes(artifact));
   const listed = [...own, ...others];
-  const shown = all ? listed : listed.slice(0, ARTIFACTS_SHOWN);
+  // This chat's own come alone; the project's others wait behind "Show all".
+  const first = (own.length ? own : listed).slice(0, ARTIFACTS_SHOWN);
+  const shown = all ? listed : first;
   return (
-    <Group t={t} icon="Package" title="Artifacts" summary={artifacts ? (own.length && others.length ? `${own.length} from this chat · ${listed.length} in all` : listed.length) : null} defaultOpen={error !== null || own.length > 0 || (agentId === null && listed.length > 0)}>
+    <Group t={t} icon="Package" title="Artifacts" summary={artifacts ? (own.length && others.length ? `${own.length} of ${listed.length}` : listed.length) : null} defaultOpen={error !== null || own.length > 0 || (agentId === null && listed.length > 0)}>
       {error ? <Text accessibilityRole="alert" style={t.text.danger}>Artifacts could not load: {error}</Text> : null}
       {!error && !artifacts ? <Text style={t.text.meta}>Loading…</Text> : null}
       {artifacts?.length === 0 ? <Text style={t.text.meta}>No artifacts yet. Reports, notes, images and spreadsheets that agents in this project save show up here. Chat replies that read like a document are saved too, marked "auto".</Text> : null}
@@ -65,20 +68,22 @@ function ArtifactsCard({ t, agentId, artifacts, projectName, error, onOpen, onRe
         <View key={artifact.id}>
           {own.length && index === own.length ? <Text style={[t.text.meta, { paddingTop: t.space.sm }]}>{projectName ? `Other chats in ${projectName}` : "Other chats"}</Text> : null}
           <Row t={t} top onPress={() => onOpen(artifact.id)} label={`Open artifact ${artifact.title}`}>
-            <FirstLine t={t}><Icon name={kindIcon(artifact.kind)} size={ICON} color={t.c.accent} /></FirstLine>
+            <FirstLine t={t}><Icon name={kindIcon(artifact.kind)} size={ICON} color={t.c.foregroundMuted} /></FirstLine>
             <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-              <Text numberOfLines={2} style={t.text.body}>{artifact.title}</Text>
-              <Text numberOfLines={1} style={t.text.meta}>{[artifact.filename, formatWhen(artifact.updatedAt), artifact.origin === "auto" ? "auto" : null].filter(Boolean).join(" · ")}</Text>
+              <Text numberOfLines={1} style={t.text.body}>{artifact.title}</Text>
               {own.includes(artifact) ? null : <Text numberOfLines={1} style={t.text.meta}>{[artifact.agentTitle ?? artifact.provider ?? "unknown agent", artifact.workspaceName].filter(Boolean).join(" · ")}</Text>}
             </View>
-            <FirstLine t={t}><Icon name="ChevronRight" size={ICON} color={t.c.foregroundMuted} /></FirstLine>
+            <FirstLine t={t}><Text style={t.text.meta}>{[artifact.origin === "auto" ? "auto" : null, formatElapsed(artifact.updatedAt, new Date())].filter(Boolean).join(" · ")}</Text></FirstLine>
           </Row>
         </View>
       ))}
-      {listed.length > ARTIFACTS_SHOWN ? <TextButton t={t} icon={all ? "ChevronUp" : "ChevronDown"} label={all ? "Show fewer artifacts" : `Show all ${listed.length} artifacts`} onPress={() => setAll(!all)} /> : null}
-      <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: t.space.md }}>
-        <TextButton t={t} icon="ClipboardCopy" label="Copy output instructions" accessibilityLabel="Copy output instructions for agents" onPress={onCopyInstructions} />
-        <TextButton t={t} icon="RefreshCw" label="Refresh" accessibilityLabel="Refresh artifacts" onPress={onRefresh} />
+      <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.xs }}>
+        <View style={{ flex: 1 }}>
+          {listed.length > first.length ? <TextButton t={t} icon={all ? "ChevronUp" : "ChevronDown"} label={all ? "Show fewer artifacts" : `Show all ${listed.length} artifacts`} onPress={() => setAll(!all)} /> : null}
+          {artifacts?.length === 0 ? <TextButton t={t} icon="ClipboardCopy" label="Copy output instructions" accessibilityLabel="Copy output instructions for agents" onPress={onCopyInstructions} /> : null}
+        </View>
+        {artifacts?.length === 0 ? null : <IconButton t={t} size="sm" icon="ClipboardCopy" label="Copy output instructions for agents" onPress={onCopyInstructions} />}
+        <IconButton t={t} size="sm" icon="RefreshCw" label="Refresh artifacts" onPress={onRefresh} />
       </View>
     </Group>
   );
