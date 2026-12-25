@@ -39,6 +39,14 @@ const STYLE = "data-morphise-rail-style";
 // "filled" while the Minimal rail draws filled icons.
 const ICONS = "data-morphise-rail-icons";
 const HIDE = "data-morphise-rail-hide";
+// The designs that show a button as its icon alone: the Minimal column, and Rows, which has no column (a row of icons above
+// the list and one below it, each spread evenly between the list's left and right edges).
+const bare = (fill: string) => fill === "minimal" || fill === "rows";
+const BARE = `:is([${FILL}="minimal"], [${FILL}="rows"])`;
+const ROWS = `[${RAIL}="box"][${FILL}="rows"]`;
+// A footer icon's left edge in the Rows design: the icons share the width between the cards' edges (8px in on each side)
+// equally, the first on the left edge and the last on the right.
+const ROW_LEFT = `calc(8px + var(--morphise-rail-inset, 0px) + var(--morphise-rail-order, 0) * (100% - 16px - 2 * var(--morphise-rail-inset, 0px) - var(--morphise-rail-button, 36px)) / max(1, var(--morphise-rail-items, 1) - 1))`;
 // Paseo's Usage footer row (usage/sidebar-item.tsx): a button holding the usage summary, with no icon of its own once loaded.
 const USAGE = '[data-testid="sidebar-usage"]';
 const GLYPH = "data-morphise-rail-glyph";
@@ -82,18 +90,18 @@ export function subscribeSidebarRail(listener: () => void) {
 const W = "var(--morphise-rail-width, 52px)";
 // The space between two rail buttons, in the header and the footer alike: wider when the buttons are drawn as cards.
 export function railGap(fill: string): number {
-  return fill === "filled" || fill === "bordered" ? 8 : fill === "minimal" ? 2 : 4;
+  return fill === "filled" || fill === "bordered" ? 8 : bare(fill) ? 2 : 4;
 }
 const CARD_HEIGHT = 36;
 // A rail button's side. A minimal button shows only its 16px icon, so the space seen is measured between icons: 26px buttons
 // 2px apart in a 40px column leave 12px on every side of an icon.
 export function railButton(fill: string): number {
-  return fill === "minimal" ? 26 : CARD_HEIGHT;
+  return bare(fill) ? 26 : CARD_HEIGHT;
 }
 const MINIMAL_WIDTH = 40;
 // How far the first and last buttons sit inside the edges of the list's first and last cards. A button you can see has its
 // own edge on the card's; a minimal one shows only its icon, so it reaches past the card until the icon's edge is on it.
-const cardInset = (fill: string, icon: number) => (fill === "minimal" ? (icon - railButton(fill)) / 2 : 0);
+const cardInset = (fill: string, icon: number) => (bare(fill) ? (icon - railButton(fill)) / 2 : 0);
 const B = "var(--morphise-rail-button, 36px)";
 const INSET = "var(--morphise-rail-inset, 0px)";
 const ROW_FILL = "var(--colors-surface-sidebar-hover, var(--colors-surface2))";
@@ -145,24 +153,34 @@ ${RAIL_SOLID_CSS(`[${ICONS}="filled"] :is([${RAIL}="row"], [${RAIL}="footer"])`,
 [${RAIL}="footer"] [role="button"]:hover { background-color: ${ROW_FILL} !important; }
 [${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"]) :is([${RAIL}="row"], [${RAIL}="footer"] [role="button"]) { background-color: var(--morphise-rail-button-bg, var(--colors-surface1, var(--colors-surface2))) !important; border: 1px solid var(--colors-border) !important; }
 [${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"]) :is([${RAIL}="row"], [${RAIL}="footer"] [role="button"]):hover, [${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"]) :is([${RAIL}="row"][aria-selected="true"], [${RAIL}="row"]:has(> [${RAIL}="press"][aria-selected="true"])) { background-color: var(--colors-surface2) !important; border-color: var(--colors-border) !important; }
-[${RAIL}="box"][${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"], [${FILL}="minimal"])::before { display: none; }
+[${RAIL}="box"][${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"], ${BARE})::before { display: none; }
 /* With filled, bordered or minimal buttons there is no divider, so the list's 8px card margin already spaces it from the buttons: the
    list starts at the buttons' right edge (8px in from the column's right side), and the gaps window-button, button-card and
    card-sidebar edge are all 8px. */
-[${RAIL}="box"][${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"], [${FILL}="minimal"]):not([${STYLE}="container"]) > :is([${RAIL}="content"], [${RAIL}="after"]) { margin-left: calc(${W} - 8px) !important; max-width: calc(100% - ${W} + 8px) !important; }
+[${RAIL}="box"][${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"], ${BARE}):not([${STYLE}="container"]) > :is([${RAIL}="content"], [${RAIL}="after"]) { margin-left: calc(${W} - 8px) !important; max-width: calc(100% - ${W} + 8px) !important; }
 [${RAIL}="box"] { --morphise-rail-gap: ${railGap("empty")}px; }
 [${RAIL}="box"][${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"]) { --morphise-rail-gap: ${railGap("filled")}px; }
 [${RAIL}="box"][${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"]) [${RAIL}="footer"] { row-gap: 8px; }
 [${FILL}="bordered"] { --morphise-rail-button-bg: transparent; }
-[${RAIL}="box"][${FILL}="minimal"] { --morphise-rail-gap: ${railGap("minimal")}px; }
-[${FILL}="minimal"] :is([${RAIL}="row"], [${RAIL}="footer"] [role="button"]) { border-radius: 6px; }
-[${FILL}="minimal"] [${RAIL}="footer"] { row-gap: ${railGap("minimal")}px; padding: ${railGap("minimal")}px 0 calc(8px + ${INSET}) !important; }
-[${FILL}="minimal"] [${RAIL}="badge"] { top: -4px !important; right: -4px !important; }
+[${RAIL}="box"]${BARE} { --morphise-rail-gap: ${railGap("minimal")}px; }
+${BARE} :is([${RAIL}="row"], [${RAIL}="footer"] [role="button"]) { border-radius: 6px; }
+${BARE} [${RAIL}="footer"] { row-gap: ${railGap("minimal")}px; padding: ${railGap("minimal")}px 0 calc(8px + ${INSET}) !important; }
+${BARE} [${RAIL}="badge"] { top: -4px !important; right: -4px !important; }
 /* Filled container: a panel 8px in from the window edge and 4px from the list, with the workspace toolbar's 6px corner
    (Morphise's control radius); the icons and footer buttons move 2px right to stay centred in it. */
 [${RAIL}="box"][${STYLE}="container"]::before { left: 8px; width: calc(${W} - 12px); top: calc(var(--morphise-rail-top, 0px) + 4px); bottom: 6px; z-index: 0; box-sizing: border-box; border: 1px solid var(--colors-border); border-radius: 6px; background: var(--colors-surface1, var(--colors-surface2)); }
 [${RAIL}="box"][${STYLE}="container"] > [${RAIL}="nav"] { padding-left: 4px; }
 [${RAIL}="box"][${STYLE}="container"] [${RAIL}="footer"] { grid-template-columns: calc(${W} + 4px) minmax(0, 1fr); }
+/* Rows: no column. The header icons are a row above the list and the footer icons a row below it; in both the icons are
+   spread evenly from the cards' left edge to their right edge (8px in), and the list takes the sidebar's full width. */
+${ROWS} > [${RAIL}="nav"] { position: relative !important; top: auto; bottom: auto; width: 100% !important; flex: 0 0 auto !important; overflow: visible; padding: var(--morphise-rail-head, 8px) calc(6px + ${INSET}) 4px; }
+${ROWS} [${RAIL}="nav"] [${RAIL}="group"] { flex-direction: row !important; justify-content: space-between !important; }
+/* A row with no frame of its own takes the 2px a frame gives on each side, so every icon is one step from the next. */
+${ROWS} [${RAIL}="nav"] [${RAIL}="group"] > [${RAIL}="row"] { margin: 0 2px !important; }
+${ROWS} { padding-bottom: calc(var(--morphise-rail-line, 0px) + ${B} + 4px); }
+${ROWS} [${RAIL}="footer"] { width: 100% !important; display: flex !important; flex-direction: row; justify-content: space-between; padding: 0 calc(8px + ${INSET}) var(--morphise-rail-line, 0px) !important; }
+${ROWS} [${RAIL}="footer-item"] { left: ${ROW_LEFT}; bottom: var(--morphise-rail-line, 0px) !important; width: ${B} !important; }
+${ROWS} [${RAIL}="footer"] > [${RAIL}="footer-button"] { left: ${ROW_LEFT}; bottom: var(--morphise-rail-line, 0px) !important; }
 [${HIDE}] { display: none !important; }
 /* Sidebar footer items (Settings > Sidebar > Footer, in its order and visibility) as icons above the footer's own buttons;
    items that are not rows (a status bar) stay under the list. */
@@ -240,8 +258,10 @@ export function installSidebarRail() {
     tip.textContent = label;
     // The tooltip sits on <body>, which Paseo leaves without a font (it sets one on the app root); take the icon's own.
     tip.style.setProperty("font-family", getComputedStyle(row.querySelector(`[${RAIL}="label"]`) ?? row).fontFamily);
-    tip.style.setProperty("left", `${Math.round(rect.right + 8)}px`);
-    tip.style.setProperty("top", `${Math.round(rect.top + rect.height / 2)}px`);
+    // Beside the icon in a column; under it in a row, or over it where the row is the sidebar's last line.
+    const inRow = row.closest(ROWS) !== null, low = rect.top > document.documentElement.getBoundingClientRect().height / 2;
+    tip.style.setProperty("left", `${Math.round(inRow ? rect.left : rect.right + 8)}px`);
+    tip.style.setProperty("top", `${Math.round(inRow ? (low ? rect.top - 18 : rect.bottom + 18) : rect.top + rect.height / 2)}px`);
   };
 
   const commit = (next: Tags, current: Tags, set: (element: DomElement, name: string, value: string) => void, unset: (element: DomElement, name: string) => void) => {
@@ -301,11 +321,13 @@ export function installSidebarRail() {
       put(nextAttributes, box, RAIL, "box");
       put(nextAttributes, box, FILL, prefs.sidebarRailFill);
       put(nextAttributes, box, STYLE, prefs.sidebarRailStyle);
-      put(nextAttributes, box, ICONS, prefs.sidebarRailFill === "minimal" ? prefs.sidebarRailIcons : "outlined");
+      put(nextAttributes, box, ICONS, bare(prefs.sidebarRailFill) ? prefs.sidebarRailIcons : "outlined");
       put(nextStyles, box, "--morphise-rail-icon", `${prefs.sidebarRailIconSize}px`);
       put(nextStyles, box, "--morphise-rail-stroke", `${prefs.sidebarRailIconWeight}px`);
       // Filled buttons need 36px + 8px on each side; the container needs the same minimum to contain its buttons.
-      const width = prefs.sidebarRailFill === "minimal" ? MINIMAL_WIDTH : prefs.sidebarRailFill !== "empty" || prefs.sidebarRailStyle === "container" ? Math.max(52, prefs.sidebarRailWidth) : prefs.sidebarRailWidth;
+      const inRows = prefs.sidebarRailFill === "rows";
+      // Rows has no column: 8px is the width at which the list starts at the sidebar's edge (its cards bring their own margin).
+      const width = inRows ? 8 : prefs.sidebarRailFill === "minimal" ? MINIMAL_WIDTH : prefs.sidebarRailFill !== "empty" || prefs.sidebarRailStyle === "container" ? Math.max(52, prefs.sidebarRailWidth) : prefs.sidebarRailWidth;
       put(nextStyles, box, "--morphise-rail-button", `${railButton(prefs.sidebarRailFill)}px`);
       put(nextStyles, box, "--morphise-rail-inset", `${cardInset(prefs.sidebarRailFill, prefs.sidebarRailIconSize)}px`);
       put(nextStyles, box, "--morphise-rail-width", `${width}px`);
@@ -325,6 +347,7 @@ export function installSidebarRail() {
       const head = Number.isFinite(measured) && measured > -top && measured < 40 ? measured : 8;
       const lift = Math.min(0, head);
       put(nextStyles, box, "--morphise-rail-top", `${top + lift}px`);
+      if (inRows && lift < 0) put(nextStyles, navChild, "margin-top", `${lift}px`);
       put(nextStyles, box, "--morphise-rail-head", `${Math.max(0, head)}px`);
       let contentPlaced = false;
       if (lead) for (const action of Array.from(lead.querySelectorAll(TOP_ACTIONS))) put(nextAttributes, action, HIDE, "");
@@ -335,7 +358,7 @@ export function installSidebarRail() {
         if (child.matches(SEPARATOR)) return void put(nextAttributes, child, RAIL, "separator");
         // The first child after the nav (the view slot) takes the stretching row; the rest (callout, footer) follow it.
         put(nextAttributes, child, RAIL, contentPlaced ? "after" : "content");
-        if (!contentPlaced && lift < 0) put(nextStyles, child, "margin-top", `${lift}px`);
+        if (!contentPlaced && lift < 0 && !inRows) put(nextStyles, child, "margin-top", `${lift}px`);
         contentPlaced = true;
       });
       const rows = Array.from(nav.querySelectorAll(ROW)).filter((row) => !row.closest(BLOCK));
@@ -434,7 +457,10 @@ export function installSidebarRail() {
         const step = railButton(prefs.sidebarRailFill) + railGap(prefs.sidebarRailFill);
         put(nextStyles, box, "--morphise-rail-step", `${step}px`);
         put(nextStyles, box, "--morphise-rail-items", String(moved.length));
-        moved.forEach((item, index) => put(nextStyles, item, "--morphise-rail-slot", String(moved.length - 1 - index)));
+        moved.forEach((item, index) => {
+          put(nextStyles, item, "--morphise-rail-slot", String(moved.length - 1 - index));
+          put(nextStyles, item, "--morphise-rail-order", String(index));
+        });
         const allMoved = rowsView !== null && handled > 0 && handled === items.length;
         if (rowsView && handled) {
           put(nextAttributes, rowsView, RAIL, "footer-rows");

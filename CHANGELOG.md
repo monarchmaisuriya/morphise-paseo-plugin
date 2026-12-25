@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.218.5 - 2026-12-25
+
+- **App rail: Rows design.** Settings → Sidebar → App rail → Rail design has a third choice, Rows. It has no column: the navigation icons sit in a row above the list and the footer icons in a row below it, each spread evenly across the width, so there is no empty stretch between them and the list takes the full width. The Icons choice (Outlined or Filled) applies to it too.
+- **Islands: themes removed.** Settings → Appearance no longer lists Floating Islands · Night and Floating Islands · Day. The floating layout itself is unchanged and takes the space between panels from the theme in use.
+
 ## 0.218.4 - 2026-12-25
 
 - **Activities: colour is back, as a signal.** A state is a small tinted capsule: the chat's state under its title (Working blue, Done green, Needs you amber, Failed red) and where a pull request stands (Merged purple, Closed red, CI passed green). Finished steps and turns have a soft green check, and merged pull requests their purple mark.

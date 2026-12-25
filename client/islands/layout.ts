@@ -2,7 +2,6 @@
 import { type PluginSurfaceProps, useSettings } from "@getpaseo/plugin/client";
 import { useEffect } from "react";
 import { islandGap, islandSettings, type IslandValues } from "../../shared/islands/settings";
-import { islandSeaFor } from "./themes";
 import { setIslands } from "./web";
 
 /**
@@ -17,7 +16,7 @@ export function useIslandLayout(theme: PluginSurfaceProps["theme"]): IslandValue
   useEffect(() => {
     // Until the settings load, the layout restored from the last start stays (restoreIslandsFromCache).
     if (layout === undefined || gap === undefined) return;
-    setIslands(layout, gap, { sea: islandSeaFor(surface0, surface2) ?? surface2 ?? surface1, surface: surface0, border });
+    setIslands(layout, gap, { sea: surface2 ?? surface1, surface: surface0, border });
   }, [layout, gap, surface0, surface1, surface2, border]);
   return values;
 }

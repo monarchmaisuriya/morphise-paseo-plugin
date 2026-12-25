@@ -22,7 +22,7 @@ function themeStyle(value: unknown) {
 }
 
 // The app rail's looks: buttons drawn as bordered cards 8px apart, or bare icons with 4px around each.
-export const RAIL_DESIGNS = ["bordered", "minimal"] as const;
+export const RAIL_DESIGNS = ["bordered", "minimal", "rows"] as const;
 export type RailDesign = (typeof RAIL_DESIGNS)[number];
 // The Minimal rail's icons: Lucide's outlines, or filled versions of them.
 export const RAIL_ICONS = ["outlined", "filled"] as const;

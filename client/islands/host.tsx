@@ -6,17 +6,16 @@ import { NewWorkspaceComposer } from "./composer";
 import type { DialogSwitch } from "./dialog";
 import { closeNewWorkspace, registerHost, requestCloseNewWorkspace, useModalState } from "./store";
 import { useIslandLayout } from "./layout";
-import type { ThemeSwitch } from "./themes";
 
 /**
  * An invisible sidebar item that hosts the dialog: it stays mounted on desktop, so the Modal it
  * draws floats over whichever workspace is on screen. Paseo's own + button opens it (see takeover).
  */
-export function createIslandsHost(themes: ThemeSwitch, dialog: DialogSwitch) {
-  return (props: PluginSidebarItemProps) => <IslandsHost {...props} themes={themes} dialog={dialog} />;
+export function createIslandsHost(dialog: DialogSwitch) {
+  return (props: PluginSidebarItemProps) => <IslandsHost {...props} dialog={dialog} />;
 }
 
-type HostProps = PluginSidebarItemProps & { themes: ThemeSwitch; dialog: DialogSwitch };
+type HostProps = PluginSidebarItemProps & { dialog: DialogSwitch };
 
 function IslandsHost(props: HostProps) {
   const [primary, setPrimary] = useState(false);
@@ -92,11 +91,10 @@ export function NewWorkspaceScreen({ theme, host, layout, params }: PluginScreen
   );
 }
 
-/** Keeps the layout, its themes and the dialog in step with the device settings and the active theme. */
-function IslandsSync({ theme, themes, dialog }: HostProps) {
+/** Keeps the layout and the dialog in step with the device settings and the active theme. */
+function IslandsSync({ theme, dialog }: HostProps) {
   const values = useIslandLayout(theme);
   const layout = values?.layout, dialogOn = values?.dialog;
-  useEffect(() => { if (layout !== undefined) themes.set(layout); }, [themes, layout]);
   useEffect(() => { if (dialogOn !== undefined) dialog.set(dialogOn); }, [dialog, dialogOn]);
   return null;
 }
