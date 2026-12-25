@@ -400,7 +400,7 @@ function useRemindToggle() {
 // `stem`: the x of the line its children hang on (`branch.chat.x` or `branch.sub.x`), when it has children listed; the
 // line then starts under this row's dot (`parentStem`).
 // `checked`: set in selection mode, where the row is a checkbox instead of a button.
-export function RowShell({ selected, checked, child, grandchild, nameOnly, twoLine, actionRows = 1, label, onPress, onLongPress, main, trailing, keepTrailing = false, actions, showActions, disabled, rowRef, onHover, stem, dim = false, shared }: { selected: boolean; checked?: boolean; child?: boolean; nameOnly?: boolean; twoLine?: boolean; actionRows?: number; label: string; onPress(): void; onLongPress?(): void; main: ReactNode; trailing?: ReactNode; keepTrailing?: boolean; actions?: ReactNode; showActions?: boolean; disabled?: boolean; rowRef?: RefObject<View | null>; onHover?(on: boolean): void; grandchild?: boolean; stem?: number; dim?: boolean; shared: Shared }) {
+export function RowShell({ selected, checked, child, grandchild, twoLine, actionRows = 1, label, onPress, onLongPress, main, trailing, keepTrailing = false, actions, showActions, disabled, rowRef, onHover, stem, dim = false, shared }: { selected: boolean; checked?: boolean; child?: boolean; twoLine?: boolean; actionRows?: number; label: string; onPress(): void; onLongPress?(): void; main: ReactNode; trailing?: ReactNode; keepTrailing?: boolean; actions?: ReactNode; showActions?: boolean; disabled?: boolean; rowRef?: RefObject<View | null>; onHover?(on: boolean): void; grandchild?: boolean; stem?: number; dim?: boolean; shared: Shared }) {
   const { styles } = shared;
   const key = useId();
   const hovered = useHovered(shared.hover, key);
@@ -422,8 +422,8 @@ export function RowShell({ selected, checked, child, grandchild, nameOnly, twoLi
   const contextMenu = onLongPress && Platform.OS === "web" ? { onContextMenu: (event: { preventDefault(): void }) => (event.preventDefault(), onLongPress()) } : {};
   return (
     // A plain View, not a Pressable: on web a Pressable becomes a Tab stop even when told not to.
-    <View ref={root} onPointerMove={() => shared.hover.mark(key)} style={[styles.row, nameOnly ? styles.childMain : null, child ? styles.child : null, grandchild ? styles.grandchild : null, stableHeight ? { minHeight: stableHeight } : null, selected ? styles.selected : hovered ? styles.hovered : null]}>
-      <Pressable accessibilityRole={disabled ? "text" : checked !== undefined ? "checkbox" : "button"} accessibilityState={checked !== undefined ? { checked } : { selected }} accessibilityLabel={label} disabled={disabled} onPress={onPress} onLongPress={onLongPress} style={[styles.rowMain, child || grandchild || nameOnly ? styles.childMain : null, twoLine ? styles.twoLine : null, stableHeight ? { minHeight: stableHeight } : null]} {...contextMenu}><MutedContent.Provider value={dim && !hovered && !focused ? styles.muting : null}>
+    <View ref={root} onPointerMove={() => shared.hover.mark(key)} style={[styles.row, child ? styles.child : null, grandchild ? styles.grandchild : null, stableHeight ? { minHeight: stableHeight } : null, selected ? styles.selected : hovered ? styles.hovered : null]}>
+      <Pressable accessibilityRole={disabled ? "text" : checked !== undefined ? "checkbox" : "button"} accessibilityState={checked !== undefined ? { checked } : { selected }} accessibilityLabel={label} disabled={disabled} onPress={onPress} onLongPress={onLongPress} style={[styles.rowMain, child || grandchild ? styles.childMain : null, twoLine ? styles.twoLine : null, stableHeight ? { minHeight: stableHeight } : null]} {...contextMenu}><MutedContent.Provider value={dim && !hovered && !focused ? styles.muting : null}>
         {main}
         {actionsShown && !keepTrailing ? null : trailing}
       </MutedContent.Provider></Pressable>
@@ -554,7 +554,7 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
   const { props, styles, now } = shared;
   const chat = useAgent(reference, (item) => ({ name: chatName(item), indicator: chatIndicator(item), workspaceId: item.workspaceId, last: item.lastActivityAt, title: item.title, bot: isBotChat(item.metadata), provider: item.provider }));
   // A chat under its workspace shows where it came from on its source tile, with its own status dot on the tile's lower-right
-  // corner, and its provider before the time; a sub-agent keeps its status dot.
+  // corner, and its provider on the lower-left; a sub-agent keeps its status dot.
   const source = useChatSource(sub ? null : reference, { title: chat?.title ?? null, bot: chat?.bot ?? false, ownBranch: false });
   const remind = useRemindToggle();
   const attention = shared.attentionOf(reference.hostId);
@@ -582,7 +582,7 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
         showActions={linksTasks(shared, reference.hostId) && shared.chatReminders.has(reference.id)}
         main={
           <>
-            {sub ? <StatusMark indicator={indicator} branch shared={shared} reason={attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title} /> : <View style={{ width: CHAT_TILE_SIZE, height: 20, alignItems: "center", justifyContent: "center", flexShrink: 0 }}><MutedMark status><SourceTile source={source} status={{ indicator, reason: attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title, now: +now }} colors={props.theme.colors} size={CHAT_TILE_SIZE} /></MutedMark></View>}
+            {sub ? <StatusMark indicator={indicator} branch shared={shared} reason={attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title} /> : <View style={{ width: CHAT_TILE_SIZE, height: 20, alignItems: "center", justifyContent: "center", flexShrink: 0 }}><MutedMark status><SourceTile source={source} status={{ indicator, reason: attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title, now: +now }} provider={{ provider: chat.provider, hostId: reference.hostId }} colors={props.theme.colors} size={CHAT_TILE_SIZE} /></MutedMark></View>}
             <Text style={[styles.childLabel, onActivePath ? { color: props.theme.colors.foreground } : null, indicator === "attention" ? { fontWeight: "600", color: props.theme.colors.foreground } : null]} numberOfLines={1}>
               {chat.name}
             </Text>
@@ -595,7 +595,7 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
             ) : null}
           </>
         }
-        trailing={elapsed || chatReminder || !sub ? <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginLeft: "auto", flexShrink: 0 }}><ReminderMark reminder={chatReminder} now={now} shared={shared} />{sub ? null : <MutedMark><ProviderStack providers={[chat.provider]} hostId={reference.hostId} colors={props.theme.colors} testID={`chat-provider-${reference.key}`} /></MutedMark>}{elapsed ? <Text style={[styles.time, styles.timeColumn, onActivePath ? { color: props.theme.colors.foreground } : null]}>{elapsed}</Text> : null}</View> : null}
+        trailing={elapsed || chatReminder ? <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginLeft: "auto", flexShrink: 0 }}><ReminderMark reminder={chatReminder} now={now} shared={shared} />{elapsed ? <Text style={[styles.time, styles.timeColumn, onActivePath ? { color: props.theme.colors.foreground } : null]}>{elapsed}</Text> : null}</View> : null}
         actions={TOUCH ? undefined : <RemindButton chat={reference}label={chat.name} onPress={remind.toggle} shared={shared} />}
         shared={shared}
       />
@@ -1021,7 +1021,9 @@ function WorkspaceCard({ title, workspace, info, host, shared }: { title: string
   );
 }
 
-function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: Shared }) {
+// `visiting`: the workspace belongs in another Status section and is listed here too, for the chats that belong in this one.
+// Its row then speaks for the latest of those chats: that chat's status, time, message and source.
+function WorkspaceRow({ reference, visiting = false, shared }: { reference: WorkspaceRef; visiting?: boolean; shared: Shared }) {
   const { props, config, now, t, shows } = shared;
   let { styles } = shared;
   const c = props.theme.colors;
@@ -1085,30 +1087,32 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   const matching = useAgents({ hosts: [reference.hostId], where: (agent) => inWorkspace(agent) && chatMatches(permissionSnapshot(agent, shared.attentionOf), { statuses: shared.statuses, search: "" }) });
   const running = useAgents({ hosts: [reference.hostId], where: (agent) => inWorkspace(agent) && chatIndicator(agent) === "running" });
   const tree = chatTree(agents, parentsOf(byParent));
-  // The workspace's source: its latest top-level chat's (Botwise marks its chats), read from the chat's title, then from its
-  // first message; the workspace's own title stands in until a chat exists.
-  const latestChat = useAgent(tree.top[0] ?? "", (agent) => ({ key: agent.ref.key, id: agent.id, title: agent.title, bot: isBotChat(agent.metadata) })) ?? null;
-  const source = useChatSource(latestChat, { title: latestChat?.title || workspace?.title || null, bot: latestChat?.bot ?? false, ownBranch: !!workspace && !workspace.mainCheckout && !!workspace.branch });
   const matchingKeys = new Set(matching.map((agent) => agent.key));
   // A Done or Unread mark speaks for the whole workspace, so all its chats stay with it.
   const marked = !!workspace && markApplies(workspace.indicator, workspace.since, info?.mark ?? null);
   const section = marked ? undefined : shared.section;
   const listedTree = shared.section ? (section ? sectionTree(tree, (key) => section.of.get(key) === section.id) : tree) : shared.statuses.length ? matchingTree(tree, matchingKeys) : tree;
   const chats = listedTree.top;
+  const leadChat = (visiting ? chats[0] : tree.top[0]) ?? null;
+  // The workspace's source: its latest top-level chat's (Botwise marks its chats), read from the chat's title, then from its
+  // first message; the workspace's own title stands in until a chat exists.
+  const latestChat = useAgent(leadChat ?? "", (agent) => ({ key: agent.ref.key, id: agent.id, title: agent.title, bot: isBotChat(agent.metadata), indicator: chatIndicator(agent), last: agent.lastActivityAt })) ?? null;
+  const source = useChatSource(latestChat, { title: latestChat?.title || workspace?.title || null, bot: latestChat?.bot ?? false, ownBranch: !!workspace && !workspace.mainCheckout && !!workspace.branch });
   // The providers of the chats listed here, one per chat, most recently active first: in a status section only the chats in
   // that state (one group per chat, titled with its provider).
   const chatProviders = useAgents({ hosts: [reference.hostId], where: inWorkspace, orderBy: ["lastActivityAt", "desc"], groupBy: (agent) => ({ key: agent.id, title: agent.provider }) });
   const listedKeys = new Set(chats.map((chat) => chat.key));
   const providers = chatProviders.filter((group) => group.items.some((chat) => listedKeys.has(chat.key))).slice(0, PROVIDER_STACK_CHATS).map((group) => group.title ?? "");
-  const preview = useSidebarMessage(tree.top[0] ?? null);
-  const asks = useChatLine(shared.chatLines, reference.hostId === shared.taskHost ? tree.top[0]?.id ?? null : null);
+  const preview = useSidebarMessage(leadChat);
+  const asks = useChatLine(shared.chatLines, reference.hostId === shared.taskHost ? leadChat?.id ?? null : null);
   const observed = shared.attentionOf(reference.hostId);
-  const reason = workspace?.indicator === "needs_input" ? [...observed.values()].find((item) => item.workspaceId === reference.id && item.reason === "permission")?.permission?.title ?? null
+  const leadAttention = visiting && leadChat ? observed.get(leadChat.id) : undefined;
+  const reason = visiting ? leadAttention?.error || leadAttention?.permission?.title || null : workspace?.indicator === "needs_input" ? [...observed.values()].find((item) => item.workspaceId === reference.id && item.reason === "permission")?.permission?.title ?? null
     : workspace?.indicator === "failed" ? [...observed.values()].find((item) => item.workspaceId === reference.id && item.reason === "failed")?.error ?? null : null;
   const isOpen = props.active.workspace?.key === reference.key;
   const mark = info?.mark ?? null;
   if (!workspace) return null;
-  const indicator = effectiveIndicator(workspace.indicator, workspace.since, mark);
+  const indicator = visiting && latestChat ? withPermission(latestChat.indicator, observed, latestChat.id) : effectiveIndicator(workspace.indicator, workspace.since, mark);
   // Screen selection owns row emphasis; background execution and attention only own status indicators.
   const muting = styles.muteInactive && !selecting;
   const active = isOpen;
@@ -1122,14 +1126,15 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   const markedDone = applies && mark.kind === "done" && workspace.indicator !== "done";
   const markedUnread = applies && mark.kind === "unread" && workspace.indicator !== "attention";
   // A workspace's only chat needs no row of its own; one left by the filter does, since it says which chat it is.
-  const chatsShown = isOpen && listsChats(tree.top.length > 1 ? "show" : "hide", chats, listedTree.children, shared.listing);
+  const chatsShown = isOpen && listsChats(visiting || tree.top.length > 1 ? "show" : "hide", chats, listedTree.children, shared.listing);
   // Exactly one row is highlighted: the open chat or sub-agent when it is listed here, else the
   // workspace. `openChat` is the listed chat that holds it, and stays listed past the limit.
   const openChat = chatsShown ? owningRowKey(listedTree, props.active.agent?.key ?? null, true) : null;
   // An open chat that belongs in another Status section is highlighted there.
   const openKey = props.active.agent?.key;
   const openElsewhere = !!section && openKey !== undefined && agents.some((agent) => agent.key === openKey) && section.of.get(openKey) !== section.id;
-  const selected = isOpen && openChat === null && !openElsewhere;
+  // With no chat open, only the row in the workspace's own section is highlighted.
+  const selected = isOpen && openChat === null && !openElsewhere && !(visiting && openKey === undefined);
   const handle = () => paseo.workspaces.ref(reference);
   const closeMenu = () => {
     setMenu(null);
@@ -1212,7 +1217,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
       </View>
     );
   // Running/asking states show genuine duration; settled rows label observed activity age.
-  const timestamp = sidebarTimestamp(applies ? null : workspace.since, [{ at: info?.lastActive ?? null, label: "Last activity" }, { at: workspace.lastPrompt, label: "Last prompt" }, { at: workspace.lastPrompt === null ? workspace.createdAt : null, label: "Workspace created" }], now, true);
+  const timestamp = sidebarTimestamp(applies || visiting ? null : workspace.since, visiting ? [{ at: latestChat?.last ?? null, label: "Last activity" }] : [{ at: info?.lastActive ?? null, label: "Last activity" }, { at: workspace.lastPrompt, label: "Last prompt" }, { at: workspace.lastPrompt === null ? workspace.createdAt : null, label: "Workspace created" }], now, true);
   const elapsed = shows.lastActivity ? timestamp?.elapsed ?? null : null;
   const linked = linksTasks(shared, reference.hostId);
   const reminder = linked ? shared.workspaceReminders.get(reference.id) ?? null : null;
@@ -1266,7 +1271,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
       <Icon name={picked ? "SquareCheck" : "Square"} size={14} color={picked ? c.accent : c.foregroundMuted} />
     </View>
   ) : (
-    <MutedMark status><SourceTile source={source} status={{ indicator, reason: applies ? "User-marked workspace state" : reason, enteredAt: applies ? null : workspace.since, now: +shared.now }} colors={c} /></MutedMark>
+    <MutedMark status><SourceTile source={source} status={{ indicator, reason: applies ? "User-marked workspace state" : reason, enteredAt: applies || visiting ? null : workspace.since, now: +shared.now }} colors={c} /></MutedMark>
   );
   const runtimeTotal = shared.runtime.status === "ready" && shared.runtime.hostId === reference.hostId ? shared.runtime.workspaces.get(reference.id)?.total : 0;
   const runtime = <RuntimeStrip value={shared.runtime} hostId={reference.hostId} workspaceId={reference.id} t={workspaceText ? { ...t, text: { ...t.text, meta: { ...t.text.meta, color: workspaceText } } } : t} />;
@@ -1275,7 +1280,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   const mark0 = <View style={{ alignItems: "center", width: TILE_SIZE, gap: 3 }}>{stateMark}{twoLine && providers.length && !selecting ? <MutedMark><ProviderStack providers={providers} hostId={reference.hostId} colors={c} testID={`workspace-providers-${reference.key}`} /></MutedMark> : null}</View>;
   // The open workspace lists its chats, and each chat row carries its own mark; the workspace row marks drafts only while it is
   // not the open one, so a draft is never marked twice.
-  const draftMark = isOpen ? null : <WorkspaceDraftMark agents={agents} workspaceKey={reference.key} color={c.foregroundMuted} />;
+  const draftMark = isOpen || visiting ? null : <WorkspaceDraftMark agents={agents} workspaceKey={reference.key} color={c.foregroundMuted} />;
   // A two-line row: the tile column beside the title and message, then the details line across the whole row below them.
   const main = twoLine ? (
     <View style={{ flex: 1, minWidth: 0 }}>
@@ -1470,29 +1475,9 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
         )}
       </Dropdown>
       {reminding ? <InlinePicker target={{ kind: "workspace", workspaceId: reference.id, title: workspace.title }} title={workspace.title} onDone={() => setReminding(false)} shared={shared} /> : null}
-      {chatsShown ? <WorkspaceChats workspaceKey={reference.key} chats={chats} subsOf={listedTree.children} openKey={openChat ?? props.active.agent?.key ?? null} shared={shared} /> : null}
+      {chatsShown ? <WorkspaceChats workspaceKey={visiting && section ? `${section.id}:${reference.key}` : reference.key} chats={chats} subsOf={listedTree.children} openKey={openChat ?? props.active.agent?.key ?? null} shared={shared} /> : null}
     </View>
   );
-}
-
-// A workspace that sits in another Status section, listed here for the chats and sub-agents that belong in this one. Its
-// row only names the workspace: its state, actions and selection stay with its own row.
-function SplitWorkspaceRow({ reference, section, shared }: { reference: WorkspaceRef; section: NonNullable<Shared["section"]>; shared: Shared }) {
-  const { props, styles } = shared;
-  const workspace = useWorkspace(reference, (item) => ({ title: rowTitle(shared.config, item), kind: item.kind }));
-  const inWorkspace = (agent: PluginAgentSnapshot) => agent.workspace.key === reference.key;
-  const agents = useAgents({ hosts: [reference.hostId], where: inWorkspace, orderBy: ["lastActivityAt", "desc"] });
-  const byParent = useAgents({ hosts: [reference.hostId], where: inWorkspace, groupBy: (agent) => agent.parentAgentId ?? TOP_LEVEL });
-  if (!workspace) return null;
-  const listed = sectionTree(chatTree(agents, parentsOf(byParent)), (key) => section.of.get(key) === section.id);
-  if (!listed.top.length) return null;
-  const active = props.active.workspace?.key === reference.key;
-  const openChat = owningRowKey(listed, props.active.agent?.key ?? null, true);
-  return <View testID={`morphise-split-workspace-${reference.key}`}>
-    <RowShell nameOnly selected={false} dim={styles.muteInactive && !active} stem={styles.branch.chat.x} label={`Open workspace ${workspace.title}, listed for its ${STATUS_SECTION_TITLES[section.id].toLowerCase()} chats`} onPress={() => props.navigation.openWorkspace(reference)} shared={shared}
-      main={<><View style={styles.iconColumn}><Icon name="Folder" size={14} color={props.theme.colors.foregroundMuted} /></View><Text style={[styles.label, { color: active && styles.muteInactive ? props.theme.colors.foreground : props.theme.colors.foregroundMuted }]} numberOfLines={1}>{workspace.title}</Text></>} />
-    <WorkspaceChats workspaceKey={`${section.id}:${reference.key}`} chats={listed.top} subsOf={listed.children} openKey={openChat ?? props.active.agent?.key ?? null} shared={shared} />
-  </View>;
 }
 
 // One chat in the Chats list.
@@ -2204,7 +2189,7 @@ function workspaceRows(config: ViewConfig) {
       protectedKeys,
       onNext: next ? () => props.navigation.openWorkspace(next) : splitNext ? () => props.navigation.openAgent(splitNext) : null,
       noun: "workspaces",
-      renderRow: (reference, shared) => shared.section && split.has(reference.key) ? <SplitWorkspaceRow key={reference.key} reference={reference as WorkspaceRef} section={shared.section} shared={shared} /> : <WorkspaceRow key={reference.key} reference={reference as WorkspaceRef} shared={shared} />,
+      renderRow: (reference, shared) => <WorkspaceRow key={reference.key} reference={reference as WorkspaceRef} visiting={!!shared.section && split.has(reference.key)} shared={shared} />,
       nested,
       projectRefs,
       nestedIn: nestedStates.of,

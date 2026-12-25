@@ -186,7 +186,7 @@ export function polishPrefs(chat: ChatSettings | undefined): Prefs {
     sidebarRailWidth: 44,
     sidebarRailFill: polish.railDesign ?? "bordered",
     sidebarRailStyle: "line",
-    sidebarRailIconSize: 18,
+    sidebarRailIconSize: 16,
     sidebarRailIconWeight: 1.5,
     headerDivider: false,
     headerButtons: true,
