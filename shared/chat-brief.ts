@@ -125,7 +125,8 @@ export function buildBrief(agent: { id: string; parentAgentId: string | null; ti
   let steps: Brief["steps"] = [];
   for (let index = entries.length - 1; index >= 0; index--) { const found = readSteps(entries[index]!.item); if (found) { steps = found; break; } }
   const prs: Brief["prs"] = [];
-  for (const link of extractPrLinks(entries)) {
+  // Pull requests the chat's own commands printed; a link a reply quotes is not shipping.
+  for (const link of extractPrLinks(entries, true)) {
     const repo = `${link.owner}/${link.repo}`;
     const known = prs.findIndex((pr) => pr.url === link.url);
     if (known >= 0) prs.splice(known, 1);

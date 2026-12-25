@@ -23,3 +23,14 @@ export function activitiesChat(state: PluginWorkspaceLayoutState, last: string |
   const inPane = pane ? [...pane.tabIds].reverse().map(chatOf).find((id): id is string => id !== null) : undefined;
   return inPane ?? chats[0] ?? null;
 }
+
+// Long plans show the step under way, the next two and the last one done; Show all opens the rest.
+export const STEPS_SHOWN = 6;
+export function shownSteps<Step extends { status: string }>(steps: readonly Step[], all: boolean): { step: Step; index: number }[] {
+  const indexed = steps.map((step, index) => ({ step, index }));
+  if (all || steps.length <= STEPS_SHOWN) return indexed;
+  const current = steps.findIndex((step) => step.status !== "completed");
+  if (current === -1) return indexed.slice(-STEPS_SHOWN);
+  const start = Math.max(0, Math.min(current - 1, steps.length - STEPS_SHOWN));
+  return indexed.slice(start, start + STEPS_SHOWN);
+}

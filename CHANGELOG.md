@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.207.5 - 2026-12-25
+
+- **Activities reads at a glance in the right sidebar.** It opens with the chat's state and name, not your first message (which was often an answer such as "1-a, 2-b" and showed twice). **Needs you** shows only when something does. A long plan shows the step under way with the steps around it, with **Show all** for the rest. **Recent turns** and **Started from** fold to one line each. Tighter spacing, and Rebuild is an icon.
+- **Pull requests are the ones the chat made.** The list (renamed from Shipping) shows only pull requests that the chat's own commands printed, such as `gh pr create`, not every link a reply quoted. Each one opens on tap.
+
 ## 0.207.4 - 2026-12-25
 
 - **Activities lives in the right sidebar.** Pick **Activities** from the right sidebar's **+** menu (next to Terminal, Agent and Preview). It shows the chat you have in focus and follows you as you switch chats; while a file or terminal has focus, it keeps the last chat. The pill above the message box is gone. The Command Center item "Open this chat's Activities" now opens it in the right sidebar. Activities can still be dragged into the main area like other sidebar tabs.

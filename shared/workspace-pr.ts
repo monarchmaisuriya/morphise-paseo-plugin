@@ -49,20 +49,21 @@ const record = (value: unknown) => (typeof value === "object" && value !== null 
 
 // Text a chat produced itself: its replies and its shell commands' output. The user's own messages are left
 // out, so a link pasted to ask about someone else's pull request never becomes the workspace's.
-function producedText(item: Record<string, unknown> | null): string {
-  if (item?.type === "assistant_message" && typeof item.text === "string") return item.text;
+function producedText(item: Record<string, unknown> | null, commandsOnly: boolean): string {
+  if (!commandsOnly && item?.type === "assistant_message" && typeof item.text === "string") return item.text;
   if (item?.type !== "tool_call") return "";
   const detail = record(item.detail);
   return detail?.type === "shell" && typeof detail.output === "string" ? detail.output : "";
 }
 
 /** Pull request links in timeline entries, in timeline order, each cut to its base address. */
-export function extractPrLinks(entries: readonly unknown[]): PrLink[] {
+// commandsOnly: read only command output (what `gh pr create` printed), not replies, which also quote other people's PRs.
+export function extractPrLinks(entries: readonly unknown[], commandsOnly = false): PrLink[] {
   const links: PrLink[] = [];
   for (const entry of entries) {
     const value = record(entry);
     const at = typeof value?.timestamp === "string" ? value.timestamp : null;
-    for (const match of producedText(record(value?.item)).matchAll(LINK)) {
+    for (const match of producedText(record(value?.item), commandsOnly).matchAll(LINK)) {
       const [, owner, repo, number] = match;
       const url = `https://github.com/${owner}/${repo}/pull/${number}`;
       if (PrUrlSchema.safeParse(url).success) links.push({ url, owner: owner!, repo: repo!, number: Number(number), at });

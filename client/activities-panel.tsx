@@ -1,14 +1,14 @@
 // Activities: what a chat is for, what needs you, its steps, pull requests, failed commands, text to paste, where it
 // started, its recent turns and its members, beside the chat. A swarm the chat proposed is reviewed and started here.
-import { type PluginAgentPanelProps, type PluginClientContext, type PluginWorkspacePanelProps, useSubscription, useWorkspaceLayout } from "@getpaseo/plugin/client";
+import { openExternalUrl, type PluginAgentPanelProps, type PluginClientContext, type PluginWorkspacePanelProps, useSubscription, useWorkspaceLayout } from "@getpaseo/plugin/client";
 import { copyText, useToast } from "@getpaseo/plugin/client/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { briefChanges, briefDismiss, briefRead, briefRebuild, type Brief, type BriefState, type BriefView, type Member } from "../shared/chat-brief";
 import { overlaps, swarmDiscard, swarmFinish, swarmRead, swarmStart, type Swarm } from "../shared/swarm";
 import { formatElapsed } from "../shared/time-text";
-import { Button, Icon, useTokens, type Tokens } from "./ui/kit";
-import { activitiesChat, activitiesCount } from "./activities-target";
+import { Button, Icon, IconButton, useTokens, type Tokens } from "./ui/kit";
+import { activitiesChat, activitiesCount, shownSteps, STEPS_SHOWN } from "./activities-target";
 
 export const STATE_LABEL: Record<BriefState, string> = { working: "Working", waiting: "Waiting on you", failed: "Failed", done: "Done", idle: "Not started" };
 
@@ -86,7 +86,7 @@ export function createActivitiesPanel(client: PluginClientContext) {
     if (!view) return <View style={{ padding: t.inset }}><Text style={t.text.meta}>Loading…</Text></View>;
     const brief = view.brief;
     return (
-      <ScrollView style={{ flex: 1, backgroundColor: t.c.surface0 }} contentContainerStyle={{ padding: t.inset, gap: t.space.xl }}>
+      <ScrollView style={{ flex: 1, backgroundColor: t.c.surface0 }} contentContainerStyle={{ padding: t.inset, gap: t.space.lg }}>
         <Header t={t} brief={brief} now={now} onRebuild={() => act("rebuild", () => client.rpc(briefRebuild, { agentId }), "Rebuilt from the chat")} busy={busy === "rebuild"} />
         {swarm && swarm.status !== "discarded" ? <SwarmBlock t={t} swarm={swarm} ownWorktrees={ownWorktrees} setOwnWorktrees={setOwnWorktrees} busy={busy}
           onStart={() => act("swarm:start", () => client.rpc(swarmStart, { leadId: agentId, ownWorktrees }), "Swarm started")}
@@ -116,32 +116,49 @@ export function createActivitiesSidebar(client: PluginClientContext) {
   };
 }
 
+// The chat's state and since when, its name, and (from the helper) what it is for. The first message is not shown as
+// the goal: it is often an answer ("1-a, 2-b"), and Started from below holds it.
 function Header({ t, brief, now, onRebuild, busy }: { t: Tokens; brief: Brief | null; now: Date; onRebuild(): void; busy: boolean }) {
   const state = brief?.state ?? "idle";
   const since = brief?.stateSince ? ago(brief.stateSince, now) : null;
+  const facts = [since, ...(brief?.labels.filter((label) => !/ steps done$/.test(label)) ?? [])].filter(Boolean).join(" · ");
   return (
-    <View style={{ gap: t.space.sm }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.sm, flexWrap: "wrap" }}>
+    <View style={{ gap: t.space.xs }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.sm }}>
         <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: stateColor(t, state) }} />
         <Text style={[t.text.heading, { color: stateColor(t, state) }]}>{STATE_LABEL[state]}</Text>
-        {since ? <Text style={t.text.meta}>{since}</Text> : null}
         <View style={{ flex: 1 }} />
-        <Button t={t} size="sm" variant="ghost" icon="RefreshCw" label={busy ? "Rebuilding…" : "Rebuild"} disabled={busy} onPress={onRebuild} />
+        <IconButton t={t} size="sm" icon="RefreshCw" label={busy ? "Rebuilding" : "Rebuild from the chat"} disabled={busy} onPress={onRebuild} />
       </View>
-      {brief?.goal ? <Text selectable style={t.text.body}>{brief.goal.text}</Text> : <Text style={t.text.meta}>No messages yet. The brief fills in after the first turn.</Text>}
-      {brief?.labels.length ? <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.space.xs }}>{brief.labels.map((label) => <View key={label} style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: t.radius.control, backgroundColor: t.c.surface2 }}><Text style={t.text.meta}>{label}</Text></View>)}</View> : null}
-      {brief ? <Text style={t.text.small}>Updated {ago(brief.updatedAt, now)}</Text> : null}
+      {brief?.title ? <Text selectable numberOfLines={2} style={[t.text.heading, { fontWeight: "500" }]}>{brief.title}</Text> : null}
+      {brief?.goal?.source === "model" ? <Text selectable style={t.text.meta}>{brief.goal.text}</Text> : null}
+      {facts ? <Text style={t.text.meta}>{facts}</Text> : null}
+      {!brief ? <Text style={t.text.meta}>No messages yet. This fills in after the first turn.</Text> : null}
+    </View>
+  );
+}
+
+// A one-line header that opens to show more, for blocks most people read rarely.
+function Fold({ t, title, summary, children }: { t: Tokens; title: string; summary?: string | null; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={{ gap: t.space.sm }}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${open ? "Hide" : "Show"} ${title}`} onPress={() => setOpen(!open)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: t.space.sm, minHeight: t.compact ? 44 : 28, opacity: pressed ? 0.7 : 1 })}>
+        <Icon name={open ? "ChevronDown" : "ChevronRight"} size={14} color={t.c.foregroundMuted} />
+        <Text style={t.text.heading}>{title}</Text>
+        {summary ? <Text numberOfLines={1} style={[t.text.meta, { flex: 1 }]}>{summary}</Text> : null}
+      </Pressable>
+      {open ? children : null}
     </View>
   );
 }
 
 function BriefBlocks({ t, brief, helper, busy, send, dismiss, copy, now }: { t: Tokens; brief: Brief; helper: boolean; busy: string | null; send(text: string): void; dismiss(id: string): void; copy(text: string): void; now: Date }) {
-  const [turnsOpen, setTurnsOpen] = useState(false);
+  const [stepsOpen, setStepsOpen] = useState(false);
   const asks = brief.permissions.length + brief.questions.length;
   return (
     <>
-      <Section t={t} title="Needs you" count={asks}>
-        {asks === 0 ? <Text style={t.text.meta}>Nothing needs you right now.{helper ? "" : " Questions in replies show here when the Activities helper is on (Settings, Chat)."}</Text> : null}
+      {asks === 0 ? null : <Section t={t} title="Needs you" count={asks}>
         {brief.permissions.map((permission) => <Row key={permission.id} t={t}><Icon name="ShieldAlert" size={14} color={t.c.statusWarning} /><Text style={[t.text.body, { flex: 1 }]}>Permission: {permission.title}. Answer it in the chat.</Text></Row>)}
         {brief.questions.map((question) => (
           <View key={question.id} style={{ gap: t.space.xs, padding: t.space.sm, borderRadius: t.radius.row, borderWidth: 1, borderColor: t.c.border }}>
@@ -152,23 +169,24 @@ function BriefBlocks({ t, brief, helper, busy, send, dismiss, copy, now }: { t: 
             </View>
           </View>
         ))}
-      </Section>
+      </Section>}
       {brief.steps.length ? (
-        <Section t={t} title="Steps" count={brief.steps.length}>
+        <Section t={t} title={`Steps · ${brief.steps.filter((step) => step.status === "completed").length} of ${brief.steps.length} done`}>
           <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: brief.steps.length, now: brief.steps.filter((step) => step.status === "completed").length }} style={{ height: 4, borderRadius: 2, backgroundColor: t.c.surface2, overflow: "hidden" }}>
             <View style={{ height: 4, width: `${(100 * brief.steps.filter((step) => step.status === "completed").length) / brief.steps.length}%`, backgroundColor: t.c.statusSuccess }} />
           </View>
-          {brief.steps.map((step, index) => (
+          {shownSteps(brief.steps, stepsOpen).map(({ step, index }) => (
             <Row key={`${index}:${step.text}`} t={t}>
               <Icon name={step.status === "completed" ? "CircleCheck" : step.status === "in_progress" ? "CircleDot" : "Circle"} size={14} color={step.status === "completed" ? t.c.statusSuccess : step.status === "in_progress" ? t.c.accent : t.c.foregroundMuted} />
               <Text style={[t.text.body, { flex: 1 }, step.status === "completed" && { color: t.c.foregroundMuted }]}>{step.text}{step.status === "in_progress" ? " (running)" : ""}</Text>
             </Row>
           ))}
+          {brief.steps.length > STEPS_SHOWN ? <View style={{ flexDirection: "row" }}><Button t={t} size="sm" variant="ghost" icon={stepsOpen ? "ChevronUp" : "ChevronDown"} label={stepsOpen ? "Show fewer steps" : `Show all ${brief.steps.length} steps`} onPress={() => setStepsOpen(!stepsOpen)} /></View> : null}
         </Section>
       ) : null}
       {brief.prs.length ? (
-        <Section t={t} title="Shipping" count={brief.prs.length}>
-          {brief.prs.map((pr) => <Row key={pr.url} t={t}><Icon name="GitPullRequest" size={14} color={t.c.foregroundMuted} /><Text selectable style={[t.text.body, { flex: 1 }]}>{pr.repo} #{pr.number}</Text><Text style={t.text.meta}>{ago(pr.at, now) ?? ""}</Text></Row>)}
+        <Section t={t} title="Pull requests" count={brief.prs.length}>
+          {brief.prs.map((pr) => <Row key={pr.url} t={t} onPress={() => void openExternalUrl(pr.url)} label={`Open ${pr.repo} pull request ${pr.number}`}><Icon name="GitPullRequest" size={14} color={t.c.accent} /><Text numberOfLines={1} style={[t.text.body, { flex: 1, color: t.c.accent }]}>{pr.repo.split("/")[1]} #{pr.number}</Text><Text style={t.text.meta}>{ago(pr.at, now) ?? ""}</Text></Row>)}
         </Section>
       ) : null}
       {brief.failed.length ? (
@@ -195,22 +213,21 @@ function BriefBlocks({ t, brief, helper, busy, send, dismiss, copy, now }: { t: 
           ))}
         </Section>
       ) : null}
-      {brief.source ? (
-        <Section t={t} title="Started from">
-          <Text selectable numberOfLines={4} style={t.text.body}>{brief.source.text}</Text>
-          <Text style={t.text.meta}>{brief.source.link ? `${brief.source.link} · ` : "Your prompt · "}{ago(brief.source.at, now) ?? ""}</Text>
-        </Section>
-      ) : null}
       {brief.activity.length ? (
-        <Section t={t} title="Recent turns" count={brief.activity.length}>
-          <Button t={t} size="sm" variant="ghost" icon={turnsOpen ? "ChevronUp" : "ChevronDown"} label={turnsOpen ? "Hide turns" : "Show turns"} onPress={() => setTurnsOpen(!turnsOpen)} />
-          {!turnsOpen ? null : brief.activity.map((turn, index) => (
+        <Fold t={t} title={`Recent turns · ${brief.activity.length}`} summary={ago(brief.activity[0]?.at ?? null, now)}>
+          {brief.activity.map((turn, index) => (
             <Row key={`${turn.turnId ?? index}`} t={t}>
               <Text style={[t.text.meta, { width: 64 }]}>{ago(turn.at, now) ?? ""}</Text>
               <Text numberOfLines={2} style={[t.text.body, { flex: 1 }, turn.outcome !== "completed" && { color: t.c.statusDanger }]}>{turn.outcome === "completed" ? "" : `${turn.outcome === "failed" ? "Failed" : "Stopped"}: `}{turn.text || "(no reply)"}</Text>
             </Row>
           ))}
-        </Section>
+        </Fold>
+      ) : null}
+      {brief.source ? (
+        <Fold t={t} title="Started from" summary={`${brief.source.link ? "a link" : "your prompt"}${brief.source.at ? ` · ${ago(brief.source.at, now)}` : ""}`}>
+          <Text selectable numberOfLines={6} style={t.text.body}>{brief.source.text}</Text>
+          {brief.source.link ? <Text selectable style={t.text.meta}>{brief.source.link}</Text> : null}
+        </Fold>
       ) : null}
     </>
   );

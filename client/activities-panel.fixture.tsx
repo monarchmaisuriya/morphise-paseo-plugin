@@ -22,11 +22,12 @@ export const situations: Record<string, { brief: Brief | null; members?: BriefVi
   quickfix: { brief: { ...base, prs: [{ url: "https://github.com/acme/web/pull/7", number: 7, repo: "acme/web", at }], failed: [{ id: "f1", ...ref, messageId: null, command: "npm run lint", exitCode: 2 }] } },
   question: { brief: { ...base, labels: ["Answered", "No files changed"], questions: [{ id: "q2", ...ref, text: "Want a write-up?", answers: ["Yes", "No"] }] } },
   working: { brief: { ...base, state: "working", steps: [{ text: "Build", status: "in_progress" }, { text: "Ship", status: "pending" }] } },
+  sidebar: { brief: { ...base, state: "working", title: "Paseo Plugins", goal: { text: "1-a, 2-a, 3-a, 4-b", source: "prompt" }, labels: ["115 of 118 steps done"], steps: Array.from({ length: 118 }, (_, index) => ({ text: index === 115 ? "Fix leftover failed job rows" : `Step ${index + 1}`, status: index < 115 ? "completed" as const : index === 115 ? "in_progress" as const : "pending" as const })), prs: [{ url: "https://github.com/getpaseo/plugins/pull/6870", number: 6870, repo: "getpaseo/plugins", at }, { url: "https://github.com/monarchmaisuriya/morphise-paseo-plugin/pull/241", number: 241, repo: "monarchmaisuriya/morphise-paseo-plugin", at }], source: { text: "1-a, 2-a, 3-a, 4-b", at, link: null, messageId: "u1" }, activity: Array.from({ length: 8 }, (_, index) => ({ turnId: `t${index}`, at, outcome: "completed" as const, text: `Turn ${index}` })) } },
   empty: { brief: null },
   lead: { brief: base, members: [{ agentId: "kid-1", title: "API part", state: "working", goal: "Add the endpoint", needsYou: 0 }, { agentId: "kid-2", title: "UI part", state: "waiting", goal: "Add the button", needsYou: 1 }], swarm: { version: 1, leadId: "chat", status: "proposed", summary: "Add CSV export", parts: [{ title: "API", goal: "Add the endpoint", files: ["server/api.ts"], done: "tests pass" }, { title: "UI", goal: "Add the button", files: ["server/api.ts", "client/button.tsx"], done: "button shows" }], ownWorktrees: true, members: [], proposedAt: at, startedAt: null, resultsSentAt: null, error: null, model: "claude/opus-4", mode: "bypassPermissions" } },
 };
 
-window.fixture = { situation: "slack", sent: [] as string[], dismissed: [] as string[], started: [] as unknown[], opened: [] as string[] };
+window.fixture = { situation: "slack", sent: [] as string[], dismissed: [] as string[], started: [] as unknown[], opened: [] as string[], links: [] as string[] };
 const client = {
   rpc: async (contract: { name: string }, input: Record<string, unknown>) => {
     const current = situations[window.fixture.situation]!;

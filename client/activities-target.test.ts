@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { activitiesChat } from "./activities-target";
+import { activitiesChat, shownSteps } from "./activities-target";
 
 const tab = (id: string, paneId: string, panelId: string, agentId?: string) => ({ id, paneId, panelId, params: agentId ? { agentId } : {}, locations: ["workspace"] as const, title: id, modified: false });
 
@@ -19,4 +19,13 @@ it("falls back to the focused pane's last chat tab, then any chat tab, then noth
   expect(activitiesChat(files as never, "closed-chat")).toBe("chat-a");
   const none = { panes: [{ id: "p1", kind: "main", tabIds: ["f"], activeTabId: "f" }], tabs: [tab("f", "p1", "paseo/file")], focusedPaneId: "p1", focusedTabId: "f", explorer: { visible: true } };
   expect(activitiesChat(none as never, null)).toBeNull();
+});
+
+it("shows a long plan around the step under way, and all of it when asked", async () => {
+  const steps = Array.from({ length: 20 }, (_, index) => ({ status: index < 12 ? "completed" : index === 12 ? "in_progress" : "pending" }));
+  expect(shownSteps(steps, false).map(({ index }) => index)).toEqual([11, 12, 13, 14, 15, 16]);
+  expect(shownSteps(steps, true)).toHaveLength(20);
+  const done = steps.map(() => ({ status: "completed" }));
+  expect(shownSteps(done, false).map(({ index }) => index)).toEqual([14, 15, 16, 17, 18, 19]);
+  expect(shownSteps(steps.slice(0, 4), false)).toHaveLength(4);
 });
