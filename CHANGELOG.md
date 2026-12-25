@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.219.4 - 2026-12-25
+
+- Nested chats use smaller titles, timestamps and icons. The provider mark and source icon sit closer together without changing the row height.
+- Sidebar runtime labels show the recorded duration without the / 24h suffix. The tooltip and screen reader label still explain the 24-hour window. The ~ still marks partial coverage.
+
 ## 0.219.3 - 2026-12-25
 
 - Hover and selection highlights now leave 4 px of the workspace card visible on both sides. Timestamps and action buttons keep 6 px of space on the right.
