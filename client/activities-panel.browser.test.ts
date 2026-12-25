@@ -39,7 +39,7 @@ it.skipIf(!process.env.MORPHISE_UI_RUNTIME || !process.env.PLAYWRIGHT_MODULE)("d
     b.onResolve({ filter: /^@getpaseo\/plugin\/client\/ui$/ }, () => ({ path: "ui", namespace: "fixture" }));
     b.onResolve({ filter: /^@getpaseo\/plugin\/client$/ }, () => ({ path: "client", namespace: "fixture" }));
     b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.path === "ui"
-      ? "import React from'react';export{TextInput}from'react-native';export const copyText=async()=>{};export const useToast=()=>({show:()=>{},error:(m)=>{throw new Error(m)}});export const Icon=()=>null;"
+      ? "import React from'react';export{TextInput}from'react-native';export const ComposerPill=()=>null;export const copyText=async()=>{};export const useToast=()=>({show:()=>{},error:(m)=>{throw new Error(m)}});export const Icon=()=>null;"
       : "export const useSubscription=()=>({status:'live'});export const useRpc=()=>async()=>null;", loader: "tsx", resolveDir: root }));
   } }] });
   const script = `const{chromium}=require(process.env.PLAYWRIGHT_MODULE),assert=require('node:assert/strict'),fs=require('node:fs');(async()=>{const b=await chromium.launch();try{const p=await b.newPage({viewport:{width:390,height:1100}});p.setDefaultTimeout(5000);const errors=[];p.on('pageerror',e=>errors.push(e.message));await p.clock.install({time:new Date('2026-12-25T09:05:00Z')});await p.setContent('<style>body{margin:0;background:#141414}#root{height:100vh;display:flex}*{box-sizing:border-box}</style><div id="root"></div>');await p.addScriptTag({content:fs.readFileSync(0,'utf8')});${checks}}finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});`;

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.207.3 - 2026-12-25
+
+- **An Activities pill opens Activities.** Paseo's "+" tab menu lists only workspace tabs, and Activities belongs to one chat, so it never appeared there. An **Activities** pill now sits above each chat's message box (next to Notes); it reads "Activities · 2" when two things need you. The Command Center item "Open this chat's Activities" still works.
+
 ## 0.207.2 - 2026-12-25
 
 - **Activities keeps what the helper found.** A permission prompt or a new turn while the helper was thinking could wipe its questions. Questions now stay until a newer reply arrives or the helper is turned off, and the helper runs once per reply, on the chat's own model.

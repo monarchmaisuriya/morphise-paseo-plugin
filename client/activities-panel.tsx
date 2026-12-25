@@ -8,6 +8,7 @@ import { briefChanges, briefDismiss, briefRead, briefRebuild, type Brief, type B
 import { overlaps, swarmDiscard, swarmFinish, swarmRead, swarmStart, type Swarm } from "../shared/swarm";
 import { formatElapsed } from "../shared/time-text";
 import { Button, Icon, useTokens, type Tokens } from "./ui/kit";
+import { activitiesCount } from "./activities-pill";
 
 export const STATE_LABEL: Record<BriefState, string> = { working: "Working", waiting: "Waiting on you", failed: "Failed", done: "Done", idle: "Not started" };
 
@@ -67,7 +68,7 @@ export function createActivitiesPanel(client: PluginClientContext) {
     }, [agentId]);
     useEffect(() => { const timer = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(timer); }, []);
     // The tab's count: things that need the person here (prompts, questions, members waiting on them).
-    const asks = view ? (view.brief ? view.brief.permissions.length + view.brief.questions.length : 0) + view.members.reduce((sum, member) => sum + member.needsYou, 0) : 0;
+    const asks = activitiesCount(view);
     const setTitle = tab?.setTitle;
     useEffect(() => { setTitle?.(asks ? `Activities · ${asks}` : null); }, [asks, setTitle]);
 
