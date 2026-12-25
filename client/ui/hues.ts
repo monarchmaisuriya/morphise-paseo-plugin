@@ -23,10 +23,10 @@ export function withAlpha(color: string, alpha: number): string | null {
 // Paseo themes have no blue or purple, so these two hues are fixed; both read on light and dark.
 export const BLUE = "#4c8dff";
 export const PURPLE = "#a371f7";
-/** What an Activities card is about: work under way, agents and pull requests, or things made and measured. */
-export type CardHue = "work" | "teamwork" | "output";
-// Deeper on light themes, so an icon keeps 3:1 contrast on a card's gray there too.
-const CARD_HUES = { dark: { teamwork: PURPLE, output: "#3fb5a3" }, light: { teamwork: "#7d4fd8", output: "#12796d" } } as const;
+/** What a mark in an Activities card is about: work under way, or agents and pull requests. */
+export type CardHue = "work" | "teamwork";
+// Deeper on light themes, so a mark keeps 3:1 contrast on a card's gray there too.
+const CARD_HUES = { dark: { teamwork: PURPLE }, light: { teamwork: "#7d4fd8" } } as const;
 export function cardHue(colors: StatusColors, hue: CardHue): string {
   return hue === "work" ? statusColor(colors, "running") : CARD_HUES[isDarkSurface(colors.surface0) ? "dark" : "light"][hue];
 }

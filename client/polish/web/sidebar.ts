@@ -14,8 +14,12 @@ ${ROW}:hover ${STOP} { stop-color: var(--colors-surface-sidebar-hover); }
 ${ROW}[aria-selected="true"] ${STOP} { stop-color: var(--colors-surface-sidebar-selected); }
 ${ROW}:active ${STOP} { stop-color: var(--colors-surface2); }`;
 
+// A workspace's header (the one with the workspace menu) and its tab row draw the page color; as the sidebar's neighbours they take its color, and so does what they hold
+// (the fades at the tabs' ends). Not under Morphise Glass, whose sidebar is see-through and has no color to match.
+const HEADER = 'html:not([data-morphise-glass]) :is([data-testid="composer-dock-header"]:has([data-testid="workspace-header-menu-trigger"]), [data-testid="workspace-tabs-row"])';
+
 /**
- * Gives Paseo's sidebars (left nav, explorer, Settings) the theme's sidebar color while `colors()` returns one (an empty sidebar
+ * Gives Paseo's sidebars (left nav, explorer, Settings) and workspace headers the theme's sidebar color while `colors()` returns one (an empty sidebar
  * leaves Paseo's), and light themes a lighter selected row; `colors()` returns undefined while the plugin theme is off.
  * Plugin themes can't set it: Paseo builds their surfaceSidebar from the background. On web Paseo's styles read
  * the theme from CSS variables (`--colors-surface-sidebar` on `:root.pluginDark` / `.pluginLight`), so overriding
@@ -33,7 +37,8 @@ export function paintSidebar(colors: () => { sidebar: string } | undefined, subs
     // The explorer's tab row draws the page color (surface0) rather than the sidebar's.
     const sidebarCss = sidebar
       ? `html:root:is(.pluginDark, .pluginLight) { --colors-surface-sidebar: ${sidebar}; }
-[data-testid="workspace-explorer-sidebar"] [data-testid="workspace-tabs-row"] { background-color: var(--colors-surface-sidebar) !important; }`
+[data-testid="workspace-explorer-sidebar"] [data-testid="workspace-tabs-row"] { background-color: var(--colors-surface-sidebar) !important; }
+${HEADER} { --colors-surface0: ${sidebar}; }`
       : "";
     // Paseo fills a light plugin theme's selected sidebar row with surface4, which it maps to the ring (placeholder) color: a dark grey
     // under dark text. Its own light theme uses a step past the hover color (surface3, the border), so do the same.

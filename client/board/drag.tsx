@@ -122,6 +122,8 @@ export function useBoardDrag(columns: readonly DragColumn[], drop: (taskId: stri
         scrolled,
       };
       retarget();
+      // A quick pointer can already rest near an edge, with no further move to start the scrolling.
+      edgeScroll();
     };
     const stopScrolling = () => {
       if (timer.current) clearInterval(timer.current);

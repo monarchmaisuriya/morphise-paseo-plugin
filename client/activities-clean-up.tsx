@@ -87,7 +87,7 @@ export function CleanUp({ t, client, view, hostId, workspaceId, busy, act, keep,
     return done ? ACTIONS[item.kind].done(item.name) : `Still working on ${item.name}. It goes from the list when it is done.`;
   });
   return (
-    <Section t={t} icon="Sparkles" hue="output" title="Close out" gap={t.space.sm}>
+    <Section t={t} icon="Sparkles" title="Close out" gap={t.space.sm}>
       {files.map((file) => (
         <CloseOutRow key={file.id} t={t} icon="FileText" name={file.name} onKeep={() => keep(file.id)} disabled={!!busy}>
           <ConfirmButton t={t} icon="Trash2" label="Move to Trash" confirmLabel="Press again to move it" disabled={!!busy} onConfirm={() => trash(file)} />

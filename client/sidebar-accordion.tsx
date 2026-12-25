@@ -4,11 +4,17 @@ import { applyStyleSheet } from "./web";
 import { Icon, type Tokens } from "./ui/kit";
 import { watchDom, type DomElement, type WebDocument } from "./polish/web/dom";
 import { externalSidebarSections } from "./sidebar-section-registry";
+import { TILE_SIZE } from "./source-tile";
 declare const document: WebDocument;
 
 // The title and count every bottom sidebar section shows, so Reminders, Steps and Quick Chats read alike.
 export function SectionTitle({ t, title }: { t: Tokens; title: string }) {
   return <Text numberOfLines={1} style={{ color: t.c.foregroundMuted, fontSize: 12, fontWeight: "600", letterSpacing: 0.2, flexShrink: 1 }}>{title}</Text>;
+}
+
+// A section's arrow, centred on the column its rows keep for their icons, so the title starts where the rows' names do.
+export function SectionArrow({ t, open }: { t: Tokens; open: boolean }) {
+  return <View style={{ width: TILE_SIZE, marginRight: 2, alignItems: "center", flexShrink: 0 }}><Icon name={open ? "ChevronDown" : "ChevronRight"} size={12} color={t.c.foregroundMuted} /></View>;
 }
 
 export function SectionCount({ t, count, testID }: { t: Tokens; count: number; testID?: string }) {
@@ -21,7 +27,7 @@ export function SidebarAccordion({ title, count, t, children, visible = true, ke
   const open = expanded || !collapsible;
   return <View style={{ minHeight: 0, flexShrink: 1, paddingBottom: visible ? 4 : 0 }}>
     {visible ? (collapsible
-      ? <Pressable accessibilityRole="button" accessibilityLabel={`${open ? "Collapse" : "Expand"} ${title}`} accessibilityState={{ expanded: open }} onPress={() => setExpanded(!expanded)} style={{ height: t.compact ? 44 : 36, flexShrink: 0, flexDirection: "row", alignItems: "center", gap: 6, marginHorizontal: 8, borderRadius: 8, backgroundColor: t.c.surface1, paddingHorizontal: 8 }}><Icon name={open ? "ChevronDown" : "ChevronRight"} size={12} color={t.c.foregroundMuted} /><SectionTitle t={t} title={title} />{count !== undefined ? <SectionCount t={t} count={count} /> : null}</Pressable>
+      ? <Pressable accessibilityRole="button" accessibilityLabel={`${open ? "Collapse" : "Expand"} ${title}`} accessibilityState={{ expanded: open }} onPress={() => setExpanded(!expanded)} style={{ height: t.compact ? 44 : 36, flexShrink: 0, flexDirection: "row", alignItems: "center", gap: 6, marginHorizontal: 8, borderRadius: 8, backgroundColor: t.c.surface1, paddingHorizontal: 8 }}><SectionArrow t={t} open={open} /><SectionTitle t={t} title={title} />{count !== undefined ? <SectionCount t={t} count={count} /> : null}</Pressable>
       : <View accessibilityRole="header" accessibilityLabel={title} style={{ height: t.compact ? 44 : 36, flexShrink: 0, flexDirection: "row", alignItems: "center", gap: 6, marginHorizontal: 8, borderRadius: 8, backgroundColor: t.c.surface1, paddingHorizontal: 8 }}><SectionTitle t={t} title={title} />{count !== undefined ? <SectionCount t={t} count={count} /> : null}</View>) : null}
     {open || keepMounted ? <ScrollView nestedScrollEnabled style={{ maxHeight: 260, minHeight: 0, ...(!open || !visible ? { display: "none" } : {}) }}>{children}</ScrollView> : null}
   </View>;
@@ -39,6 +45,7 @@ export function installSidebarAccordionLayout(surface = "var(--colors-surface1)"
 ${compact ? '[data-testid="plugin-sidebar-view"]:has([data-testid="morphise-sidebar-root"]) [data-testid="botwise-bot-chats"] { display:none !important; }\n' : ""}[data-testid="plugin-sidebar-view"]:has([data-testid="morphise-sidebar-root"]) [data-testid="botwise-bot-chats"] > div { padding-bottom:4px !important; }
 [data-testid="plugin-sidebar-view"]:has([data-testid="morphise-sidebar-root"]) [data-testid="botwise-bot-chats"] > div > div:first-child { height:${compact ? 44 : 36}px !important; min-height:${compact ? 44 : 36}px !important; margin:0 8px !important; padding:0 4px !important; border:0 !important; border-radius:8px; background:${surface}; }
 [data-testid="plugin-sidebar-view"]:has([data-testid="morphise-sidebar-root"]) [data-testid="botwise-bot-chats"] > div > div:first-child > [aria-expanded] { height:${compact ? 44 : 36}px !important; padding-left:4px !important; }
+[data-testid="plugin-sidebar-view"]:has([data-testid="morphise-sidebar-root"]) [data-testid="botwise-bot-chats"] > div > div:first-child > [aria-expanded] > :first-child { width:${TILE_SIZE}px; margin-right:2px; align-items:center; }
 `);
   const moved = new Map<DomElement, { parent: DomElement; next: DomElement | null }>();
   const untip = new Map<DomElement, () => void>();

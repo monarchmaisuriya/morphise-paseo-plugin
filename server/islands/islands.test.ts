@@ -10,7 +10,7 @@ vi.mock("@getpaseo/plugin/server", async () => {
   return { execCommand: promisify(execFile) };
 });
 
-import { islandSettings } from "../../shared/islands/settings";
+import { islandGap, islandSettings } from "../../shared/islands/settings";
 import { saveAttachment } from "./attachments";
 import { listBranches } from "./git";
 
@@ -53,4 +53,11 @@ it("saves an attached file under its plain name, readable by this user only", as
 
 it("refuses a file over 10 MB", async () => {
   await expect(saveAttachment({ fileName: "big", mimeType: "", base64: Buffer.alloc(10 * 1024 * 1024 + 1).toString("base64") })).rejects.toThrow("10 MB");
+});
+
+it("spaces the panels by the chosen step, or by the custom size while Custom is chosen", () => {
+  const gap = (values: object) => islandGap(islandSettings.schema.parse(values));
+  expect([gap({}), gap({ spacing: "snug", customSpacing: 30 }), gap({ spacing: "custom", customSpacing: 0 }), gap({ spacing: "custom", customSpacing: 32 })]).toEqual([10, 6, 0, 32]);
+  expect(gap({ spacing: "custom", customSpacing: 400 })).toBe(12);
+  expect(islandSettings.schema.parse({ layout: true, header: true, switcher: true })).toEqual({ layout: true, spacing: "comfortable", customSpacing: 12, dialog: false });
 });

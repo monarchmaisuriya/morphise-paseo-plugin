@@ -10,7 +10,7 @@ import { expect, it } from "vitest";
 it.skipIf(!process.env.MORPHISE_UI_RUNTIME || !process.env.PLAYWRIGHT_MODULE)("floats the sidebar and the workspace as rounded panels, and leaves no trace when turned off", { timeout: 60000 }, async () => {
   const temp = await mkdtemp(join(tmpdir(), "morphise-islands-")), root = resolve(__dirname, "../..");
   try {
-    const result = await build({ stdin: { contents: `import{setIslands,removeIslands,restoreIslandsFromCache}from'${root}/client/islands/web';const p={sea:'rgb(40, 42, 41)',surface:'rgb(24, 27, 26)',border:'#333'};window.islands=(on,spacing='comfortable',panes=true)=>setIslands(on,spacing,p,panes);window.stopIslands=removeIslands;window.restore=restoreIslandsFromCache;`, resolveDir: root, loader: "ts" }, bundle: true, write: false, platform: "browser", format: "iife", define: { "process.env.NODE_ENV": '"development"', __DEV__: "true" }, plugins: [{ name: "runtime", setup(b) {
+    const result = await build({ stdin: { contents: `import{setIslands,removeIslands,restoreIslandsFromCache}from'${root}/client/islands/web';const p={sea:'rgb(40, 42, 41)',surface:'rgb(24, 27, 26)',border:'#333'};window.islands=(on,gap=10)=>setIslands(on,gap,p);window.stopIslands=removeIslands;window.restore=restoreIslandsFromCache;`, resolveDir: root, loader: "ts" }, bundle: true, write: false, platform: "browser", format: "iife", define: { "process.env.NODE_ENV": '"development"', __DEV__: "true" }, plugins: [{ name: "runtime", setup(b) {
       b.onResolve({ filter: /^react-native$/ }, () => ({ path: "native", namespace: "fixture" }));
       b.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({ contents: `export const Platform={OS:'web'};`, loader: "ts" }));
     } }] });
@@ -27,13 +27,12 @@ const runner = `const{chromium}=require(process.env.PLAYWRIGHT_MODULE);const ass
 const server=http.createServer((q,r)=>r.end(q.url==='/app.js'?fs.readFileSync(process.argv[2]):${JSON.stringify(html)}));
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch();try{const p=await browser.newPage({viewport:{width:1200,height:600}});const errors=[];p.on('pageerror',e=>errors.push(String(e)));await p.goto('http://127.0.0.1:'+server.address().port);
 const look=()=>p.evaluate(()=>{const read=id=>{const e=document.getElementById(id),s=getComputedStyle(e);return[s.marginTop,s.marginLeft,s.borderTopLeftRadius]};return{sea:getComputedStyle(document.getElementById('row')).backgroundColor,slot:read('slot'),content:read('content')}});
-const traces=()=>p.evaluate(()=>[...document.querySelectorAll('*')].flatMap(e=>[...e.attributes].map(a=>a.name)).filter(n=>/^data-mi-|^data-morphise-floating/.test(n)).concat(document.getElementById('morphise-islands')?['style']:[]));
+const traces=()=>p.evaluate(()=>[...document.querySelectorAll('*')].flatMap(e=>[...e.attributes].map(a=>a.name)).filter(n=>/^data-mi-/.test(n)).concat(document.getElementById('morphise-islands')?['style']:[]));
 const plain=await look();
 await p.evaluate(()=>window.islands(true));await p.waitForTimeout(300);
-assert.deepEqual(await look(),{sea:'rgb(40, 42, 41)',slot:['10px','10px','16px'],content:['10px','10px','16px']},'comfortable spacing');
-assert.ok((await traces()).includes('data-morphise-floating-header'),'the root says the header floats');
-await p.evaluate(()=>window.islands(true,'airy',false));await p.waitForTimeout(300);assert.deepEqual((await look()).slot,['16px','16px','22px'],'airy spacing');
-assert.ok(!(await traces()).includes('data-morphise-floating-header'),'a docked header is not marked as floating');
+assert.deepEqual(await look(),{sea:'rgb(40, 42, 41)',slot:['10px','10px','16px'],content:['10px','10px','16px']},'10 px of space');
+
+await p.evaluate(()=>window.islands(true,23));await p.waitForTimeout(300);assert.deepEqual((await look()).slot,['23px','23px','29px'],'any size');
 await p.evaluate(()=>window.islands(false));await p.waitForTimeout(300);assert.deepEqual(await look(),plain,'off restores the layout');assert.deepEqual(await traces(),[],'off leaves nothing behind');
 await p.evaluate(()=>window.islands(true));await p.waitForTimeout(300);await p.evaluate(()=>window.stopIslands());await p.waitForTimeout(300);assert.deepEqual(await look(),plain,'stopping restores the layout');assert.deepEqual(await traces(),[],'stopping leaves nothing behind');
 await p.reload();assert.equal(await p.evaluate(()=>window.restore()),true,'the last choice is restored at the next start');await p.waitForTimeout(300);assert.equal((await look()).slot[0],'10px');

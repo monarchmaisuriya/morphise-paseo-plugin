@@ -80,12 +80,12 @@ export function railGap(fill: string): number {
   return fill === "filled" || fill === "bordered" ? 8 : fill === "minimal" ? 2 : 4;
 }
 const CARD_HEIGHT = 36;
-// A rail button's side. A minimal button shows only its 14px icon, so the space seen is measured between icons: 24px buttons
-// 2px apart in a 38px column leave 12px on every side of an icon.
+// A rail button's side. A minimal button shows only its 18px icon, so the space seen is measured between icons: 28px buttons
+// 2px apart in a 42px column leave 12px on every side of an icon.
 export function railButton(fill: string): number {
-  return fill === "minimal" ? 24 : CARD_HEIGHT;
+  return fill === "minimal" ? 28 : CARD_HEIGHT;
 }
-const MINIMAL_WIDTH = 38;
+const MINIMAL_WIDTH = 42;
 // Centres a smaller button on the 36px card beside it: the list's first card at the top, its last at the foot.
 const cardInset = (fill: string) => (CARD_HEIGHT - railButton(fill)) / 2;
 const B = "var(--morphise-rail-button, 36px)";

@@ -429,22 +429,26 @@ export function downloadFile(name: string, content: string, type: string): boole
 // (Settings, other screens) the whole root shrinks under a full-width bar instead.
 export function mountStatusBar(node: unknown, height: number): (() => void) | null {
   if (Platform.OS !== "web" || !node) return null;
-  interface Box { left: number; right: number; width: number; height: number }
+  interface Box { left: number; right: number; bottom: number; width: number; height: number }
   interface Element { id: string; contains(node: Element): boolean; setAttribute(name: string, value: string): void; removeAttribute(name: string): void; showPopover?(): void; hidePopover?(): void; parentElement: Element | null; closest(selector: string): Element | null; getBoundingClientRect(): Box; style: { setProperty(name: string, value: string): void; removeProperty(name: string): void } }
   const page = document as unknown as { querySelector(selector: string): Element | null; querySelectorAll(selector: string): ArrayLike<Element>; createElement(tag: "style"): StyleElement; head: { appendChild(style: StyleElement): void }; documentElement: Element; body: unknown };
   const root = page.querySelector("#root"), element = node as Element;
   if (!root || !root.contains(element) || !element.showPopover || !element.hidePopover || window.innerWidth < 900 || page.querySelector("#morphise-status-inset")) return null;
   const style = page.createElement("style");
   style.id = "morphise-status-inset";
-  const bar = `[data-testid="morphise-status-bar"]:popover-open{display:flex!important;position:fixed!important;inset:auto auto 0 var(--morphise-bar-left,0px)!important;width:var(--morphise-bar-width,100vw)!important;margin:0!important;border:0!important;border-radius:0!important;box-sizing:border-box;height:${height}px!important;overflow:visible!important} [data-testid="morphise-status-bar"]::backdrop{pointer-events:none} [data-testid="morphise-status-bar"] [role="button"]:focus-visible{outline:2px solid var(--colors-accent,#888);outline-offset:-2px}`;
+  const bar = `[data-testid="morphise-status-bar"]:popover-open{display:flex!important;position:fixed!important;inset:auto auto var(--morphise-bar-bottom,0px) var(--morphise-bar-left,0px)!important;width:var(--morphise-bar-width,100vw)!important;margin:0!important;border:0!important;border-radius:0 0 var(--morphise-bar-corner,0px) var(--morphise-bar-corner,0px)!important;box-sizing:border-box;height:${height}px!important;overflow:visible!important} [data-testid="morphise-status-bar"]::backdrop{pointer-events:none} [data-testid="morphise-status-bar"] [role="button"]:focus-visible{outline:2px solid var(--colors-accent,#888);outline-offset:-2px}`;
   const column = `[${BAR_HOST}]{padding-bottom:${height}px!important;box-sizing:border-box!important}`;
   const whole = `#root{height:calc(100% - ${height}px)!important;min-height:0!important;max-height:calc(100% - ${height}px)!important}`;
+  // While the chat is a panel with space under it (Islands), the bar is that panel's foot: it ends where the panel ends, takes
+  // its lower corners and shows the panel's own colour.
+  const foot = `[data-testid="morphise-status-bar"]:popover-open{background-color:transparent!important}`;
   const near = (a: number, b: number) => Math.abs(a - b) <= 1;
   // The chat area: the highest ancestor of the shown workspace panes whose box still spans exactly them. Boxes with no size
   // (display: contents wrappers) are passed through, never chosen.
   const chatArea = (): Element | null => {
     const panes = Array.from(page.querySelectorAll('[data-testid^="workspace-pane-"]')).filter((pane) => root.contains(pane) && !pane.closest('[data-testid="workspace-explorer-sidebar"]') && pane.getBoundingClientRect().width > 0);
-    if (!panes.length) return null;
+    // No chat on screen (the Workbench, a plugin page): the page is the panel while Islands is on.
+    if (!panes.length) { const panel = page.querySelector(ISLAND_PAGE); return panel && panel.getBoundingClientRect().width >= 200 ? panel : null; }
     const left = Math.min(...panes.map((pane) => pane.getBoundingClientRect().left)), right = Math.max(...panes.map((pane) => pane.getBoundingClientRect().right));
     let area: Element | null = null;
     for (let box: Element | null = panes[0]!; box && box !== root; box = box.parentElement) {
@@ -457,36 +461,43 @@ export function mountStatusBar(node: unknown, height: number): (() => void) | nu
   };
   // The bar is drawn from inside Morphise's sidebar view; when Paseo hides the sidebar (its focus mode sets the sidebar slot to
   // display: none), the bar cannot show, so nothing reserves room for it and the chat runs to the window's foot.
-  const view = globalThis as unknown as { getComputedStyle(element: Element): { display: string } };
+  const view = globalThis as unknown as { getComputedStyle(element: Element): { display: string; borderBottomLeftRadius: string }; ResizeObserver: new (changed: () => void) => { observe(element: Element): void; disconnect(): void } };
   const barHidden = () => { for (let box = element.parentElement; box && box !== root; box = box.parentElement) if (view.getComputedStyle(box).display === "none") return true; return false; };
   let host: Element | null = null, mode = "", stopped = false;
   const place = () => {
     if (stopped) return;
     const hidden = barHidden();
     const target = hidden ? null : chatArea();
-    if (target !== host) { host?.removeAttribute(BAR_HOST); target?.setAttribute(BAR_HOST, ""); host = target; }
-    const css = hidden ? bar : target ? `${column} ${bar}` : `${whole} ${bar}`;
-    if (css !== mode) { mode = css; style.textContent = css; }
+    if (target !== host) { host?.removeAttribute(BAR_HOST); target?.setAttribute(BAR_HOST, ""); host = target; sizes.disconnect(); if (target) sizes.observe(target); }
     const box = target?.getBoundingClientRect();
+    const below = box ? Math.max(0, Math.round(window.innerHeight - box.bottom)) : 0;
+    const css = hidden ? bar : target ? `${column} ${bar}${below ? ` ${foot}` : ""}` : `${whole} ${bar}`;
+    if (css !== mode) { mode = css; style.textContent = css; }
+    page.documentElement.style.setProperty("--morphise-bar-bottom", `${below}px`);
+    page.documentElement.style.setProperty("--morphise-bar-corner", target && below ? view.getComputedStyle(target).borderBottomLeftRadius : "0px");
     page.documentElement.style.setProperty("--morphise-bar-left", box ? `${Math.max(0, Math.round(box.left))}px` : "0px");
     page.documentElement.style.setProperty("--morphise-bar-width", box ? `${Math.round(box.width)}px` : "100vw");
   };
+  let frame = 0;
+  const schedule = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; place(); }); };
+  // A change of the panel's margins (Islands on or off, its spacing) comes from a style sheet: only the panel's size tells.
+  const sizes = new view.ResizeObserver(schedule);
   place();
   page.head.appendChild(style);
   element.setAttribute("popover", "manual");
   element.showPopover();
-  let frame = 0;
-  const schedule = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; place(); }); };
   const observer = new MutationObserver(schedule);
-  observer.observe(page.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["style", "class"] });
+  observer.observe(page.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["style", "class", "data-mi-page"] });
   window.addEventListener("resize", schedule);
   return () => {
     stopped = true;
     observer.disconnect();
+    sizes.disconnect();
     window.removeEventListener("resize", schedule);
     if (frame) cancelAnimationFrame(frame);
     host?.removeAttribute(BAR_HOST);
     host = null;
+    for (const name of ["--morphise-bar-bottom", "--morphise-bar-corner"]) page.documentElement.style.removeProperty(name);
     page.documentElement.style.removeProperty("--morphise-bar-left");
     page.documentElement.style.removeProperty("--morphise-bar-width");
     element.hidePopover?.();
@@ -495,6 +506,8 @@ export function mountStatusBar(node: unknown, height: number): (() => void) | nu
   };
 }
 const BAR_HOST = "data-morphise-bar-host";
+/** The panel right of the sidebar while Islands is on (client/islands/web.ts tags it). */
+const ISLAND_PAGE = "[data-mi-page]";
 
 
 export function watchPageVisibility(changed: () => void): () => void {

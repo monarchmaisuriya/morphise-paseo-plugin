@@ -1,4 +1,4 @@
-// How Activities uses colour and motion: a hue on a card's icon, a mark for each state, and short movements that say what
+// How Activities uses colour and motion: a hue on a merged pull request and on the model's bar, a mark for each state, and short movements that say what
 // changed. A setting on this device turns both off; reduced motion stills the movements by itself.
 import { useSettings } from "@getpaseo/plugin/client";
 import { createContext, type ReactNode, useContext, useRef } from "react";
@@ -21,9 +21,9 @@ const MOVE_MS = 180, FILL_MS = 300;
 /** How long a movement takes; none when the setting is off. */
 const useDuration = (ms: number) => (useContext(ColorAndMotion) ? ms : 0);
 
-/** The colour of a card's icon: gray for what is over, and for every card when the setting is off. */
-export function useCardHue(t: Tokens, hue: CardHue | undefined): string {
-  return useContext(ColorAndMotion) && hue ? cardHue(t.c, hue) : t.c.foregroundMuted;
+/** What a mark in a card is about, as a colour; gray when the setting is off. */
+export function useCardHue(t: Tokens, hue: CardHue): string {
+  return useContext(ColorAndMotion) ? cardHue(t.c, hue) : t.c.foregroundMuted;
 }
 
 /** Eases a background in and out under the pointer. The iOS and Android apps have no pointer to follow. */
@@ -57,7 +57,7 @@ export function RunningMark({ t, size }: { t: Tokens; size: number }) {
   return useContext(ColorAndMotion) ? <StatusSpinner dot="running" spin="fast" colors={t.c} size={size} stroke={2} /> : <Icon name="CircleDot" size={size} color={statusColor(t.c, "running")} />;
 }
 
-export function stateColor(t: Tokens, state: BriefState): string {
+function stateColor(t: Tokens, state: BriefState): string {
   return state === "waiting" ? t.c.statusWarning : state === "failed" ? t.c.statusDanger : state === "working" ? statusColor(t.c, "running") : state === "done" ? t.c.statusSuccess : t.c.foregroundMuted;
 }
 

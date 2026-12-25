@@ -33,7 +33,7 @@ describe("running status colour", () => {
 describe("card hues", () => {
   const theme = (surface0: string) => ({ statusWarning: "#db932e", statusDanger: "#f7796d", statusSuccess: "#35c264", foregroundMuted: "#888888", foreground: "#ffffff", surface0 });
   it("keep 3:1 contrast on a card's gray in dark and light themes", () => {
-    for (const hue of ["work", "teamwork", "output"] as const) {
+    for (const hue of ["work", "teamwork"] as const) {
       expect(contrast(cardHue(theme("#141414"), hue), "#2b2b2b")).toBeGreaterThanOrEqual(3);
       expect(contrast(cardHue(theme("#ffffff"), hue), "#f6f6f6")).toBeGreaterThanOrEqual(3);
     }

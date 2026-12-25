@@ -5,7 +5,7 @@ const defaults = viewStateSettings.schema.parse({});
 
 describe("sidebarLook", () => {
   it("draws one fixed look: 44px rows, 14px text, bold group names, folder icons and avatars, no branch lines", () => {
-    expect(sidebarLook(defaults, false)).toEqual({ height: 44, childHeight: 36, textSize: 14, groupGap: 14, rowPad: 8, boldGroups: true, projectIcons: true, githubAvatars: true, muteInactive: true, mutedRowOpacity: 0.6, mutedMonochrome: true, branchLines: false, branchRadius: 0, branchMark: "dot" });
+    expect(sidebarLook(defaults, false)).toEqual({ height: 44, childHeight: 36, textSize: 14, groupGap: 14, rowPad: 8, boldGroups: true, projectIcons: true, githubAvatars: true, muteInactive: true, mutedRowOpacity: 0.75, mutedMonochrome: true, branchLines: false, branchRadius: 0, branchMark: "dot" });
     expect(sidebarLook(defaults, true)).toMatchObject({ height: 44, childHeight: 40 });
   });
 

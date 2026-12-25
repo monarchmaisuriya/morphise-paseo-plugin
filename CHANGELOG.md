@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.218.0 - 2026-12-25
+
+- **Islands: the status bar belongs to the workspace panel.** It was pinned to the window's foot, so it hung below the rounded panel with square corners. Now it is the panel's own foot: same width, same corners, at every spacing.
+- **Islands: custom spacing.** Spacing has a fourth choice, Custom, from 0 to 32 px in steps of 1. Changes show at once, also while Settings is open.
+- **Islands: two switches removed.** "Floating header and panes" and "Recent workspaces in the header" are gone. The header stays part of the workspace panel.
+- **Morphise theme: the header matches the sidebar.** The title row and the tab row use the sidebar's colour (#0E0E0E) in place of the chat's. Morphise Glass is unchanged.
+- **The sidebar lines up.** Every icon sits in one column and every name starts at the same place, with one row height for projects. A nested chat's provider moved from its tile to just before its time.
+- **Bigger icons in the app rail.** 18 px, up from 14. The Minimal rail is 42 px wide, up from 38.
+- **A clearer Session stats card in Activities.** The token total leads, then turns, steps, first token and speed in one row, then a bar each for cache hits and for model against tool time.
+- **Gray icons on Activities cards.** Colour is left for states: a step's mark, a pull request's mark, and the edge of a card that needs you.
+- **A quieter status line in Activities.** One gray line with a small mark, such as "Working · 21m · Last tests failed", in place of bold blue and red words.
+- **Dragging a card fast to the edge of the panel scrolls it.** A quick drag that came to rest at the edge sometimes did not scroll.
+
 ## 0.217.0 - 2026-12-25
 
 - **The Activities panel has more icons and quiet colour.** Three card colours, on the icon only: blue for the work (Now, Steps), purple for teamwork (Pull requests, Members), teal for what came out of it (Session stats, Evidence, Ready to paste, Artifacts, Close out). The state at the top, each pull request and each finished turn now have a mark of their own, and the buttons that had only words have an icon.

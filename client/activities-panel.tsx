@@ -19,7 +19,7 @@ import { CardList, CardScroller } from "./activities-cards";
 import { CleanUp } from "./activities-clean-up";
 import { formatElapsed } from "../shared/time-text";
 import { CardButton, Excerpt, FirstLine, Group, ICON, indent, RichText, Row, RowEnd, Section, surface, TextButton } from "./activities-parts";
-import { ActivitiesLook, Fill, Reveal, RunningMark, StateMark, stateColor, StepMark, useCardHue } from "./activities-look";
+import { ActivitiesLook, Fill, Reveal, RunningMark, StateMark, StepMark, useCardHue } from "./activities-look";
 import { WithArtifacts } from "./activities-artifacts";
 import { StatsCard } from "./activities-stats";
 import { useDeviceValue } from "./device-choices";
@@ -199,8 +199,8 @@ const CARD_PILLS = [...PR_PILLS, "failed"];
 function Header({ t, brief, now, onRebuild, onName, busy, naming, arranging, onArrange }: { t: Tokens; brief: Brief | null; now: Date; onRebuild(): void; onName(): void; busy: boolean; naming: boolean; arranging: boolean; onArrange(): void }) {
   const state = brief?.state ?? "idle";
   const heading = brief ? chatHeading(brief) : null;
-  const since = brief?.stateSince ? ago(brief.stateSince, now) : null;
-  const facts: { key: string; text: string; tone?: string }[] = [...(since ? [{ key: "since", text: since }] : []), ...(brief ? briefPills(brief).filter((pill) => !CARD_PILLS.includes(pill.key)) : [])];
+  const since = brief?.stateSince ? ago(brief.stateSince, now)?.replace(/ ago$/, "") : null;
+  const facts = brief ? briefPills(brief).filter((pill) => !CARD_PILLS.includes(pill.key)).map((pill) => pill.text) : [];
   return (
     <View style={{ gap: t.space.xs, paddingHorizontal: t.space.xs, paddingBottom: t.space.sm }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.sm }}>
@@ -209,13 +209,10 @@ function Header({ t, brief, now, onRebuild, onName, busy, naming, arranging, onA
         <IconButton t={t} size="sm" icon="ArrowUpDown" tone={arranging ? t.c.accent : undefined} label={arranging ? "Done arranging cards" : "Arrange cards"} onPress={onArrange} />
         <IconButton t={t} size="sm" icon="RefreshCw" label={busy ? "Rebuilding" : "Rebuild from the chat"} disabled={busy} onPress={onRebuild} />
       </View>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: t.space.sm, rowGap: 2 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.xs + 2 }}>
-        <StateMark t={t} state={state} size={ICON} />
-        <Text style={[t.text.meta, { color: stateColor(t, state), fontWeight: "600" }]}>{STATE_LABEL[state]}</Text>
-        </View>
-        {/* The dot ends a fact, so a wrapped line never starts with one. */}
-        {facts.map((fact, index) => <Text key={fact.key} style={[t.text.meta, fact.tone === "danger" && { color: t.c.statusDanger }]}>{index < facts.length - 1 ? `${fact.text} ·` : fact.text}</Text>)}
+      {/* One quiet line: only the mark has a colour. */}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.xs + 2 }}>
+        <StateMark t={t} state={state} size={12} />
+        <Text style={[t.text.meta, { flex: 1 }]}>{[STATE_LABEL[state], since, ...facts].filter(Boolean).join(" · ")}</Text>
       </View>
       {!brief ? <Text style={t.text.meta}>No messages yet. This fills in after the first turn.</Text> : null}
     </View>
@@ -369,7 +366,7 @@ function BriefBlocks({ t, brief, helper, busy, send, answer, dismiss, copy, now,
       </Section>,
       now: <NowCard t={t} brief={brief} action={action} />,
       steps: brief.steps.length ? (
-        <Group t={t} icon="ListChecks" hue="work" title="Steps" summary={`${stepsDone} of ${brief.steps.length} done${stepsFailed ? ` · ${stepsFailed} failed` : ""}`} defaultOpen={stepsDone < brief.steps.length || stepsFailed > 0}>
+        <Group t={t} icon="ListChecks" title="Steps" summary={`${stepsDone} of ${brief.steps.length} done${stepsFailed ? ` · ${stepsFailed} failed` : ""}`} defaultOpen={stepsDone < brief.steps.length || stepsFailed > 0}>
           <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: brief.steps.length, now: stepsDone }} style={{ height: 4, marginBottom: t.space.sm, borderRadius: 2, backgroundColor: surface.mark(t), overflow: "hidden" }}>
             <Fill share={stepsDone / brief.steps.length} height={4} color={t.c.statusSuccess} />
           </View>
@@ -386,19 +383,19 @@ function BriefBlocks({ t, brief, helper, busy, send, answer, dismiss, copy, now,
         </Group>
       ) : null,
       "pull-requests": brief.prs.length ? (
-        <Group t={t} icon="GitPullRequest" hue="teamwork" title="Pull requests" summary={(prFacts.some((fact) => fact.endsWith(" merged")) ? prFacts : [brief.prs.length, ...prFacts]).join(" · ")}>
+        <Group t={t} icon="GitPullRequest" title="Pull requests" summary={(prFacts.some((fact) => fact.endsWith(" merged")) ? prFacts : [brief.prs.length, ...prFacts]).join(" · ")}>
           {prs.map((pr) => <PullRequest key={pr.url} t={t} pr={pr} now={now} />)}
           {allPrs || prs.length < brief.prs.length ? <TextButton t={t} icon={allPrs ? "ChevronUp" : "ChevronDown"} label={allPrs ? "Show fewer pull requests" : `Show all ${brief.prs.length} pull requests`} onPress={() => setAllPrs(!allPrs)} /> : null}
         </Group>
       ) : null,
       failed: loose.length ? (
-        <Group t={t} icon="SquareTerminal" tone={loose.some(isCurrent) ? t.c.statusDanger : undefined} title="Failed commands" summary={loose.length} defaultOpen={loose.some(isCurrent)}>
+        <Group t={t} icon="SquareTerminal" title="Failed commands" summary={loose.length} defaultOpen={loose.some(isCurrent)}>
           {loose.map((failed) => failedCommand(failed))}
           {loose.length > 1 ? <TextButton t={t} icon="ListX" label="Dismiss all" accessibilityLabel="Dismiss all failed commands" disabled={!!busy} onPress={() => dismiss(...loose.map((failed) => failed.id))} /> : null}
         </Group>
       ) : null,
       evidence: brief.evidence.length ? (
-        <Group t={t} icon="Link" hue="output" title="Evidence" summary={brief.evidence.length} defaultOpen={brief.evidence.length <= EVIDENCE_SHOWN}>
+        <Group t={t} icon="Link" title="Evidence" summary={brief.evidence.length} defaultOpen={brief.evidence.length <= EVIDENCE_SHOWN}>
           {brief.evidence.map((link) => (
             <Row key={link.id} t={t} onPress={() => void openExternalUrl(link.url)} label={`Open ${link.label}`}>
               <Icon name={EVIDENCE[link.kind].icon} size={ICON} color={t.c.accent} />
@@ -409,7 +406,7 @@ function BriefBlocks({ t, brief, helper, busy, send, answer, dismiss, copy, now,
         </Group>
       ) : null,
       paste: brief.paste.length ? (
-        <Group t={t} icon="ClipboardPaste" hue="output" title="Ready to paste" summary={brief.paste.length} gap={t.space.md}>
+        <Group t={t} icon="ClipboardPaste" title="Ready to paste" summary={brief.paste.length} gap={t.space.md}>
           {brief.paste.map((item) => (
             <View key={item.id} style={{ gap: t.space.sm }}>
               <Text style={t.text.label}>{item.label}</Text>
@@ -432,7 +429,7 @@ function BriefBlocks({ t, brief, helper, busy, send, answer, dismiss, copy, now,
 
 function Members({ t, members, openAgent }: { t: Tokens; members: readonly Member[]; openAgent?: (id: string) => void }) {
   return (
-    <Group t={t} icon="Users" hue="teamwork" title="Members" summary={members.length}>
+    <Group t={t} icon="Users" title="Members" summary={members.length}>
       {members.map((member) => (
         <Row key={member.agentId} t={t} onPress={openAgent ? () => openAgent(member.agentId) : undefined} label={`Open ${member.title ?? "member"}`} top>
           <FirstLine t={t}><StateMark t={t} state={member.state} size={ICON} /></FirstLine>
@@ -452,7 +449,7 @@ function SwarmBlock({ t, swarm, ownWorktrees, setOwnWorktrees, busy, onStart, on
     const reported = swarm.members.filter((member) => member.result !== null).length;
     const state = (member: Swarm["members"][number]) => (member.result !== null ? "Reported" : member.gone ? "Archived" : member.latest ? "Needs a look" : "Working");
     return (
-      <Group t={t} icon="Network" hue="teamwork" title="Swarm" gap={t.space.xs}>
+      <Group t={t} icon="Network" title="Swarm" gap={t.space.xs}>
         <RichText t={t} text={swarm.summary} />
         <Text style={t.text.meta}>{swarm.resultsSentAt ? "Results were sent to this chat." : `${reported} of ${swarm.members.length} parts reported. Results go to this chat when all have.`}</Text>
         {swarm.error ? <Text accessibilityRole="alert" style={t.text.danger}>{swarm.error}</Text> : null}
