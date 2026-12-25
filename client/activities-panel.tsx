@@ -19,7 +19,7 @@ import { CardList, CardScroller } from "./activities-cards";
 import { CleanUp } from "./activities-clean-up";
 import { formatElapsed } from "../shared/time-text";
 import { ACTIVITIES_TEXT_STEP, CardButton, Excerpt, FirstLine, Group, ICON, indent, RichText, Row, RowEnd, Section, surface, TextButton } from "./activities-parts";
-import { ActivitiesLook, Fill, Reveal, RunningMark, StateMark, StepMark } from "./activities-look";
+import { ActivitiesLook, Fill, Pill, Reveal, RunningMark, StateMark, StatePill, StepMark, useCardHue } from "./activities-look";
 import { WithArtifacts } from "./activities-artifacts";
 import { StatsCard } from "./activities-stats";
 import { useDeviceValue } from "./device-choices";
@@ -209,10 +209,10 @@ function Header({ t, brief, now, onRebuild, onName, busy, naming, arranging, onA
         <IconButton t={t} size="sm" icon="ArrowUpDown" tone={arranging ? t.c.accent : undefined} label={arranging ? "Done arranging cards" : "Arrange cards"} onPress={onArrange} />
         <IconButton t={t} size="sm" icon="RefreshCw" label={busy ? "Rebuilding" : "Rebuild from the chat"} disabled={busy} onPress={onRebuild} />
       </View>
-      {/* One quiet line: only the mark has a colour. */}
-      <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.xs + 2 }}>
-        <StateMark t={t} state={state} size={12} />
-        <Text style={[t.text.meta, { flex: 1 }]}>{[STATE_LABEL[state], since, ...facts].filter(Boolean).join(" · ")}</Text>
+      {/* The state in its colour, then the quiet facts. */}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.sm }}>
+        <StatePill t={t} state={state} label={STATE_LABEL[state]} />
+        <Text numberOfLines={1} style={[t.text.meta, { flex: 1 }]}>{[since, ...facts].filter(Boolean).join(" · ")}</Text>
       </View>
       {!brief ? <Text style={t.text.meta}>No messages yet. This fills in after the first turn.</Text> : null}
     </View>
@@ -263,7 +263,7 @@ function PrStages({ t, stages }: { t: Tokens; stages: readonly PrStage[] }) {
     <View style={{ flexDirection: "row", gap: t.space.xs, paddingBottom: 4 }}>
       {stages.map((stage) => (
         <View key={stage.key} style={{ flex: 1, minWidth: 0, gap: 4 }}>
-          <View style={{ height: 2, borderRadius: 1, backgroundColor: stageColor(t, stage.state) }} />
+          <View style={{ height: 3, borderRadius: 1.5, backgroundColor: stageColor(t, stage.state) }} />
           <Text style={[t.text.meta, stage.state !== "next" && { color: t.c.foreground }]}>{stage.label}</Text>
         </View>
       ))}
@@ -274,10 +274,10 @@ function PrStages({ t, stages }: { t: Tokens; stages: readonly PrStage[] }) {
 const isFinished = (pr: Brief["prs"][number]) => !!pr.status && !stillOpen(pr.status);
 
 type PrState = NonNullable<Brief["prs"][number]["status"]>["state"] | "unknown";
-// GitHub's own marks for where a pull request is, coloured only while it still needs something (open green, closed red).
-// A merged one is finished and stays quiet in gray, as does one not read yet.
+// GitHub's own marks and colours for where a pull request is: open green, merged purple, closed red. One not read yet is gray.
 function PrMark({ t, state }: { t: Tokens; state: PrState }) {
-  const color = state === "open" ? t.c.statusSuccess : state === "closed" ? t.c.statusDanger : t.c.foregroundMuted;
+  const merged = useCardHue(t, "merged");
+  const color = state === "open" ? t.c.statusSuccess : state === "closed" ? t.c.statusDanger : state === "merged" ? merged : t.c.foregroundMuted;
   return <Icon name={state === "merged" ? "GitMerge" : state === "closed" ? "GitPullRequestClosed" : state === "draft" ? "GitPullRequestDraft" : "GitPullRequest"} size={ICON} color={color} />;
 }
 
@@ -288,6 +288,9 @@ function PullRequest({ t, pr, now }: { t: Tokens; pr: Brief["prs"][number]; now:
   const standing = prStanding(stages);
   const open = choice ?? !isFinished(pr);
   const name = `${pr.repo.split("/")[1]} #${pr.number}`;
+  const merged = useCardHue(t, "merged");
+  // Where it stands, in that state's colour; a stage still ahead is gray.
+  const standingColor = pr.status?.state === "merged" ? merged : pr.status?.state === "closed" ? t.c.statusDanger : standing && standing.state !== "next" ? stageColor(t, standing.state) : undefined;
   return (
     <View>
       <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.sm }}>
@@ -295,7 +298,7 @@ function PullRequest({ t, pr, now }: { t: Tokens; pr: Brief["prs"][number]; now:
           <Row t={t} onPress={() => void openExternalUrl(pr.url)} label={`Open ${pr.repo} pull request ${pr.number}${stages.length ? `: ${stages.map((stage) => stage.label).join(", ")}` : ""}`}>
             <PrMark t={t} state={pr.status?.state ?? "unknown"} />
             <Text numberOfLines={1} style={[t.text.body, { flex: 1 }]}>{name}</Text>
-            <Text style={[t.text.meta, standing && !isFinished(pr) && { color: stageColor(t, standing.state) }]}>{standing?.label ?? ago(pr.at, now) ?? ""}</Text>
+            {standing ? <Pill t={t} text={standing.label} color={standingColor} /> : <Text style={t.text.meta}>{ago(pr.at, now) ?? ""}</Text>}
           </Row>
         </View>
         {standing ? <View style={{ marginRight: -t.space.xs }}><IconButton t={t} size={t.compact ? "md" : "sm"} icon={open ? "ChevronDown" : "ChevronRight"} label={`${open ? "Hide" : "Show"} stages of ${name}`} onPress={() => setChoice(!open)} /></View> : null}
@@ -349,6 +352,7 @@ function Questions({ t, questions, busy, answer, dismiss }: { t: Tokens; questio
 
 function BriefBlocks({ t, brief, helper, busy, send, answer, dismiss, copy, now, action, others, readReply }: { action: string | null; others: Partial<Record<ActivityCard, ReactNode>>; readReply(at: string): Promise<string | null>; t: Tokens; brief: Brief; helper: boolean; busy: string | null; send(text: string): void; answer(text: string, ...ids: string[]): void; dismiss(...ids: string[]): void; copy(text: string): void; now: Date }) {
   const [stepsOpen, setStepsOpen] = useState(false);
+  const stepsColor = useCardHue(t, "done");
   const [allPrs, setAllPrs] = useState(false);
   const asks = brief.permissions.length + brief.questions.length;
   // A failure sits under the step it happened in; one whose step is not known, or gone, is listed on its own.
@@ -370,8 +374,8 @@ function BriefBlocks({ t, brief, helper, busy, send, answer, dismiss, copy, now,
       now: <NowCard t={t} brief={brief} action={action} />,
       steps: brief.steps.length ? (
         <Group t={t} icon="ListChecks" title="Steps" summary={`${stepsDone} of ${brief.steps.length} done${stepsFailed ? ` · ${stepsFailed} failed` : ""}`} defaultOpen={stepsDone < brief.steps.length || stepsFailed > 0}>
-          <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: brief.steps.length, now: stepsDone }} style={{ height: 2, marginBottom: t.space.sm, borderRadius: 1, backgroundColor: surface.mark(t), overflow: "hidden" }}>
-            <Fill share={stepsDone / brief.steps.length} height={2} color={t.c.foregroundMuted} />
+          <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: brief.steps.length, now: stepsDone }} style={{ height: 4, marginBottom: t.space.sm, borderRadius: 2, backgroundColor: surface.mark(t), overflow: "hidden" }}>
+            <Fill share={stepsDone / brief.steps.length} height={4} color={stepsColor} />
           </View>
           {shownSteps(brief.steps, stepsOpen, ofStep.map((entry) => entry.index)).map(({ step, index }) => (
             <View key={`${index}:${step.text}`}>

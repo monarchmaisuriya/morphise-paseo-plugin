@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Platform, Pressable, type StyleProp, Text, type TextStyle, View } from "react-native";
 import { inlineParts } from "../shared/markdown-text";
 import { CardArrows, CardHandle, CardPlace, type MovableCard, useMovableCard } from "./activities-cards";
-import { FoldArrow, Reveal, useHoverFade } from "./activities-look";
+import { FoldArrow, Pill, Reveal, useHoverFade } from "./activities-look";
 import { Prose } from "./polish/rows/prose";
 import { isDarkSurface, withAlpha } from "./ui/hues";
 import { Button, Icon, type Tokens, useHover } from "./ui/kit";
@@ -105,7 +105,7 @@ export function Group({ t, icon, title, summary, defaultOpen = true, gap = 0, ch
           style={({ pressed }) => [heading(t), RING_INSIDE, fade, { borderRadius: t.radius.panel - 1, backgroundColor: hover.hovered || pressed ? surface.hover(t) : "transparent" }]}>
           <Icon name={card && hover.hovered ? "GripVertical" : icon} size={ICON} color={t.c.foregroundMuted} />
           <Text style={cardTitle(t)}>{title}</Text>
-          <Text numberOfLines={1} style={[t.text.meta, { flex: 1, textAlign: "right" }]}>{summary ?? ""}</Text>
+          <View style={{ flex: 1, minWidth: 0, alignItems: "flex-end" }}>{summary === null || summary === undefined || summary === "" ? null : <Pill t={t} text={String(summary)} />}</View>
           <FoldArrow t={t} open={open} size={ICON} />
         </Pressable>
       </View>}
