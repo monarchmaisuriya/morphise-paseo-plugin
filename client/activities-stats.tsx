@@ -36,17 +36,17 @@ export function StatsCard({ t, client, agentId, workspaceId }: { t: Tokens; clie
   const note = !stats ? "Reading the chat's log…" : result?.status === "ready" && result.partial ? "Still reading a long log; the numbers grow as it goes." : null;
   return (
     <Section t={t} icon="Gauge" title="Session stats" gap={t.space.md}
-      action={<IconButton t={t} size={t.compact ? "md" : "sm"} icon="PanelRight" label="Open the Stats panel" onPress={() => client.openPanel(STATS_PANEL_ID, { workspaceId, agentId })} />}>
+      action={<View style={{ flexDirection: "row", alignItems: "center", gap: t.space.sm }}>
+        {stats ? <Text style={[t.text.meta, DIGITS]}><Text style={[t.text.heading, DIGITS]}>{formatTokens(totalTokens(stats))}</Text>{" tokens"}</Text> : null}
+        <IconButton t={t} size={t.compact ? "md" : "sm"} icon="PanelRight" label="Open the Stats panel" onPress={() => client.openPanel(STATS_PANEL_ID, { workspaceId, agentId })} />
+      </View>}>
       {result?.status === "error" ? <Text accessibilityRole="alert" style={t.text.danger}>This chat's log could not be read: {result.error}</Text> : (
         <>
           {stats ? (
             <>
-              <Text style={[t.text.meta, DIGITS]}>
-                <Text style={{ color: t.c.foreground, fontSize: t.size("2xl"), fontWeight: "600" }}>{formatTokens(totalTokens(stats))}</Text>{" tokens"}
-              </Text>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.space.sm }}>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: t.space.sm }}>
                 {paceRows(stats).map(([label, value]) => (
-                  <View key={label} accessible accessibilityLabel={`${label} ${value}`} style={{ flexGrow: 1, flexBasis: 64, gap: 2 }}>
+                  <View key={label} accessible accessibilityLabel={`${label} ${value}`} style={{ gap: 2 }}>
                     <Text style={[t.text.row, DIGITS, { fontWeight: "600" }]}>{value}</Text>
                     <Text numberOfLines={1} style={t.text.meta}>{label}</Text>
                   </View>

@@ -439,9 +439,8 @@ export function mountStatusBar(node: unknown, height: number): (() => void) | nu
   const bar = `[data-testid="morphise-status-bar"]:popover-open{display:flex!important;position:fixed!important;inset:auto auto var(--morphise-bar-bottom,0px) var(--morphise-bar-left,0px)!important;width:var(--morphise-bar-width,100vw)!important;margin:0!important;border:0!important;border-radius:0 0 var(--morphise-bar-corner,0px) var(--morphise-bar-corner,0px)!important;box-sizing:border-box;height:${height}px!important;overflow:visible!important} [data-testid="morphise-status-bar"]::backdrop{pointer-events:none} [data-testid="morphise-status-bar"] [role="button"]:focus-visible{outline:2px solid var(--colors-accent,#888);outline-offset:-2px}`;
   const column = `[${BAR_HOST}]{padding-bottom:${height}px!important;box-sizing:border-box!important}`;
   const whole = `#root{height:calc(100% - ${height}px)!important;min-height:0!important;max-height:calc(100% - ${height}px)!important}`;
-  // While the chat is a panel with space under it (Islands), the bar is that panel's foot: it ends where the panel ends, takes
-  // its lower corners and shows the panel's own colour.
-  const foot = `[data-testid="morphise-status-bar"]:popover-open{background-color:transparent!important}`;
+  // While the chat is a panel with space under it (Islands), the bar is that panel's foot: it ends where the panel ends and takes
+  // its lower corners. It keeps the sidebar's colour, as the header above the chat does.
   const near = (a: number, b: number) => Math.abs(a - b) <= 1;
   // The chat area: the highest ancestor of the shown workspace panes whose box still spans exactly them. Boxes with no size
   // (display: contents wrappers) are passed through, never chosen.
@@ -471,7 +470,7 @@ export function mountStatusBar(node: unknown, height: number): (() => void) | nu
     if (target !== host) { host?.removeAttribute(BAR_HOST); target?.setAttribute(BAR_HOST, ""); host = target; sizes.disconnect(); if (target) sizes.observe(target); }
     const box = target?.getBoundingClientRect();
     const below = box ? Math.max(0, Math.round(window.innerHeight - box.bottom)) : 0;
-    const css = hidden ? bar : target ? `${column} ${bar}${below ? ` ${foot}` : ""}` : `${whole} ${bar}`;
+    const css = hidden ? bar : target ? `${column} ${bar}` : `${whole} ${bar}`;
     if (css !== mode) { mode = css; style.textContent = css; }
     page.documentElement.style.setProperty("--morphise-bar-bottom", `${below}px`);
     page.documentElement.style.setProperty("--morphise-bar-corner", target && below ? view.getComputedStyle(target).borderBottomLeftRadius : "0px");

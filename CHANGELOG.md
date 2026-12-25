@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.218.1 - 2026-12-25
+
+- **Islands: the status bar matches the sidebar.** It keeps the sidebar's colour in place of the workspace panel's.
+- **Status sections: ordinary rows only.** A workspace listed in a second section because of one of its chats is now a normal row that shows that chat's state, time and message. The quiet name-only row is gone, and its chats show only while the workspace is open.
+- **Provider icons are back on the chat's tile.** The column of provider icons before the time is gone.
+- **App rail: smaller, filled icons.** 16 px, down from 18, and filled. An icon with no filled version keeps its outline. The Minimal rail is 40 px wide. Its first icon stays level with the first card and its last icon with the last card at the foot.
+- **Session stats in Activities: the token total is in the header.** It no longer takes a row of its own, and the four readings under it stay in one row on a narrow panel.
+
 ## 0.218.0 - 2026-12-25
 
 - **Islands: the status bar belongs to the workspace panel.** It was pinned to the window's foot, so it hung below the rounded panel with square corners. Now it is the panel's own foot: same width, same corners, at every spacing.
