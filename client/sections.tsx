@@ -34,6 +34,7 @@ import { stepsOptions, stepsPlace, stepsRowsInChat, tasksPillCss } from "../shar
 import { applyStyleSheet } from "./web";
 import { jumpToPrompt } from "./polish/web/prompts";
 import { createActivitiesPanel } from "./activities-panel";
+import { createActivitiesPill } from "./activities-pill";
 import { copyText } from "@getpaseo/plugin/client/ui";
 import { Appearance, Platform } from "react-native";
 import { POLISH_DEFAULTS, type PolishSettings, type Prefs, polishPrefs } from "../shared/polish/prefs";
@@ -374,6 +375,8 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
       register(_input, track) {
         track(client.addAgentPanel({ id: "notes", title: "Notes", icon: "NotebookPen", Component: NotesPanel }));
         track(client.addAgentPanel({ id: "activities", title: "Activities", icon: "Activity", Component: createActivitiesPanel(client) }));
+        // Paseo's "+" tab menu lists only workspace panels, so a pill above the message box opens this chat's Activities.
+        track(client.addComposerPillItem({ id: "activities", title: "Activities", Component: createActivitiesPill(client) }));
         track(
           client.addCommandCenterItem({
             id: "morphise-activities",
