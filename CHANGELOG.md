@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.208.0 - 2026-12-25
 
 - **Activities says how a chat stands in pills.** "Last tests passed", "1 command failed", "1 of 2 merged", "3 file changes", "Read only". A failed command sits under the step it happened in, with its error line and **Copy command**.
 - **Pull requests show how far they are.** Open, CI, review and merged, read with the GitHub CLI on the daemon. Without it, a pull request shows as before.

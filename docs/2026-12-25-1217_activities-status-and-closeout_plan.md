@@ -1,7 +1,7 @@
 # Activities: status at a glance, pull request stages, evidence and close-out
 
 - Date: 2026-12-25 12:17
-- Status: built, not merged or released; full, because it touches every chat's panel and sidebar row, runs `gh` in the background, and can move a file to the Trash or remove a worktree
+- Status: built, released in 0.208.0; full, because it touches every chat's panel and sidebar row, runs `gh` in the background, and can move a file to the Trash or remove a worktree
 - Repos: morphise   Folders: client/, server/, shared/, docs/
 - Files: listed under Parts
 - Subagents: one fresh reader for this plan, one for the final diff
