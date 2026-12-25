@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.218.4 - 2026-12-25
+
+- **Activities: colour is back, as a signal.** A state is a small tinted capsule: the chat's state under its title (Working blue, Done green, Needs you amber, Failed red) and where a pull request stands (Merged purple, Closed red, CI passed green). Finished steps and turns have a soft green check, and merged pull requests their purple mark.
+- **Activities: counts in capsules, fuller bars.** A card's count sits in a gray capsule beside its title. Bars are 4 px and rounded; the Steps bar is green, and the time bar shows the model in blue and tools in purple, each named with a dot of its colour.
+- Card titles and icons stay gray, and **Activities look** in Settings still turns colour and motion off.
+
 ## 0.218.3 - 2026-12-25
 
 - **Minimal rail: outlined or filled icons.** Settings > Sidebar > App rail has an **Icons** choice under Rail design, shown for the Minimal design: Outlined (the default) or Filled. An icon with no filled version keeps its outline.

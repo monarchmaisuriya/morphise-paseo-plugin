@@ -5,7 +5,7 @@ import type { Brief, Turn } from "../shared/chat-brief";
 import { plainLine } from "../shared/markdown-text";
 import { formatElapsed } from "../shared/time-text";
 import { FirstLine, Group, ICON, indent, RichText, Row, RowEnd, Section, surface, TextButton } from "./activities-parts";
-import { Reveal } from "./activities-look";
+import { DoneMark, Reveal } from "./activities-look";
 import { pastTurns } from "./activities-target";
 import { Prose } from "./polish/rows/prose";
 import { Icon, type Tokens } from "./ui/kit";
@@ -30,8 +30,8 @@ export function NowCard({ t, brief, action }: { t: Tokens; brief: Brief; action:
 
 // How a turn ended, on the line that runs down the history.
 function TurnMark({ t, outcome }: { t: Tokens; outcome: Turn["outcome"] }) {
-  const [icon, color] = outcome === "completed" ? ["CircleCheck", t.c.foregroundMuted] : outcome === "failed" ? ["CircleX", t.c.statusDanger] : ["CircleSlash", t.c.foregroundMuted];
-  return <Icon name={icon} size={ICON} color={color} />;
+  if (outcome === "completed") return <DoneMark t={t} size={ICON} />;
+  return <Icon name={outcome === "failed" ? "CircleX" : "CircleSlash"} size={ICON} color={outcome === "failed" ? t.c.statusDanger : t.c.foregroundMuted} />;
 }
 
 // What was asked, the start of the reply, and what the turn did; on a press the steps it finished and the whole reply.
@@ -65,7 +65,7 @@ function PastTurn({ t, turn, last, now, readReply }: { t: Tokens; turn: Turn; la
       </Row>
       {open ? (
         <Reveal><View style={{ gap: t.space.sm, paddingLeft: indent(t), paddingBottom: t.space.md }}>
-          {turn.finished.length ? <View>{turn.finished.map((step, index) => <Row key={`${index}:${step}`} t={t}><Icon name="CircleCheck" size={ICON} color={t.c.foregroundMuted} /><RichText t={t} style={{ flex: 1 }} text={step} /></Row>)}</View> : null}
+          {turn.finished.length ? <View>{turn.finished.map((step, index) => <Row key={`${index}:${step}`} t={t}><DoneMark t={t} size={ICON} /><RichText t={t} style={{ flex: 1 }} text={step} /></Row>)}</View> : null}
           {more && reply ? <Prose text={reply} /> : null}
           {read === "reading" ? <Text style={t.text.meta}>Reading the reply…</Text> : null}
           {read === "failed" ? <View><Text accessibilityRole="alert" style={t.text.danger}>The reply could not be read.</Text><TextButton t={t} icon="RotateCw" label="Try again" onPress={fetchReply} /></View> : null}

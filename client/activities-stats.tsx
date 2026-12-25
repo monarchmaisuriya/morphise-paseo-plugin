@@ -11,15 +11,19 @@ import { IconButton, type Tokens } from "./ui/kit";
 const DIGITS = { fontVariant: ["tabular-nums" as const] };
 
 // A share as a bar under its own words: what it measures on the left, the rest or the reading on the right.
-function Meter({ t, left, right, share, color, rightColor }: { t: Tokens; left: string; right: string; share: number; color?: string; rightColor?: string }) {
+// `rest`: what the empty part of the bar stands for, as a colour; its words on the right then carry a dot of it, and the
+// words on the left a dot of the bar's.
+function Meter({ t, left, right, share, color, rightColor, rest }: { t: Tokens; left: string; right: string; share: number; color?: string; rightColor?: string; rest?: string }) {
+  const dot = (hue?: string) => (rest && hue ? <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: hue }} /> : null);
+  const words = { flexDirection: "row" as const, alignItems: "center" as const, gap: 5 };
   return (
     <View style={{ gap: t.space.xs + 2 }}>
       <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", columnGap: t.space.sm }}>
-        <Text style={[t.text.meta, DIGITS]}>{left}</Text>
-        <Text style={[t.text.meta, DIGITS, rightColor ? { color: rightColor, fontWeight: "600" } : null]}>{right}</Text>
+        <View style={words}>{dot(color)}<Text style={[t.text.meta, DIGITS]}>{left}</Text></View>
+        <View style={words}>{dot(rest)}<Text style={[t.text.meta, DIGITS, rightColor ? { color: rightColor, fontWeight: "600" } : null]}>{right}</Text></View>
       </View>
-      <View style={{ height: 3, borderRadius: 1.5, backgroundColor: surface.mark(t), overflow: "hidden" }}>
-        <Fill share={share} height={3} color={color} />
+      <View style={{ height: 4, borderRadius: 2, backgroundColor: rest ?? surface.mark(t), overflow: "hidden" }}>
+        <Fill share={share} height={4} color={color} />
       </View>
     </View>
   );
@@ -28,7 +32,7 @@ function Meter({ t, left, right, share, color, rightColor }: { t: Tokens; left: 
 /** Nothing for a chat that has no log to read, such as another provider's or one that has not started. */
 export function StatsCard({ t, client, agentId, workspaceId }: { t: Tokens; client: PluginClientContext; agentId: string; workspaceId: string }) {
   const result = useSessionStats(statsReader(client), agentId);
-  const modelColor = useCardHue(t, "work");
+  const modelColor = useCardHue(t, "work"), toolsColor = useCardHue(t, "tools");
   if (result?.status === "unavailable") return null;
   const stats = result?.status === "ready" ? result.stats : null;
   const hit = stats && cacheHitShare(stats);
@@ -53,7 +57,7 @@ export function StatsCard({ t, client, agentId, workspaceId }: { t: Tokens; clie
                 ))}
               </View>
               {hit === null ? null : <Meter t={t} left="Cache hit" right={formatShare(hit)} share={hit} color={hitColor(t, hit)} rightColor={hitColor(t, hit)} />}
-              {split ? <Meter t={t} left={`Model ${formatDuration(stats.modelMs || null)}`} right={`Tools ${formatDuration(stats.toolMs || null)}`} share={split.modelShare} color={modelColor} /> : null}
+              {split ? <Meter t={t} left={`Model ${formatDuration(stats.modelMs || null)}`} right={`Tools ${formatDuration(stats.toolMs || null)}`} share={split.modelShare} color={modelColor} rest={toolsColor} /> : null}
             </>
           ) : null}
           {note ? <Text style={t.text.meta}>{note}</Text> : null}

@@ -1,14 +1,14 @@
-// How Activities uses colour and motion: a hue on the model's bar, a mark for each state, and short movements that say what
+// How Activities uses colour and motion: a tinted capsule or mark for each state, a hue on a bar, and short movements that say what
 // changed. A setting on this device turns both off; reduced motion stills the movements by itself.
 import { useSettings } from "@getpaseo/plugin/client";
 import { createContext, type ReactNode, useContext, useRef } from "react";
-import { Animated, Platform, type ViewStyle } from "react-native";
+import { Animated, Platform, Text, View, type ViewStyle } from "react-native";
 import { activityCardSettings } from "../shared/activities-cards";
 import type { BriefState } from "../shared/chat-brief";
 import { useDeviceValue } from "./device-choices";
 import { useTween } from "./polish/rows/row";
 import { StatusSpinner } from "./status-spinner";
-import { type CardHue, cardHue, statusColor } from "./ui/hues";
+import { type CardHue, cardHue, statusColor, withAlpha } from "./ui/hues";
 import { Icon, type Tokens } from "./ui/kit";
 
 const ColorAndMotion = createContext(true);
@@ -24,6 +24,24 @@ const useDuration = (ms: number) => (useContext(ColorAndMotion) ? ms : 0);
 /** What a mark in a card is about, as a colour; gray when the setting is off. */
 export function useCardHue(t: Tokens, hue: CardHue): string {
   return useContext(ColorAndMotion) ? cardHue(t.c, hue) : t.c.foregroundMuted;
+}
+
+/** A short word in a capsule. One with a colour is tinted with it, so a state reads at a glance; one without is gray.
+ * `mark`: a small sign before the word. */
+export function Pill({ t, text, color, mark }: { t: Tokens; text: string; color?: string; mark?: ReactNode }) {
+  const hue = useContext(ColorAndMotion) ? color : undefined;
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 5, flexShrink: 1, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: withAlpha(hue ?? t.c.foreground, hue ? 0.14 : 0.08) ?? "transparent" }}>
+      {mark}
+      <Text numberOfLines={1} style={[t.text.meta, { fontVariant: ["tabular-nums"] }, hue ? { color: hue, fontWeight: "500" } : null]}>{text}</Text>
+    </View>
+  );
+}
+
+/** A check for something finished: green, drawn a little faint so a long list of them stays calm. */
+export function DoneMark({ t, size }: { t: Tokens; size: number }) {
+  const done = useCardHue(t, "done");
+  return <Icon name="CircleCheck" size={size} color={withAlpha(done, 0.75) ?? done} />;
 }
 
 /** Eases a background in and out under the pointer. The iOS and Android apps have no pointer to follow. */
@@ -62,6 +80,11 @@ function stateColor(t: Tokens, state: BriefState): string {
 }
 
 const STATE_ICON: Record<Exclude<BriefState, "working">, string> = { waiting: "Hand", failed: "CircleX", done: "CircleCheck", idle: "Circle" };
+/** A chat's state as a capsule in its colour: its mark, then its word. An idle chat's is gray. */
+export function StatePill({ t, state, label }: { t: Tokens; state: BriefState; label: string }) {
+  return <Pill t={t} text={label} color={state === "idle" ? undefined : stateColor(t, state)} mark={<StateMark t={t} state={state} size={12} />} />;
+}
+
 /** A chat's state as a mark; its words stand beside it. */
 export function StateMark({ t, state, size }: { t: Tokens; state: BriefState; size: number }) {
   return <Settle mark={state}>{state === "working" ? <RunningMark t={t} size={size} /> : <Icon name={STATE_ICON[state]} size={size} color={stateColor(t, state)} />}</Settle>;
@@ -72,8 +95,8 @@ export type StepState = "completed" | "in_progress" | "pending";
 export function StepMark({ t, state, running, size }: { t: Tokens; state: StepState; running: boolean; size: number }) {
   return (
     <Settle mark={state}>
-      {state === "in_progress" && running ? <RunningMark t={t} size={size} />
-        : <Icon name={state === "completed" ? "CircleCheck" : state === "in_progress" ? "CircleDot" : "Circle"} size={size} color={t.c.foregroundMuted} />}
+      {state === "in_progress" && running ? <RunningMark t={t} size={size} /> : state === "completed" ? <DoneMark t={t} size={size} />
+        : <Icon name={state === "in_progress" ? "CircleDot" : "Circle"} size={size} color={t.c.foregroundMuted} />}
     </Settle>
   );
 }
