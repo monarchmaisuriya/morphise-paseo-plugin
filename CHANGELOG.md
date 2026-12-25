@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.208.0 - 2026-12-25
+
+- **Activities says how a chat stands in pills.** "Last tests passed", "1 command failed", "1 of 2 merged", "3 file changes", "Read only". A failed command sits under the step it happened in, with its error line and **Copy command**.
+- **Pull requests show how far they are.** Open, CI, review and merged, read with the GitHub CLI on the daemon. Without it, a pull request shows as before.
+- **Evidence.** Links to dashboards, logs, traces and CI runs from the chat's messages, in one list. Links that carry a key or token are left out.
+- **Clean up when a chat is done.** Move the plan file it wrote to the Trash, and remove its worktree, each with a second press. Remove is disabled, with the reason, while work could be lost.
+- **The sidebar says when a chat waits on you.** A workspace's second line shows "Permission needed" or "Failed", and with the Activities helper on "Waiting on you" with the question, instead of the latest message.
+- **Activities has the same background as Files and Changes** in the right sidebar.
+
 ## 0.207.5 - 2026-12-25
 
 - **Activities reads at a glance in the right sidebar.** It opens with the chat's state and name, not your first message (which was often an answer such as "1-a, 2-b" and showed twice). **Needs you** shows only when something does. A long plan shows the step under way with the steps around it, with **Show all** for the rest. **Recent turns** and **Started from** fold to one line each. Tighter spacing, and Rebuild is an icon.

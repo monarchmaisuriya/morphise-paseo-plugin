@@ -37,15 +37,28 @@ export interface StepTime {
   doneAt: number | null;
 }
 
-function taskItems(item: unknown): { key: string; status: StepStatus }[] | null {
+function taskItems(item: unknown): { key: string; text: string; status: StepStatus }[] | null {
   const todo = record(item);
   if (todo?.type !== "todo" || !Array.isArray(todo.items)) return null;
   return todo.items.flatMap((value) => {
     const task = record(value);
     if (!task || typeof task.text !== "string") return [];
     const status: StepStatus = task.status === "pending" || task.status === "in_progress" || task.status === "completed" ? task.status : task.completed === true ? "completed" : "pending";
-    return [{ key: typeof task.id === "string" && task.id ? `id:${task.id}` : `text:${task.text}`, status }];
+    return [{ key: typeof task.id === "string" && task.id ? `id:${task.id}` : `text:${task.text}`, text: task.text, status }];
   });
+}
+
+/** The one task a plan update has in progress; null when there is none, or more than one. */
+export function runningTask(item: unknown): { key: string; text: string } | null {
+  const running = taskItems(item)?.filter((task) => task.status === "in_progress") ?? [];
+  return running.length === 1 ? { key: running[0]!.key, text: running[0]!.text } : null;
+}
+
+/** Where a task is in a plan, as an index into `readSteps`. Needs the same id and the same text, because some agents use the
+ *  list position as the id, so a new plan reuses it for other work. Null when it is not there exactly once. */
+export function taskIndex(item: unknown, task: { key: string; text: string }): number | null {
+  const found = (taskItems(item) ?? []).flatMap((entry, index) => (entry.key === task.key && entry.text === task.text ? [index] : []));
+  return found.length === 1 ? found[0]! : null;
 }
 
 export function stepTimes(updates: readonly { item: unknown; at: number | null }[]): StepTime[] | null {

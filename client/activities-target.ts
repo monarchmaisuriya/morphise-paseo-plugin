@@ -24,13 +24,13 @@ export function activitiesChat(state: PluginWorkspaceLayoutState, last: string |
   return inPane ?? chats[0] ?? null;
 }
 
-// Long plans show the step under way, the next two and the last one done; Show all opens the rest.
+// Long plans show the step under way, the next ones and the last one done; Show all opens the rest. `keep` names steps
+// that show either way, such as those holding a failure.
 export const STEPS_SHOWN = 6;
-export function shownSteps<Step extends { status: string }>(steps: readonly Step[], all: boolean): { step: Step; index: number }[] {
+export function shownSteps<Step extends { status: string }>(steps: readonly Step[], all: boolean, keep: readonly number[] = []): { step: Step; index: number }[] {
   const indexed = steps.map((step, index) => ({ step, index }));
   if (all || steps.length <= STEPS_SHOWN) return indexed;
   const current = steps.findIndex((step) => step.status !== "completed");
-  if (current === -1) return indexed.slice(-STEPS_SHOWN);
-  const start = Math.max(0, Math.min(current - 1, steps.length - STEPS_SHOWN));
-  return indexed.slice(start, start + STEPS_SHOWN);
+  const start = current === -1 ? steps.length - STEPS_SHOWN : Math.max(0, Math.min(current - 1, steps.length - STEPS_SHOWN));
+  return indexed.filter(({ index }) => (index >= start && index < start + STEPS_SHOWN) || keep.includes(index));
 }

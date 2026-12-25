@@ -20,7 +20,7 @@ describe("rule-built brief", () => {
     ];
     const brief = buildBrief(agent, entries, idle, new Map(), Date.parse(at(10)));
     expect(brief.steps.map((step) => step.status)).toEqual(["completed", "in_progress", "pending"]);
-    expect(brief.prs).toEqual([{ url: "https://github.com/acme/web/pull/42", number: 42, repo: "acme/web", at: at(8) }]);
+    expect(brief.prs).toEqual([{ url: "https://github.com/acme/web/pull/42", number: 42, repo: "acme/web", at: at(8), status: null }]);
     expect(brief.source).toMatchObject({ link: "https://acme.slack.com/archives/C1/p123", messageId: "u-t1", at: at(1) });
     expect(brief.goal).toEqual({ text: "Fix the login bug from https://acme.slack.com/archives/C1/p123", source: "prompt" });
     expect(brief.labels).toEqual(["No files changed", "1 of 3 steps done"]);
@@ -30,7 +30,7 @@ describe("rule-built brief", () => {
   it("lists only pull requests a command in the chat printed, not ones a reply only mentions", () => {
     const created = { turnId: "t1", timestamp: at(4), item: { type: "tool_call", callId: "pr", status: "completed", detail: { type: "shell", command: "gh pr create --fill", exitCode: 0, output: "https://github.com/acme/web/pull/7\n" } } };
     const entries = [prompt("ship it", 1, "t1"), created, reply("Opened https://github.com/acme/web/pull/7. For comparison see https://github.com/other/repo/pull/99", 9, "t1")];
-    expect(buildBrief(agent, entries, idle, new Map(), Date.parse(at(10))).prs).toEqual([{ url: "https://github.com/acme/web/pull/7", number: 7, repo: "acme/web", at: at(4) }]);
+    expect(buildBrief(agent, entries, idle, new Map(), Date.parse(at(10))).prs).toEqual([{ url: "https://github.com/acme/web/pull/7", number: 7, repo: "acme/web", at: at(4), status: null }]);
   });
 
   it("lists failed commands of the latest turn with failures, newest first, each once (mock-up D)", () => {
@@ -39,7 +39,7 @@ describe("rule-built brief", () => {
       prompt("again", 9, "t2"), shell("npm test", 0, "t2", "c2"), shell("npm run lint", 2, "t2", "c3"), shell("npm run lint", 2, "t2", "c3"), reply("lint fails", 12, "t2"),
     ];
     const brief = buildBrief(agent, entries, idle, new Map(), Date.parse(at(13)));
-    expect(brief.failed).toEqual([{ id: "failed:t2:c3", messageId: null, turnId: "t2", command: "npm run lint", exitCode: 2 }]);
+    expect(brief.failed).toEqual([{ id: "failed:t2:c3", messageId: null, turnId: "t2", command: "npm run lint", exitCode: 2, stepIndex: null, at: at(5), note: null }]);
     expect(brief.steps).toEqual([]);
     expect(brief.prs).toEqual([]);
   });

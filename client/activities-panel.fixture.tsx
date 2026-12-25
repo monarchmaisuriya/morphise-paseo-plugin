@@ -12,39 +12,59 @@ declare const document: { getElementById(id: string): unknown };
 
 const colors = { surface0: "#141414", surface1: "#222222", surface2: "#333333", foreground: "#eeeeee", foregroundMuted: "#aaaaaa", border: "#555555", accent: "#4c8dff", accentForeground: "#ffffff", statusWarning: "#e0b040", statusDanger: "#e06060", statusSuccess: "#60b080" };
 const at = "2026-12-25T09:00:00Z";
-const base: Brief = { version: 1, agentId: "chat", parentAgentId: null, title: "Fix login", state: "done", stateSince: at, goal: { text: "Fix the login bug", source: "model" }, labels: ["No files changed"], questions: [], permissions: [], steps: [], prs: [], failed: [], paste: [], source: { text: "Fix the login bug", at, link: null, messageId: "u1" }, activity: [{ turnId: "t1", at, outcome: "completed", text: "Fixed it" }], helperRead: null, updatedAt: at };
+const base: Brief = { version: 1, agentId: "chat", parentAgentId: null, title: "Fix login", state: "done", stateSince: at, goal: { text: "Fix the login bug", source: "model" }, labels: [], questions: [], permissions: [], steps: [], prs: [], failed: [], paste: [], source: { text: "Fix the login bug", at, link: null, messageId: "u1" }, activity: [{ turnId: "t1", at, outcome: "completed", text: "Fixed it" }], edits: 0, readOnly: false, tests: null, evidence: [], files: [], helperRead: null, updatedAt: at };
 const ref = { messageId: "a1", turnId: "t1" };
+const failure = { ...ref, messageId: null, stepIndex: null, at, note: null };
+const planFile = { id: "file:/w/docs/export_plan.md", name: "export_plan.md", path: "/w/docs/export_plan.md", created: true };
+const unknown = { status: null };
 
-export const situations: Record<string, { brief: Brief | null; members?: BriefView["members"]; swarm?: Swarm }> = {
-  slack: { brief: { ...base, labels: ["2 file changes", "1 of 3 steps done"], source: { ...base.source!, link: "https://acme.slack.com/archives/C1/p1" }, steps: [{ text: "Reproduce", status: "completed" }, { text: "Fix", status: "in_progress" }, { text: "Test", status: "pending" }], prs: [{ url: "https://github.com/acme/web/pull/42", number: 42, repo: "acme/web", at }], questions: [{ id: "q1", ...ref, text: "Remove worktrees after merge?", answers: ["Yes", "No"] }], paste: [{ id: "p1", ...ref, label: "Slack reply", text: "Fixed in #42." }] } },
+export const situations: Record<string, { brief: Brief | null; members?: BriefView["members"]; swarm?: Swarm; workspace?: Record<string, unknown> }> = {
+  slack: { brief: { ...base, edits: 2, source: { ...base.source!, link: "https://acme.slack.com/archives/C1/p1" }, steps: [{ text: "Reproduce", status: "completed" }, { text: "Fix", status: "in_progress" }, { text: "Test", status: "pending" }], prs: [{ url: "https://github.com/acme/web/pull/42", number: 42, repo: "acme/web", at, ...unknown }], questions: [{ id: "q1", ...ref, text: "Remove worktrees after merge?", answers: ["Yes", "No"] }], paste: [{ id: "p1", ...ref, label: "Slack reply", text: "Fixed in #42." }] } },
   prompt: { brief: { ...base, steps: [{ text: "Fix", status: "completed" }] } },
-  readonly: { brief: { ...base, labels: ["Read only"], steps: [{ text: "Read logs", status: "completed" }], paste: [{ id: "p2", ...ref, label: "RCA", text: "Root cause: a stale cache." }] } },
-  quickfix: { brief: { ...base, prs: [{ url: "https://github.com/acme/web/pull/7", number: 7, repo: "acme/web", at }], failed: [{ id: "f1", ...ref, messageId: null, command: "npm run lint", exitCode: 2 }] } },
-  question: { brief: { ...base, labels: ["Answered", "No files changed"], questions: [{ id: "q2", ...ref, text: "Want a write-up?", answers: ["Yes", "No"] }] } },
+  readonly: { brief: { ...base, readOnly: true, steps: [{ text: "Read logs", status: "completed" }], paste: [{ id: "p2", ...ref, label: "RCA", text: "Root cause: a stale cache." }] } },
+  quickfix: { brief: { ...base, prs: [{ url: "https://github.com/acme/web/pull/7", number: 7, repo: "acme/web", at, ...unknown }], failed: [{ id: "f1", ...failure, command: "npm run lint", exitCode: 2 }] } },
+  question: { brief: { ...base, questions: [{ id: "q2", ...ref, text: "Want a write-up?", answers: ["Yes", "No"] }] } },
   working: { brief: { ...base, state: "working", steps: [{ text: "Build", status: "in_progress" }, { text: "Ship", status: "pending" }] } },
-  sidebar: { brief: { ...base, state: "working", title: "Paseo Plugins", goal: { text: "1-a, 2-a, 3-a, 4-b", source: "prompt" }, labels: ["115 of 118 steps done"], steps: Array.from({ length: 118 }, (_, index) => ({ text: index === 115 ? "Fix leftover failed job rows" : `Step ${index + 1}`, status: index < 115 ? "completed" as const : index === 115 ? "in_progress" as const : "pending" as const })), prs: [{ url: "https://github.com/getpaseo/plugins/pull/6870", number: 6870, repo: "getpaseo/plugins", at }, { url: "https://github.com/monarchmaisuriya/morphise-paseo-plugin/pull/241", number: 241, repo: "monarchmaisuriya/morphise-paseo-plugin", at }], source: { text: "1-a, 2-a, 3-a, 4-b", at, link: null, messageId: "u1" }, activity: Array.from({ length: 8 }, (_, index) => ({ turnId: `t${index}`, at, outcome: "completed" as const, text: `Turn ${index}` })) } },
+  sidebar: { brief: { ...base, state: "working", title: "Paseo Plugins", goal: { text: "1-a, 2-a, 3-a, 4-b", source: "prompt" }, edits: null, steps: Array.from({ length: 118 }, (_, index) => ({ text: index === 115 ? "Fix leftover failed job rows" : `Step ${index + 1}`, status: index < 115 ? "completed" as const : index === 115 ? "in_progress" as const : "pending" as const })), prs: [{ url: "https://github.com/getpaseo/plugins/pull/6870", number: 6870, repo: "getpaseo/plugins", at, ...unknown }, { url: "https://github.com/monarchmaisuriya/morphise-paseo-plugin/pull/241", number: 241, repo: "monarchmaisuriya/morphise-paseo-plugin", at, ...unknown }], source: { text: "1-a, 2-a, 3-a, 4-b", at, link: null, messageId: "u1" }, activity: Array.from({ length: 8 }, (_, index) => ({ turnId: `t${index}`, at, outcome: "completed" as const, text: `Turn ${index}` })) } },
+  stages: { brief: { ...base, edits: 3, tests: { outcome: "passed", command: "npm test", at },
+    steps: Array.from({ length: 12 }, (_, index) => ({ text: `Stage step ${index + 1}`, status: index < 10 ? "completed" as const : "pending" as const })),
+    failed: [{ id: "f2", ...failure, command: "npm run migrate", exitCode: 1, stepIndex: 1, note: "Error: registry not loaded" }, { id: "f3", ...failure, command: "npm run lint", exitCode: null }],
+    prs: [
+      { url: "https://github.com/acme/web/pull/42", number: 42, repo: "acme/web", at, status: { state: "merged", checks: "success", review: "approved", fetchedAt: at } },
+      { url: "https://github.com/acme/api/pull/9", number: 9, repo: "acme/api", at, status: { state: "open", checks: "failure", review: "changes_requested", fetchedAt: at } }],
+    evidence: [{ id: "e1", url: "https://app.datadoghq.com/logs?query=x", label: "Queue depth before and after the fix", kind: "logs", at }, { id: "e2", url: "https://github.com/acme/web/actions/runs/1", label: "GitHub Actions run", kind: "run", at }] } },
+  finished: { brief: { ...base, steps: [{ text: "Fix", status: "completed" }], files: [planFile] }, workspace: {} },
+  uncommitted: { brief: { ...base, files: [planFile] }, workspace: { gitRuntime: { currentBranch: "fix-login", isDirty: true, aheadOfOrigin: 2 } } },
+  detached: { brief: base, workspace: { gitRuntime: { currentBranch: null, isDirty: false } } },
+  unread: { brief: base, workspace: { gitRuntime: null } },
+  checkout: { brief: base, workspace: { workspaceKind: "local_checkout", gitRuntime: { isPaseoOwnedWorktree: false } } },
+  child: { brief: { ...base, parentAgentId: "lead" }, workspace: {} },
   empty: { brief: null },
   lead: { brief: base, members: [{ agentId: "kid-1", title: "API part", state: "working", goal: "Add the endpoint", needsYou: 0 }, { agentId: "kid-2", title: "UI part", state: "waiting", goal: "Add the button", needsYou: 1 }], swarm: { version: 1, leadId: "chat", status: "proposed", summary: "Add CSV export", parts: [{ title: "API", goal: "Add the endpoint", files: ["server/api.ts"], done: "tests pass" }, { title: "UI", goal: "Add the button", files: ["server/api.ts", "client/button.tsx"], done: "button shows" }], ownWorktrees: true, members: [], proposedAt: at, startedAt: null, resultsSentAt: null, error: null, model: "claude/opus-4", mode: "bypassPermissions" } },
 };
 
-window.fixture = { situation: "slack", sent: [] as string[], dismissed: [] as string[], started: [] as unknown[], opened: [] as string[], links: [] as string[] };
+window.fixture = { situation: "slack", sent: [] as string[], dismissed: [] as string[], started: [] as unknown[], opened: [] as string[], links: [] as string[], fresh: [] as unknown[], trashed: [] as string[], archives: [] as unknown[], answer: null as unknown };
+const workspace = { id: "w1", name: "fix-login", title: null, projectId: "p", projectDisplayName: "web", projectRootPath: "/web", projectKind: "git", workspaceKind: "worktree", workspaceDirectory: "/w", status: "done", archivingAt: null, gitRuntime: { currentBranch: "fix-login", isDirty: false, aheadOfOrigin: 2, isPaseoOwnedWorktree: true }, scripts: [] };
+// What the host app gives the panel: this host's workspaces and chats.
+window.host = { workspaces: () => { const given = situations[window.fixture.situation]!.workspace; return given ? [{ ...workspace, ...given, gitRuntime: given.gitRuntime === null ? null : { ...workspace.gitRuntime, ...(given.gitRuntime as object | undefined) } }] : []; }, agents: [{ id: "chat", workspaceId: "w1", parentAgentId: null }, { id: "other", workspaceId: "w1", parentAgentId: null }, { id: "kid", workspaceId: "w1", parentAgentId: "other" }] };
 const client = {
   rpc: async (contract: { name: string }, input: Record<string, unknown>) => {
     const current = situations[window.fixture.situation]!;
-    if (contract.name === "activities.rebuild") window.fixture.rebuilds = (window.fixture.rebuilds ?? 0) + 1;
-    if (contract.name === "activities.read" || contract.name === "activities.rebuild") return { brief: current.brief && { ...current.brief, questions: current.brief.questions.filter((q) => !window.fixture.dismissed.includes(q.id)), failed: current.brief.failed.filter((f) => !window.fixture.dismissed.includes(f.id)) }, members: current.members ?? [], helper: true };
+    if (contract.name === "activities.rebuild") { window.fixture.rebuilds = (window.fixture.rebuilds ?? 0) + 1; window.fixture.fresh.push(input.fresh ?? null); }
+    if (contract.name === "activities.read" || contract.name === "activities.rebuild") return { brief: current.brief && { ...current.brief, questions: current.brief.questions.filter((q) => !window.fixture.dismissed.includes(q.id)), failed: current.brief.failed.filter((f) => !window.fixture.dismissed.includes(f.id)), files: current.brief.files.filter((f) => !window.fixture.dismissed.includes(f.id) && !window.fixture.trashed.includes(f.id)) }, members: current.members ?? [], helper: true };
     if (contract.name === "activities.dismiss") { window.fixture.dismissed.push(input.itemId); return { ok: true }; }
+    if (contract.name === "activities.trash-file") { window.fixture.trashed.push(input.itemId); return { ok: true }; }
     if (contract.name === "swarm.read") return current.swarm ?? null;
     if (contract.name === "swarm.start") { window.fixture.started.push(input); current.swarm = { ...current.swarm!, status: "running", members: [{ agentId: "kid-1", title: "API part", result: null, latest: null, gone: false }, { agentId: "kid-2", title: "UI part", result: "done", latest: null, gone: false }] }; return current.swarm; }
     if (contract.name === "swarm.finish") { window.fixture.finished = true; current.swarm = { ...current.swarm!, resultsSentAt: at }; return current.swarm; }
     if (contract.name === "swarm.discard") { current.swarm = { ...current.swarm!, status: "discarded" }; return current.swarm; }
     throw new Error(contract.name);
   },
-  paseo: { agents: { ref: () => ({ send: async (text: string) => { window.fixture.sent.push(text); }, timeline: { subscribe: (handler: (update: unknown) => void) => { window.fixture.emit = handler; return () => { window.fixture.emit = null; }; } } }) } },
+  paseo: { workspaces: { ref: (id: string) => ({ archive: async (options?: unknown) => { window.fixture.archives.push([id, options ?? null]); return window.fixture.answer ?? { archivedAt: at, error: null }; } }) }, agents: { ref: () => ({ send: async (text: string) => { window.fixture.sent.push(text); }, timeline: { subscribe: (handler: (update: unknown) => void) => { window.fixture.emit = handler; return () => { window.fixture.emit = null; }; } } }) } },
 };
 const Panel = createActivitiesPanel(client as never) as unknown as (props: Record<string, unknown>) => React.ReactNode;
 const root = createRoot(document.getElementById("root") as never);
 window.render = (situation: string, compact: boolean) => {
   window.fixture.situation = situation;
-  root.render(<Panel key={situation} params={{ agentId: "chat" }} theme={{ colors } as never} layout={{ compact, platform: "web" }} tab={{ id: "tab", state: undefined, setModified: () => {}, setState: () => {}, setTitle: (title: string | null) => { window.fixture.title = title; } }} navigation={{ openAgent: ({ agentId }: { agentId: string }) => window.fixture.opened.push(agentId), openWorkspace: () => {} }} />);
+  root.render(<Panel key={situation} params={{ agentId: "chat" }} workspaceId="w1" host={{ id: "local", label: "This Mac" }} theme={{ colors } as never} layout={{ compact, platform: "web" }} tab={{ id: "tab", state: undefined, setModified: () => {}, setState: () => {}, setTitle: (title: string | null) => { window.fixture.title = title; } }} navigation={{ openAgent: ({ agentId }: { agentId: string }) => window.fixture.opened.push(agentId), openWorkspace: () => {} }} />);
 };

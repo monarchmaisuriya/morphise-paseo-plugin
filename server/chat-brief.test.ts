@@ -29,7 +29,7 @@ function fakePaseo(timelines: Record<string, unknown[]>, children: Record<string
   return { paseo, created, archived };
 }
 const agentOf = (id: string, extra: Partial<BriefAgent> = {}): BriefAgent => ({ id, parentAgentId: null, title: id, provider: "claude/opus", background: false, metadata: {}, ...extra });
-const storeWith = (paseo: BriefPaseo, helperOn = false) => { const store = createBriefStore({ dir: () => dir, now: () => Date.parse("2026-12-25T10:00:00Z"), helperOn: async () => helperOn, log: () => {} }); store.use(paseo); return store; };
+const storeWith = (paseo: BriefPaseo, helperOn = false) => { const store = createBriefStore({ dir: () => dir, now: () => Date.parse("2026-12-25T10:00:00Z"), helperOn: async () => helperOn, log: () => {}, gh: async () => { throw new Error("no gh here"); }, git: async () => null, trash: async () => ({ ok: false, location: null, message: "no Trash here" }) }); store.use(paseo); return store; };
 
 it("skips background agents and Morphise's helpers, keeps sub-agents, and lists a parent's members", async () => {
   const { paseo } = fakePaseo({ lead: [prompt("t1", "Split the work")], kid: [prompt("t2", "Part one")], hidden: [prompt("t3", "x")], title: [prompt("t4", "x")] }, { lead: ["kid"] });
@@ -123,7 +123,7 @@ it("drops the helper's questions once a newer reply arrives or the helper is tur
   const timeline: unknown[] = [prompt("t1", "Fix X"), reply("t1", "Done. Merge it?")];
   const fake = fakePaseo({ chat: timeline }, {}, ANSWER);
   let on = true;
-  const store = createBriefStore({ dir: () => dir, now: () => 0, helperOn: async () => on, log: () => {} });
+  const store = createBriefStore({ dir: () => dir, now: () => 0, helperOn: async () => on, log: () => {}, gh: async () => { throw new Error("no gh here"); }, git: async () => null, trash: async () => ({ ok: false, location: null, message: "no Trash here" }) });
   store.use(fake.paseo);
   await store.turnEnded(agentOf("chat"), "t1", "completed");
   await settleSoon();

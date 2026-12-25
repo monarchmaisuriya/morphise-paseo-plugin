@@ -1,5 +1,5 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { activitiesSettings, briefChanges, briefDismiss, briefRead, briefRebuild } from "../shared/chat-brief";
+import { activitiesSettings, briefChanges, briefDismiss, briefLines, briefLinesChanged, briefRead, briefRebuild, briefTrashFile } from "../shared/chat-brief";
 import { SWARM_MEMBER, swarmDiscard, swarmFinish, swarmRead, swarmStart } from "../shared/swarm";
 import { createBriefStore, defaultBriefDeps, type BriefAgent, type BriefPaseo } from "./chat-brief";
 import { createSwarms, createSwarmTool, swarmDir, swarmToolHook, type SwarmPaseo } from "./swarm";
@@ -14,6 +14,8 @@ export function registerActivities(server: PluginServerContext) {
   const asAgent = (agent: { id: string; parentAgentId: string | null; title: string | null; provider: string; background: boolean; metadata: Record<string, unknown> }): BriefAgent => agent;
   const swarmHook = swarmToolHook(createSwarmTool(swarms));
   const stops = [
+    // Lines are given only while the helper is on, so turning it on or off changes them all.
+    settings.subscribe(() => store.linesChanged()),
     server.addHook("agent.turn.before", async ({ agent }, { paseo }) => { connect(paseo); await store.turnStarted(asAgent(agent)); }),
     server.addHook("agent.turn.after", async ({ agent, turnId, outcome }, { paseo }) => {
       connect(paseo);
@@ -27,16 +29,26 @@ export function registerActivities(server: PluginServerContext) {
     server.addHook("agent.open.before", async (payload, { paseo }) => { connect(paseo); return swarmHook(payload); }),
   ];
   server.handle(briefRead, async ({ agentId }, { paseo }) => { connect(paseo); return store.view(agentId); });
-  server.handle(briefRebuild, async ({ agentId }, { paseo }) => { connect(paseo); return store.rebuildNow(agentId); });
+  server.handle(briefRebuild, async ({ agentId, fresh }, { paseo }) => { connect(paseo); return store.rebuildNow(agentId, fresh); });
   server.handle(briefDismiss, async ({ agentId, itemId }) => { await store.dismiss(agentId, itemId); return { ok: true as const }; });
-  // A settled promise closes a host subscription, so this one stays pending until the client leaves.
+  server.handle(briefTrashFile, async ({ agentId, itemId }, { paseo }) => { connect(paseo); await store.trashFile(agentId, itemId); return { ok: true as const }; });
+  server.handle(briefLines, async (_input, { paseo }) => { connect(paseo); return { lines: await store.lines() }; });
+  // A settled promise closes a host subscription, so these stay pending until the client leaves.
+  const untilLeft = (signal: AbortSignal, stop: () => void) => new Promise<void>((resolve) => {
+    const finish = () => { stop(); resolve(); };
+    if (signal.aborted) finish(); else signal.addEventListener("abort", finish, { once: true });
+  });
   server.handle(briefChanges, async ({ agentId }, { push, signal, paseo }) => {
     connect(paseo);
-    await new Promise<void>((resolve) => {
-      const stop = store.listen(agentId, () => { if (!signal.aborted) void push({ agentId }); });
-      const finish = () => { stop(); resolve(); };
-      if (signal.aborted) finish(); else signal.addEventListener("abort", finish, { once: true });
-    });
+    await untilLeft(signal, store.listen(agentId, () => { if (!signal.aborted) void push({ agentId }); }));
+  });
+  server.handle(briefLinesChanged, async (_input, { push, signal, paseo }) => {
+    connect(paseo);
+    const again = () => { if (!signal.aborted) void push({}); };
+    const stop = store.listenLines(again);
+    // Changes made while the app was not connected are never sent, so every new stream starts with a read.
+    again();
+    await untilLeft(signal, stop);
   });
   server.handle(swarmRead, async ({ leadId }, { paseo }) => { connect(paseo); return swarms.read(leadId); });
   server.handle(swarmStart, async ({ leadId, ownWorktrees }, { paseo }) => { connect(paseo); return swarms.start(leadId, ownWorktrees); });

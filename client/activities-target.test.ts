@@ -28,4 +28,6 @@ it("shows a long plan around the step under way, and all of it when asked", asyn
   const done = steps.map(() => ({ status: "completed" }));
   expect(shownSteps(done, false).map(({ index }) => index)).toEqual([14, 15, 16, 17, 18, 19]);
   expect(shownSteps(steps.slice(0, 4), false)).toHaveLength(4);
+  // A step that holds a failure is listed even when the fold would leave it out, in the list's own order.
+  expect(shownSteps(steps, false, [2, 14]).map(({ index }) => index)).toEqual([2, 11, 12, 13, 14, 15, 16]);
 });

@@ -145,7 +145,7 @@ Packages: pele (MIT) and sharp (Apache-2.0, with LGPL-3.0-or-later libvips) are 
 
 ## Activities and swarms
 
-An Activities tab beside each chat: its state, goal, what needs you (with answer buttons), steps, pull requests, failed commands, text to paste, where it started, recent turns and its sub-agents. An optional helper (off by default) reads questions and text to paste from replies. A chat can propose a swarm of 2 to 5 parts; you review and start it in Activities, and the parts' results come back to the chat.
+An Activities tab in the right sidebar for the chat in focus: its state, goal, short facts (last tests, failures, file changes), what needs you (with answer buttons), steps with the failures that happened in them, pull requests with their stages, evidence links, text to paste, where it started, recent turns and its sub-agents. A finished chat offers to bin its plan file and remove its worktree. The sidebar row says when a chat waits on you. An optional helper (off by default) reads questions and text to paste from replies. A chat can propose a swarm of 2 to 5 parts; you review and start it in Activities, and the parts' results come back to the chat.
 
 ## Work recording and Dispatch preflight
 
