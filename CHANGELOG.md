@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.218.2 - 2026-12-25
+
+- **App rail: outlined, dimmer icons.** The filled icons are gone. Icons rest dim and brighten when you point at one, focus it or have its screen open. The first icon's top meets the first card's top, and the last icon's foot meets the last card's.
+- **Status sections: a workspace unfolds only where its open chat is.** In Completed (and the other sections), a workspace whose open chat is elsewhere stays collapsed.
+- **Activities: calmer cards, smaller text.** Card titles are muted, finished steps, turns and merged pull requests are gray, and the bars are thinner, so only what needs you or is running stands out. Text is 1 px smaller. Nothing was removed.
+- **Needs you: cleaner questions.** Each question has a small dismiss button beside it, answers sit below it, and the footer shows how many are picked next to the one Send answers button. A picked answer is outlined brighter.
+
 ## 0.218.1 - 2026-12-25
 
 - **Islands: the status bar matches the sidebar.** It keeps the sidebar's colour in place of the workspace panel's.

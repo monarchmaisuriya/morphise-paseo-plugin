@@ -5,7 +5,7 @@ import { z } from "zod";
 export const ACTIVITY_CARDS = ["swarm", "needs-you", "now", "steps", "stats", "pull-requests", "failed", "evidence", "paste", "artifacts", "history", "source", "members", "close-out"] as const;
 export type ActivityCard = (typeof ACTIVITY_CARDS)[number];
 
-/** Kept on this device, for every chat. An empty order is the default one; `colorAndMotion` off draws merged pull requests and the model's bar gray and keeps the cards still. */
+/** Kept on this device, for every chat. An empty order is the default one; `colorAndMotion` off draws the model's bar gray and keeps the cards still. */
 export const activityCardSettings = defineSettings({ id: "activities-cards", scope: "device", version: 1, schema: z.object({
   order: z.array(z.string().max(40)).max(40).catch([]).default([]),
   colorAndMotion: z.boolean().catch(true).default(true),

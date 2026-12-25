@@ -19,6 +19,9 @@ const shade = (t: Tokens, alpha: number) => withAlpha(t.c.foreground, isDarkSurf
 export const surface = { card: (t: Tokens) => shade(t, 0.08), hover: (t: Tokens) => shade(t, 0.06), mark: (t: Tokens) => shade(t, 0.12), line: (t: Tokens) => shade(t, 0.24) };
 
 /** One line (or a few) of Markdown: bold, code and link names drawn, no marks shown. */
+/** Activities text is 1 px under the app's, so a narrow side panel holds more. */
+export const ACTIVITIES_TEXT_STEP = 1;
+
 export function RichText({ t, text, style, numberOfLines, selectable, before = "" }: { t: Tokens; text: string; style?: StyleProp<TextStyle>; numberOfLines?: number; selectable?: boolean; before?: string }) {
   const parts = inlineParts(text);
   return (
@@ -46,16 +49,19 @@ export function TextButton({ t, icon, label, accessibilityLabel, disabled, onPre
   return <View style={{ flexDirection: "row", marginLeft: -t.space.sm - 1 }}><Button t={t} size="sm" variant="ghost" icon={icon} label={label} accessibilityLabel={accessibilityLabel} disabled={disabled} onPress={onPress} /></View>;
 }
 
-/** A button on a card: its outline shows on the card's gray, where the plain one's does not. */
+/** A button on a card: its outline shows on the card's gray, where the plain one's does not. A picked one is brighter. */
 export function CardButton(props: Omit<Parameters<typeof Button>[0], "size" | "style">) {
   const plain = !props.variant || props.variant === "secondary";
-  return <Button {...props} size="sm" style={plain ? { borderColor: surface.line(props.t) } : undefined} />;
+  return <Button {...props} size="sm" style={props.checked ? { borderColor: props.t.c.foreground, backgroundColor: surface.mark(props.t) } : plain ? { borderColor: surface.line(props.t) } : undefined} />;
 }
 
 /** A block's card: a gray a step off the panel's background. Only a card with a tone has a line around it. */
 function Frame({ t, tone, card, children }: { t: Tokens; tone?: string; card: MovableCard | null; children: React.ReactNode }) {
   return <CardPlace t={t} card={card}><View style={{ borderWidth: 1, borderColor: tone ?? "transparent", borderRadius: t.radius.panel, backgroundColor: surface.card(t), overflow: "hidden" }}>{children}</View></CardPlace>;
 }
+
+// A card's title is quiet, in the muted text colour, so what the card says leads and no two cards shout at once.
+const cardTitle = (t: Tokens) => ({ color: t.c.foregroundMuted, fontSize: t.text.body.fontSize, fontWeight: "500" as const });
 
 // A card cuts off what is drawn outside it, so its header shows the keyboard's focus ring inside itself.
 const RING_INSIDE = (Platform.OS === "web" ? { outlineOffset: -2 } : null) as object | null;
@@ -67,7 +73,7 @@ const inside = (t: Tokens, gap: number, card: MovableCard | null) => ({ gap, pad
 function PlainHeader({ t, icon, title, card, action }: { t: Tokens; icon: string; title: string; card: MovableCard | null; action?: React.ReactNode }) {
   return (
     <View style={heading(t)}>
-      <CardHandle card={card}>{(hovered) => <><Icon name={hovered ? "GripVertical" : icon} size={ICON} color={t.c.foregroundMuted} /><Text accessibilityRole="header" numberOfLines={card?.arranging ? 1 : undefined} style={[t.text.heading, { flex: 1 }]}>{title}</Text></>}</CardHandle>
+      <CardHandle card={card}>{(hovered) => <><Icon name={hovered ? "GripVertical" : icon} size={ICON} color={t.c.foregroundMuted} /><Text accessibilityRole="header" numberOfLines={card?.arranging ? 1 : undefined} style={[cardTitle(t), { flex: 1 }]}>{title}</Text></>}</CardHandle>
       {card?.arranging ? <CardArrows t={t} title={title} card={card} /> : action ? <View style={{ marginRight: -t.space.xs }}>{action}</View> : null}
     </View>
   );
@@ -98,7 +104,7 @@ export function Group({ t, icon, title, summary, defaultOpen = true, gap = 0, ch
         <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={[`${open ? "Hide" : "Show"} ${title}`, summary].filter(Boolean).join(", ")} onPress={() => setChoice(!open)} onLongPress={card?.arm} onHoverIn={hover.onHoverIn} onHoverOut={hover.onHoverOut}
           style={({ pressed }) => [heading(t), RING_INSIDE, fade, { borderRadius: t.radius.panel - 1, backgroundColor: hover.hovered || pressed ? surface.hover(t) : "transparent" }]}>
           <Icon name={card && hover.hovered ? "GripVertical" : icon} size={ICON} color={t.c.foregroundMuted} />
-          <Text style={t.text.heading}>{title}</Text>
+          <Text style={cardTitle(t)}>{title}</Text>
           <Text numberOfLines={1} style={[t.text.meta, { flex: 1, textAlign: "right" }]}>{summary ?? ""}</Text>
           <FoldArrow t={t} open={open} size={ICON} />
         </Pressable>

@@ -1,4 +1,4 @@
-// How Activities uses colour and motion: a hue on a merged pull request and on the model's bar, a mark for each state, and short movements that say what
+// How Activities uses colour and motion: a hue on the model's bar, a mark for each state, and short movements that say what
 // changed. A setting on this device turns both off; reduced motion stills the movements by itself.
 import { useSettings } from "@getpaseo/plugin/client";
 import { createContext, type ReactNode, useContext, useRef } from "react";
@@ -73,7 +73,7 @@ export function StepMark({ t, state, running, size }: { t: Tokens; state: StepSt
   return (
     <Settle mark={state}>
       {state === "in_progress" && running ? <RunningMark t={t} size={size} />
-        : <Icon name={state === "completed" ? "CircleCheck" : state === "in_progress" ? "CircleDot" : "Circle"} size={size} color={state === "completed" ? t.c.statusSuccess : t.c.foregroundMuted} />}
+        : <Icon name={state === "completed" ? "CircleCheck" : state === "in_progress" ? "CircleDot" : "Circle"} size={size} color={t.c.foregroundMuted} />}
     </Settle>
   );
 }
