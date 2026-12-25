@@ -55,9 +55,9 @@ export function CardButton(props: Omit<Parameters<typeof Button>[0], "size" | "s
   return <Button {...props} size="sm" style={props.checked ? { borderColor: props.t.c.foreground, backgroundColor: surface.mark(props.t) } : plain ? { borderColor: surface.line(props.t) } : undefined} />;
 }
 
-/** A block's card: a gray a step off the panel's background. Only a card with a tone has a line around it. */
-function Frame({ t, tone, card, children }: { t: Tokens; tone?: string; card: MovableCard | null; children: React.ReactNode }) {
-  return <CardPlace t={t} card={card}><View style={{ borderWidth: 1, borderColor: tone ?? "transparent", borderRadius: t.radius.panel, backgroundColor: surface.card(t), overflow: "hidden" }}>{children}</View></CardPlace>;
+/** A block's card: a gray a step off the panel's background, with no line around it. */
+function Frame({ t, card, children }: { t: Tokens; card: MovableCard | null; children: React.ReactNode }) {
+  return <CardPlace t={t} card={card}><View style={{ borderWidth: 1, borderColor: "transparent", borderRadius: t.radius.panel, backgroundColor: surface.card(t), overflow: "hidden" }}>{children}</View></CardPlace>;
 }
 
 // A card's title is quiet, in the muted text colour, so what the card says leads and no two cards shout at once.
@@ -69,22 +69,22 @@ const heading = (t: Tokens) => ({ flexDirection: "row" as const, alignItems: "ce
 // While cards are arranged only their headers show; what is open in them is kept.
 const inside = (t: Tokens, gap: number, card: MovableCard | null) => ({ gap, paddingHorizontal: t.space.md, paddingBottom: t.space.md, display: card?.arranging ? "none" as const : "flex" as const });
 
-// A header with nothing to press but its buttons: the card's icon and title, then `action`.
-function PlainHeader({ t, icon, title, card, action }: { t: Tokens; icon: string; title: string; card: MovableCard | null; action?: React.ReactNode }) {
+// A header with nothing to press but its buttons: the card's icon and title, then `action`. `tone` colours the icon and the title.
+function PlainHeader({ t, icon, title, tone, card, action }: { t: Tokens; icon: string; title: string; tone?: string; card: MovableCard | null; action?: React.ReactNode }) {
   return (
     <View style={heading(t)}>
-      <CardHandle card={card}>{(hovered) => <><Icon name={hovered ? "GripVertical" : icon} size={ICON} color={t.c.foregroundMuted} /><Text accessibilityRole="header" numberOfLines={card?.arranging ? 1 : undefined} style={[cardTitle(t), { flex: 1 }]}>{title}</Text></>}</CardHandle>
+      <CardHandle card={card}>{(hovered) => <><Icon name={hovered ? "GripVertical" : icon} size={ICON} color={tone ?? t.c.foregroundMuted} /><Text accessibilityRole="header" numberOfLines={card?.arranging ? 1 : undefined} style={[cardTitle(t), { flex: 1 }, tone ? { color: tone } : null]}>{title}</Text></>}</CardHandle>
       {card?.arranging ? <CardArrows t={t} title={title} card={card} /> : action ? <View style={{ marginRight: -t.space.xs }}>{action}</View> : null}
     </View>
   );
 }
 
-/** A block that always shows. `tone`: a state that colours its edge. `action`: a small button at the end of its header. */
+/** A block that always shows. `tone`: a state that colours its header's icon and title, never its edge. `action`: a small button at the end of its header. */
 export function Section({ t, icon, title, tone, gap = 0, action, children }: { t: Tokens; icon: string; title: string; tone?: string; gap?: number; action?: React.ReactNode; children: React.ReactNode }) {
   const card = useMovableCard({ icon, title });
   return (
-    <Frame t={t} tone={tone} card={card}>
-      <PlainHeader t={t} icon={icon} title={title} card={card} action={action} />
+    <Frame t={t} card={card}>
+      <PlainHeader t={t} icon={icon} title={title} tone={tone} card={card} action={action} />
       <View style={inside(t, gap, card)}>{children}</View>
     </Frame>
   );

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.218.7 - 2026-12-25
+
+- **App rail: Rows icons are centred.** In the Rows design the icons of both rows sit in the middle of the sidebar, next to each other.
+- **Activities: no coloured card edge.** A card that needs you, and a proposed swarm, no longer have a coloured line around them. Their header icon and title, with the count, take the colour.
+
 ## 0.218.6 - 2026-12-25
 
 - **App rail: Rows icons start at the left.** In the Rows design the icons of both rows now sit next to each other from the cards' left edge, instead of being spread across the width. The list now ends as far above the bottom row as it starts below the top row.
