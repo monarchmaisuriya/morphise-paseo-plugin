@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.218.3 - 2026-12-25
+
+- **Minimal rail: outlined or filled icons.** Settings > Sidebar > App rail has an **Icons** choice under Rail design, shown for the Minimal design: Outlined (the default) or Filled. An icon with no filled version keeps its outline.
+- **Status sections: pressing a workspace opens its latest chat there.** In Completed, pressing a workspace row opens its latest finished chat; in the other sections, the latest chat in that state. It used to open the workspace as it was.
+- **Status sections: one row looks open.** A workspace listed in two sections is bright only in the section that holds the open chat; its row in the other section is dimmed like any other.
+
 ## 0.218.2 - 2026-12-25
 
 - **App rail: outlined, dimmer icons.** The filled icons are gone. Icons rest dim and brighten when you point at one, focus it or have its screen open. The first icon's top meets the first card's top, and the last icon's foot meets the last card's.

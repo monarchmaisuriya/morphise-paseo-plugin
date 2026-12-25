@@ -24,6 +24,8 @@ describe("chat preferences from Morphise's profile", () => {
     expect(polishPrefs({ polish: { railDesign: "minimal" } })).toMatchObject({ sidebarRailFill: "minimal", sidebarRailWidth: 44 });
     const unknown = profileSchema.parse({ chat: { polish: { railDesign: "round" } } }).chat;
     expect(polishPrefs(unknown).sidebarRailFill).toBe("bordered");
+    expect(polishPrefs({ polish: {} }).sidebarRailIcons).toBe("outlined");
+    expect(polishPrefs({ polish: { railIcons: "filled" } }).sidebarRailIcons).toBe("filled");
   });
 
   it("reads each feature switch from chat.polish, and recap from the chat settings", () => {
