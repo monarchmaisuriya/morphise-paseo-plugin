@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.213.0 - 2026-12-25
 
 - **Close out replaces Clean up in Activities.** Besides the plan file and the worktree Paseo created, a finished chat now lists the worktrees it made itself, their local branches once merged, and a main checkout that is behind origin. Each shows only when it applies, needs a second press, and has **Keep**. An item that could lose work is disabled, with the reason. Nothing is fetched or pushed, and origin is not touched. The first time you open Activities for an earlier chat, it reads that chat once more to find its worktrees.
 - **The top of Activities stays in place.** The chat's title, state, facts and **Rebuild** no longer scroll away.
