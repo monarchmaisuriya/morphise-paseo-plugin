@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.212.0 - 2026-12-25
 
 - **Activities covers the whole chat.** **Now** shows what you asked last and the tool call under way. **History** replaces Recent turns: every turn from the first message (up to 200), with what you asked, how the reply starts, file changes and the steps it finished. Press a turn for those steps and its reply. Pull requests, evidence, plan files and the first message also come from the whole chat, not only its latest messages. A chat from an earlier version is read once when you open it.
 - **Project artifacts are in Activities.** Its own tab is gone. The **Artifacts** card lists this chat's artifacts first, then those of the project's other chats. Press one to preview, open, show in folder, copy, delete or add it to a chat, as before. An open Project artifacts tab closes by itself, and "Open project artifacts" in the Command Center opens Activities.
