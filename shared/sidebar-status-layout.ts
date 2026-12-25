@@ -10,6 +10,44 @@ export function statusLayoutKey(indicator: Indicator) {
   return `status-layout:${indicator === "needs_input" || indicator === "failed" || indicator === "attention" ? "awaiting" : indicator === "running" || indicator === "waiting" ? "ongoing" : "completed"}`;
 }
 
+export interface NestedAgent {
+  key: string;
+  id: string;
+  parentId: string | null;
+  workspaceKey: string;
+  indicator: Indicator;
+  // Shells and monitors still running after its turn.
+  background: boolean;
+}
+
+/**
+ * The Status section each chat and sub-agent belongs in, by its own state. A finished chat whose background work or
+ * sub-agent still runs is ongoing, as Paseo counts it for the workspace. A sub-agent's unread result reports to its chat,
+ * not to the user, so it is completed, not awaiting.
+ */
+export function nestedSections(agents: readonly NestedAgent[]): Map<string, StatusSection> {
+  const sectionOf = (agent: NestedAgent): StatusSection => {
+    if (agent.indicator === "needs_input" || agent.indicator === "failed") return "awaiting";
+    if (agent.indicator === "running" || agent.indicator === "waiting") return "ongoing";
+    if (agent.indicator === "attention" && agent.parentId === null) return "awaiting";
+    return agent.background ? "ongoing" : "completed";
+  };
+  const placeOf = (workspaceKey: string, id: string) => `${workspaceKey}\u0000${id}`;
+  const byPlace = new Map(agents.map((agent) => [placeOf(agent.workspaceKey, agent.id), agent]));
+  const sections = new Map(agents.map((agent) => [agent.key, sectionOf(agent)]));
+  for (const agent of agents) {
+    if (sectionOf(agent) !== "ongoing") continue;
+    const seen = new Set<string>();
+    let parent = agent.parentId === null ? undefined : byPlace.get(placeOf(agent.workspaceKey, agent.parentId));
+    while (parent && !seen.has(parent.key)) {
+      seen.add(parent.key);
+      if (sections.get(parent.key) === "completed") sections.set(parent.key, "ongoing");
+      parent = parent.parentId === null ? undefined : byPlace.get(placeOf(agent.workspaceKey, parent.parentId));
+    }
+  }
+  return sections;
+}
+
 export function statusLayoutGroups<Ref extends { key: string }>(sections: readonly { key: string; items: readonly Ref[] }[], order: readonly StatusSection[]) {
   return order.map((id) => {
     const seen = new Set<string>();

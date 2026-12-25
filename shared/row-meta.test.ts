@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { profileSchema } from "./profile";
-import { chatTree, effectiveIndicator, listedChatKeys, listsChats, matchingTree, owningRowKey, readMark, rowShows, rowTitle, runningShownBelow, statusLine, visibleChats } from "./row-meta";
+import { chatTree, effectiveIndicator, listedChatKeys, listsChats, matchingTree, owningRowKey, readMark, rowShows, rowTitle, runningShownBelow, sectionTree, statusLine, visibleChats } from "./row-meta";
 
 const view = (patch: Record<string, unknown> = {}) => profileSchema.parse({ sidebar: { view: patch } }).sidebar.view;
 
@@ -187,4 +187,13 @@ describe("marks", () => {
     expect(effectiveIndicator("needs_input", entered, done)).toBe("needs_input");
     expect(effectiveIndicator("failed", entered, done)).toBe("failed");
   });
+});
+
+it("lists a section's agents only, with a sub-agent in its chat's place when the chat is in another section", () => {
+  const ref = (id: string) => ({ key: `h:${id}`, id });
+  const tree = { top: [ref("a"), ref("b"), ref("c")], children: new Map([["a", [ref("a1"), ref("a2")]], ["b", [ref("b1"), ref("b2")]]]) };
+  const belongs = new Set(["h:a1", "h:b", "h:b2"]);
+  const listed = sectionTree(tree, (key) => belongs.has(key));
+  expect(listed.top.map((agent) => agent.id)).toEqual(["a1", "b"]);
+  expect([...listed.children].map(([id, subs]) => [id, subs.map((sub) => sub.id)])).toEqual([["b", ["b2"]]]);
 });

@@ -507,3 +507,31 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Floating Islands
+
+https://github.com/jeroenfrenken/paseo-islands (v0.1.3, ported from commit 9e61d4955405399a0941f6768a1cb01c5e0d09c8), listed at https://paseo.sh/plugins/jeroenfrenken/islands
+
+`client/islands/`, `shared/islands/`, `server/islands/git.ts` and `server/islands/attachments.ts` are adapted from that plugin's `client/`, `shared/`, `server/` and entry files. Modifications: the floating layout and the New workspace dialog are off by default, each with a switch in Settings > General > Islands, and while the dialog is off its actions, shortcuts, Command Center items and takeover of Paseo's New workspace are not registered; RPC names (`morphise.islands.*`), the device settings id (`islands`), storage keys, page attributes (`data-mi-*`) and the temporary folder for attached files; its two themes are listed only while the layout is on; the layout fits Morphise's header spacing, Glass theme and sidebar, and stands down while the original plugin is installed and drawing; the dialog starts from a project's saved New workspace defaults.
+
+MIT License
+
+Copyright (c) 2026 Jeroen Frenken
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

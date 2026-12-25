@@ -338,6 +338,7 @@ const CREDITS: readonly { name: string; author: string; uses: string }[] = [
   { name: "Activity", author: "koinzhang", uses: "the Activity tab and the Tools counts in Stats" },
   { name: "Project artifacts", author: "Wojciech Lecki", uses: "the project's artifacts in Activities and their agent tools" },
   { name: "Folder", author: "jjayjackie", uses: "the Folder file explorer" },
+  { name: "Floating Islands", author: "Jeroen Frenken", uses: "the floating layout, the workspace buttons in the header and the New workspace dialog" },
   { name: "A2UI", author: "Joe Hutchinson", uses: "agent UI cards (Apache-2.0)" },
   { name: "Contextualise", author: "monarchmaisuriya", uses: "the tabbed composer pill the Notes pill follows, as an idea; no code is copied" },
   { name: "Phone notify", author: "opennavo", uses: "phone notifications and their subagent and canceled-turn options, as ideas; no code is copied" },

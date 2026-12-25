@@ -120,7 +120,7 @@ Requires Paseo 0.22.0 or later, on both the daemon and the app.
 
 ## Credits and licences
 
-Morphise includes code ported from fourteen MIT-licensed Paseo plugins and one Apache-2.0 plugin. Each ported file names its source in its first comment, and [NOTICE.md](NOTICE.md) holds each licence in full.
+Morphise includes code ported from fifteen MIT-licensed Paseo plugins and one Apache-2.0 plugin. Each ported file names its source in its first comment, and [NOTICE.md](NOTICE.md) holds each licence in full.
 
 | Plugin | Author | What Morphise uses | Licence |
 | --- | --- | --- | --- |

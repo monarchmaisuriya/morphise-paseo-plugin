@@ -1,6 +1,10 @@
 # Changelog
 
-## 0.215.1 - 2026-12-25
+## 0.216.0 - 2026-12-25
+
+- **Islands: a floating layout and a New workspace dialog.** Ported from [Floating Islands](https://paseo.sh/plugins/jeroenfrenken/islands) by Jeroen Frenken (MIT). Settings → General → Islands has a switch for each, both off by default. The layout turns the sidebar, the workspace, the files panel and the header into rounded panels with space between them, with three spacings and two themes of its own. The dialog opens New workspace over the current workspace.
+- **Finished chats of a running workspace show under Completed.** A workspace was listed in one section only, so its chats in another state were listed nowhere. Now each section that has a matching chat shows the workspace's name on one quiet line, with only those chats.
+- **The provider icons under a row follow its section too.** They showed the workspace's latest three chats, whatever their state. Now they show only the chats that section lists.
 
 - **The Minimal app rail is tighter and even.** Its buttons were evenly spaced, but without borders the space you see is between the icons: 15 px at the sides and 26 px between them. It is now 12 px on every side, and the rail is 38 px wide instead of 44. The first and last icons stay level with the cards beside them.
 
