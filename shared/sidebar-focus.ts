@@ -1,3 +1,4 @@
+import type { ChatLine } from "./chat-brief";
 import { INDICATORS, type Indicator } from "./profile";
 import { formatElapsed } from "./time-text";
 
@@ -36,6 +37,14 @@ export function semanticLine(indicator: Indicator, reason: string | null): { tex
   if (indicator === "failed") return { text: `Failed${reason ? ` · ${reason}` : ""}`, tone: "danger" };
   if (indicator === "running") return null;
   return indicator === "attention" ? { text: "New result to review", tone: "muted" } : null;
+}
+// A row's second line: what stops the chat, then what it asks or has ready, then its latest message. Text to paste shows
+// only while the result is unread, so it never hides the latest message for good.
+export function rowLine(indicator: Indicator, reason: string | null, line: ChatLine | null, preview: string | null): { text: string; tone: "warning" | "danger" | "muted" } | null {
+  if (indicator === "needs_input" || indicator === "failed") return semanticLine(indicator, reason);
+  if (line?.kind === "question" && indicator !== "running") return { text: `Waiting on you · ${line.text}`, tone: "warning" };
+  if (line?.kind === "paste" && indicator === "attention") return { text: `Ready to paste · ${line.text}`, tone: "muted" };
+  return preview === null ? null : { text: preview, tone: "muted" };
 }
 export function sidebarTime(indicator: Indicator, enteredAt: string | null, activity: string | null | readonly (string | null)[], now: Date, stateTime: boolean) {
   return sidebarTimestamp(enteredAt, (typeof activity === "string" || activity === null ? [activity] : activity).map((at) => ({ at, label: "Last activity" })), now, stateTime)?.elapsed ?? null;

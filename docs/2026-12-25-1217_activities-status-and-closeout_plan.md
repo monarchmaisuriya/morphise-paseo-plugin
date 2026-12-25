@@ -1,7 +1,7 @@
 # Activities: status at a glance, pull request stages, evidence and close-out
 
 - Date: 2026-12-25 12:17
-- Status: in progress (part 1 of 7); full, because it touches every chat's panel and sidebar row, runs `gh` in the background, and can move a file to the Trash or remove a worktree
+- Status: in progress (part 7 of 7); full, because it touches every chat's panel and sidebar row, runs `gh` in the background, and can move a file to the Trash or remove a worktree
 - Repos: morphise   Folders: client/, server/, shared/, docs/
 - Files: listed under Parts
 - Subagents: one fresh reader for this plan, one for the final diff
@@ -17,7 +17,7 @@
 7. **Assumptions:** `gh` may be missing or signed out, so pull request stages are optional; most chats run with the helper off.
 8. **Approved actions:**
    - [x] worktree and branch `activities-status-and-closeout` from `origin/main`
-   - [ ] commits on that branch (standing), a push of that branch, a draft pull request
+   - [x] commits on that branch (standing), a push of that branch, a draft pull request
 9. **Questions:** none.
 
 **Parked:** merge into `main`; tag and GitHub release; plugin update on this Mac; registry pin.
@@ -84,7 +84,7 @@ RECOMMENDATION: A because each fact stays traceable to the timeline and works wi
 - [decided] **"Read only"** needs a turn whose every tool call was a read, a search or a fetch. Shell commands, MCP tools and sub-agents can all write files. Otherwise the pill says "No file edits".
 - [decided] **Stages** are Open or Draft, CI, Review, Merged. CI is left out when the pull request has no checks, Review when none is asked for. A closed one says Closed.
 - [decided] **Pull request status lives in daemon memory** and is copied into the brief on rebuild. A lost cache costs one `gh` call. A status is fetched again after 5 minutes on every path, except at a turn's end and on a press of Rebuild, where 30 seconds is enough. The panel's own rebuilds during a turn never count as a press. Merged and closed ones are fetched again only by a press, which finds a reopened one.
-- [decided] **Sidebar:** permission and failure text replaces the latest message. With the helper on, an open question does too; "Ready to paste" shows only while the result is unread, so it never hides the latest message for good. The lines come from one RPC, `activities.lines` (no input; output `{ lines: { agentId, kind, text }[] }`), and one subscription, `activities.lines-changed`, per connected host. The workspace's most recently active top-level chat speaks for the row, as it does for the message today. A host without this version gives no lines and the row stays as it is.
+- [decided] **Sidebar:** permission and failure text replaces the latest message. With the helper on, an open question does too; "Ready to paste" shows only while the result is unread, so it never hides the latest message for good. The lines come from one RPC, `activities.lines` (no input; output `{ lines: { agentId, kind, text }[] }`), and one subscription, `activities.lines-changed`, on the plugin's own host: a plugin's calls reach only the host it is installed on, so a row of another host shows permission and failure text but no question. The workspace's most recently active top-level chat speaks for the row, as it does for the message today. A host without this version gives no lines and the row stays as it is.
 - [decided] **Evidence** comes from replies and prompts only, never from command output, which holds many unrelated URLs. Known hosts only: Datadog, Sentry, Grafana Cloud, Honeycomb, New Relic, PostHog, Amplitude, AWS CloudWatch, Google Cloud logs and monitoring, and GitHub Actions runs. Public share links are left out, because the link itself gives access.
 - [decided] **Remove worktree** is Paseo's own archive without `force`. Activities never offers to override a warning; the sidebar menu already does. It is disabled when files are uncommitted, when that is not known, and when no branch is checked out (its commits would be left without a branch). The text names unpushed commits, ignored files, and how many other chats close with it. It never says the folder is gone, because Paseo keeps a folder another workspace uses. The second press must come within 4 seconds, as in the sidebar.
 - [decided] **Plan file:** the panel sends an item id, never a path. The daemon looks the path up again and checks it before moving the file to the Trash. A plan file is a `.md` file with the word `plan` in its name, or in a folder named `plans`, that this chat wrote without reading or editing it first, and that git does not track. A tracked file is part of the work, and binning it would only make the worktree dirty.
@@ -206,27 +206,27 @@ Ships with the next Morphise release; no flag. Rollback: `paseo plugin update mo
 - [x] The panel paints no background. Done when: the browser test reads a transparent background.
 
 ### Part 1: brief facts and pills
-- [ ] Test run rules. Done when: criteria 2 and 3 pass.
-- [ ] Pills in the header. Done when: criteria 1 and 4 pass.
+- [x] Test run rules. Done when: criteria 2 and 3 pass.
+- [x] Pills in the header. Done when: criteria 1 and 4 pass.
 
 ### Part 2: failure under its step
-- [ ] `stepIndex`, `at` and `note`. Done when: criteria 5 and 6 pass.
+- [x] `stepIndex`, `at` and `note`. Done when: criteria 5 and 6 pass.
 
 ### Part 3: pull request stages
-- [ ] Stage rules and status memory. Done when: criteria 7 and 8 pass.
+- [x] Stage rules and status memory. Done when: criteria 7 and 8 pass.
 
 ### Part 4: sidebar line
-- [ ] Row text and the shared lines. Done when: criterion 9 passes.
+- [x] Row text and the shared lines. Done when: criterion 9 passes.
 
 ### Part 5: evidence
-- [ ] Link rules and block. Done when: criterion 10 passes.
+- [x] Link rules and block. Done when: criterion 10 passes.
 
 ### Part 6: close-out
-- [ ] Remove worktree. Done when: criteria 11 and 12 pass.
-- [ ] Plan file. Done when: criterion 13 passes.
+- [x] Remove worktree. Done when: criteria 11 and 12 pass.
+- [x] Plan file. Done when: criterion 13 passes.
 
 ### Part 7: docs and checks
-- [ ] README (including the line that still names the removed pill), OVERVIEW, CHANGELOG. Done when: they match the panel.
+- [x] README (including the line that still names the removed pill), OVERVIEW, CHANGELOG. Done when: they match the panel.
 - [ ] Typecheck, full suite with the browser tests, screenshots looked at, draft pull request.
 
 ## Independent check
@@ -240,6 +240,12 @@ One pass by a fresh reader: 3 blocking, 6 must-verify, 7 notes. All are applied 
 ## Changes made
 
 - The background part was added to the scope and built first, because it is one line and independent.
+- Sidebar lines cover the plugin's own host, not every connected host. Reason: the plugin SDK's `client.rpc` and `client.subscribe` take no host, and `getPaseoClient(hostId)` offers no plugin calls.
+- A sidebar line that needs the person keeps its colour on a muted row. Reason: the sidebar already does this for reminders; without it the line was grey.
+- Remove worktree is left out, not disabled, when Paseo has sent no git state at all. Reason: without it the panel cannot tell a worktree from a plain folder. It is disabled with the reason when the folder is known to be a worktree but its uncommitted files are not known (criterion 16).
+- An open panel asks for unfinished pull requests again every 5 minutes.
+- `files` in the brief holds `{ id, name, path, created }`, at most 20; the panel offers 5.
+- The changelog entry is headed Unreleased and the version is unchanged. Reason: the release sets both.
 
 ## Open questions
 

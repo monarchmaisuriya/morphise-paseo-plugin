@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { viewStateSettings } from "./view-state";
-import { FOCUS_TAB_SETUP, focusSelection, focusSelections, focusStatuses, toggleFocus, sidebarTime, sidebarTimestamp, sidebarSummary, semanticLine } from "./sidebar-focus";
+import { FOCUS_TAB_SETUP, focusSelection, focusSelections, focusStatuses, toggleFocus, sidebarTime, sidebarTimestamp, sidebarSummary, semanticLine, rowLine } from "./sidebar-focus";
 
 it("retains the actual timestamp source for details when state time is invalid", () => {
   const now = new Date("2026-11-25T12:00:00Z");
@@ -81,4 +81,18 @@ it("labels genuine status time separately from activity and refuses invalid or f
   expect(sidebarTime("done", null, "invalid", now, false)).toBeNull();
   expect(sidebarTime("done", null, "2026-11-25T10:00:00Z", now, false)).toBeNull();
   expect(sidebarTime("running", "invalid", "2026-11-24T10:00:00Z", now, true)).toBe("2h");
+});
+
+it("gives a row's second line to what needs the person, then to its latest message", () => {
+  const preview = "Latest message";
+  const question = { agentId: "a", kind: "question" as const, text: "Merge it?" }, paste = { agentId: "a", kind: "paste" as const, text: "Slack reply" };
+  expect(rowLine("needs_input", "Run npm test", question, preview)).toEqual({ text: "Permission needed · Run npm test", tone: "warning" });
+  expect(rowLine("failed", null, question, preview)).toEqual({ text: "Failed", tone: "danger" });
+  expect(rowLine("attention", null, question, preview)).toEqual({ text: "Waiting on you · Merge it?", tone: "warning" });
+  expect(rowLine("done", null, question, preview)?.text).toBe("Waiting on you · Merge it?");
+  expect(rowLine("running", null, question, preview)).toEqual({ text: preview, tone: "muted" });
+  expect(rowLine("attention", null, paste, preview)).toEqual({ text: "Ready to paste · Slack reply", tone: "muted" });
+  expect(rowLine("done", null, paste, preview)?.text).toBe(preview);
+  expect(rowLine("attention", null, null, preview)?.text).toBe(preview);
+  expect(rowLine("done", null, null, null)).toBeNull();
 });

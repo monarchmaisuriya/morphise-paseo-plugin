@@ -47,6 +47,7 @@ import { registerRun } from "./client/run/register";
 import { stepsOptions, stepsPlace } from "./shared/steps";
 import { chimeWav } from "./client/chime";
 import { type AttentionList, reduceAttention } from "./client/attention";
+import { followChatLines } from "./client/chat-lines";
 import { ANSWER_TAIL, bookmarkLastAnswer, bookmarkPage, bookmarkPassage, createBookmarkStore, createBookmarkWriter } from "./client/bookmark-store";
 import { type Chats, reduceChats } from "./client/chats";
 import { reduceWorkspaceInfo, type WorkspaceList } from "./client/workspaces";
@@ -219,6 +220,8 @@ export default function contribute(client: PluginClientContext) {
     );
   };
   releases.push(taskHost.subscribe(readMissingFolders), onWindowFocus(readMissingFolders));
+  const chatLines = followChatLines(client);
+  releases.push(chatLines.stop);
   const surfaces: SurfaceDeps = {
     client,
     tasks: taskStore,
@@ -227,6 +230,7 @@ export default function contribute(client: PluginClientContext) {
     workspaces: workspaceList,
     workspacesReady,
     taskHost,
+    chatLines: chatLines.store,
     attention,
     attentionReady,
     bookmarks: bookmarkStore,

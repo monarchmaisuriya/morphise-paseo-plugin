@@ -62,6 +62,7 @@ import { branchSegments, parentStem } from "../shared/tree-lines";
 import { INDICATORS, type Indicator, type Profile } from "../shared/profile";
 import { stepsOptions } from "../shared/steps";
 import { type AttentionList, waitingChildren, withPermission } from "./attention";
+import { useChatLine, type ChatLines } from "./chat-lines";
 import { type ChatListing, chatTree, DEFAULT_CHAT_ROWS, DEFAULT_REMINDER_ROWS, SUB_AGENT_ROWS, effectiveIndicator, listedSubAgents, listedTopChats, listsChats, MARK_KEY, markApplies, owningRowKey, type RowShows, rowShows, rowTitle } from "../shared/row-meta";
 import { newTaskId } from "./board/card-editor";
 import { isDue, type Reminder } from "../shared/reminders";
@@ -96,7 +97,7 @@ import { viewPresence } from "./view-presence";
 import { createHoverTracker, type HoverTracker, useHovered } from "./hover-tracker";
 import { afterPointerMoves, cannotHover, isMac, useFocusWithin, useTooltip } from "./web";
 import { radius, scaledFont } from "../shared/design/tokens";
-import { FOCUS_TAB_SETUP, FOCUS_TABS, focusSelections, focusStatuses, toggleFocus, sidebarSummary, semanticLine, sidebarTime, sidebarTimestamp, type FocusTab } from "../shared/sidebar-focus";
+import { FOCUS_TAB_SETUP, FOCUS_TABS, focusSelections, focusStatuses, toggleFocus, sidebarSummary, semanticLine, rowLine, sidebarTime, sidebarTimestamp, type FocusTab } from "../shared/sidebar-focus";
 import { FocusOption, SidebarFocusDropdown } from "./sidebar-focus";
 import { usePrefs } from "./polish/prefs";
 import { useSidebarMessage } from "./use-sidebar-message";
@@ -328,6 +329,8 @@ interface Shared {
   infoOf(reference: { hostId: string; id: string }): HostWorkspace;
   // The host whose task document this app edits (null until known); see `linksTasks`.
   taskHost: string | null;
+  // What each chat of that host asks of the person or has ready for them.
+  chatLines: ValueStore<ChatLines>;
   // A host's chats waiting on the user, with their pending permission requests, which Paseo's
   // snapshots do not carry.
   attentionOf(hostId: string): AttentionList;
@@ -1090,6 +1093,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   const matchingKeys = new Set(matching.map((agent) => agent.key));
   const chats = shared.statuses.length ? tree.top.filter((chat) => matchingKeys.has(chat.key)) : tree.top;
   const preview = useSidebarMessage(tree.top[0] ?? null);
+  const asks = useChatLine(shared.chatLines, reference.hostId === shared.taskHost ? tree.top[0]?.id ?? null : null);
   const observed = shared.attentionOf(reference.hostId);
   const reason = workspace?.indicator === "needs_input" ? [...observed.values()].find((item) => item.workspaceId === reference.id && item.reason === "permission")?.permission?.title ?? null
     : workspace?.indicator === "failed" ? [...observed.values()].find((item) => item.workspaceId === reference.id && item.reason === "failed")?.error ?? null : null;
@@ -1208,7 +1212,8 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   const changes = workspace.diff && workspace.diff.additions + workspace.diff.deletions > 0 ? workspace.diff : null;
   const twoLine = true;
   const meaning = semanticLine(indicator, reason);
-  const line = twoLine && preview ? { text: preview.status === "loading" ? "Loading latest message…" : preview.status === "failed" ? "Message preview unavailable" : preview.text ?? "No recent message in this chat", tone: "muted" as const } : null;
+  const latest = twoLine && preview ? preview.status === "loading" ? "Loading latest message…" : preview.status === "failed" ? "Message preview unavailable" : preview.text ?? "No recent message in this chat" : null;
+  const line = twoLine ? rowLine(indicator, reason, asks, latest) : null;
 
   // Second-line details, in Paseo's Display order. A row inside its project group never repeats
   // the project's name; the host shows only when there is more than one.
@@ -1226,10 +1231,13 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   if (shows.services && info?.services.length) details.push(<ServicesMeta key="services" services={info.services} shared={rowShared} />);
   if (shows.labels && workspace.labels.length) details.push(<LabelsMeta key="labels" labels={workspace.labels} shared={rowShared} />);
   const fallback = twoLine && !line && details.length === 0 ? (workspace.branch ? workspace.branch : !underOwnProject(config, workspace.pinned) ? workspace.project : null) : null;
-  const lead = line ? (
-    <Text key="message" style={styles.meta} numberOfLines={1}>
+  const lineText = line ? (
+    <Text key="message" style={[styles.meta, !workspaceText && line.tone !== "muted" ? { color: line.tone === "danger" ? c.statusDanger : c.statusWarning } : null]} numberOfLines={1}>
       {line.text}
     </Text>
+  ) : null;
+  const lead = line ? (
+    line.tone === "muted" ? lineText : <Unmuted key="message">{lineText}</Unmuted>
   ) : fallback ? (
     <View key="fallback" style={{ flexDirection: "row", alignItems: "center", gap: GIT_GAP, minWidth: 0 }}>{workspace.branch ? dirtyMark : null}<Meta icon={workspace.branch ? "GitBranch" : "Folder"} text={fallback} shared={rowShared} /></View>
   ) : null;
@@ -2009,6 +2017,8 @@ export interface ViewDeps extends PickerDeps {
   openTask(taskId: string): void;
   // The id of the host whose task document this app edits; null until known.
   taskHost: ValueStore<string | null>;
+  // What each chat of that host asks of the person or has ready for them.
+  chatLines: ValueStore<ChatLines>;
   // False until the first workspace list arrives, while the view shows loading placeholders.
   workspacesReady: ValueStore<boolean>;
 }
@@ -2545,6 +2555,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
       shows: rowShows(config),
       infoOf,
       taskHost,
+      chatLines: deps.chatLines,
       attentionOf,
       hosts,
       labels,

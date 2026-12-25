@@ -4,11 +4,17 @@ import { openExternalUrl, type PluginAgentPanelProps, type PluginClientContext, 
 import { copyText, useToast } from "@getpaseo/plugin/client/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
-import { briefChanges, briefDismiss, briefRead, briefRebuild, type Brief, type BriefState, type BriefView, type Member } from "../shared/chat-brief";
+import { briefChanges, briefDismiss, briefRead, briefRebuild, briefTrashFile, type Brief, type BriefState, type BriefView, type Member } from "../shared/chat-brief";
+import { briefPills, type BriefPill } from "../shared/brief-pills";
+import { prStages, type PrStage, type PrStatus } from "../shared/pr-stages";
 import { overlaps, swarmDiscard, swarmFinish, swarmRead, swarmStart, type Swarm } from "../shared/swarm";
 import { formatElapsed } from "../shared/time-text";
-import { Button, Icon, IconButton, useTokens, type Tokens } from "./ui/kit";
+import { Button, Icon, IconButton, Tag, useTokens, type Tokens } from "./ui/kit";
+import { CleanUp } from "./activities-clean-up";
 import { activitiesChat, activitiesCount, shownSteps, STEPS_SHOWN } from "./activities-target";
+
+// As long as the daemon keeps a pull request's stage before it asks GitHub again.
+const PR_REFRESH_MS = 5 * 60_000;
 
 export const STATE_LABEL: Record<BriefState, string> = { working: "Working", waiting: "Waiting on you", failed: "Failed", done: "Done", idle: "Not started" };
 
@@ -33,7 +39,7 @@ function Row({ t, children, onPress, label }: { t: Tokens; children: React.React
 const ago = (at: string | null, now: Date) => { if (!at) return null; const elapsed = formatElapsed(at, now); return elapsed === "now" ? "just now" : `${elapsed} ago`; };
 
 export function createActivitiesPanel(client: PluginClientContext) {
-  function Body({ agentId, theme, layout, navigation, tab }: { agentId: string } & Pick<PluginAgentPanelProps, "theme" | "layout" | "navigation" | "tab">) {
+  function Body({ agentId, theme, layout, navigation, tab, workspaceId, host }: { agentId: string } & Pick<PluginAgentPanelProps, "theme" | "layout" | "navigation" | "tab" | "workspaceId" | "host">) {
     const t = useTokens(theme, layout.compact);
     const toast = useToast();
     const [view, setView] = useState<BriefView | null>(null);
@@ -67,6 +73,9 @@ export function createActivitiesPanel(client: PluginClientContext) {
       return () => { if (timer) clearTimeout(timer); unsubscribe(); };
     }, [agentId]);
     useEffect(() => { const timer = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(timer); }, []);
+    // Reading an open pull request also asks for its stage again, so an open panel follows it to its merge.
+    const openPrs = !!view?.brief?.prs.some((pr) => pr.status?.state !== "merged" && pr.status?.state !== "closed");
+    useEffect(() => { if (!openPrs) return; const timer = setInterval(() => void load(), PR_REFRESH_MS); return () => clearInterval(timer); }, [openPrs, load]);
     // The tab's count: things that need the person here (prompts, questions, members waiting on them).
     const asks = activitiesCount(view);
     const setTitle = tab?.setTitle;
@@ -87,7 +96,7 @@ export function createActivitiesPanel(client: PluginClientContext) {
     const brief = view.brief;
     return (
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: t.inset, gap: t.space.lg }}>
-        <Header t={t} brief={brief} now={now} onRebuild={() => act("rebuild", () => client.rpc(briefRebuild, { agentId }), "Rebuilt from the chat")} busy={busy === "rebuild"} />
+        <Header t={t} brief={brief} now={now} onRebuild={() => act("rebuild", () => client.rpc(briefRebuild, { agentId, fresh: true }), "Rebuilt from the chat")} busy={busy === "rebuild"} />
         {swarm && swarm.status !== "discarded" ? <SwarmBlock t={t} swarm={swarm} ownWorktrees={ownWorktrees} setOwnWorktrees={setOwnWorktrees} busy={busy}
           onStart={() => act("swarm:start", () => client.rpc(swarmStart, { leadId: agentId, ownWorktrees }), "Swarm started")}
           onDiscard={() => act("swarm:discard", () => client.rpc(swarmDiscard, { leadId: agentId }), "Split discarded")}
@@ -95,11 +104,12 @@ export function createActivitiesPanel(client: PluginClientContext) {
           openAgent={navigation ? (id) => navigation.openAgent({ agentId: id }) : undefined} /> : null}
         {brief ? <BriefBlocks t={t} brief={brief} helper={view.helper} busy={busy} send={send} dismiss={dismiss} now={now} copy={(text) => void copyText(text).then(() => toast.show("Copied"), (cause: unknown) => toast.error(String(cause)))} /> : null}
         {view.members.length ? <Members t={t} members={view.members} openAgent={navigation ? (id) => navigation.openAgent({ agentId: id }) : undefined} /> : null}
+        <CleanUp t={t} client={client} view={view} hostId={host.id} workspaceId={workspaceId} busy={busy} act={act} keep={(file) => void dismiss(file.id)} trash={(file) => void act(`trash:${file.id}`, () => client.rpc(briefTrashFile, { agentId, itemId: file.id }), `Moved ${file.name} to the Trash`)} />
       </ScrollView>
     );
   }
   return function ActivitiesPanel(props: PluginAgentPanelProps) {
-    return <Body key={props.params.agentId} agentId={props.params.agentId} theme={props.theme} layout={props.layout} navigation={props.navigation} tab={props.tab} />;
+    return <Body key={props.params.agentId} agentId={props.params.agentId} theme={props.theme} layout={props.layout} navigation={props.navigation} tab={props.tab} workspaceId={props.workspaceId} host={props.host} />;
   };
 }
 
@@ -121,7 +131,7 @@ export function createActivitiesSidebar(client: PluginClientContext) {
 function Header({ t, brief, now, onRebuild, busy }: { t: Tokens; brief: Brief | null; now: Date; onRebuild(): void; busy: boolean }) {
   const state = brief?.state ?? "idle";
   const since = brief?.stateSince ? ago(brief.stateSince, now) : null;
-  const facts = [since, ...(brief?.labels.filter((label) => !/ steps done$/.test(label)) ?? [])].filter(Boolean).join(" · ");
+  const pills = brief ? briefPills(brief) : [];
   return (
     <View style={{ gap: t.space.xs }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.sm }}>
@@ -132,7 +142,8 @@ function Header({ t, brief, now, onRebuild, busy }: { t: Tokens; brief: Brief | 
       </View>
       {brief?.title ? <Text selectable numberOfLines={2} style={[t.text.heading, { fontWeight: "500" }]}>{brief.title}</Text> : null}
       {brief?.goal?.source === "model" ? <Text selectable style={t.text.meta}>{brief.goal.text}</Text> : null}
-      {facts ? <Text style={t.text.meta}>{facts}</Text> : null}
+      {since ? <Text style={t.text.meta}>{since}</Text> : null}
+      {pills.length ? <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.space.xs, paddingTop: t.space.xs }}>{pills.map((pill) => <Tag key={pill.key} t={t} label={pill.text} color={pill.tone === "muted" ? undefined : toneColor(t, pill.tone)} />)}</View> : null}
       {!brief ? <Text style={t.text.meta}>No messages yet. This fills in after the first turn.</Text> : null}
     </View>
   );
@@ -153,9 +164,60 @@ function Fold({ t, title, summary, children }: { t: Tokens; title: string; summa
   );
 }
 
+const toneColor = (t: Tokens, tone: BriefPill["tone"]) => tone === "success" ? t.c.statusSuccess : tone === "warning" ? t.c.statusWarning : tone === "danger" ? t.c.statusDanger : t.c.foregroundMuted;
+
+const exitText = (exitCode: number | null) => (exitCode === null ? "failed" : `exit ${exitCode}`);
+
+function FailedCommand({ t, failed, now, busy, send, dismiss, copy }: { t: Tokens; failed: Brief["failed"][number]; now: Date; busy: string | null; send(text: string): void; dismiss(id: string): void; copy(text: string): void }) {
+  const when = ago(failed.at, now);
+  return (
+    <View style={{ gap: t.space.xs }}>
+      <Row t={t}>
+        <Icon name="CircleX" size={14} color={t.c.statusDanger} />
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <Text selectable numberOfLines={3} style={[t.text.body, { fontFamily: "monospace" }]}>{failed.command}</Text>
+          {failed.note ? <Text selectable numberOfLines={2} style={t.text.meta}>{failed.note}</Text> : null}
+        </View>
+        <View style={{ alignItems: "flex-end" }}><Text style={t.text.meta}>{exitText(failed.exitCode)}</Text>{when ? <Text style={t.text.meta}>{when}</Text> : null}</View>
+      </Row>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.space.xs }}>
+        <Button t={t} size="sm" label="Ask the agent to fix" disabled={!!busy} onPress={() => send(`This command failed${failed.exitCode === null ? "" : ` with exit ${failed.exitCode}`}: \`${failed.command}\`. Find out why and fix it.`)} />
+        <Button t={t} size="sm" variant="ghost" icon="Copy" label="Copy command" onPress={() => copy(failed.command)} />
+        <Button t={t} size="sm" variant="ghost" label="Dismiss" disabled={!!busy} onPress={() => dismiss(failed.id)} />
+      </View>
+    </View>
+  );
+}
+
+// How far a pull request is: one bar and its words per stage.
+function PrStages({ t, stages }: { t: Tokens; stages: readonly PrStage[] }) {
+  const color = (state: PrStage["state"]) => state === "done" ? t.c.statusSuccess : state === "current" ? t.c.statusWarning : state === "failed" ? t.c.statusDanger : t.c.surface2;
+  return (
+    <View style={{ flexDirection: "row", gap: t.space.xs, paddingBottom: 4 }}>
+      {stages.map((stage) => (
+        <View key={stage.key} style={{ flex: 1, minWidth: 0, gap: 4 }}>
+          <View style={{ height: 4, borderRadius: 2, backgroundColor: color(stage.state) }} />
+          <Text style={[t.text.meta, stage.state !== "next" && { color: t.c.foreground }]}>{stage.label}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const stagesOf = (status: PrStatus | null) => (status ? prStages(status) : []);
+
+const EVIDENCE: Record<Brief["evidence"][number]["kind"], { label: string; icon: string }> = {
+  dashboard: { label: "Dashboard", icon: "ChartLine" }, logs: { label: "Logs", icon: "ScrollText" }, trace: { label: "Trace", icon: "Activity" },
+  issue: { label: "Issue", icon: "CircleDot" }, run: { label: "Run", icon: "CirclePlay" }, other: { label: "Link", icon: "Link" },
+};
+
 function BriefBlocks({ t, brief, helper, busy, send, dismiss, copy, now }: { t: Tokens; brief: Brief; helper: boolean; busy: string | null; send(text: string): void; dismiss(id: string): void; copy(text: string): void; now: Date }) {
   const [stepsOpen, setStepsOpen] = useState(false);
   const asks = brief.permissions.length + brief.questions.length;
+  // A failure sits under the step it happened in; one whose step is not known, or gone, is listed on its own.
+  const ofStep = brief.failed.flatMap((failed) => (failed.stepIndex !== null && failed.stepIndex < brief.steps.length ? [{ failed, index: failed.stepIndex }] : []));
+  const loose = brief.failed.filter((failed) => !ofStep.some((entry) => entry.failed === failed));
+  const failedCommand = (failed: Brief["failed"][number]) => <FailedCommand key={failed.id} t={t} failed={failed} now={now} busy={busy} send={send} dismiss={dismiss} copy={copy} />;
   return (
     <>
       {asks === 0 ? null : <Section t={t} title="Needs you" count={asks}>
@@ -175,30 +237,43 @@ function BriefBlocks({ t, brief, helper, busy, send, dismiss, copy, now }: { t: 
           <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: brief.steps.length, now: brief.steps.filter((step) => step.status === "completed").length }} style={{ height: 4, borderRadius: 2, backgroundColor: t.c.surface2, overflow: "hidden" }}>
             <View style={{ height: 4, width: `${(100 * brief.steps.filter((step) => step.status === "completed").length) / brief.steps.length}%`, backgroundColor: t.c.statusSuccess }} />
           </View>
-          {shownSteps(brief.steps, stepsOpen).map(({ step, index }) => (
-            <Row key={`${index}:${step.text}`} t={t}>
+          {shownSteps(brief.steps, stepsOpen, ofStep.map((entry) => entry.index)).map(({ step, index }) => (
+            <View key={`${index}:${step.text}`} style={{ gap: t.space.xs }}>
+            <Row t={t}>
               <Icon name={step.status === "completed" ? "CircleCheck" : step.status === "in_progress" ? "CircleDot" : "Circle"} size={14} color={step.status === "completed" ? t.c.statusSuccess : step.status === "in_progress" ? t.c.accent : t.c.foregroundMuted} />
               <Text style={[t.text.body, { flex: 1 }, step.status === "completed" && { color: t.c.foregroundMuted }]}>{step.text}{step.status === "in_progress" ? " (running)" : ""}</Text>
             </Row>
+            {ofStep.some((entry) => entry.index === index) ? <View style={{ gap: t.space.sm, paddingLeft: t.space.lg, paddingBottom: t.space.xs }}>{ofStep.filter((entry) => entry.index === index).map((entry) => failedCommand(entry.failed))}</View> : null}
+            </View>
           ))}
           {brief.steps.length > STEPS_SHOWN ? <View style={{ flexDirection: "row" }}><Button t={t} size="sm" variant="ghost" icon={stepsOpen ? "ChevronUp" : "ChevronDown"} label={stepsOpen ? "Show fewer steps" : `Show all ${brief.steps.length} steps`} onPress={() => setStepsOpen(!stepsOpen)} /></View> : null}
         </Section>
       ) : null}
       {brief.prs.length ? (
         <Section t={t} title="Pull requests" count={brief.prs.length}>
-          {brief.prs.map((pr) => <Row key={pr.url} t={t} onPress={() => void openExternalUrl(pr.url)} label={`Open ${pr.repo} pull request ${pr.number}`}><Icon name="GitPullRequest" size={14} color={t.c.accent} /><Text numberOfLines={1} style={[t.text.body, { flex: 1, color: t.c.accent }]}>{pr.repo.split("/")[1]} #{pr.number}</Text><Text style={t.text.meta}>{ago(pr.at, now) ?? ""}</Text></Row>)}
+          {brief.prs.map((pr) => {
+            const stages = stagesOf(pr.status);
+            return (
+              <Pressable key={pr.url} accessibilityRole="button" accessibilityLabel={`Open ${pr.repo} pull request ${pr.number}${stages.length ? `: ${stages.map((stage) => stage.label).join(", ")}` : ""}`} onPress={() => void openExternalUrl(pr.url)} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1, borderRadius: t.radius.control })}>
+                <Row t={t}><Icon name="GitPullRequest" size={14} color={t.c.accent} /><Text numberOfLines={1} style={[t.text.body, { flex: 1, color: t.c.accent }]}>{pr.repo.split("/")[1]} #{pr.number}</Text><Text style={t.text.meta}>{ago(pr.at, now) ?? ""}</Text></Row>
+                {stages.length ? <PrStages t={t} stages={stages} /> : null}
+              </Pressable>
+            );
+          })}
         </Section>
       ) : null}
-      {brief.failed.length ? (
-        <Section t={t} title="Failed commands" count={brief.failed.length}>
-          {brief.failed.map((failed) => (
-            <View key={failed.id} style={{ gap: t.space.xs }}>
-              <Row t={t}><Icon name="CircleX" size={14} color={t.c.statusDanger} /><Text selectable numberOfLines={3} style={[t.text.body, { flex: 1, fontFamily: "monospace" }]}>{failed.command}</Text><Text style={t.text.meta}>{failed.exitCode === null ? "failed" : `exit ${failed.exitCode}`}</Text></Row>
-              <View style={{ flexDirection: "row", gap: t.space.xs }}>
-                <Button t={t} size="sm" label="Ask the agent to fix" disabled={!!busy} onPress={() => send(`This command failed${failed.exitCode === null ? "" : ` with exit ${failed.exitCode}`}: \`${failed.command}\`. Find out why and fix it.`)} />
-                <Button t={t} size="sm" variant="ghost" label="Dismiss" disabled={!!busy} onPress={() => dismiss(failed.id)} />
+      {loose.length ? <Section t={t} title="Failed commands" count={loose.length}>{loose.map(failedCommand)}</Section> : null}
+      {brief.evidence.length ? (
+        <Section t={t} title="Evidence" count={brief.evidence.length}>
+          {brief.evidence.map((link) => (
+            <Row key={link.id} t={t} onPress={() => void openExternalUrl(link.url)} label={`Open ${link.label}`}>
+              <Icon name={EVIDENCE[link.kind].icon} size={14} color={t.c.accent} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text numberOfLines={2} style={[t.text.body, { color: t.c.accent }]}>{link.label}</Text>
+                <Text style={t.text.meta}>{[EVIDENCE[link.kind].label, ago(link.at, now)].filter(Boolean).join(" · ")}</Text>
               </View>
-            </View>
+              <Icon name="ExternalLink" size={14} color={t.c.foregroundMuted} />
+            </Row>
           ))}
         </Section>
       ) : null}

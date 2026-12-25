@@ -6,6 +6,7 @@ import { useToast } from "@getpaseo/plugin/client/ui";
 import { Text, View } from "react-native";
 import type { z } from "zod";
 import type { AttentionList } from "./attention";
+import type { ChatLines } from "./chat-lines";
 import type { ApplyBookmark, BookmarkStore } from "./bookmark-store";
 import type { Profile } from "../shared/profile";
 import { parseQuickAdd } from "../shared/quick-add";
@@ -46,6 +47,8 @@ export interface SurfaceDeps extends BoardDeps {
   // The id of the host whose task document this app edits; null until known. Task links name
   // that host's workspaces and chats only.
   taskHost: ValueStore<string | null>;
+  // What each chat of that host asks of the person or has ready for them, for the sidebar's rows.
+  chatLines: ValueStore<ChatLines>;
   // Chats and sub-agents waiting on the user.
   attention: ValueStore<AttentionList>;
   // True once the first agent snapshot arrived (or the agent watch failed).
