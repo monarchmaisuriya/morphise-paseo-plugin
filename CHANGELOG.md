@@ -6,6 +6,7 @@
 - **Pull requests a chat only read about are gone.** The list takes links only from `gh pr create` and `gh pr edit`, not from a file the chat printed. A chat from before this version updates on its next turn, or when you press **Rebuild**.
 - **No false "No file edits" or "Last tests failed".** The first showed when a chat changed files through the shell. The second stayed when a later test run sat inside a loop or a condition.
 - **Project artifacts and Side chat have the same background as the other panels** in the right sidebar and in a tab.
+- **Security: only Morphise's own artifact tools are approved without asking.** With **Approve artifact tools without asking** on (the default), a tool from another MCP server could be approved by using the same title. Approval now needs the server and tool identity that Paseo reports; a request without it waits for you.
 
 ## 0.208.0 - 2026-12-25
 
