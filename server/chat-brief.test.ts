@@ -142,6 +142,49 @@ it("drops the helper's questions once a newer reply arrives or the helper is tur
   expect((await store.view("chat")).brief!.questions).toEqual([]);
 });
 
+it("clears a question as soon as the chat gets a message after it, and keeps the text to paste and what the chat is for", async () => {
+  const timeline: unknown[] = [prompt("t1", "Fix X"), reply("t1", "Done. Merge it?")];
+  const fake = fakePaseo({ chat: timeline }, {}, '{"goal":"Ship X","questions":[{"text":"Merge it?","answers":["Yes","No"]}],"paste":[{"label":"Slack","text":"X is fixed."}]}');
+  const store = storeWith(fake.paseo, true);
+  await store.turnEnded(agentOf("chat"), "t1", "completed");
+  await settleSoon();
+  expect((await store.view("chat")).brief!.questions).toHaveLength(1);
+  timeline.push(prompt("t2", "Yes"));
+  await store.turnStarted(agentOf("chat"));
+  expect((await store.view("chat")).brief).toMatchObject({ questions: [], paste: [{ label: "Slack" }], goal: { text: "Ship X", source: "model" } });
+  // A new reply under way: its own questions are not read yet, but what the chat is for stays.
+  timeline.push(reply("t2", "Merging."));
+  await store.rebuildNow("chat");
+  expect((await store.view("chat")).brief).toMatchObject({ questions: [], paste: [], goal: { text: "Ship X", source: "model" } });
+  // Stopped before a new reply: still answered, and the helper is not asked again about the old one.
+  timeline.pop();
+  await store.turnEnded(agentOf("chat"), "t2", "canceled");
+  await settleSoon();
+  expect((await store.view("chat")).brief!.questions).toEqual([]);
+});
+
+it("leaves out a question answered while the helper was still reading the reply", async () => {
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => { release = resolve; });
+  const timeline: unknown[] = [prompt("t1", "Fix X"), reply("t1", "Done. Merge it?")];
+  const store = storeWith(fakePaseo({ chat: timeline }, {}, ANSWER, hold).paseo, true);
+  await store.turnEnded(agentOf("chat"), "t1", "completed");
+  await settleSoon();
+  timeline.push(prompt("t2", "Yes"));
+  await store.turnStarted(agentOf("chat"));
+  release();
+  await settleSoon();
+  expect((await store.view("chat")).brief).toMatchObject({ questions: [], goal: { text: "Fix X", source: "model" }, helperRead: "a-t1" });
+});
+
+it("shows the title Paseo has now, not the one of the last rebuild", async () => {
+  const snapshot: Record<string, unknown> = { title: "Old name", status: "idle" };
+  const store = storeWith(fakePaseo({ chat: [prompt("t1", "Fix X")] }, {}, "", undefined, snapshot).paseo);
+  await store.turnEnded(agentOf("chat", { title: "Old name" }), "t1", "completed");
+  snapshot.title = "New name";
+  expect((await store.view("chat")).brief!.title).toBe("New name");
+});
+
 it("clears open prompts when the turn ends, and settles a stored working brief after a restart", async () => {
   const fake = fakePaseo({ chat: [prompt("t1", "deploy")] }, {}, "", undefined, { status: "idle", pendingPermissions: [] });
   const store = storeWith(fake.paseo);

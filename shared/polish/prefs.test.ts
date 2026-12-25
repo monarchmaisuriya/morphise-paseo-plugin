@@ -20,6 +20,12 @@ describe("chat preferences from Morphise's profile", () => {
     expect([prefs.textPx, prefs.codePx]).toEqual([null, null]);
   });
 
+  it("reads the app rail's design, and falls back to bordered for one it does not know", () => {
+    expect(polishPrefs({ polish: { railDesign: "minimal" } })).toMatchObject({ sidebarRailFill: "minimal", sidebarRailWidth: 44 });
+    const unknown = profileSchema.parse({ chat: { polish: { railDesign: "round" } } }).chat;
+    expect(polishPrefs(unknown).sidebarRailFill).toBe("bordered");
+  });
+
   it("reads each feature switch from chat.polish, and recap from the chat settings", () => {
     const off = polishPrefs(undefined);
     expect([off.nativeStyle, off.selection, off.imageStacks, off.html, off.linkIcons, off.hoverPreviews, off.tableCopy, off.runButtons, off.recap]).toEqual(["paseo", "on", "off", "on", "on", false, false, true, "on"]);

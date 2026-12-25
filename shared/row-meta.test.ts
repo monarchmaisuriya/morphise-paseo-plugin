@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { profileSchema } from "./profile";
-import { chatTree, effectiveIndicator, listedChatKeys, listsChats, owningRowKey, readMark, rowShows, rowTitle, runningShownBelow, statusLine, visibleChats } from "./row-meta";
+import { chatTree, effectiveIndicator, listedChatKeys, listsChats, matchingTree, owningRowKey, readMark, rowShows, rowTitle, runningShownBelow, statusLine, visibleChats } from "./row-meta";
 
 const view = (patch: Record<string, unknown> = {}) => profileSchema.parse({ sidebar: { view: patch } }).sidebar.view;
 
@@ -138,6 +138,27 @@ describe("chatTree", () => {
     const loop = new Map<string, string | null>([["x", "y"], ["y", "x"]]);
     const { top, children } = chatTree([ref("x"), ref("y")], loop);
     expect(top.length + [...children.values()].flat().length).toBe(2);
+  });
+});
+
+describe("matchingTree", () => {
+  const ref = (id: string) => ({ key: `h:${id}`, id });
+  const tree = { top: [ref("a"), ref("b"), ref("c")], children: new Map([["a", [ref("a1"), ref("a2")]], ["b", [ref("b1")]]]) };
+  const kept = (...ids: string[]) => {
+    const { top, children } = matchingTree(tree, new Set(ids.map((id) => `h:${id}`)));
+    return { top: top.map((item) => item.id), children: Object.fromEntries([...children].map(([id, subs]) => [id, subs.map((item) => item.id)])) };
+  };
+
+  it("keeps matching chats and, under them, only matching sub-agents", () => {
+    expect(kept("a", "a2", "c")).toEqual({ top: ["a", "c"], children: { a: ["a2"] } });
+  });
+
+  it("keeps a chat that does not match while one of its sub-agents does", () => {
+    expect(kept("b1")).toEqual({ top: ["b"], children: { b: ["b1"] } });
+  });
+
+  it("is empty when nothing matches", () => {
+    expect(kept()).toEqual({ top: [], children: {} });
   });
 });
 

@@ -2,7 +2,7 @@ export const SETTINGS_DIRECTORY = [
   { id: "status-bar", title: "Status bar", scope: "Device: the bottom bar on or off", topics: "bottom footer usage quota ports branch connection" },
   { id: "general", title: "General", scope: "Mixed: profile features and host services", topics: "workbench activity steps card updates startup" },
   { id: "connections", title: "Connections", scope: "Daemon: Jira credentials in a private file; GitHub uses gh login", topics: "tasks github jira api token account connect" },
-  { id: "sidebar", title: "Sidebar", scope: "Mixed: profile grouping and sorting; muting on this device", topics: "sidebar design classic status groups sort filter your groups mute reminders archive" },
+  { id: "sidebar", title: "Sidebar", scope: "Mixed: profile grouping and sorting; muting on this device", topics: "sidebar design classic status app rail minimal bordered groups sort filter your groups mute reminders archive" },
   { id: "agents", title: "Agents", scope: "Host configuration", topics: "agents notifications subagents finished stuck browser check ui artifacts provider versions" },
   { id: "chat", title: "Chat", scope: "Mixed: profile chat rows and host stats/tools", topics: "chat rows recap stats show in paseo activities helper swarm" },
   { id: "messages", title: "Messages", scope: "Profile: shared with apps using this profile", topics: "selection quotes commands run output pictures tables link icons hover previews restyle" },

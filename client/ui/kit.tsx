@@ -106,6 +106,7 @@ export function Button({
       accessibilityRole={checked === undefined ? "button" : "radio"}
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={checked === undefined ? { disabled } : { disabled, checked }}
+      aria-checked={checked}
       disabled={disabled}
       onPress={onPress}
       onHoverIn={hover.onHoverIn}
@@ -357,7 +358,7 @@ export function Tag({ t, label, color, on = true, onPress, onRemove }: { t: Toke
     </View>
   );
   return onPress ? (
-    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={label} onPress={onPress}>
+    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={label} onPress={onPress}>
       {body}
     </Pressable>
   ) : (

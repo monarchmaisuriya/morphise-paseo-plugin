@@ -507,6 +507,18 @@ function SidebarDesignSetting() {
   );
 }
 
+// The app rail's look (RAIL_DESIGNS).
+function RailDesignSetting({ form }: { form: Form }) {
+  const { prefs, set } = polishEditor(form);
+  return (
+    <SettingsSection title="App rail" info="The column of icons at the sidebar's left edge, on desktop and web. Bordered draws each button as a card; Minimal has no borders, a narrower column and the same small space on every side.">
+      <SettingsCard>
+        <SelectField label="Rail design" value={prefs.sidebarRailFill === "minimal" ? "minimal" : "bordered"} options={[{ value: "bordered", label: "Bordered" }, { value: "minimal", label: "Minimal" }]} onChange={(value) => set("railDesign", value)} />
+      </SettingsCard>
+    </SettingsSection>
+  );
+}
+
 // Muting inactive rows and showing background workspaces, kept on this device (the values the sidebar reads). The sidebar's
 // other looks are fixed.
 function SidebarLookSetting() {
@@ -540,6 +552,7 @@ export function SidebarTab(form: Form): ReactNode {
         </SettingsCard>
       </SettingsSection>
       <SidebarDesignSetting />
+      <RailDesignSetting form={form} />
       <SidebarLookSetting />
       <GroupOrderSetting />
       <SettingsSection title="Auto-archive" info="Archives a workspace once it has been marked done for the time below; pinned ones stay. Any open Paseo app with Morphise does it.">

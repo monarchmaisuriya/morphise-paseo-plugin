@@ -5,7 +5,7 @@ import { defineRpc, defineSettings, defineSubscription } from "@getpaseo/plugin"
 import { z } from "zod";
 import { runningTask, readSteps, taskIndex } from "./steps";
 import { extractPrLinks, RecordedPrSchema } from "./workspace-pr";
-import { summarizeToolCall } from "./chat-view";
+import { errorText, summarizeToolCall } from "./chat-view";
 import { collectEvidence, evidenceSchema, MAX_EVIDENCE } from "./evidence";
 import { commandTitle } from "./command-title";
 import { cutMarkdown, flattenMarkdown, plainLine } from "./markdown-text";
@@ -170,7 +170,7 @@ function toolCalls(entries: readonly Entry[]): Map<string, Entry> {
 function shellResult(item: unknown): ShellResult | null {
   const summary = summarizeToolCall(item);
   const detail = record(record(item)?.detail);
-  return summary?.detail === "shell" ? { command: str(detail?.command), output: str(detail?.output), status: summary.status, exitCode: typeof detail?.exitCode === "number" ? detail.exitCode : null } : null;
+  return summary?.detail === "shell" ? { command: str(detail?.command), output: str(detail?.output) || errorText(record(item)?.error), status: summary.status, exitCode: typeof detail?.exitCode === "number" ? detail.exitCode : null } : null;
 }
 
 const COMMAND_CUT = 600;
@@ -427,13 +427,14 @@ export function withHelper(brief: Brief, answer: HelperAnswer, reply: { messageI
   return { ...brief, goal: answer.goal?.trim() ? { text: oneLine(hideSecrets(answer.goal), 160), source: "model" } : brief.goal, questions, paste, helperRead: key };
 }
 
-/** The latest reply's text and ids, for the helper. */
-export function latestReply(entries: readonly Entry[]): { text: string; messageId: string | null; turnId: string | null; key: string } | null {
+/** The latest reply's text and ids, for the helper; `answered`: the chat got a message after it, so what it asked is settled. */
+export function latestReply(entries: readonly Entry[]): { text: string; messageId: string | null; turnId: string | null; key: string; answered: boolean } | null {
   const entry = lastAssistant(entries);
   if (!entry) return null;
   const item = record(entry.item);
   const messageId = str(item?.messageId) || null, turnId = entry.turnId ?? null;
-  return { text: str(item?.text), messageId, turnId, key: messageId ?? turnId ?? "" };
+  const answered = entries.slice(entries.lastIndexOf(entry) + 1).some((later) => promptText(later.item) !== null);
+  return { text: str(item?.text), messageId, turnId, key: messageId ?? turnId ?? "", answered };
 }
 
 /** Takes out dismissed items. */
@@ -452,9 +453,23 @@ export function chatLine(brief: Brief): ChatLine | null {
   return paste ? { agentId: brief.agentId, kind: "paste", text: oneLine(paste.label, 80) } : null;
 }
 
+const HEADING_CUT = 60;
+/** What a chat is called. Paseo titles a chat with the start of its first message until it gets a name, cut mid-word:
+ *  then it is what the chat is for, when the helper said so, else that message cut at a whole word. */
+export function chatHeading(brief: Pick<Brief, "title" | "goal" | "source">): { text: string; from: "title" | "goal" | "message" } {
+  const title = hideSecrets(brief.title ?? "").replace(/\s+/g, " ").trim();
+  const first = (brief.source?.text.split("\n").find((line) => line.trim()) ?? "").replace(/\s+/g, " ").trim();
+  if (title && !(first.length > title.length && first.startsWith(title))) return { text: title, from: "title" };
+  if (brief.goal?.source === "model") return { text: plainLine(brief.goal.text), from: "goal" };
+  const line = plainLine(first);
+  if (line.length <= HEADING_CUT) return { text: line || "Untitled chat", from: "message" };
+  const cut = line.slice(0, HEADING_CUT - 1), space = line[HEADING_CUT - 1] === " " ? cut.length : cut.lastIndexOf(" ");
+  return { text: `${cut.slice(0, space > HEADING_CUT / 2 ? space : cut.length).trimEnd()}…`, from: "message" };
+}
+
 export function memberOf(brief: Brief, dismissed: ReadonlySet<string>): Member {
-  const shown = visibleBrief(brief, dismissed);
-  return { agentId: brief.agentId, title: brief.title, state: brief.state, goal: brief.goal?.text ?? null, needsYou: needsYou(shown) };
+  const shown = visibleBrief(brief, dismissed), heading = chatHeading(brief);
+  return { agentId: brief.agentId, title: heading.text, state: brief.state, goal: heading.from === "title" ? brief.goal?.text ?? null : null, needsYou: needsYou(shown) };
 }
 
 /** Whether a chat is offered its close-out list: only a top-level chat with nothing left to do: its steps are done, and neither it nor a member is working or asking. */

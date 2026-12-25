@@ -7,9 +7,11 @@ import { activityRows, agentIdFromTab, paceLine, rankedUses, timeLine, turnRows,
 describe("stats formatting", () => {
   it("shortens token counts", () => {
     expect([0, 999, 1234, 98_765, 1_250_000].map(formatTokens)).toEqual(["0", "999", "1.2k", "98.8k", "1.3M"]);
+    expect([999_949, 999_950, 999_949_999, 999_950_000, 1_845_700_000].map(formatTokens)).toEqual(["999.9k", "1.0M", "999.9M", "1.0B", "1.8B"]);
   });
 
-  it("reads durations in ms, seconds, then minutes", () => {
+  it("reads durations in ms, seconds, minutes, then hours", () => {
+    expect([999.6, 59_949, 59_950, 3_599_400, 3_599_600, 66_540_000].map(formatDuration)).toEqual(["1.0 s", "59.9 s", "1m 00s", "59m 59s", "1h 00m", "18h 29m"]);
     expect([850, 12_340, 245_000].map(formatDuration)).toEqual(["850 ms", "12.3 s", "4m 05s"]);
   });
 
@@ -75,12 +77,13 @@ describe("the card's lines of readings", () => {
   const stats = { ...emptyCounters(), turns: 15, steps: 245, inputTokens: 92_000_000, cachedTokens: 91_200_000, cacheWriteTokens: 957_100, outputTokens: 141_500, timedOutputTokens: 141_500, modelMs: 1_648_000, toolMs: 840_000, ttftMs: 5000, ttftSteps: 1 };
 
   it("puts turns, steps, first token and speed on one line, leaving out what the log cannot give", () => {
-    expect(paceLine(stats)).toBe("15 turns · 245 steps · 5.0 s first token · 86 t/s");
-    expect(paceLine({ ...emptyCounters(), turns: 1, steps: 1 })).toBe("1 turn · 1 step");
+    expect(paceLine(stats)).toBe("15 turns · 245 steps · 5.0 s first token · 86 t/s".replace(/(?<!·) (?!·)/g, "\u00a0"));
+    expect(paceLine({ ...emptyCounters(), turns: 1204, steps: 8806 }).replaceAll("\u00a0", " ")).toBe("1,204 turns · 8,806 steps");
+    expect(paceLine({ ...emptyCounters(), turns: 1, steps: 1 }).replaceAll("\u00a0", " ")).toBe("1 turn · 1 step");
   });
 
   it("puts model and tool time on one line, or nothing without timings", () => {
-    expect(timeLine(stats)).toBe("Model 27m 28s · Tools 14m 00s");
+    expect(timeLine(stats)?.replaceAll("\u00a0", " ")).toBe("Model 27m 28s · Tools 14m 00s");
     expect(timeLine(emptyCounters())).toBeNull();
   });
 });

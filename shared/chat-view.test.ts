@@ -312,3 +312,12 @@ describe("plans and pages", () => {
     expect(chatView({ enabled: false, polish: { html: true } }, [], false).pages).toBe(false);
   });
 });
+
+it("says why a call failed, in each shape a provider gives the reason", () => {
+  const reason = (error: unknown) => summarizeToolCall(call({ type: "shell", command: "npm test" }, "failed", { error }))!.error;
+  expect(reason("exit 1")).toBe("exit 1");
+  expect(reason({ message: "exit 1" })).toBe("exit 1");
+  expect(reason({ type: "tool_result", is_error: true, content: "Exit code 1\nno test found" })).toBe("Exit code 1\nno test found");
+  expect(reason({ content: [{ type: "text", text: "first" }, { type: "text", text: "second" }] })).toBe("first\nsecond");
+  expect([reason(null), reason({}), reason({ content: [] })]).toEqual(["Failed", "Failed", "Failed"]);
+});

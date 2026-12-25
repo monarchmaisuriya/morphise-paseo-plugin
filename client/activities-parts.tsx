@@ -1,6 +1,6 @@
 // The pieces every Activities block is made of: a framed block that folds, a row, and text written in Markdown.
 import { useState } from "react";
-import { Pressable, type StyleProp, Text, type TextStyle, View } from "react-native";
+import { Platform, Pressable, type StyleProp, Text, type TextStyle, View } from "react-native";
 import { inlineParts } from "../shared/markdown-text";
 import { CardArrows, CardHandle, CardPlace, type MovableCard, useMovableCard } from "./activities-cards";
 import { Prose } from "./polish/rows/prose";
@@ -14,8 +14,8 @@ export const indent = (t: Tokens) => ICON + t.space.sm;
 // The sidebar and a tab have different backgrounds, and in dark themes a tab's is the theme's own next gray. A tint of
 // the text colour is a step off whichever is behind it. Light themes take half, which keeps muted text readable on it.
 const shade = (t: Tokens, alpha: number) => withAlpha(t.c.foreground, isDarkSurface(t.c.surface0) ? alpha : alpha / 2) ?? t.c.surface2;
-/** Colours of a card, of a row in it under the pointer, and of a mark (code, a bar's empty part) on it. */
-export const surface = { card: (t: Tokens) => shade(t, 0.08), hover: (t: Tokens) => shade(t, 0.06), mark: (t: Tokens) => shade(t, 0.12) };
+/** Colours of a card, of a row in it under the pointer, of a mark (code, a bar's empty part) and of a thin line on it. */
+export const surface = { card: (t: Tokens) => shade(t, 0.08), hover: (t: Tokens) => shade(t, 0.06), mark: (t: Tokens) => shade(t, 0.12), line: (t: Tokens) => shade(t, 0.24) };
 
 /** One line (or a few) of Markdown: bold, code and link names drawn, no marks shown. */
 export function RichText({ t, text, style, numberOfLines, selectable, before = "" }: { t: Tokens; text: string; style?: StyleProp<TextStyle>; numberOfLines?: number; selectable?: boolean; before?: string }) {
@@ -45,11 +45,19 @@ export function TextButton({ t, icon, label, accessibilityLabel, disabled, onPre
   return <View style={{ flexDirection: "row", marginLeft: -t.space.sm - 1 }}><Button t={t} size="sm" variant="ghost" icon={icon} label={label} accessibilityLabel={accessibilityLabel} disabled={disabled} onPress={onPress} /></View>;
 }
 
+/** A button on a card: its outline shows on the card's gray, where the plain one's does not. */
+export function CardButton(props: Omit<Parameters<typeof Button>[0], "size" | "style">) {
+  const plain = !props.variant || props.variant === "secondary";
+  return <Button {...props} size="sm" style={plain ? { borderColor: surface.line(props.t) } : undefined} />;
+}
+
 /** A block's card: a gray a step off the panel's background. Only a card with a tone has a line around it. */
 function Frame({ t, tone, card, children }: { t: Tokens; tone?: string; card: MovableCard | null; children: React.ReactNode }) {
   return <CardPlace t={t} card={card}><View style={{ borderWidth: 1, borderColor: tone ?? "transparent", borderRadius: t.radius.panel, backgroundColor: surface.card(t), overflow: "hidden" }}>{children}</View></CardPlace>;
 }
 
+// A card cuts off what is drawn outside it, so its header shows the keyboard's focus ring inside itself.
+const RING_INSIDE = (Platform.OS === "web" ? { outlineOffset: -2 } : null) as object | null;
 const heading = (t: Tokens) => ({ flexDirection: "row" as const, alignItems: "center" as const, gap: t.space.sm, minHeight: t.compact ? 48 : 40, paddingHorizontal: t.space.md });
 // While cards are arranged only their headers show; what is open in them is kept.
 const inside = (t: Tokens, gap: number, card: MovableCard | null) => ({ gap, paddingHorizontal: t.space.md, paddingBottom: t.space.md, display: card?.arranging ? "none" as const : "flex" as const });
@@ -86,7 +94,7 @@ export function Group({ t, icon, title, summary, tone, defaultOpen = true, gap =
     <Frame t={t} card={card}>
       {card?.arranging ? <PlainHeader t={t} icon={icon} title={title} tone={tone} card={card} /> : <View accessibilityRole="header" {...card?.handlers}>
         <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={[`${open ? "Hide" : "Show"} ${title}`, summary].filter(Boolean).join(", ")} onPress={() => setChoice(!open)} onLongPress={card?.arm} onHoverIn={hover.onHoverIn} onHoverOut={hover.onHoverOut}
-          style={({ pressed }) => [heading(t), { backgroundColor: hover.hovered || pressed ? surface.hover(t) : "transparent" }]}>
+          style={({ pressed }) => [heading(t), RING_INSIDE, { borderRadius: t.radius.panel - 1, backgroundColor: hover.hovered || pressed ? surface.hover(t) : "transparent" }]}>
           <Icon name={card && hover.hovered ? "GripVertical" : icon} size={ICON} color={tone ?? t.c.foregroundMuted} />
           <Text style={t.text.heading}>{title}</Text>
           <Text numberOfLines={1} style={[t.text.meta, { flex: 1, textAlign: "right" }]}>{summary ?? ""}</Text>
@@ -108,6 +116,16 @@ export function Row({ t, children, onPress, label, expanded, top = false }: { t:
       style={({ pressed }) => [line, { flexShrink: 1, marginHorizontal: -t.space.sm, paddingHorizontal: t.space.sm, borderRadius: t.radius.control, backgroundColor: hover.hovered || pressed ? surface.hover(t) : "transparent" }]}>
       {children}
     </Pressable>
+  );
+}
+
+/** The end of a row's first line: how long ago, then whether it opens. Rows that do not open keep the space, so the times line up. */
+export function RowEnd({ t, time, open }: { t: Tokens; time: string | null; open?: boolean }) {
+  return (
+    <View style={{ height: t.text.body.lineHeight, flexDirection: "row", alignItems: "center", gap: t.space.xs }}>
+      {time ? <Text style={t.text.meta}>{time}</Text> : null}
+      {open === undefined ? <View style={{ width: ICON }} /> : <Icon name={open ? "ChevronDown" : "ChevronRight"} size={ICON} color={t.c.foregroundMuted} />}
+    </View>
   );
 }
 

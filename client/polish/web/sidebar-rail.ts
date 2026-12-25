@@ -125,11 +125,12 @@ export const SIDEBAR_RAIL_CSS = `
 [${RAIL}="footer"] [role="button"]:hover { background-color: ${ROW_FILL} !important; }
 [${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"]) :is([${RAIL}="row"], [${RAIL}="footer"] [role="button"]) { background-color: var(--morphise-rail-button-bg, var(--colors-surface1, var(--colors-surface2))) !important; border: 1px solid var(--colors-border) !important; }
 [${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"]) :is([${RAIL}="row"], [${RAIL}="footer"] [role="button"]):hover, [${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"]) :is([${RAIL}="row"][aria-selected="true"], [${RAIL}="row"]:has(> [${RAIL}="press"][aria-selected="true"])) { background-color: var(--colors-surface2) !important; border-color: var(--colors-border) !important; }
-[${RAIL}="box"][${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"])::before { display: none; }
-/* With filled or bordered buttons there is no divider, so the list's 8px card margin already spaces it from the buttons: the
+[${RAIL}="box"][${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"], [${FILL}="minimal"])::before { display: none; }
+/* With filled, bordered or minimal buttons there is no divider, so the list's 8px card margin already spaces it from the buttons: the
    list starts at the buttons' right edge (8px in from the column's right side), and the gaps window-button, button-card and
-   card-sidebar edge are all 8px. */
-[${RAIL}="box"][${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"]):not([${STYLE}="container"]) > :is([${RAIL}="content"], [${RAIL}="after"]) { margin-left: calc(${W} - 8px) !important; max-width: calc(100% - ${W} + 8px) !important; }
+   card-sidebar edge are all 8px. Minimal's column is 8px narrower, so its buttons have 4px to the window edge, to the cards
+   and to each other, the same 4px as between the cards. */
+[${RAIL}="box"][${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"], [${FILL}="minimal"]):not([${STYLE}="container"]) > :is([${RAIL}="content"], [${RAIL}="after"]) { margin-left: calc(${W} - 8px) !important; max-width: calc(100% - ${W} + 8px) !important; }
 [${RAIL}="box"] { --morphise-rail-gap: ${railGap("empty")}px; }
 [${RAIL}="box"][${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"]) { --morphise-rail-gap: ${railGap("filled")}px; }
 [${RAIL}="box"][${FILL}]:is([${FILL}="filled"], [${FILL}="bordered"]) [${RAIL}="footer"] { row-gap: 8px; }
@@ -279,7 +280,8 @@ export function installSidebarRail() {
       put(nextStyles, box, "--morphise-rail-icon", `${prefs.sidebarRailIconSize}px`);
       put(nextStyles, box, "--morphise-rail-stroke", `${prefs.sidebarRailIconWeight}px`);
       // Filled buttons need 36px + 8px on each side; the container needs the same minimum to contain its buttons.
-      const width = prefs.sidebarRailFill !== "empty" || prefs.sidebarRailStyle === "container" ? Math.max(52, prefs.sidebarRailWidth) : prefs.sidebarRailWidth;
+      // Minimal buttons have 4px on each side, which the 44px column holds.
+      const width = (prefs.sidebarRailFill !== "empty" && prefs.sidebarRailFill !== "minimal") || prefs.sidebarRailStyle === "container" ? Math.max(52, prefs.sidebarRailWidth) : prefs.sidebarRailWidth;
       put(nextStyles, box, "--morphise-rail-width", `${width}px`);
       put(nextAttributes, navChild, RAIL, "nav");
       const children = Array.from(box.children);

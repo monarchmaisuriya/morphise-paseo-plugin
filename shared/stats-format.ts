@@ -3,17 +3,22 @@ import { cacheHitShare, outputSpeed, type SessionCounters, type StatsReadResult,
 
 // How the session stats read in the pills, popovers, panel and details pane. A reading the log cannot give is "-".
 
+const formatCount = (count: number) => String(count).replace(/\B(?=(\d{3})+$)/g, ",");
+
 export function formatTokens(count: number): string {
   if (count < 1000) return String(count);
-  if (count < 1_000_000) return `${(count / 1000).toFixed(1)}k`;
-  return `${(count / 1_000_000).toFixed(1)}M`;
+  // Each unit ends where its rounded number would reach 1000.
+  if (count < 999_950) return `${(count / 1000).toFixed(1)}k`;
+  if (count < 999_950_000) return `${(count / 1_000_000).toFixed(1)}M`;
+  return `${(count / 1_000_000_000).toFixed(1)}B`;
 }
 
 export function formatDuration(ms: number | null): string {
   if (ms === null) return "-";
-  if (ms < 1000) return `${Math.round(ms)} ms`;
-  if (ms < 60_000) return `${(ms / 1000).toFixed(1)} s`;
+  if (ms < 999.5) return `${Math.round(ms)} ms`;
+  if (ms < 59_950) return `${(ms / 1000).toFixed(1)} s`;
   const seconds = Math.round(ms / 1000);
+  if (seconds >= 3600) { const minutes = Math.round(seconds / 60); return `${formatCount(Math.floor(minutes / 60))}h ${String(minutes % 60).padStart(2, "0")}m`; }
   return `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`;
 }
 
@@ -32,8 +37,8 @@ export type Row = readonly [label: string, value: string];
 
 export function activityRows(stats: SessionCounters): Row[] {
   return [
-    ["Turns", String(stats.turns)],
-    ["Model steps", String(stats.steps)],
+    ["Turns", formatCount(stats.turns)],
+    ["Model steps", formatCount(stats.steps)],
     ["Model time", formatDuration(stats.modelMs || null)],
     ["Tool time", formatDuration(stats.toolMs || null)],
     ["Time to first token", formatDuration(timeToFirstToken(stats))],
@@ -55,12 +60,12 @@ export function usageRows(stats: SessionCounters): Row[] {
 // What the chat did with tools (Activity by koinzhang, MIT, see NOTICE.md): counts from its log.
 export function toolsRows(tools: ChatTools): Row[] {
   return [
-    ["Prompts", String(tools.prompts)],
-    ["Skills", String(tools.skillCalls)],
-    ["MCP", tools.mcpFailures ? `${tools.mcpCalls} (${tools.mcpFailures} failed)` : String(tools.mcpCalls)],
-    ["Shell", String(tools.shellCalls)],
-    ["File reads", String(tools.fileReads)],
-    ["File writes", String(tools.fileWrites)],
+    ["Prompts", formatCount(tools.prompts)],
+    ["Skills", formatCount(tools.skillCalls)],
+    ["MCP", tools.mcpFailures ? `${formatCount(tools.mcpCalls)} (${formatCount(tools.mcpFailures)} failed)` : formatCount(tools.mcpCalls)],
+    ["Shell", formatCount(tools.shellCalls)],
+    ["File reads", formatCount(tools.fileReads)],
+    ["File writes", formatCount(tools.fileWrites)],
     ["Tools explored", String(tools.toolsExplored)],
   ];
 }
@@ -71,7 +76,7 @@ export function pillLabel(kind: "activity" | "usage", result: StatsReadResult | 
   if (result.status === "error") return "Log unreadable";
   if (result.status === "unavailable") return "No stats";
   const { stats } = result;
-  return kind === "activity" ? `${stats.steps} steps · ${formatSpeed(outputSpeed(stats))}` : `${formatTokens(totalTokens(stats))} · ${formatShare(cacheHitShare(stats))} cached`;
+  return kind === "activity" ? `${plural(stats.steps, "step")} · ${formatSpeed(outputSpeed(stats))}` : `${formatTokens(totalTokens(stats))} · ${formatShare(cacheHitShare(stats))} cached`;
 }
 
 
@@ -113,18 +118,20 @@ export function tokenParts(stats: Pick<SessionCounters, "inputTokens" | "cachedT
   return parts.map(([key, label, tokens]) => ({ key, label, tokens, share: total > 0 ? tokens / total : 0 }));
 }
 
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+const plural = (count: number, word: string) => `${formatCount(count)} ${word}${count === 1 ? "" : "s"}`;
+// Readings on one line, which breaks between them and never between a number and its unit.
+const readings = (items: readonly (string | null)[]) => items.flatMap((item) => (item ? [item.replaceAll(" ", "\u00a0")] : [])).join(" · ");
 
 // The Activities card's pace line: turns, steps, then first token and speed when the log gives them.
 export function paceLine(stats: SessionCounters): string {
   const ttft = timeToFirstToken(stats);
   const speed = outputSpeed(stats);
-  return [plural(stats.turns, "turn"), plural(stats.steps, "step"), ttft === null ? null : `${formatDuration(ttft)} first token`, speed === null ? null : formatSpeed(speed)].filter(Boolean).join(" · ");
+  return readings([plural(stats.turns, "turn"), plural(stats.steps, "step"), ttft === null ? null : `${formatDuration(ttft)} first token`, speed === null ? null : formatSpeed(speed)]);
 }
 
 // The Activities card's time line: model time and tool time, or null when neither was measured.
 export function timeLine(stats: SessionCounters): string | null {
-  return stats.modelMs + stats.toolMs > 0 ? `Model ${formatDuration(stats.modelMs || null)} · Tools ${formatDuration(stats.toolMs || null)}` : null;
+  return stats.modelMs + stats.toolMs > 0 ? readings([`Model ${formatDuration(stats.modelMs || null)}`, `Tools ${formatDuration(stats.toolMs || null)}`]) : null;
 }
 
 // The Stats page's turn table, most recent turn first. `took`: from the turn's opening line to its last counted line.

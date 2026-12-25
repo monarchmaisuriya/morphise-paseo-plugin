@@ -40,13 +40,15 @@ export function shownSteps<Step extends { status: string }>(steps: readonly Step
 /** The turns that have ended, newest first: while the chat works, its newest turn is what happens now. */
 export const pastTurns = (brief: Pick<Brief, "state" | "activity">): Turn[] => (brief.state === "working" || brief.state === "waiting" ? brief.activity.slice(1) : brief.activity);
 
+const UNNAMED: Partial<Record<string, string>> = { shell: "a command", read: "a file", edit: "a file", write: "a file" };
 /** One line for a tool call, such as "Running npm test" or "Read api.ts"; null for anything else. */
 export function actionLine(item: unknown): string | null {
   const call = summarizeToolCall(item);
   if (!call) return null;
   const command = (item as { detail?: { command?: unknown } }).detail?.command;
   const subject = call.path ? call.path.split("/").at(-1)! : call.detail === "shell" && typeof command === "string" ? commandTitle(command) : call.subject;
-  return `${toolVerb(call) || call.name} ${subject}`.trim();
+  // While the call's input is still being written there is no command or file to name.
+  return `${toolVerb(call) || call.name} ${subject || (call.detail && UNNAMED[call.detail]) || ""}`.trim();
 }
 
 /** The latest tool call since the last prompt, for a chat that was already working when its panel opened. */

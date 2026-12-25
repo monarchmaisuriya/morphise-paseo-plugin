@@ -4,11 +4,11 @@ import { type PluginClientContext, useAgents } from "@getpaseo/plugin/client";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { briefCloseOut, briefCloseOutRun, offersCleanUp, type CloseOutItem, type PlanFile, type BriefView } from "../shared/chat-brief";
-import { Section } from "./activities-parts";
+import { CardButton, Section } from "./activities-parts";
 import { archiveOutcome, blockedMessage } from "./archive-result";
 import { removeWorktree } from "./clean-up";
 import { useHostWorkspaces } from "./host-workspaces";
-import { Button, Icon, type Tokens } from "./ui/kit";
+import { Icon, type Tokens } from "./ui/kit";
 
 // A second press sooner than this is a double click, not a decision.
 const DOUBLE_CLICK_MS = 500;
@@ -22,7 +22,7 @@ function ConfirmButton({ t, icon, label, confirmLabel, name, disabled, onConfirm
     const timer = setTimeout(() => setArmed(false), 4000);
     return () => clearTimeout(timer);
   }, [armed]);
-  return <Button t={t} size="sm" icon={icon} variant={armed ? "danger" : "secondary"} label={armed ? confirmLabel : label} accessibilityLabel={name && `${armed ? confirmLabel : label}: ${name}`} disabled={disabled} onPress={() => {
+  return <CardButton t={t} icon={icon} variant={armed ? "danger" : "secondary"} label={armed ? confirmLabel : label} accessibilityLabel={name && `${armed ? confirmLabel : label}: ${name}`} disabled={disabled} onPress={() => {
     if (!armed) { armedAt.current = Date.now(); return setArmed(true); }
     if (Date.now() - armedAt.current < DOUBLE_CLICK_MS) return;
     setArmed(false); onConfirm();
@@ -38,7 +38,7 @@ function CloseOutRow({ t, icon, name, notes, onKeep, disabled, children }: { t: 
           <Icon name={icon} size={14} color={t.c.foregroundMuted} />
           <Text selectable style={[t.text.body, { flex: 1, minWidth: 0 }]}>{name}</Text>
         </View>
-        <Button t={t} size="sm" variant="ghost" label="Keep" accessibilityLabel={`Keep ${name}`} disabled={disabled} onPress={onKeep} />
+        <CardButton t={t} variant="ghost" label="Keep" accessibilityLabel={`Keep ${name}`} disabled={disabled} onPress={onKeep} />
         {children}
       </View>
       {notes ? <Text style={t.text.meta}>{notes}</Text> : null}

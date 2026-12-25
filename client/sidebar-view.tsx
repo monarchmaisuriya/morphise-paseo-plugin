@@ -62,7 +62,7 @@ import { INDICATORS, type Indicator, type Profile } from "../shared/profile";
 import { stepsOptions } from "../shared/steps";
 import { type AttentionList, waitingChildren, withPermission } from "./attention";
 import { useChatLine, type ChatLines } from "./chat-lines";
-import { type ChatListing, chatTree, DEFAULT_CHAT_ROWS, DEFAULT_REMINDER_ROWS, SUB_AGENT_ROWS, effectiveIndicator, listedSubAgents, listedTopChats, listsChats, MARK_KEY, markApplies, owningRowKey, type RowShows, rowShows, rowTitle } from "../shared/row-meta";
+import { type ChatListing, chatTree, DEFAULT_CHAT_ROWS, DEFAULT_REMINDER_ROWS, SUB_AGENT_ROWS, effectiveIndicator, listedSubAgents, listedTopChats, listsChats, matchingTree, MARK_KEY, markApplies, owningRowKey, type RowShows, rowShows, rowTitle } from "../shared/row-meta";
 import { newTaskId } from "./board/card-editor";
 import { isDue, type Reminder } from "../shared/reminders";
 import { formatDue, formatElapsed } from "../shared/time-text";
@@ -108,7 +108,7 @@ import { installSidebarAccordionLayout, SidebarAccordion } from "./sidebar-accor
 import { useNavigationHistory } from "./nav-buttons";
 import { bottomSectionSettings, SIDEBAR_DESIGN, SIDEBAR_PANEL_ORDER, sidebarBottomSpace, sidebarEndClearance, sidebarPanelOrder, WIDE_ONLY_BOTTOM_SECTIONS, STATUS_SECTIONS, STATUS_SECTION_TITLES, statusSectionSettings, type StatusSection } from "../shared/sidebar-sections";
 import { useDeviceValue } from "./device-choices";
-import { statusLayoutGroups, statusLayoutKey, statusSectionDetail } from "../shared/sidebar-status-layout";
+import { STATUS_SECTION_STATES, statusLayoutGroups, statusLayoutKey, statusSectionDetail } from "../shared/sidebar-status-layout";
 import { SidebarSectionHeader } from "./sidebar-section-header";
 import { externalSidebarSections } from "./sidebar-section-registry";
 import { noteShownWorkspace, openLink, setOwnLinkHost } from "./open-link";
@@ -311,7 +311,7 @@ interface Shared {
   projectSummaries?: ReadonlyMap<string, ReturnType<typeof sidebarSummary>>;
   // The soonest reminder on any chat of each workspace.
   workspaceReminders: ReadonlyMap<string, TitledReminder>;
-  // Focus-tab states also filter chats listed under a workspace.
+  // The states that chats and sub-agents listed under a workspace must have: a Status section's own, or the focus tab's; empty lists all.
   statuses: readonly Indicator[];
   // Each chat's own reminder (on its follow-up task), for the alarm button on chat rows.
   chatReminders: ReadonlyMap<string, TitledReminder>;
@@ -1071,7 +1071,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   const picked = selection.includes(reference.key);
   // Every agent in the workspace, latest first, and each one's parent: chats with their sub-agents
   // under them. The tree is built from all of them, so a sub-agent never loses its parent to a
-  // filter; the status filter then picks which chats are listed.
+  // filter; the status filter then picks which chats and sub-agents are listed.
   const inWorkspace = (agent: PluginAgentSnapshot) => agent.workspace.key === reference.key;
   const agents = useAgents({ hosts: [reference.hostId], where: inWorkspace, orderBy: ["lastActivityAt", "desc"] });
   const rootAgents = useAgents({ hosts: [reference.hostId], where: (agent) => inWorkspace(agent) && agent.parentAgentId === null });
@@ -1090,7 +1090,8 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   const latestChat = useAgent(tree.top[0] ?? "", (agent) => ({ key: agent.ref.key, id: agent.id, title: agent.title, bot: isBotChat(agent.metadata) })) ?? null;
   const source = useChatSource(latestChat, { title: latestChat?.title || workspace?.title || null, bot: latestChat?.bot ?? false, ownBranch: !!workspace && !workspace.mainCheckout && !!workspace.branch });
   const matchingKeys = new Set(matching.map((agent) => agent.key));
-  const chats = shared.statuses.length ? tree.top.filter((chat) => matchingKeys.has(chat.key)) : tree.top;
+  const listedTree = shared.statuses.length ? matchingTree(tree, matchingKeys) : tree;
+  const chats = listedTree.top;
   const preview = useSidebarMessage(tree.top[0] ?? null);
   const asks = useChatLine(shared.chatLines, reference.hostId === shared.taskHost ? tree.top[0]?.id ?? null : null);
   const observed = shared.attentionOf(reference.hostId);
@@ -1112,10 +1113,11 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
   const markable = workspace.indicator !== "needs_input" && workspace.indicator !== "failed";
   const markedDone = applies && mark.kind === "done" && workspace.indicator !== "done";
   const markedUnread = applies && mark.kind === "unread" && workspace.indicator !== "attention";
-  const chatsShown = isOpen && listsChats("hide", chats, tree.children, shared.listing);
+  // A workspace's only chat needs no row of its own; one left by the filter does, since it says which chat it is.
+  const chatsShown = isOpen && listsChats(tree.top.length > 1 ? "show" : "hide", chats, listedTree.children, shared.listing);
   // Exactly one row is highlighted: the open chat or sub-agent when it is listed here, else the
   // workspace. `openChat` is the listed chat that holds it, and stays listed past the limit.
-  const openChat = chatsShown ? owningRowKey({ top: chats, children: tree.children }, props.active.agent?.key ?? null, true) : null;
+  const openChat = chatsShown ? owningRowKey(listedTree, props.active.agent?.key ?? null, true) : null;
   const selected = isOpen && openChat === null;
   const handle = () => paseo.workspaces.ref(reference);
   const closeMenu = () => {
@@ -1457,7 +1459,7 @@ function WorkspaceRow({ reference, shared }: { reference: WorkspaceRef; shared: 
         )}
       </Dropdown>
       {reminding ? <InlinePicker target={{ kind: "workspace", workspaceId: reference.id, title: workspace.title }} title={workspace.title} onDone={() => setReminding(false)} shared={shared} /> : null}
-      {chatsShown ? <WorkspaceChats workspaceKey={reference.key} chats={chats} subsOf={tree.children} openKey={openChat ?? props.active.agent?.key ?? null} shared={shared} /> : null}
+      {chatsShown ? <WorkspaceChats workspaceKey={reference.key} chats={chats} subsOf={listedTree.children} openKey={openChat ?? props.active.agent?.key ?? null} shared={shared} /> : null}
     </View>
   );
 }
@@ -1784,7 +1786,8 @@ function ProjectHeading({ title, first, projectRef = null, count, collapsed, onT
         ) : (
           iconSource === "custom" && decor.icon ? (
             <View style={styles.tile}>
-              <DecorIcon icon={decor.icon} color={decor.color ?? props.theme.colors.foreground} size={14} />
+              {/* A GitHub avatar is a picture and fills the 16px tile, as folder pictures do; glyphs and emoji stay 14px inside it. */}
+              <DecorIcon icon={decor.icon} color={decor.color ?? props.theme.colors.foreground} size={decor.icon.startsWith("github:") ? 16 : 14} />
             </View>
           ) : iconSource === "folder" && project ? (
             <View style={styles.tile}><ProjectFolderIcon project={project} githubAvatar={styles.githubAvatars} fallback={letterTile} /></View>
@@ -2249,7 +2252,7 @@ function StatusSectionView({ id, useRows, shared, state, projects, openSettings,
   // Under a card, the first project heading's 10px top margin is taken back (the card already separates it; later projects
   // keep theirs, as in Classic). Its own 40px height leaves about 12px of air above its tile, 16px with the card's 4px
   // margin. SECTION_END_GAP gives the same air below the last row, so a section card has equal space above and below it.
-  const sectionShared = { ...shared, config, statuses: filter.statuses, drag: null, projectSummaries: undefined, groups: { ...shared.groups, projectRefs: source.projectRefs } };
+  const sectionShared = { ...shared, config, statuses: STATUS_SECTION_STATES[id], drag: null, projectSummaries: undefined, groups: { ...shared.groups, projectRefs: source.projectRefs } };
   const update = (patch: Partial<typeof value>) => saveOptions({ ...value, ...patch });
   const saveFilters = (patch: Partial<ViewState>) => update({ filters: { focusTab: localState.focusTab, focusSelected: localState.focusSelected, statusFilter: localState.statusFilter, hideDone: localState.hideDone, projectFilter: localState.projectFilter, changedOnly: localState.changedOnly, pinnedOnly: localState.pinnedOnly, ...patch } });
   const count = new Set(source.sections.flatMap((section) => section.items.map((ref) => ref.key))).size;
