@@ -9,6 +9,15 @@ describe("runsTests", () => {
   it.each(["npm run build", "cat vitest.config.ts", "git commit -m 'npm test'", "echo \"run npm test\"", "vitest --version", "npm run testimonials", "grep -r jest .", "pnpm --filter test build", "node test.js", "timeout 5 npm run build"])("sees none in %s", (command) => expect(runsTests(command)).toBe(false));
 });
 
+describe("a file written in the same call", () => {
+  const write = "python3 - <<'E'\n# one of this plugin's tools\nE\n";
+  it("does not hide a later test run behind its apostrophe", () => {
+    expect(runsTests(`${write}npm test\necho 'done'`)).toBe(true);
+    expect(testOutcome(ran(`${write}npx vitest run | tail -3; echo 'done'`, { output: " Test Files  1 passed (1)\n      Tests  5 passed (5)\n" }))).toBe("passed");
+  });
+  it("is not a test run itself", () => { expect(runsTests("cat > notes.md <<EOF\nnpm test\nEOF")).toBe(false); });
+});
+
 describe("testOutcome", () => {
   it("trusts the exit code of a plain command or a && chain", () => {
     expect(testOutcome(ran("npm test"))).toBe("passed");

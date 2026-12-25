@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildBrief, hideSecrets, looksSecret, memberOf, needsYou, parseHelperAnswer, visibleBrief, withHelper, type LiveState } from "./chat-brief";
+import { buildBrief, chatLine, hideSecrets, looksSecret, memberOf, needsYou, parseHelperAnswer, visibleBrief, withHelper, type LiveState } from "./chat-brief";
 
 const agent = { id: "chat", parentAgentId: null, title: "Fix login" };
 const idle: LiveState = { running: false, outcome: "completed", since: "2026-12-25T10:00:00Z", permissions: [] };
@@ -39,7 +39,7 @@ describe("rule-built brief", () => {
       prompt("again", 9, "t2"), shell("npm test", 0, "t2", "c2"), shell("npm run lint", 2, "t2", "c3"), shell("npm run lint", 2, "t2", "c3"), reply("lint fails", 12, "t2"),
     ];
     const brief = buildBrief(agent, entries, idle, new Map(), Date.parse(at(13)));
-    expect(brief.failed).toEqual([{ id: "failed:t2:c3", messageId: null, turnId: "t2", command: "npm run lint", exitCode: 2, stepIndex: null, at: at(5), note: null }]);
+    expect(brief.failed).toEqual([{ id: "failed:t2:c3", messageId: null, turnId: "t2", command: "npm run lint", title: "npm run lint", exitCode: 2, stepIndex: null, at: at(5), note: null }]);
     expect(brief.steps).toEqual([]);
     expect(brief.prs).toEqual([]);
   });
@@ -107,5 +107,29 @@ describe("helper answers", () => {
     const shown = visibleBrief(brief, new Set([brief.questions[0]!.id]));
     expect(shown.questions).toEqual([]);
     expect(memberOf(brief, new Set())).toEqual({ agentId: "chat", title: "Fix login", state: "done", goal: "Explain X", needsYou: 1 });
+  });
+});
+
+describe("text a person reads", () => {
+  const turn = (text: string, command = "npm test") => buildBrief(agent, [
+    { turnId: "t1", timestamp: at(1), item: { type: "user_message", messageId: "u1", text: "Fix these:\n- one\n- two" } },
+    { turnId: "t1", timestamp: at(2), item: { type: "tool_call", callId: "c1", status: "failed", detail: { type: "shell", command, exitCode: 1, output: "" } } },
+    { turnId: "t1", timestamp: at(3), item: { type: "assistant_message", messageId: "a1", text } },
+  ], { running: false, outcome: "completed", since: null, permissions: [] }, new Map(), 0);
+  it("keeps a reply's line breaks for opening it, beside a one-line preview", () => {
+    expect(turn("## Done\n\n**It** works.").activity[0]).toMatchObject({ text: "**Done** **It** works.", reply: "## Done\n\n**It** works." });
+    expect(turn("x\n".repeat(3000)).activity[0]!.reply!.length).toBeLessThan(2100);
+    expect(turn("Done").source?.text).toBe("Fix these:\n- one\n- two");
+  });
+  it("names a failed command by its telling part, and keeps its lines", () => {
+    expect(turn("x", "cd /w/app\nnpm run lint").failed[0]).toMatchObject({ title: "npm run lint", command: "cd /w/app\nnpm run lint" });
+  });
+  it("hides secrets in all of it", () => {
+    const brief = turn("key sk-abcdefghijklmnopqrstuvwxyz123456", "cd /w\necho sk-abcdefghijklmnopqrstuvwxyz123456");
+    expect(JSON.stringify(brief)).not.toContain("sk-abcdefghijkl");
+  });
+  it("gives the sidebar a question without marks", () => {
+    const brief = withHelper(turn("x"), { questions: [{ text: "Merge **#42** now?", answers: [] }], paste: [] }, { messageId: "a1", turnId: "t1" });
+    expect(chatLine(brief)?.text).toBe("Merge #42 now?");
   });
 });
