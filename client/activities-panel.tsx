@@ -86,7 +86,7 @@ export function createActivitiesPanel(client: PluginClientContext) {
     if (!view) return <View style={{ padding: t.inset }}><Text style={t.text.meta}>Loading…</Text></View>;
     const brief = view.brief;
     return (
-      <ScrollView style={{ flex: 1, backgroundColor: t.c.surface0 }} contentContainerStyle={{ padding: t.inset, gap: t.space.lg }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: t.inset, gap: t.space.lg }}>
         <Header t={t} brief={brief} now={now} onRebuild={() => act("rebuild", () => client.rpc(briefRebuild, { agentId }), "Rebuilt from the chat")} busy={busy === "rebuild"} />
         {swarm && swarm.status !== "discarded" ? <SwarmBlock t={t} swarm={swarm} ownWorktrees={ownWorktrees} setOwnWorktrees={setOwnWorktrees} busy={busy}
           onStart={() => act("swarm:start", () => client.rpc(swarmStart, { leadId: agentId, ownWorktrees }), "Swarm started")}
