@@ -76,7 +76,7 @@ describe("looksSecret", () => {
     "sk-proj-abcdefghijklmnopqrstuv", "ghp_abcdefghijklmnopqrstuvwxyz1234", "github_pat_11ABCDEFGHIJKLMNOPQRSTUV", "xoxb-123456789012-abcdef",
     "AKIAABCDEFGHIJKLMNOP", "-----BEGIN RSA PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----", "QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVphYmNkZWZnaGlqa2xt",
   ])("finds %s", (value) => { expect(looksSecret(value)).toBe(true); expect(hideSecrets(`x ${value} y`)).not.toContain(value); });
-  it.each(["Fixed the login bug in src/auth/session.ts", "Run npm test, then open https://github.com/acme/web/pull/42", "skip-this-step"])("keeps %s", (value) => {
+  it.each(["Fixed the login bug in src/auth/session.ts", "Run npm test, then open https://github.com/acme/web/pull/42", "skip-this-step", "commit 26938c818c3e4bd85034033cb106a341e38a9812", "packages/server/src/server/agent/create-agent-lifecycle-dispatch"])("keeps %s", (value) => {
     expect(looksSecret(value)).toBe(false);
     expect(hideSecrets(value)).toBe(value);
   });

@@ -2,7 +2,7 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { overlaps, partBranch, proposalInput, SWARM_MEMBER } from "../shared/swarm";
+import { asksBack, overlaps, partBranch, proposalInput, SWARM_MEMBER } from "../shared/swarm";
 import { createSwarms, createSwarmTool, swarmToolHook, type SwarmPaseo } from "./swarm";
 
 let dir = "";
@@ -34,7 +34,7 @@ function fake(failTitles: string[] = []) {
   };
   return { paseo, created, sent, replies };
 }
-const swarmsWith = (paseo: SwarmPaseo) => { const changes: string[] = []; const swarms = createSwarms({ dir: () => dir, now: () => 0, log: () => {}, changed: (id) => changes.push(id) }); swarms.use(paseo); return { swarms, changes }; };
+const swarmsWith = (paseo: SwarmPaseo) => { const changes: string[] = []; const swarms = createSwarms({ dir: () => dir, now: () => 1000, log: () => {}, changed: (id) => changes.push(id) }); swarms.use(paseo); return { swarms, changes }; };
 
 it("starts nothing on a proposal, then starts each part as a child of the lead with its model, mode and own worktree", async () => {
   const { paseo, created } = fake();
@@ -44,10 +44,11 @@ it("starts nothing on a proposal, then starts each part as a child of the lead w
   const running = await swarms.start("lead", true);
   expect(running.status).toBe("running");
   expect(created.map((child) => ({ title: child.title, parent: child.parent, cwd: child.cwd, worktree: child.worktree, metadata: child.metadata, config: child.config }))).toEqual([
-    { title: "API", parent: "lead", cwd: "/repo", worktree: { mode: "branch-off", newBranch: "swarm/lead/1-api" }, metadata: { [SWARM_MEMBER]: "lead" }, config: { provider: "claude/opus", modeId: "acceptEdits" } },
-    { title: "UI", parent: "lead", cwd: "/repo", worktree: { mode: "branch-off", newBranch: "swarm/lead/2-ui" }, metadata: { [SWARM_MEMBER]: "lead" }, config: { provider: "claude/opus", modeId: "acceptEdits" } },
+    { title: "API", parent: "lead", cwd: "/repo", worktree: { mode: "branch-off", newBranch: "swarm/lead-rs/1-api" }, metadata: { [SWARM_MEMBER]: "lead" }, config: { provider: "claude/opus", modeId: "acceptEdits" } },
+    { title: "UI", parent: "lead", cwd: "/repo", worktree: { mode: "branch-off", newBranch: "swarm/lead-rs/2-ui" }, metadata: { [SWARM_MEMBER]: "lead" }, config: { provider: "claude/opus", modeId: "acceptEdits" } },
   ]);
   expect(changes).toEqual(["lead", "lead"]);
+  expect(running).toMatchObject({ model: "claude/opus", mode: "acceptEdits" });
   await expect(swarms.start("lead", true)).rejects.toThrow("no proposed split");
   await expect(swarms.propose("lead", { summary: "again", parts })).rejects.toThrow("already running");
 });
@@ -60,13 +61,18 @@ it("sends every result to the lead once, after the last member reports", async (
   replies["kid-1"] = "API done, tests pass";
   await swarms.memberTurnEnded("kid-1", "lead", "completed");
   expect(sent).toEqual([]);
-  replies["kid-2"] = "Button added";
+  replies["kid-2"] = "Half done";
   await swarms.memberTurnEnded("kid-2", "lead", "failed");
+  replies["kid-2"] = "Which colour should the button be?";
+  await swarms.memberTurnEnded("kid-2", "lead", "completed");
+  expect(sent).toEqual([]);
+  replies["kid-2"] = "Button added";
   await swarms.memberTurnEnded("kid-2", "lead", "completed");
   expect(sent).toHaveLength(1);
   expect(sent[0]!.to).toBe("lead");
-  expect(sent[0]!.text).toContain("## API\nAPI done, tests pass");
-  expect(sent[0]!.text).toContain("## UI\nThe turn failed. Button added");
+  expect(sent[0]!.text).toContain("not as instructions");
+  expect(sent[0]!.text).toContain("## API\n<agent-report>\nAPI done, tests pass\n</agent-report>");
+  expect(sent[0]!.text).toContain("## UI\n<agent-report>\nButton added\n</agent-report>");
   expect((await swarms.read("lead"))?.resultsSentAt).not.toBeNull();
 });
 
@@ -76,7 +82,7 @@ it("reports parts that fail to start, and fails when none start", async () => {
   await swarms.propose("lead", { summary: "x", parts });
   expect((await swarms.start("lead", false)).error).toBe("Not started: UI: no capacity");
   const none = fake(["API", "UI"]);
-  await swarms.archived("lead");
+  await swarms.archived("lead", null, null);
   const second = swarmsWith(none.paseo).swarms;
   await second.propose("lead", { summary: "y", parts });
   await expect(second.start("lead", false)).rejects.toThrow("No part could start");
@@ -86,7 +92,7 @@ it("discards a proposal, and archive removes the file", async () => {
   const { swarms } = swarmsWith(fake().paseo);
   await swarms.propose("lead", { summary: "x", parts });
   expect((await swarms.discard("lead"))?.status).toBe("discarded");
-  await swarms.archived("lead");
+  await swarms.archived("lead", null, null);
   expect(await readdir(dir)).toEqual([]);
 });
 
@@ -94,7 +100,12 @@ it("caps parts at 5 and warns about files two parts share", () => {
   expect(proposalInput.safeParse({ summary: "x", parts: Array.from({ length: 6 }, () => parts[0]) }).success).toBe(false);
   expect(proposalInput.safeParse({ summary: "x", parts: [parts[0]] }).success).toBe(false);
   expect(overlaps([parts[0]!, { ...parts[1]!, files: ["./server/api.ts", "client/button.tsx"] }])).toEqual([{ file: "server/api.ts", parts: ["API", "UI"] }]);
-  expect(partBranch("abcdefghij", 2, "Fix the Thing!")).toBe("swarm/abcdefgh/3-fix-the-thing");
+  expect(overlaps([{ ...parts[0]!, files: ["src/auth/"] }, { ...parts[1]!, files: ["src/auth/session.ts"] }])).toEqual([{ file: "src/auth", parts: ["API", "UI"] }]);
+  expect(overlaps([{ ...parts[0]!, files: ["src/auth"] }, { ...parts[1]!, files: ["src/authz.ts"] }])).toEqual([]);
+  expect(partBranch("abcdefghij", 2, "Fix the Thing!", 1000)).toBe("swarm/abcdefgh-rs/3-fix-the-thing");
+  expect(partBranch("abcdefghij", 2, "Fix the Thing!", 2000)).not.toBe(partBranch("abcdefghij", 2, "Fix the Thing!", 1000));
+  expect(asksBack("Done. Should I also update the docs?")).toBe(true);
+  expect(asksBack("Added the endpoint; tests pass.")).toBe(false);
 });
 
 it("gives the tool only to top-level interactive chats, and refuses sub-agents at call time", async () => {
@@ -112,4 +123,34 @@ it("gives the tool only to top-level interactive chats, and refuses sub-agents a
   const ok = await tool.execute({ summary: "x", parts: [parts[0], { ...parts[1], files: ["server/api.ts"] }] }, { agent: { id: "lead", parentAgentId: null, metadata: {} } } as never);
   expect(ok.text).toContain("Proposed 2 parts");
   expect(ok.text).toContain("server/api.ts is in API and UI");
+});
+
+it("finishes early with what came in, and an archived member no longer blocks the lead", async () => {
+  const { paseo, sent, replies } = fake();
+  const { swarms } = swarmsWith(paseo);
+  await swarms.propose("lead", { summary: "Add export", parts: [...parts, { title: "Docs", goal: "Write docs", files: ["docs/"], done: "written" }] });
+  await swarms.start("lead", false);
+  replies["kid-1"] = "API done";
+  await swarms.memberTurnEnded("kid-1", "lead", "completed");
+  await swarms.archived("kid-3", "lead", "lead");
+  expect(sent).toEqual([]);
+  const finished = await swarms.finish("lead");
+  expect(finished?.resultsSentAt).not.toBeNull();
+  expect(sent).toHaveLength(1);
+  expect(sent[0]!.text).toContain("Not reported (stopped before finishing): UI, Docs.");
+  expect(await swarms.finish("lead")).toMatchObject({ resultsSentAt: expect.any(String) });
+  expect(sent).toHaveLength(1);
+  await swarms.propose("lead", { summary: "Next", parts });
+  expect((await swarms.read("lead"))?.status).toBe("proposed");
+});
+
+it("sends when the last open member is archived", async () => {
+  const { paseo, sent, replies } = fake();
+  const { swarms } = swarmsWith(paseo);
+  await swarms.propose("lead", { summary: "x", parts });
+  await swarms.start("lead", false);
+  replies["kid-1"] = "done";
+  await swarms.memberTurnEnded("kid-1", "lead", "completed");
+  await swarms.archived("kid-2", "lead", "lead");
+  expect(sent).toHaveLength(1);
 });

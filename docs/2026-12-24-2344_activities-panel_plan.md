@@ -1,7 +1,7 @@
 # Activities panel: where a session stands, in the right sidebar
 
 - Date: 2026-12-24 23:44
-- Status: done (v0.207.0); full, because it adds a new panel on every chat, reads every turn, and calls a model in the background
+- Status: done (v0.207.0 to v0.207.2); full, because it adds a new panel on every chat, reads every turn, and calls a model in the background
 - Repos: morphise   Folders: client/, server/, shared/
 - Files: listed under Parts
 - Subagents: none
@@ -271,7 +271,18 @@ Departures from the plan:
 - Shipping shows the chat's own PR links only, without the workspace record's checks and review. Joining the two needs the record per chat; left for a later release.
 - The Part 3 trial on 20 saved chats was not run; the helper ships off by default, so the trial happens in Stage 2 dogfood.
 - The success-metric counter (Part 4) was not built; the tab count is.
+- Items do not link to the reply or turn they came from: the plugin SDK (0.22.0) has no way to scroll a chat to a message (`openAgent` takes only an agent id). Dismiss is the mitigation for a wrong item until it does.
 - The "+" menu entry (`addWorkspacePanel`) was not added: Activities belongs to one chat, and the workspace "+" menu has no chat.
+
+### Independent check of the build (v0.207.2)
+
+A fresh reader checked the v0.207.0 and v0.207.1 diff: 3 blocking, 6 must-verify, 6 notes. Fixed in v0.207.2, each with a test:
+- Blocking: the helper's answer could be overwritten by a rebuild running while it waited. fix: every write goes through the one locked rebuild, which merges the helper's answer; the brief records which reply the helper read (`helperRead`).
+- Blocking: a swarm member that never finished, or was archived, blocked the lead for good. fix: an archived member counts as gone; **Finish now** sends what has come in; a lead with sent results can propose again.
+- Blocking: the swarm cost was not shown with the model. fix: the proposal names the model and mode, the number of sessions, and warns when the mode runs tools without asking.
+- Must-verify, fixed: old questions stayed until a new helper answer (now dropped on a newer reply or with the helper off); prompts stayed open after a canceled turn (now cleared on turn end) and briefs stayed "working" after a restart (now checked against Paseo on read); the helper used the provider's default model (now the chat's model) and the settings text understated what it is sent (corrected; the first message is also sent, after `hideSecrets`); swarm branch names repeated (now carry the start time) and the base is the default branch (now said in the panel); a member's first turn counted as its result (now a completed turn that does not end in a question).
+- Must-verify, recorded: items do not link to their reply (above).
+- Notes, fixed: archive racing a rebuild; member reports marked as data, not instructions; secrets in permission titles; commit hashes and paths no longer hidden; overlap now catches a folder and its files; recent turns folded; the throttled rebuild guarded against an older result.
 
 ## Open questions
 

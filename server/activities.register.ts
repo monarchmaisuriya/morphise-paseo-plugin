@@ -1,6 +1,6 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { activitiesSettings, briefChanges, briefDismiss, briefRead, briefRebuild } from "../shared/chat-brief";
-import { SWARM_MEMBER, swarmDiscard, swarmRead, swarmStart } from "../shared/swarm";
+import { SWARM_MEMBER, swarmDiscard, swarmFinish, swarmRead, swarmStart } from "../shared/swarm";
 import { createBriefStore, defaultBriefDeps, type BriefAgent, type BriefPaseo } from "./chat-brief";
 import { createSwarms, createSwarmTool, swarmDir, swarmToolHook, type SwarmPaseo } from "./swarm";
 
@@ -23,7 +23,7 @@ export function registerActivities(server: PluginServerContext) {
     }),
     server.addHook("agent.permission.before", async ({ agent, request }, { paseo }) => { connect(paseo); await store.permissionOpened(asAgent(agent), request); }),
     server.addHook("agent.permission.after", async ({ agent, requestId }, { paseo }) => { connect(paseo); await store.permissionClosed(asAgent(agent), requestId); }),
-    server.addHook("agent.archive.after", async ({ agent }) => { await store.archived(agent.id); await swarms.archived(agent.id); }),
+    server.addHook("agent.archive.after", async ({ agent }) => { await store.archived(agent.id); const lead = agent.metadata[SWARM_MEMBER]; await swarms.archived(agent.id, agent.parentAgentId, typeof lead === "string" ? lead : null); }),
     server.addHook("agent.open.before", async (payload, { paseo }) => { connect(paseo); return swarmHook(payload); }),
   ];
   server.handle(briefRead, async ({ agentId }, { paseo }) => { connect(paseo); return store.view(agentId); });
@@ -41,5 +41,6 @@ export function registerActivities(server: PluginServerContext) {
   server.handle(swarmRead, async ({ leadId }, { paseo }) => { connect(paseo); return swarms.read(leadId); });
   server.handle(swarmStart, async ({ leadId, ownWorktrees }, { paseo }) => { connect(paseo); return swarms.start(leadId, ownWorktrees); });
   server.handle(swarmDiscard, async ({ leadId }) => swarms.discard(leadId));
+  server.handle(swarmFinish, async ({ leadId }, { paseo }) => { connect(paseo); return swarms.finish(leadId); });
   return () => { stops.forEach((stop) => stop()); store.stop(); };
 }

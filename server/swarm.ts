@@ -7,7 +7,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { defineAgentTool, type AgentToolDefinition } from "@getpaseo/plugin/server";
-import { overlaps, partBranch, partPrompt, proposalInput, resultsMessage, SWARM_MEMBER, SWARM_MAX_PARTS, SWARM_TOOL, swarmSchema, type Swarm } from "../shared/swarm";
+import { asksBack, overlaps, partBranch, partPrompt, proposalInput, resultsMessage, SWARM_MEMBER, SWARM_MAX_PARTS, SWARM_TOOL, swarmSchema, type Swarm } from "../shared/swarm";
 import { deliverableTools } from "./open-capabilities";
 import { TITLE_HELPER } from "./titles";
 
@@ -58,14 +58,27 @@ export function createSwarms(deps: SwarmDeps) {
     return "";
   };
 
+  const modelOf = (lead: { provider: string; model?: string | null }) => (lead.model ? `${lead.provider.split("/")[0]}/${lead.model}` : lead.provider);
+  /** Saves the swarm; when every member has a result or is gone (or `now`), sends the results to the lead once. */
+  async function sendIfDone(swarm: Swarm, now = false): Promise<Swarm> {
+    const open = swarm.members.filter((member) => member.result === null && !member.gone);
+    if (!now && open.length) return save(swarm);
+    const reported = swarm.members.filter((member) => member.result !== null || member.latest);
+    const missing = swarm.members.filter((member) => member.result === null && !member.latest).map((member) => member.title);
+    if (!reported.length) return save({ ...swarm, status: "stopped", resultsSentAt: new Date(deps.now()).toISOString(), error: "No part reported, so nothing was sent to this chat." });
+    await api().agents.ref(swarm.leadId).send(resultsMessage(swarm.summary, reported.map((member) => ({ title: member.title, text: member.result ?? member.latest! })), missing), { activeTurnBehavior: "queue" });
+    return save({ ...swarm, resultsSentAt: new Date(deps.now()).toISOString() });
+  }
+
   return {
     use(next: SwarmPaseo) { paseo ??= next; },
     read,
     propose(leadId: string, input: { summary: string; parts: Swarm["parts"] }) {
       return exclusive(leadId, async () => {
         const current = await read(leadId);
-        if (current?.status === "running" && !current.resultsSentAt) throw new Error("A swarm is already running for this chat; wait for its results first.");
-        return save({ version: 1, leadId, status: "proposed", summary: input.summary, parts: input.parts, ownWorktrees: true, members: [], proposedAt: new Date(deps.now()).toISOString(), startedAt: null, resultsSentAt: null, error: null });
+        if (current?.status === "running" && !current.resultsSentAt) throw new Error("A swarm is already running for this chat. Its results come back when every part has reported; Finish now in Activities sends what has come in.");
+        const lead = (await api().agents.ref(leadId).refresh().catch(() => null))?.agent;
+        return save({ version: 1, leadId, status: "proposed", summary: input.summary, parts: input.parts, ownWorktrees: true, members: [], proposedAt: new Date(deps.now()).toISOString(), startedAt: null, resultsSentAt: null, error: null, model: lead ? modelOf(lead) : null, mode: lead?.currentModeId ?? null });
       });
     },
     discard(leadId: string) {
@@ -82,7 +95,8 @@ export function createSwarms(deps: SwarmDeps) {
         if (!swarm || swarm.status !== "proposed") throw new Error("There is no proposed split to start for this chat.");
         const lead = (await api().agents.ref(leadId).refresh())?.agent;
         if (!lead) throw new Error("Paseo does not know the lead chat.");
-        const provider = lead.model ? `${lead.provider.split("/")[0]}/${lead.model}` : lead.provider;
+        const provider = modelOf(lead);
+        const startedAt = deps.now();
         const members: Swarm["members"] = [];
         const errors: string[] = [];
         for (const [index, part] of swarm.parts.slice(0, SWARM_MAX_PARTS).entries()) {
@@ -94,16 +108,19 @@ export function createSwarms(deps: SwarmDeps) {
               prompt: partPrompt(swarm.summary, part, index, swarm.parts.length),
               title: part.title,
               metadata: { [SWARM_MEMBER]: leadId },
-              ...(ownWorktrees && { worktree: { mode: "branch-off" as const, newBranch: partBranch(leadId, index, part.title) } }),
+              ...(ownWorktrees && { worktree: { mode: "branch-off" as const, newBranch: partBranch(leadId, index, part.title, startedAt) } }),
             });
-            members.push({ agentId: child.id, title: part.title, result: null });
+            members.push({ agentId: child.id, title: part.title, result: null, latest: null, gone: false });
           } catch (error) { errors.push(`${part.title}: ${error instanceof Error ? error.message : String(error)}`); }
         }
         if (!members.length) throw new Error(`No part could start. ${errors.join("; ")}`);
-        return save({ ...swarm, status: "running", ownWorktrees, members, startedAt: new Date(deps.now()).toISOString(), error: errors.length ? `Not started: ${errors.join("; ")}` : null });
+        return save({ ...swarm, status: "running", ownWorktrees, members, model: provider, mode: lead.currentModeId ?? null, startedAt: new Date(startedAt).toISOString(), error: errors.length ? `Not started: ${errors.join("; ")}` : null });
       });
     },
-    /** A member's turn ended: keep its last reply; when all have one, send them to the lead once. */
+    /**
+     * A member's turn ended. A completed reply that does not end by asking something is its result; a failed, canceled
+     * or asking turn is kept as its latest state, so the member can still finish. When all have a result, the lead gets them once.
+     */
     memberTurnEnded(memberId: string, leadId: string, outcome: string) {
       return exclusive(leadId, async () => {
         const swarm = await read(leadId);
@@ -111,17 +128,32 @@ export function createSwarms(deps: SwarmDeps) {
         const index = swarm.members.findIndex((member) => member.agentId === memberId);
         if (index < 0) return;
         const { entries } = await api().agents.ref(memberId).timeline.refetch({ direction: "tail", limit: 200, wholeTurns: true });
-        const text = lastReply(entries) || `(no reply; the turn ${outcome})`;
-        const members = swarm.members.map((member, at) => (at === index ? { ...member, result: outcome === "completed" ? text : `The turn ${outcome}. ${text}` } : member));
-        let next: Swarm = { ...swarm, members };
-        if (members.every((member) => member.result !== null)) {
-          await api().agents.ref(leadId).send(resultsMessage(swarm.summary, members.map((member) => ({ title: member.title, text: member.result! }))), { activeTurnBehavior: "queue" });
-          next = { ...next, resultsSentAt: new Date(deps.now()).toISOString() };
-        }
-        await save(next);
+        const text = lastReply(entries);
+        const done = outcome === "completed" && !!text && !asksBack(text);
+        const members = swarm.members.map((member, at) => (at === index ? { ...member, result: done ? text : null, latest: text ? `The turn ${outcome === "completed" ? "ended by asking you something" : outcome}. ${text}` : `The turn ${outcome}, with no reply.` } : member));
+        await sendIfDone({ ...swarm, members });
       }).catch((error: unknown) => deps.log(`swarm ${leadId}: ${error instanceof Error ? error.message : String(error)}`));
     },
-    async archived(id: string) { await rm(file(id), { force: true }).catch(() => undefined); },
+    /** Sends what has come in now, and stops waiting for the rest; those members keep running as ordinary sub-agents. */
+    finish(leadId: string) {
+      return exclusive(leadId, async () => {
+        const swarm = await read(leadId);
+        if (!swarm || swarm.status !== "running" || swarm.resultsSentAt) return swarm;
+        return sendIfDone(swarm, true);
+      });
+    },
+    /** A member was archived: it will not report, so its latest state stands; the lead itself: its swarm file goes. */
+    async archived(id: string, parentId: string | null, lead: string | null) {
+      if (lead && parentId === lead) {
+        await exclusive(lead, async () => {
+          const swarm = await read(lead);
+          if (!swarm || swarm.status !== "running" || swarm.resultsSentAt) return;
+          const members = swarm.members.map((member) => (member.agentId === id && member.result === null ? { ...member, gone: true } : member));
+          await sendIfDone({ ...swarm, members });
+        }).catch((error: unknown) => deps.log(`swarm ${lead}: ${error instanceof Error ? error.message : String(error)}`));
+      }
+      await exclusive(id, () => rm(file(id), { force: true })).catch(() => undefined);
+    },
     overlaps,
   };
 }
