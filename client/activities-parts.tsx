@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Pressable, type StyleProp, Text, type TextStyle, View } from "react-native";
 import { inlineParts } from "../shared/markdown-text";
+import { CardArrows, CardHandle, CardPlace, type MovableCard, useMovableCard } from "./activities-cards";
 import { Prose } from "./polish/rows/prose";
 import { isDarkSurface, withAlpha } from "./ui/hues";
 import { Button, Icon, type Tokens, useHover } from "./ui/kit";
@@ -45,19 +46,31 @@ export function TextButton({ t, icon, label, accessibilityLabel, disabled, onPre
 }
 
 /** A block's card: a gray a step off the panel's background. Only a card with a tone has a line around it. */
-export function Frame({ t, tone, children }: { t: Tokens; tone?: string; children: React.ReactNode }) {
-  return <View style={{ borderWidth: 1, borderColor: tone ?? "transparent", borderRadius: t.radius.panel, backgroundColor: surface.card(t), overflow: "hidden" }}>{children}</View>;
+function Frame({ t, tone, card, children }: { t: Tokens; tone?: string; card: MovableCard | null; children: React.ReactNode }) {
+  return <CardPlace t={t} card={card}><View style={{ borderWidth: 1, borderColor: tone ?? "transparent", borderRadius: t.radius.panel, backgroundColor: surface.card(t), overflow: "hidden" }}>{children}</View></CardPlace>;
 }
 
 const heading = (t: Tokens) => ({ flexDirection: "row" as const, alignItems: "center" as const, gap: t.space.sm, minHeight: t.compact ? 48 : 40, paddingHorizontal: t.space.md });
-const inside = (t: Tokens, gap: number) => ({ gap, paddingHorizontal: t.space.md, paddingBottom: t.space.md });
+// While cards are arranged only their headers show; what is open in them is kept.
+const inside = (t: Tokens, gap: number, card: MovableCard | null) => ({ gap, paddingHorizontal: t.space.md, paddingBottom: t.space.md, display: card?.arranging ? "none" as const : "flex" as const });
+
+// A header with nothing to press but its buttons: the card's icon and title, then `action`.
+function PlainHeader({ t, icon, title, tone, card, action }: { t: Tokens; icon: string; title: string; tone?: string; card: MovableCard | null; action?: React.ReactNode }) {
+  return (
+    <View style={heading(t)}>
+      <CardHandle card={card}>{(hovered) => <><Icon name={hovered ? "GripVertical" : icon} size={ICON} color={tone ?? t.c.foregroundMuted} /><Text accessibilityRole="header" numberOfLines={card?.arranging ? 1 : undefined} style={[t.text.heading, { flex: 1 }]}>{title}</Text></>}</CardHandle>
+      {card?.arranging ? <CardArrows t={t} title={title} card={card} /> : action ? <View style={{ marginRight: -t.space.xs }}>{action}</View> : null}
+    </View>
+  );
+}
 
 /** A block that always shows. `action`: a small button at the end of its header. */
 export function Section({ t, icon, title, tone, gap = 0, action, children }: { t: Tokens; icon: string; title: string; tone?: string; gap?: number; action?: React.ReactNode; children: React.ReactNode }) {
+  const card = useMovableCard({ icon, title });
   return (
-    <Frame t={t} tone={tone}>
-      <View style={heading(t)}><Icon name={icon} size={ICON} color={tone ?? t.c.foregroundMuted} /><Text accessibilityRole="header" style={[t.text.heading, { flex: 1 }]}>{title}</Text>{action ? <View style={{ marginRight: -t.space.xs }}>{action}</View> : null}</View>
-      <View style={inside(t, gap)}>{children}</View>
+    <Frame t={t} tone={tone} card={card}>
+      <PlainHeader t={t} icon={icon} title={title} tone={tone} card={card} action={action} />
+      <View style={inside(t, gap, card)}>{children}</View>
     </Frame>
   );
 }
@@ -68,18 +81,19 @@ export function Group({ t, icon, title, summary, tone, defaultOpen = true, gap =
   const [choice, setChoice] = useState<boolean | null>(null);
   const hover = useHover();
   const open = choice ?? defaultOpen;
+  const card = useMovableCard({ icon, title });
   return (
-    <Frame t={t}>
-      <View accessibilityRole="header">
-        <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={[`${open ? "Hide" : "Show"} ${title}`, summary].filter(Boolean).join(", ")} onPress={() => setChoice(!open)} onHoverIn={hover.onHoverIn} onHoverOut={hover.onHoverOut}
+    <Frame t={t} card={card}>
+      {card?.arranging ? <PlainHeader t={t} icon={icon} title={title} tone={tone} card={card} /> : <View accessibilityRole="header" {...card?.handlers}>
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={[`${open ? "Hide" : "Show"} ${title}`, summary].filter(Boolean).join(", ")} onPress={() => setChoice(!open)} onLongPress={card?.arm} onHoverIn={hover.onHoverIn} onHoverOut={hover.onHoverOut}
           style={({ pressed }) => [heading(t), { backgroundColor: hover.hovered || pressed ? surface.hover(t) : "transparent" }]}>
-          <Icon name={icon} size={ICON} color={tone ?? t.c.foregroundMuted} />
+          <Icon name={card && hover.hovered ? "GripVertical" : icon} size={ICON} color={tone ?? t.c.foregroundMuted} />
           <Text style={t.text.heading}>{title}</Text>
           <Text numberOfLines={1} style={[t.text.meta, { flex: 1, textAlign: "right" }]}>{summary ?? ""}</Text>
           <Icon name={open ? "ChevronDown" : "ChevronRight"} size={ICON} color={t.c.foregroundMuted} />
         </Pressable>
-      </View>
-      {open ? <View style={inside(t, gap)}>{children}</View> : null}
+      </View>}
+      {open ? <View style={inside(t, gap, card)}>{children}</View> : null}
     </Frame>
   );
 }

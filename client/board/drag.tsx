@@ -34,6 +34,8 @@ export interface DragApi {
   offset: Animated.ValueXY;
   arm(taskId: string | null): void;
   isArmed(taskId: string): boolean;
+  // The web: the drawn copy of a card the mouse went down on, for `lift` below.
+  press(laneKey: string, taskId: string): void;
   start(laneKey: string, taskId: string): void;
   move(x: number, y: number, dx: number, dy: number): void;
   end(drop: boolean): void;
@@ -52,6 +54,9 @@ interface ScrollerProps {
   scrollEnabled: boolean;
 }
 
+// How far the mouse moves before a press becomes a drag.
+const movedEnough = ({ dx, dy }: { dx: number; dy: number }) => Math.abs(dx) + Math.abs(dy) > 6;
+
 const DragContext = createContext<DragApi | null>(null);
 
 function measure(view: View | null | undefined): Promise<Frame | null> {
@@ -63,7 +68,8 @@ function measure(view: View | null | undefined): Promise<Frame | null> {
  * is released over a target. `closes`: the lifted card's slot closes while it is dragged (manual order), so the cards below
  * it move up. `stack`: columns side by side in a sideways scroller ("horizontal", the board), or sections one under another in
  * a scroller that scrolls down ("vertical", the list); the outer scroller is registered as "board" either way. Wrap the
- * board in `DragProvider` with `value` and give `root` to its outer view.
+ * board in `DragProvider` with `value` and give `root` to its outer view. Where a card is lifted by a thin part of it, also
+ * spread `lift` on that outer view: a quick mouse leaves the part before its first move, which only a view around both hears.
  */
 export function useBoardDrag(columns: readonly DragColumn[], drop: (taskId: string, target: DropTarget) => void, closes: boolean, stack: "horizontal" | "vertical" = "horizontal", gap = CARD_GAP) {
   const [state, setState] = useState<DragState | null>(null);
@@ -79,6 +85,7 @@ export function useBoardDrag(columns: readonly DragColumn[], drop: (taskId: stri
   const pointer = useRef<{ x: number; y: number } | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const offset = useRef(new Animated.ValueXY()).current;
+  const pressed = useRef<{ laneKey: string; taskId: string } | null>(null);
 
   const api = useMemo(() => {
     // How far a scroller has moved since the card was lifted.
@@ -171,6 +178,7 @@ export function useBoardDrag(columns: readonly DragColumn[], drop: (taskId: stri
     const scrollerProps = new Map<string, ScrollerProps>();
     return {
       arm: (taskId: string | null) => setArmed(taskId),
+      press: (laneKey: string, taskId: string) => void (pressed.current = { laneKey, taskId }),
       start(laneKey: string, taskId: string) {
         offset.setValue({ x: 0, y: 0 });
         setState({ taskId, origin: null, target: null });
@@ -240,6 +248,24 @@ export function useBoardDrag(columns: readonly DragColumn[], drop: (taskId: stri
     [],
   );
 
+  const lift = useMemo(
+    () =>
+      PanResponder.create({
+        // Runs before the pressed card's own handler, which then says what was pressed.
+        onStartShouldSetPanResponderCapture: () => {
+          pressed.current = null;
+          return false;
+        },
+        onMoveShouldSetPanResponderCapture: (_event, gesture) => Platform.OS === "web" && pressed.current !== null && movedEnough(gesture),
+        onPanResponderGrant: () => pressed.current && api.start(pressed.current.laneKey, pressed.current.taskId),
+        onPanResponderMove: (_event, gesture) => api.move(gesture.moveX, gesture.moveY, gesture.dx, gesture.dy),
+        onPanResponderRelease: () => api.end(true),
+        onPanResponderTerminate: () => api.end(false),
+        onPanResponderTerminationRequest: () => false,
+      }).panHandlers,
+    [api],
+  );
+
   const value: DragApi = {
     ...api,
     state,
@@ -248,7 +274,7 @@ export function useBoardDrag(columns: readonly DragColumn[], drop: (taskId: stri
     isArmed: (taskId) => armed === taskId,
     scroller: (key, horizontal) => ({ ...api.scroller(key, horizontal), scrollEnabled: Platform.OS === "web" || (state === null && armed === null) }),
   };
-  return { root: root as RefObject<View | null>, value };
+  return { root: root as RefObject<View | null>, value, lift };
 }
 
 export const DragProvider = DragContext.Provider;
@@ -271,11 +297,15 @@ export function useCardDragHandlers(laneKey: string, taskId: string, drag?: Drag
   latest.current = { api, laneKey, taskId };
   const responder = useRef(
     PanResponder.create({
+      onStartShouldSetPanResponderCapture: () => {
+        latest.current.api?.press(latest.current.laneKey, latest.current.taskId);
+        return false;
+      },
       // The web lifts a card once the mouse has moved; a phone only after a long press picked it up, so a swipe still scrolls.
       onMoveShouldSetPanResponderCapture: (_event, gesture) => {
         const { api: current, taskId: id } = latest.current;
         if (!current) return false;
-        return Platform.OS === "web" ? Math.abs(gesture.dx) + Math.abs(gesture.dy) > 6 : current.isArmed(id);
+        return Platform.OS === "web" ? movedEnough(gesture) : current.isArmed(id);
       },
       onPanResponderGrant: () => latest.current.api?.start(latest.current.laneKey, latest.current.taskId),
       onPanResponderMove: (_event, gesture) => latest.current.api?.move(gesture.moveX, gesture.moveY, gesture.dx, gesture.dy),

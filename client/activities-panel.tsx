@@ -1,10 +1,11 @@
 // Activities: the whole chat beside it. What it is for, what needs you, what happens now, its steps, pull requests, failed
 // commands, text to paste, the project's artifacts, every turn, where it started and its members. A swarm the chat
 // proposed is reviewed and started here.
-import { openExternalUrl, type PluginAgentPanelProps, type PluginClientContext, type PluginWorkspacePanelProps, useSubscription, useWorkspaceLayout } from "@getpaseo/plugin/client";
+import { openExternalUrl, type PluginAgentPanelProps, type PluginClientContext, type PluginWorkspacePanelProps, useSettings, useSubscription, useWorkspaceLayout } from "@getpaseo/plugin/client";
 import { copyText, useToast } from "@getpaseo/plugin/client/ui";
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
+import { type ActivityCard, activityCardSettings, cardOrder } from "../shared/activities-cards";
 import { briefChanges, briefDismiss, briefRead, briefRebuild, briefReply, briefTrashFile, type Brief, type BriefState, type BriefView, type Member } from "../shared/chat-brief";
 import { briefPills } from "../shared/brief-pills";
 import { PR_STATUS_AGE_MS, prStages, prStanding, type PrStage } from "../shared/pr-stages";
@@ -13,10 +14,12 @@ import { stillOpen } from "../shared/workspace-pr";
 import { commandTitle } from "../shared/command-title";
 import { plainLine } from "../shared/markdown-text";
 import { Button, Icon, IconButton, useTokens, type Tokens } from "./ui/kit";
+import { CardList, CardScroller } from "./activities-cards";
 import { CleanUp } from "./activities-clean-up";
 import { Excerpt, FirstLine, Group, ICON, indent, RichText, Row, Section, surface, TextButton } from "./activities-parts";
 import { WithArtifacts } from "./activities-artifacts";
 import { StatsCard } from "./activities-stats";
+import { useDeviceValue } from "./device-choices";
 import { ago, History, NowCard } from "./activities-history";
 import { actionLine, activitiesChat, activitiesCount, latestAction, shownPrs, shownSteps, STEPS_SHOWN } from "./activities-target";
 
@@ -46,6 +49,9 @@ export function createActivitiesPanel(client: PluginClientContext, { artifacts =
     const [now, setNow] = useState(() => new Date());
     const [action, setAction] = useState<string | null>(null);
     const [scrolled, setScrolled] = useState(false);
+    const [arranging, setArranging] = useState(false);
+    const [savedOrder, saveOrder, orderLoading, orderError] = useDeviceValue(useSettings(activityCardSettings), "order", []);
+    const order = useMemo(() => cardOrder(savedOrder), [savedOrder]);
     const generation = useRef(0);
     const load = useCallback(async () => {
       const mine = ++generation.current;
@@ -102,26 +108,30 @@ export function createActivitiesPanel(client: PluginClientContext, { artifacts =
 
     const content = (artifactsCard: ReactNode) => {
       if (error && !view) return <View style={{ padding: t.inset, gap: t.space.sm }}><Text accessibilityRole="alert" style={t.text.danger}>Activities could not load: {error}</Text><Button t={t} label="Try again" onPress={() => void load()} /></View>;
-      if (!view) return <View style={{ padding: t.inset }}><Text style={t.text.meta}>Loading…</Text></View>;
+      if (!view || orderLoading) return <View style={{ padding: t.inset }}><Text style={t.text.meta}>Loading…</Text></View>;
       const brief = view.brief;
-      const statsCard = stats ? <StatsCard t={t} client={client} agentId={agentId} workspaceId={workspaceId} /> : null;
+      // The cards that need more than the brief.
+      const others: Partial<Record<ActivityCard, ReactNode>> = {
+        swarm: swarm && swarm.status !== "discarded" ? <SwarmBlock t={t} swarm={swarm} ownWorktrees={ownWorktrees} setOwnWorktrees={setOwnWorktrees} busy={busy}
+          onStart={() => act("swarm:start", () => client.rpc(swarmStart, { leadId: agentId, ownWorktrees }), "Swarm started")}
+          onDiscard={() => act("swarm:discard", () => client.rpc(swarmDiscard, { leadId: agentId }), "Split discarded")}
+          onFinish={() => act("swarm:finish", () => client.rpc(swarmFinish, { leadId: agentId }), "Sent what has come in")}
+          openAgent={navigation ? (id) => navigation.openAgent({ agentId: id }) : undefined} /> : null,
+        stats: stats ? <StatsCard t={t} client={client} agentId={agentId} workspaceId={workspaceId} /> : null,
+        artifacts: artifactsCard,
+        members: view.members.length ? <Members t={t} members={view.members} openAgent={navigation ? (id) => navigation.openAgent({ agentId: id }) : undefined} /> : null,
+        "close-out": <CleanUp t={t} client={client} view={view} hostId={host.id} workspaceId={workspaceId} busy={busy} act={act} keep={(itemId) => void dismiss(itemId)} trash={(file) => void act(`trash:${file.id}`, () => client.rpc(briefTrashFile, { agentId, itemId: file.id }), `Moved ${file.name} to the Trash`)} />,
+      };
       return (
         <View style={{ flex: 1, minHeight: 0 }}>
         {/* The header stays while the cards scroll under it, with a line between them once they do. */}
         <View style={{ paddingHorizontal: t.space.md, paddingTop: t.space.md, borderBottomWidth: 1, borderBottomColor: scrolled ? t.c.border : "transparent" }}>
-          <Header t={t} brief={brief} now={now} onRebuild={() => act("rebuild", () => client.rpc(briefRebuild, { agentId, fresh: true }), "Rebuilt from the chat")} busy={busy === "rebuild"} />
+          <Header t={t} brief={brief} now={now} onRebuild={() => act("rebuild", () => client.rpc(briefRebuild, { agentId, fresh: true }), "Rebuilt from the chat")} busy={busy === "rebuild"} arranging={arranging} onArrange={() => setArranging(!arranging)} />
         </View>
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: t.space.md, paddingTop: t.space.xs, gap: t.space.sm }} scrollEventThrottle={32} onScroll={(event) => setScrolled(event.nativeEvent.contentOffset.y > 0)}>
+        <CardScroller t={t} order={order} onOrder={saveOrder} saveError={orderError} arranging={arranging} onArranged={() => setArranging(false)} onScrolled={setScrolled}>
           {brief?.goal?.source === "model" ? <RichText t={t} selectable style={{ color: t.c.foregroundMuted, paddingHorizontal: t.space.xs, paddingBottom: t.space.xs }} text={brief.goal.text} /> : null}
-          {swarm && swarm.status !== "discarded" ? <SwarmBlock t={t} swarm={swarm} ownWorktrees={ownWorktrees} setOwnWorktrees={setOwnWorktrees} busy={busy}
-            onStart={() => act("swarm:start", () => client.rpc(swarmStart, { leadId: agentId, ownWorktrees }), "Swarm started")}
-            onDiscard={() => act("swarm:discard", () => client.rpc(swarmDiscard, { leadId: agentId }), "Split discarded")}
-            onFinish={() => act("swarm:finish", () => client.rpc(swarmFinish, { leadId: agentId }), "Sent what has come in")}
-            openAgent={navigation ? (id) => navigation.openAgent({ agentId: id }) : undefined} /> : null}
-          {brief ? <BriefBlocks t={t} brief={brief} helper={view.helper} busy={busy} send={send} dismiss={dismiss} now={now} action={action} statsCard={statsCard} artifactsCard={artifactsCard} readReply={readReply} copy={(text) => void copyText(text).then(() => toast.show("Copied"), (cause: unknown) => toast.error(String(cause)))} /> : <>{statsCard}{artifactsCard}</>}
-          {view.members.length ? <Members t={t} members={view.members} openAgent={navigation ? (id) => navigation.openAgent({ agentId: id }) : undefined} /> : null}
-          <CleanUp t={t} client={client} view={view} hostId={host.id} workspaceId={workspaceId} busy={busy} act={act} keep={(itemId) => void dismiss(itemId)} trash={(file) => void act(`trash:${file.id}`, () => client.rpc(briefTrashFile, { agentId, itemId: file.id }), `Moved ${file.name} to the Trash`)} />
-        </ScrollView>
+          {brief ? <BriefBlocks t={t} brief={brief} helper={view.helper} busy={busy} send={send} dismiss={dismiss} now={now} action={action} others={others} readReply={readReply} copy={(text) => void copyText(text).then(() => toast.show("Copied"), (cause: unknown) => toast.error(String(cause)))} /> : <CardList t={t} cards={others} />}
+        </CardScroller>
         </View>
       );
     };
@@ -163,7 +173,7 @@ const CARD_PILLS = [...PR_PILLS, "failed"];
 
 // The chat's name, its state and since when, and short facts. What it is for scrolls with the cards, and only when the
 // helper wrote it: the first message is often an answer ("1-a, 2-b"), and Started from holds it.
-function Header({ t, brief, now, onRebuild, busy }: { t: Tokens; brief: Brief | null; now: Date; onRebuild(): void; busy: boolean }) {
+function Header({ t, brief, now, onRebuild, busy, arranging, onArrange }: { t: Tokens; brief: Brief | null; now: Date; onRebuild(): void; busy: boolean; arranging: boolean; onArrange(): void }) {
   const state = brief?.state ?? "idle";
   const since = brief?.stateSince ? ago(brief.stateSince, now) : null;
   const facts = brief ? briefPills(brief).filter((pill) => !CARD_PILLS.includes(pill.key)) : [];
@@ -171,6 +181,7 @@ function Header({ t, brief, now, onRebuild, busy }: { t: Tokens; brief: Brief | 
     <View style={{ gap: t.space.xs, paddingHorizontal: t.space.xs, paddingBottom: t.space.sm }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.sm }}>
         <Text accessibilityRole="header" selectable numberOfLines={2} style={{ flex: 1, minWidth: 0, color: t.c.foreground, fontSize: t.size("lg"), fontWeight: "600" }}>{brief?.title ?? "Untitled chat"}</Text>
+        <IconButton t={t} size="sm" icon="ArrowUpDown" tone={arranging ? t.c.accent : undefined} label={arranging ? "Done arranging cards" : "Arrange cards"} onPress={onArrange} />
         <IconButton t={t} size="sm" icon="RefreshCw" label={busy ? "Rebuilding" : "Rebuild from the chat"} disabled={busy} onPress={onRebuild} />
       </View>
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: t.space.sm, rowGap: 2 }}>
@@ -268,7 +279,7 @@ const EVIDENCE: Record<Brief["evidence"][number]["kind"], { label: string; icon:
   issue: { label: "Issue", icon: "CircleDot" }, run: { label: "Run", icon: "CirclePlay" }, other: { label: "Link", icon: "Link" },
 };
 
-function BriefBlocks({ t, brief, helper, busy, send, dismiss, copy, now, action, statsCard, artifactsCard, readReply }: { action: string | null; statsCard: ReactNode; artifactsCard: ReactNode; readReply(at: string): Promise<string | null>; t: Tokens; brief: Brief; helper: boolean; busy: string | null; send(text: string): void; dismiss(...ids: string[]): void; copy(text: string): void; now: Date }) {
+function BriefBlocks({ t, brief, helper, busy, send, dismiss, copy, now, action, others, readReply }: { action: string | null; others: Partial<Record<ActivityCard, ReactNode>>; readReply(at: string): Promise<string | null>; t: Tokens; brief: Brief; helper: boolean; busy: string | null; send(text: string): void; dismiss(...ids: string[]): void; copy(text: string): void; now: Date }) {
   const [stepsOpen, setStepsOpen] = useState(false);
   const [allPrs, setAllPrs] = useState(false);
   const asks = brief.permissions.length + brief.questions.length;
@@ -281,9 +292,9 @@ function BriefBlocks({ t, brief, helper, busy, send, dismiss, copy, now, action,
   const prs = shownPrs(brief.prs, isFinished, allPrs);
   const prFacts = briefPills(brief).filter((pill) => PR_PILLS.includes(pill.key)).map((pill) => pill.text);
   const failedCommand = (failed: Brief["failed"][number], marked: boolean) => <FailedCommand key={failed.id} t={t} failed={failed} marked={marked} now={now} busy={busy} send={send} dismiss={dismiss} copy={copy} />;
-  return (
-    <>
-      {asks === 0 ? null : <Section t={t} icon="Hand" title={`Needs you · ${asks}`} tone={t.c.statusWarning} gap={t.space.md}>
+  const cards: Partial<Record<ActivityCard, ReactNode>> = {
+      ...others,
+      "needs-you": asks === 0 ? null : <Section t={t} icon="Hand" title={`Needs you · ${asks}`} tone={t.c.statusWarning} gap={t.space.md}>
         {brief.permissions.map((permission) => <Row key={permission.id} t={t}><Icon name="ShieldAlert" size={ICON} color={t.c.statusWarning} /><Text style={[t.text.body, { flex: 1 }]}>Permission: {permission.title}. Answer it in the chat.</Text></Row>)}
         {brief.questions.map((question) => (
           <View key={question.id} style={{ gap: t.space.sm }}>
@@ -294,9 +305,9 @@ function BriefBlocks({ t, brief, helper, busy, send, dismiss, copy, now, action,
             </View>
           </View>
         ))}
-      </Section>}
-      <NowCard t={t} brief={brief} action={action} />
-      {brief.steps.length ? (
+      </Section>,
+      now: <NowCard t={t} brief={brief} action={action} />,
+      steps: brief.steps.length ? (
         <Group t={t} icon="ListChecks" title="Steps" summary={`${stepsDone} of ${brief.steps.length} done${ofStep.length ? ` · ${ofStep.length} failed` : ""}`} defaultOpen={stepsDone < brief.steps.length || ofStep.some((entry) => isCurrent(entry.failed))}>
           <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: brief.steps.length, now: stepsDone }} style={{ height: 4, marginBottom: t.space.sm, borderRadius: 2, backgroundColor: surface.mark(t), overflow: "hidden" }}>
             <View style={{ height: 4, width: `${(100 * stepsDone) / brief.steps.length}%`, backgroundColor: t.c.statusSuccess }} />
@@ -312,21 +323,20 @@ function BriefBlocks({ t, brief, helper, busy, send, dismiss, copy, now, action,
           ))}
           {brief.steps.length > STEPS_SHOWN ? <TextButton t={t} icon={stepsOpen ? "ChevronUp" : "ChevronDown"} label={stepsOpen ? "Show fewer steps" : `Show all ${brief.steps.length} steps`} onPress={() => setStepsOpen(!stepsOpen)} /> : null}
         </Group>
-      ) : null}
-      {statsCard}
-      {brief.prs.length ? (
+      ) : null,
+      "pull-requests": brief.prs.length ? (
         <Group t={t} icon="GitPullRequest" title="Pull requests" summary={(prFacts.some((fact) => fact.endsWith(" merged")) ? prFacts : [brief.prs.length, ...prFacts]).join(" · ")}>
           {prs.map((pr) => <PullRequest key={pr.url} t={t} pr={pr} now={now} />)}
           {allPrs || prs.length < brief.prs.length ? <TextButton t={t} icon={allPrs ? "ChevronUp" : "ChevronDown"} label={allPrs ? "Show fewer pull requests" : `Show all ${brief.prs.length} pull requests`} onPress={() => setAllPrs(!allPrs)} /> : null}
         </Group>
-      ) : null}
-      {loose.length ? (
+      ) : null,
+      failed: loose.length ? (
         <Group t={t} icon="SquareTerminal" tone={loose.some(isCurrent) ? t.c.statusDanger : undefined} title="Failed commands" summary={loose.length} gap={t.space.xs} defaultOpen={loose.some(isCurrent)}>
           {loose.map((failed) => failedCommand(failed, false))}
           {loose.length > 1 ? <TextButton t={t} label="Dismiss all" accessibilityLabel="Dismiss all failed commands" disabled={!!busy} onPress={() => dismiss(...loose.map((failed) => failed.id))} /> : null}
         </Group>
-      ) : null}
-      {brief.evidence.length ? (
+      ) : null,
+      evidence: brief.evidence.length ? (
         <Group t={t} icon="Link" title="Evidence" summary={brief.evidence.length} defaultOpen={brief.evidence.length <= EVIDENCE_SHOWN}>
           {brief.evidence.map((link) => (
             <Row key={link.id} t={t} onPress={() => void openExternalUrl(link.url)} label={`Open ${link.label}`}>
@@ -336,8 +346,8 @@ function BriefBlocks({ t, brief, helper, busy, send, dismiss, copy, now, action,
             </Row>
           ))}
         </Group>
-      ) : null}
-      {brief.paste.length ? (
+      ) : null,
+      paste: brief.paste.length ? (
         <Group t={t} icon="ClipboardPaste" title="Ready to paste" summary={brief.paste.length} gap={t.space.md}>
           {brief.paste.map((item) => (
             <View key={item.id} style={{ gap: t.space.sm }}>
@@ -347,17 +357,16 @@ function BriefBlocks({ t, brief, helper, busy, send, dismiss, copy, now, action,
             </View>
           ))}
         </Group>
-      ) : null}
-      {artifactsCard}
-      <History t={t} brief={brief} now={now} readReply={readReply} />
-      {brief.source ? (
+      ) : null,
+      history: <History t={t} brief={brief} now={now} readReply={readReply} />,
+      source: brief.source ? (
         <Group t={t} icon="Flag" title="Started from" defaultOpen={false} gap={t.space.xs} summary={ago(brief.source.at, now)}>
           <Excerpt t={t} text={brief.source.text} name="the first message" />
           {brief.source.link ? <Text selectable style={t.text.meta}>{brief.source.link}</Text> : null}
         </Group>
-      ) : null}
-    </>
-  );
+      ) : null,
+  };
+  return <CardList t={t} cards={cards} />;
 }
 
 function Members({ t, members, openAgent }: { t: Tokens; members: readonly Member[]; openAgent?: (id: string) => void }) {
@@ -392,8 +401,7 @@ function SwarmBlock({ t, swarm, ownWorktrees, setOwnWorktrees, busy, onStart, on
     );
   }
   return (
-    <View style={{ gap: t.space.md, padding: t.space.md, borderRadius: t.radius.panel, borderWidth: 1, borderColor: t.c.accent, backgroundColor: surface.card(t) }}>
-      <Text accessibilityRole="header" style={t.text.heading}>Proposed swarm · {swarm.parts.length} agents</Text>
+    <Section t={t} icon="Network" title={`Proposed swarm · ${swarm.parts.length} agents`} tone={t.c.accent} gap={t.space.md}>
       <RichText t={t} text={swarm.summary} />
       <Text style={t.text.meta}>Nothing starts until you press Start. Each part runs as its own agent on {swarm.model ?? "this chat's model"}{swarm.mode ? ` in ${swarm.mode} mode` : ""}, all at once on your provider quota: {swarm.parts.length} full agent sessions, about {swarm.parts.length} times one chat's tokens, plus a turn here to combine them.</Text>
       {swarm.mode && /bypass|full|yolo|never/i.test(swarm.mode) ? <Text accessibilityRole="alert" style={{ color: t.c.statusWarning, fontSize: t.text.meta.fontSize }}>This chat's mode ({swarm.mode}) runs tools without asking, so every part will too.</Text> : null}
@@ -414,6 +422,6 @@ function SwarmBlock({ t, swarm, ownWorktrees, setOwnWorktrees, busy, onStart, on
         <Button t={t} variant="primary" label={busy === "swarm:start" ? "Starting…" : `Start ${swarm.parts.length} agents`} disabled={!!busy} onPress={onStart} />
         <Button t={t} variant="ghost" label="Discard" disabled={!!busy} onPress={onDiscard} />
       </View>
-    </View>
+    </Section>
   );
 }
