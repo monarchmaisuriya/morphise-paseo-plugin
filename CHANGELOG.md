@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.210.0 - 2026-12-25
 
 - **Activities shows formatted text instead of Markdown marks.** Bold and code are drawn in the goal, steps, questions and **Recent turns**. **Started from** and **Ready to paste** are drawn like a chat message, with **Show more** for long text. Press a turn to read the reply (its first 2,000 characters); a turn recorded by an earlier version opens after you press **Rebuild**.
 - **A failed command says what failed without a press.** Its line starts at the command that matters (`git merge`, not `cd` or `git -C` with a long path), with the error line and the exit code. Press it for the whole command.
