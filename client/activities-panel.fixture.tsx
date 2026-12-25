@@ -26,7 +26,7 @@ export const situations: Record<string, { brief: Brief | null; members?: BriefVi
   lead: { brief: base, members: [{ agentId: "kid-1", title: "API part", state: "working", goal: "Add the endpoint", needsYou: 0 }, { agentId: "kid-2", title: "UI part", state: "waiting", goal: "Add the button", needsYou: 1 }], swarm: { version: 1, leadId: "chat", status: "proposed", summary: "Add CSV export", parts: [{ title: "API", goal: "Add the endpoint", files: ["server/api.ts"], done: "tests pass" }, { title: "UI", goal: "Add the button", files: ["server/api.ts", "client/button.tsx"], done: "button shows" }], ownWorktrees: true, members: [], proposedAt: at, startedAt: null, resultsSentAt: null, error: null, model: "claude/opus-4", mode: "bypassPermissions" } },
 };
 
-window.fixture = { situation: "slack", sent: [] as string[], dismissed: [] as string[], started: [] as unknown[], opened: [] as string[] };
+window.fixture = { situation: "slack", sent: [] as string[], dismissed: [] as string[], started: [] as unknown[], opened: [] as string[], links: [] as string[] };
 const client = {
   rpc: async (contract: { name: string }, input: Record<string, unknown>) => {
     const current = situations[window.fixture.situation]!;

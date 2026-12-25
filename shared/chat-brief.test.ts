@@ -15,15 +15,22 @@ describe("rule-built brief", () => {
     const entries = [
       prompt("Fix the login bug from https://acme.slack.com/archives/C1/p123", 1, "t1"),
       todo("t1", [{ text: "Reproduce", status: "completed" }, { text: "Fix", status: "in_progress" }, { text: "Test", status: "pending" }]),
+      { turnId: "t1", timestamp: at(8), item: { type: "tool_call", callId: "pr", status: "completed", detail: { type: "shell", command: "gh pr create", exitCode: 0, output: "https://github.com/acme/web/pull/42" } } },
       reply("Opened https://github.com/acme/web/pull/42", 9, "t1"),
     ];
     const brief = buildBrief(agent, entries, idle, new Map(), Date.parse(at(10)));
     expect(brief.steps.map((step) => step.status)).toEqual(["completed", "in_progress", "pending"]);
-    expect(brief.prs).toEqual([{ url: "https://github.com/acme/web/pull/42", number: 42, repo: "acme/web", at: at(9) }]);
+    expect(brief.prs).toEqual([{ url: "https://github.com/acme/web/pull/42", number: 42, repo: "acme/web", at: at(8) }]);
     expect(brief.source).toMatchObject({ link: "https://acme.slack.com/archives/C1/p123", messageId: "u-t1", at: at(1) });
     expect(brief.goal).toEqual({ text: "Fix the login bug from https://acme.slack.com/archives/C1/p123", source: "prompt" });
     expect(brief.labels).toEqual(["No files changed", "1 of 3 steps done"]);
     expect(brief.state).toBe("done");
+  });
+
+  it("lists only pull requests a command in the chat printed, not ones a reply only mentions", () => {
+    const created = { turnId: "t1", timestamp: at(4), item: { type: "tool_call", callId: "pr", status: "completed", detail: { type: "shell", command: "gh pr create --fill", exitCode: 0, output: "https://github.com/acme/web/pull/7\n" } } };
+    const entries = [prompt("ship it", 1, "t1"), created, reply("Opened https://github.com/acme/web/pull/7. For comparison see https://github.com/other/repo/pull/99", 9, "t1")];
+    expect(buildBrief(agent, entries, idle, new Map(), Date.parse(at(10))).prs).toEqual([{ url: "https://github.com/acme/web/pull/7", number: 7, repo: "acme/web", at: at(4) }]);
   });
 
   it("lists failed commands of the latest turn with failures, newest first, each once (mock-up D)", () => {
