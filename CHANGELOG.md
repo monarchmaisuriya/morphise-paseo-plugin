@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.219.2 - 2026-12-25
+
+- **Sidebar: a workspace and its chats share one card.** The lighter block now covers the open workspace row and the chats listed under it, at the full width of a row, so the group reads as a single card.
+- **Sidebar: chat icon first.** Each listed chat opens with its source icon, directly under the workspace's icon, and its provider's mark follows. Chats are no longer indented and no line is drawn to them; sub-agents still sit one step in, on a line from their chat's icon.
+
 ## 0.219.1 - 2026-12-25
 
 - **Sidebar: chats under a workspace sit on a block.** The chats listed under an open workspace now share a slightly lighter block, so they read as one group. Sub-agent rows and the "Show more" row stay inside it.
