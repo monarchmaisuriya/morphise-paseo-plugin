@@ -28,10 +28,9 @@ assert.ok(usage.y<tags.y,'footer items keep the Settings > Sidebar > Footer orde
 assert.ok(tags.y+tags.height<=add.y,'footer items stack above the footer icon line: '+JSON.stringify({usage,tags,add}));
 assert.equal(Math.round(Math.abs((usage.x+usage.width/2)-(add.x+add.width/2))),0,'footer items centre on the footer icon column');
 assert.ok((await p.locator('#usage-text').boundingBox()).width<=1,'the usage summary is visually hidden in the rail');
-for(const [fill,gap] of [['bordered',8],['empty',4],['minimal',4]]){await p.evaluate(f=>window.rail(true,f),fill);await p.waitForTimeout(150);const u=await p.getByTestId('sidebar-usage').boundingBox(),t=await top('plugin-sidebar-footer-tags');assert.equal(Math.round(t.y-(u.y+u.height)),gap,fill+' footer buttons sit as far apart as the header buttons: '+JSON.stringify({u,t}))}
+for(const [fill,gap] of [['bordered',8],['empty',4],['minimal',2]]){await p.evaluate(f=>window.rail(true,f),fill);await p.waitForTimeout(150);const u=await p.getByTestId('sidebar-usage').boundingBox(),t=await top('plugin-sidebar-footer-tags');assert.equal(Math.round(t.y-(u.y+u.height)),gap,fill+' footer buttons sit as far apart as the header buttons: '+JSON.stringify({u,t}));const n=await p.getByTestId('sidebar-nav-scroll').boundingBox();assert.equal(Math.round(u.y-(n.y+n.height)),gap,fill+': the nav column ends one gap above the footer items: '+JSON.stringify({n,u}))}
 assert.ok(await p.getByTestId('sidebar-usage').evaluate(e=>getComputedStyle(e,'::before').content!=='none'),'Usage draws its gauge icon in the rail');
 assert.equal(await p.locator('#footer-spacer').isVisible(),false,'the hairline spacer goes with the moved items');
-const nav=await p.getByTestId('sidebar-nav-scroll').boundingBox();assert.ok(nav.y+nav.height<=usage.y+1,'the nav column ends above the footer items');
 await p.getByTestId('sidebar-usage').click();assert.equal(await p.evaluate(()=>window.pressed),'sidebar-usage','a footer icon still runs its own action');
 await p.getByTestId('plugin-sidebar-footer-tags').click();assert.equal(await p.evaluate(()=>window.pressed),'plugin-sidebar-footer-tags');
 await p.getByTestId('sidebar-settings').click();assert.equal(await p.evaluate(()=>window.pressed),'sidebar-settings','footer icon line stays pressable');

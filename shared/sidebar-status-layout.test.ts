@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { STATUS_SECTION_STATES, statusLayoutGroups, statusLayoutKey, statusLayoutSummary, statusSectionDetail } from "./sidebar-status-layout";
+import type { Indicator } from "./profile";
+import { nestedSections, STATUS_SECTION_STATES, statusLayoutGroups, statusLayoutKey, statusLayoutSummary, statusSectionDetail } from "./sidebar-status-layout";
 
 it("combines status groups without duplicating references and follows the selected group order", () => {
   expect(statusLayoutGroups([
@@ -48,4 +49,26 @@ it("lists a workspace waiting on its background work under Ongoing, beside runni
   expect(statusLayoutKey("waiting")).toBe("status-layout:ongoing");
   expect(statusLayoutSummary(["running", "waiting", "done"])).toMatchObject({ awaiting: 0, ongoing: 2, completed: 1 });
   expect(statusLayoutGroups([{ key: "status:waiting", items: [{ key: "local:w" }] }], ["ongoing"])).toEqual([{ key: "status-layout:ongoing", title: "Ongoing", items: [{ key: "local:w" }] }]);
+});
+
+it("puts each chat and sub-agent in the section of its own state", () => {
+  const agent = (id: string, indicator: Indicator, parentId: string | null = null, background = false) => ({ key: `local:${id}`, id, parentId, workspaceKey: "local:w", indicator, background });
+  const of = nestedSections([
+    agent("running", "running"),
+    agent("helper-done", "done", "running"),
+    agent("helper-unread", "attention", "running"),
+    agent("done", "done"),
+    agent("unread", "attention"),
+    agent("failed", "failed"),
+    agent("left-a-shell", "done", null, true),
+    agent("waits", "done"),
+    agent("between", "done", "waits"),
+    agent("deep", "running", "between"),
+    agent("loop-a", "running", "loop-b"),
+    agent("loop-b", "done", "loop-a"),
+  ]);
+  expect(Object.fromEntries([...of].map(([key, section]) => [key.slice(6), section]))).toEqual({
+    running: "ongoing", "helper-done": "completed", "helper-unread": "completed", done: "completed", unread: "awaiting", failed: "awaiting",
+    "left-a-shell": "ongoing", waits: "ongoing", between: "ongoing", deep: "ongoing", "loop-a": "ongoing", "loop-b": "ongoing",
+  });
 });

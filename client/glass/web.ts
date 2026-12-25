@@ -25,7 +25,8 @@ interface Canvas {
 //   radius (flat grey in the middle, pushing pixels along the edge normal near it). Other browsers keep the CSS glass.
 // - Reduced transparency turns every pane solid.
 // The styles apply only while the root carries ROOT, which `installGlass` sets.
-const ROOT = "data-morphise-glass";
+export const GLASS_ROOT = "data-morphise-glass";
+const ROOT = GLASS_ROOT;
 const SHELL = "data-morphise-glass-shell";
 const LENS = "data-morphise-glass-lens";
 

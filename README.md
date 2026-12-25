@@ -30,7 +30,7 @@ A section with items opens by itself and an empty section folds by itself. Click
 
 Inside each section, your normal grouping, sorting and filters still apply: grouping by project shows project headings inside each section, with the same project actions. Each card's **...** button opens that section's own options: Group by, Sort by, changed-line, pinned and project filters, Clear filters, Reset section options and All sidebar settings. Status filters are not offered there, because each section is already one status. A change affects only that section and is saved on this device; Reset returns it to your normal choices. Awaiting's card also has the next-attention button.
 
-The chats listed under an open workspace match the section too: Ongoing lists only running chats and sub-agents, Awaiting only those that need you, Completed only finished ones. A chat that does not match stays only while one of its sub-agents does. A workspace is in one section at a time, so the finished chats of a running workspace are in the workspace's tabs, not under Completed.
+The chats listed under an open workspace match the section too: Ongoing lists only running chats and sub-agents, Awaiting only those that need you, Completed only finished ones. A chat that does not match stays only while one of its sub-agents does. A workspace whose chats are in different states is in each of those sections: its full row is where the workspace itself belongs, and the other sections show its name on one quiet line with only the chats that match. The provider icons under a row's picture follow the same rule.
 
 **Section header details** under Sidebar design (on by default) adds a short muted summary after each card's count: Awaiting says why items wait (for example `2 permission · 1 failed · 1 unread`), Ongoing shows the longest run (`longest 1h 55m`) and Completed the latest finish (`latest 3m`). Times are when each item entered its state; chats use their last activity for Completed. On a narrow sidebar the summary shortens first, and the card stays 36px tall.
 
@@ -238,6 +238,13 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 - **Notes pill** (on by default): a **Notes** pill above each chat's message box opens a large dialog with three notes, **Project**, **Workspace** and **Chat**, picked from a dropdown in the dialog's header. Each note is edited in place: the whole note shows rendered, and the line you are on shows its Markdown text. Enter continues a list, tasks have checkboxes that tick with one click, and the note saves every second while you type. The chat's note is the same one the Notes panel shows; the workspace's is stored on the workspace; project notes are one document on the host, keyed by project. The pill shows how many of the three have text ("Notes · 2"). The tabbed pill follows the attach pill of [Contextualise](https://github.com/monarchmaisuriya/contextualise) (the idea only).
 - **Phone notifications** (off by default): sends a push to the Paseo phone app when an agent finishes, fails or needs permission. It uses the phones already paired with Paseo and Expo's push service. Two options, both off: **Include subagents** and **Canceled turns**. A Test button sends one now.
 
+**Islands** (Settings → General → Islands) is [Floating Islands](https://paseo.sh/plugins/jeroenfrenken/islands) by Jeroen Frenken, ported with changes. Both parts are off by default, saved on each device, and for desktop and browser windows only:
+
+- **Floating islands**: the sidebar, the workspace and the files panel become rounded panels with space between them. **Spacing** is Snug, Comfortable or Airy. **Floating header and panes** makes the title, the header's buttons and each pane of a split panels of their own. **Recent workspaces in the header** adds buttons for the three workspaces used last. While the layout is on, Paseo's Settings → Appearance also lists the themes Floating Islands · Night and Floating Islands · Day.
+- **Open New workspace as a dialog**: ⌘N (Ctrl+N), the New workspace button and a project's New workspace row open a dialog over the current workspace instead of Paseo's page. It also moves the Command Center to the middle of the window. Turning it off gives Paseo its own shortcut back from the next start.
+
+If the original Floating Islands plugin is installed and drawing its layout, Morphise's layout stays out of its way.
+
 The Workbench Calendar was removed in v0.193.0.
 
 ## Install
@@ -256,7 +263,7 @@ paseo plugin update morphise --ref v0.191.0
 
 ## Credits and licences
 
-Morphise includes code ported from fourteen MIT-licensed Paseo plugins and one Apache-2.0 plugin. Each ported file names its source in its first comment, and [NOTICE.md](NOTICE.md) holds each licence in full.
+Morphise includes code ported from fifteen MIT-licensed Paseo plugins and one Apache-2.0 plugin. Each ported file names its source in its first comment, and [NOTICE.md](NOTICE.md) holds each licence in full.
 
 Quick Chat is separately credited above as feature inspiration, not an incorporated code port. Its independent implementation, UI refinements and device preferences add no third-party dependency. See [NOTICE.md](NOTICE.md#feature-inspiration-not-incorporated-code) for that distinction.
 
@@ -310,7 +317,7 @@ Icons are read on the daemon hosting this Morphise installation; projects belong
 
 The **app rail** (on, fixed) shows the sidebar's navigation as a column of icons on the left edge, so the workspace list starts at the top and uses the full height. Paseo's Settings → Sidebar controls what the rail shows, in the same order: **Header** items (Search, Schedules, Quick Chat, Workbench and other plugin items) at the top, **Footer** items at the bottom: Usage, Tags, Project knowledge and other footer rows, and Paseo's own footer buttons, which Morphise adds to that list as **Add project**, **Hosts**, **Help and support** and **Settings**. All of them share one order, and each can be turned off. Turning an item off there removes it from the rail; moving it up or down moves it in the rail. While the rail shows, Paseo's Search and New workspace leave the sidebar's top row; Search is the rail's own Search item, and Schedules moves from the footer to the rail's own Schedules item (turn either off or move it in Settings → Sidebar → Header), and New workspace stays in the Command Center, ⌘N and each project's plus. Footer items that are not rows, such as the status bar, stay under the list. Each icon keeps Paseo's own button, so pressing it, keyboard focus and the selected state behave as before; the label is hidden visually but stays readable by screen readers, and hovering a navigation icon shows its name at once. Counts appear as a small badge. The window-button area stays full width above the rail. Split and Tiles do not apply while the rail shows.
 
-**Rail design** (Settings → Sidebar → App rail) sets its look. **Bordered** (default) is 52 px wide and draws each button with a 1 px theme border, 8 px apart. **Minimal** is 44 px wide and has no borders: each button has 4 px to the window edge, to the list's cards and to the next button, the same 4 px as between the cards. The button you point at or have selected keeps its fill. Both use 14 px icons at stroke 1.5. The first navigation button aligns with Morphise's workspace toolbar; navigation and footer icons share one centre line.
+**Rail design** (Settings → Sidebar → App rail) sets its look. **Bordered** (default) is 52 px wide and draws each button with a 1 px theme border, 8 px apart. **Minimal** is 38 px wide and has no borders: each icon has 12 px to the window edge, to the list's cards and to the next icon, and the first icon is level with the first card. The button you point at or have selected keeps its fill. Both use 14 px icons at stroke 1.5. The first navigation button aligns with Morphise's workspace toolbar; navigation and footer icons share one centre line.
 
 ### Screen header
 

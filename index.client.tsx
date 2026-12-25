@@ -13,6 +13,7 @@ import { registerQuickChatClient } from "./client/quick-chat";
 import { setSourceClient } from "./client/source-tile";
 import { registerStatusBar } from "./client/status-bar";
 import { registerAddProject } from "./client/add-project.register";
+import { registerIslands } from "./client/islands/register";
 import { registerRailHeaderButtons } from "./client/rail-header-buttons";
 import { registerRailFooterButtons } from "./client/rail-footer-buttons";
 import { quickChatAgentChange, visibleQuickChatAgent } from "./shared/quick-chat";
@@ -96,6 +97,7 @@ export default function contribute(client: PluginClientContext) {
   const stopQuickChat = registerQuickChatClient(client);
   const stopStatusBar = registerStatusBar(client);
   const stopAddProject = registerAddProject(client);
+  const stopIslands = registerIslands(client);
   const stopRailHeaderButtons = registerRailHeaderButtons(client);
   const stopRailFooterButtons = registerRailFooterButtons(client);
   const store = createProfileStore();
@@ -516,6 +518,7 @@ export default function contribute(client: PluginClientContext) {
     stopQuickChat();
     stopStatusBar();
     stopAddProject();
+    stopIslands();
     stopRailHeaderButtons();
     stopRailFooterButtons();
     stopped = true;

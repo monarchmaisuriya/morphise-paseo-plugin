@@ -158,6 +158,22 @@ export function matchingTree<Ref extends { key: string; id: string }>(tree: { to
   return { top: tree.top.filter((chat) => matches.has(chat.key) || children.has(chat.id)), children };
 }
 
+// The tree with only the agents that belong in one Status section. A sub-agent whose chat is in another section takes its
+// chat's place at the top level, so every row listed is in the section's state and none is lost.
+export function sectionTree<Ref extends { key: string; id: string }>(tree: { top: readonly Ref[]; children: ReadonlyMap<string, readonly Ref[]> }, belongs: (key: string) => boolean): { top: Ref[]; children: Map<string, Ref[]> } {
+  const top: Ref[] = [];
+  const children = new Map<string, Ref[]>();
+  for (const chat of tree.top) {
+    const kept = (tree.children.get(chat.id) ?? []).filter((sub) => belongs(sub.key));
+    if (!belongs(chat.key)) top.push(...kept);
+    else {
+      top.push(chat);
+      if (kept.length) children.set(chat.id, kept);
+    }
+  }
+  return { top, children };
+}
+
 // `since` is the workspace's statusEnteredAt when the mark was made: the mark holds while that has
 // not moved, so any status change ends it, and the host's and the app's clocks never meet.
 export type WorkspaceMark = { kind: "done" | "unread"; at: string; since: string | null };

@@ -29,6 +29,7 @@ import { groupOrderSettings, projectGroupsSettings } from "./shared/project-grou
 import { registerProjectActions } from "./server/project-actions";
 import { registerIndependentProjects } from "./server/independent-projects";
 import { registerAddProject } from "./server/add-project";
+import { registerIslands } from "./server/islands/register";
 import { registerProjectIcons } from "./server/project-icons";
 import { registerStats } from "./server/stats/register";
 import { registerActivity } from "./server/activity/register";
@@ -101,6 +102,7 @@ export default function contribute(server: PluginServerContext) {
   registerProjectActions(server);
   const stopIndependentProjects = registerIndependentProjects(server);
   registerAddProject(server);
+  registerIslands(server);
   registerProjectIcons(server);
   // Session stats and conversation search, read from the Claude Code and Codex log files (never from Paseo's
   // timeline, which would resume a finished agent). Registers its own "stats" settings.
