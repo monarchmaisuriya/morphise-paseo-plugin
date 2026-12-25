@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.211.0 - 2026-12-25
 
 - **Activities blocks are gray cards.** Each block has a soft gray fill, a step off the background in the sidebar and in a tab, in dark and light themes. Only **Needs you** and a proposed swarm keep a line around them.
 - **Activities says each thing once.** The chat's facts are one line under its goal. The number of failed commands shows on their card, not also at the top. A failed command shows its error line; its exit code and time show when you open it (the exit code stays on the line when there is no error text). Finished pull requests are gray, so colour marks the open ones.
