@@ -87,18 +87,12 @@ export function agentIdFromTab(testId: string | null | undefined): string | null
   return testId?.startsWith(prefix) ? testId.slice(prefix.length) || null : null;
 }
 
-// The top bar's stats button: the open chat's total tokens and cache hit at a glance, else just "Stats".
-export function headerLabel(result: StatsReadResult | null): string {
-  if (!result || result.status !== "ready") return "Stats";
-  return `${formatTokens(totalTokens(result.stats))} · ${formatShare(cacheHitShare(result.stats))}`;
-}
-
 // How the cache hit reads: most input from the cache is good, half or more is fair, less is poor (paying for new input).
 export function cacheHitTone(share: number): "good" | "fair" | "poor" {
   return share >= 0.8 ? "good" : share >= 0.5 ? "fair" : "poor";
 }
 
-// Where a chat's tokens went, for the Stats popover's bar: read from the cache, written to it, output, and input
+// Where a chat's tokens went, for the Stats panel's bar: read from the cache, written to it, output, and input
 // neither read from nor written to the cache. They add up to the total (input, cache included, plus output).
 export type TokenPartKey = "cacheRead" | "cacheWrite" | "output" | "newInput";
 export interface TokenPart {
@@ -119,24 +113,16 @@ export function tokenParts(stats: Pick<SessionCounters, "inputTokens" | "cachedT
   return parts.map(([key, label, tokens]) => ({ key, label, tokens, share: total > 0 ? tokens / total : 0 }));
 }
 
-// The popover's one-line legend: the `count` biggest parts of the token bar, largest first, leaving out empty ones.
-export function topTokenParts(stats: SessionCounters, count: number): TokenPart[] {
-  return tokenParts(stats)
-    .filter((part) => part.tokens > 0)
-    .sort((a, b) => b.tokens - a.tokens)
-    .slice(0, count);
-}
-
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
-// The popover's pace line: turns, steps, then first token and speed when the log gives them.
+// The Activities card's pace line: turns, steps, then first token and speed when the log gives them.
 export function paceLine(stats: SessionCounters): string {
   const ttft = timeToFirstToken(stats);
   const speed = outputSpeed(stats);
   return [plural(stats.turns, "turn"), plural(stats.steps, "step"), ttft === null ? null : `${formatDuration(ttft)} first token`, speed === null ? null : formatSpeed(speed)].filter(Boolean).join(" · ");
 }
 
-// The popover's time line: model time and tool time, or null when neither was measured.
+// The Activities card's time line: model time and tool time, or null when neither was measured.
 export function timeLine(stats: SessionCounters): string | null {
   return stats.modelMs + stats.toolMs > 0 ? `Model ${formatDuration(stats.modelMs || null)} · Tools ${formatDuration(stats.toolMs || null)}` : null;
 }

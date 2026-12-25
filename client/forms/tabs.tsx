@@ -358,8 +358,8 @@ function CreditsSection(_props: { form: Form }) {
 
 // "Show in Paseo": whether agents get the tool. Its own host-wide document (shared/show.ts), not a
 // layout setting; missing means on.
-// Session stats (their own document, so older Morphise versions ignore it): two pills by each Claude Code or Codex
-// chat's message box, the Stats panel, the details pane's Session section, and an optional strip under the message box.
+// Session stats (their own document, so older Morphise versions ignore it): the card in Activities for each
+// Claude Code or Codex chat, the Stats panel, the details pane's Session section, and an optional strip under the message box.
 function SessionStatsSetting() {
   const stored = useSettings(statsSettings);
   const [failed, setFailed] = useState<string | null>(null);
@@ -373,7 +373,7 @@ function SessionStatsSetting() {
   return (
     <SettingsSection title="Session stats" info="Turns, model steps, model and tool time, time to first token, output speed, tokens, cache hit, and the tools used (prompts, skills, MCP, shell, file reads and writes) for each Claude Code or Codex chat, read from the chat's own log on the daemon's computer (counts only; nothing is stored or sent). Times come from the log's timestamps, so they are estimates.">
       <SettingsCard>
-        <SwitchField label="Show session stats" hint="The Stats button in each workspace's top bar, the Stats panel, and Session in the Agents view's details." value={stored.values.enabled} onChange={(enabled) => set({ enabled })} error={failed} />
+        <SwitchField label="Show session stats" hint="The Session stats card in Activities, the Stats panel, and Session in the Agents view's details." value={stored.values.enabled} onChange={(enabled) => set({ enabled })} error={failed} />
         <SwitchField label="Strip under the message box (desktop and web)" hint="The same readings in a line under the message box. It reads Paseo's page, so a Paseo update can hide it." value={stored.values.desktopStrip} onChange={(desktopStrip) => set({ desktopStrip })} />
       </SettingsCard>
     </SettingsSection>

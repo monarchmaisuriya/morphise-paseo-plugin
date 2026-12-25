@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Close out replaces Clean up in Activities.** Besides the plan file and the worktree Paseo created, a finished chat now lists the worktrees it made itself, their local branches once merged, and a main checkout that is behind origin. Each shows only when it applies, needs a second press, and has **Keep**. An item that could lose work is disabled, with the reason. Nothing is fetched or pushed, and origin is not touched. The first time you open Activities for an earlier chat, it reads that chat once more to find its worktrees.
+- **The top of Activities stays in place.** The chat's title, state, facts and **Rebuild** no longer scroll away.
+- **Session stats are a card in Activities.** It shows tokens, cache hit, turns, steps, speed and times, and its button opens the whole Session stats panel. The Stats button in the top bar, its popover and its chat picker are gone; the most used skills and MCP tools are in the panel.
+
 ## 0.212.0 - 2026-12-25
 
 - **Activities covers the whole chat.** **Now** shows what you asked last and the tool call under way. **History** replaces Recent turns: every turn from the first message (up to 200), with what you asked, how the reply starts, file changes and the steps it finished. Press a turn for those steps and its reply. Pull requests, evidence, plan files and the first message also come from the whole chat, not only its latest messages. A chat from an earlier version is read once when you open it.

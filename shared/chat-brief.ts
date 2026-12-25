@@ -10,6 +10,7 @@ import { collectEvidence, evidenceSchema, MAX_EVIDENCE } from "./evidence";
 import { commandTitle } from "./command-title";
 import { cutMarkdown, flattenMarkdown, plainLine } from "./markdown-text";
 import { hideSecrets, looksSecret } from "./secret-text";
+import { createdWorktreeSchema, joinWorktrees, worktreeEntered, worktreesAdded, type CreatedWorktree } from "./created-worktrees";
 import { exitCodeOf, plainText, runsTests, testOutcome, type ShellResult } from "./test-run";
 
 export { hideSecrets, looksSecret };
@@ -74,6 +75,8 @@ export const briefSchema = z.object({
   tests: z.object({ outcome: z.enum(["passed", "failed"]), command: z.string(), at: z.string().nullable() }).nullable().default(null),
   evidence: z.array(evidenceSchema).default([]),
   files: z.array(planFileSchema).default([]),
+  // The git worktrees its own commands made, oldest first.
+  worktrees: z.array(createdWorktreeSchema).default([]),
   // The reply the helper last read (its messageId, else its turn id); its questions and paste text belong to it.
   helperRead: z.string().nullable().default(null),
   // Whether it covers the chat from its first message, not only the messages of the last read.
@@ -98,6 +101,14 @@ export const briefDismiss = defineRpc({ name: "activities.dismiss", input: agent
 export const briefReply = defineRpc({ name: "activities.reply", input: agentInput.extend({ at: z.string().min(1).max(64) }), output: z.object({ reply: z.string().nullable() }) });
 /** Moves a plan file the brief offers to the Trash; the daemon looks its path up again by the item's id. */
 export const briefTrashFile = defineRpc({ name: "activities.trash-file", input: agentInput.extend({ itemId: z.string().min(1).max(4200) }), output: z.object({ ok: z.literal(true) }) });
+/** One thing left over from a chat's work that a press tidies: a worktree it made, a merged branch of it, or a main checkout that is behind. */
+export const closeOutItemSchema = z.object({ id: z.string(), kind: z.enum(["worktree", "branch", "forward"]), name: z.string(),
+  /** Why it cannot be done now; null when it can. */
+  blocked: z.string().nullable(), notes: z.array(z.string()), running: z.boolean() });
+export type CloseOutItem = z.infer<typeof closeOutItemSchema>;
+export const briefCloseOut = defineRpc({ name: "activities.close-out", input: agentInput, output: z.object({ items: z.array(closeOutItemSchema) }) });
+/** Does what one item offers; the daemon works it out again by the item's id. `done: false`: it is still at it, and a change follows. */
+export const briefCloseOutRun = defineRpc({ name: "activities.close-out-run", input: agentInput.extend({ itemId: z.string().min(1).max(4200) }), output: z.object({ done: z.boolean() }) });
 /** What a chat's row in the sidebar says in place of its latest message: a question it asked, or text ready to send. */
 export const chatLineSchema = z.object({ agentId: z.string(), kind: z.enum(["question", "paste"]), text: z.string() });
 export type ChatLine = z.infer<typeof chatLineSchema>;
@@ -210,6 +221,16 @@ function planFiles(calls: Iterable<Entry>, earlier: readonly PlanFile[]): PlanFi
     files.set(path, { id: `file:${path}`, name: path.split(/[\\/]/).at(-1)!, path, created: summary.detail === "write" });
   }
   return [...files.values()].slice(-MAX_FILES);
+}
+
+function worktrees(calls: Iterable<Entry>): CreatedWorktree[] {
+  return joinWorktrees([], [...calls].flatMap(({ item }) => {
+    const shell = shellResult(item), call = record(item), detail = record(call?.detail);
+    if (shell) return worktreesAdded(shell, str(detail?.cwd) || null);
+    if (call?.name !== "EnterWorktree" || call.status !== "completed") return [];
+    const output = detail?.output ?? detail?.text;
+    return worktreeEntered(typeof output === "string" ? output : Object.values(record(output) ?? {}).filter((value) => typeof value === "string").join("\n")) ?? [];
+  }));
 }
 
 /** Which step of the latest plan was running when each entry was posted, when exactly one was and it is still in the plan. */
@@ -326,6 +347,7 @@ export function buildBrief(agent: { id: string; parentAgentId: string | null; ti
     tests: lastTests(calls.values()),
     evidence: collectEvidence(messages, earlier?.evidence),
     files: planFiles(calls.values(), earlier?.files ?? []),
+    worktrees: joinWorktrees(earlier?.worktrees ?? [], worktrees(calls.values())),
     helperRead: null,
     whole: false,
     updatedAt: new Date(now).toISOString(),
@@ -352,6 +374,7 @@ export function joinBriefs(older: Brief, newer: Brief): Brief {
     prs: [...older.prs.filter((pr) => before(pr.at) && !newer.prs.some((known) => known.url === pr.url)), ...newer.prs].slice(-MAX_PRS),
     evidence: [...newer.evidence, ...older.evidence.filter((link) => !newer.evidence.some((known) => known.url === link.url))].slice(0, MAX_EVIDENCE),
     files: files.slice(-MAX_FILES),
+    worktrees: joinWorktrees(older.worktrees, newer.worktrees),
     steps,
     labels: newer.steps.length ? newer.labels : [...newer.labels, ...stepsLabel(steps)],
   };
@@ -434,7 +457,7 @@ export function memberOf(brief: Brief, dismissed: ReadonlySet<string>): Member {
   return { agentId: brief.agentId, title: brief.title, state: brief.state, goal: brief.goal?.text ?? null, needsYou: needsYou(shown) };
 }
 
-/** Whether a chat is offered its clean-up: only a top-level chat with nothing left to do: its steps are done, and neither it nor a member is working or asking. */
+/** Whether a chat is offered its close-out list: only a top-level chat with nothing left to do: its steps are done, and neither it nor a member is working or asking. */
 export function offersCleanUp({ brief, members }: BriefView): boolean {
   return !!brief && brief.state === "done" && brief.parentAgentId === null
     && brief.steps.every((step) => step.status === "completed")

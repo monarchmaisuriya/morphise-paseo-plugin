@@ -18,7 +18,7 @@ const HIDES_LINES = /^(?:grep|egrep|rg|sed|awk|head|cut|jq)\b/;
 
 // Text handed to a command in place (`cat <<EOF`): it is no command, and a quote in it is only a character.
 const HEREDOC = /<<-?\s*(["']?)(\w+)\1([^\n]*)\n(?:[\s\S]*?\n)??[ \t]*\2(?=\s|$)/g;
-const withoutHeredocs = (command: string) => command.replace(HEREDOC, "$3");
+export const withoutHeredocs = (command: string) => command.replace(HEREDOC, "$3");
 
 interface Parts { segments: string[]; separators: string[]; hidden: boolean }
 /** The command's parts and what joins them; quoted text and redirections (`2>&1`) never count as a join. */

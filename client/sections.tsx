@@ -48,7 +48,7 @@ import registerFolder from "./folder/register";
 import { MORPHISE_THEME, THEME_ID } from "../shared/polish/theme";
 import { installGlass } from "./glass/web";
 import { Icon } from "./ui/kit";
-import { addStatsHeaderButton, createStatsPanel, STATS_PANEL_ID, statsReader } from "./stats/session-stats";
+import { createStatsPanel, STATS_PANEL_ID, statsReader } from "./stats/session-stats";
 import { startStatsStrip } from "./stats/strip";
 import { SIDEBAR_VIEW_ID, sidebarToggleItem, sidebarViewOf } from "./sidebar-view-choice";
 
@@ -381,14 +381,14 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
     },
     {
       name: "notes",
-      key: ({ profile }) => String(extraOn(profile.chat, "artifacts")),
-      register({ profile }, track) {
-        const artifacts = extraOn(profile.chat, "artifacts");
+      key: ({ profile, stats }) => json([extraOn(profile.chat, "artifacts"), stats.enabled]),
+      register({ profile, stats }, track) {
+        const cards = { artifacts: extraOn(profile.chat, "artifacts"), stats: stats.enabled };
         track(client.addAgentPanel({ id: "notes", title: "Notes", icon: "NotebookPen", Component: NotesPanel }));
-        track(client.addAgentPanel({ id: "activities", title: "Activities", icon: "Activity", Component: createActivitiesPanel(client, artifacts) }));
+        track(client.addAgentPanel({ id: "activities", title: "Activities", icon: "Activity", Component: createActivitiesPanel(client, cards) }));
         // The right sidebar's "+" menu lists only workspace panels, so Activities there is a workspace panel that follows
         // the chat in focus.
-        track(client.addWorkspacePanel({ id: "activities-sidebar", title: "Activities", icon: "Activity", locations: ["explorer", "workspace"], Component: createActivitiesSidebar(client, artifacts) }));
+        track(client.addWorkspacePanel({ id: "activities-sidebar", title: "Activities", icon: "Activity", locations: ["explorer", "workspace"], Component: createActivitiesSidebar(client, cards) }));
         track(
           client.addCommandCenterItem({
             id: "morphise-activities",
@@ -527,14 +527,13 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
       },
     },
     {
-      // Session stats: a Stats button in each workspace's top bar, the Stats panel and its Command Center item.
+      // Session stats: the Stats panel and its Command Center item. Its card is in Activities ("notes" above).
       name: "stats",
-      key: ({ stats, directory }) => json([stats, directory.workspaces]),
-      register({ stats, directory }, track) {
+      key: ({ stats }) => json(stats),
+      register({ stats }, track) {
         if (!stats.enabled) return;
         const read = statsReader(client);
         if (stats.desktopStrip && Platform.OS === "web") track(startStatsStrip(read));
-        for (const workspaceId of directory.workspaces) track(addStatsHeaderButton(client, read, tasks.chats, workspaceId));
         track(client.addAgentPanel({ id: STATS_PANEL_ID, title: "Stats", icon: "Gauge", Component: createStatsPanel(read) }));
         track(
           client.addCommandCenterItem({

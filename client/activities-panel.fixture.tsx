@@ -14,7 +14,7 @@ declare const document: { getElementById(id: string): unknown };
 const colors = { surface0: "#141414", surface1: "#222222", surface2: "#333333", foreground: "#eeeeee", foregroundMuted: "#aaaaaa", border: "#555555", accent: "#4c8dff", accentForeground: "#ffffff", statusWarning: "#e0b040", statusDanger: "#e06060", statusSuccess: "#60b080" };
 const at = "2026-12-25T09:00:00Z";
 const turn = (given: Partial<Turn>): Turn => ({ turnId: "t1", at, outcome: "completed", text: "Fixed it", reply: null, request: "", edits: 0, finished: [], replyKept: false, ...given });
-const base: Brief = { version: 1, whole: true, agentId: "chat", parentAgentId: null, title: "Fix login", state: "done", stateSince: at, goal: { text: "Fix the login bug", source: "model" }, labels: [], questions: [], permissions: [], steps: [], prs: [], failed: [], paste: [], source: { text: "Fix the login bug", at, link: null, messageId: "u1" }, activity: [turn({ reply: "Fixed it" })], edits: 0, readOnly: false, tests: null, evidence: [], files: [], helperRead: null, updatedAt: at };
+const base: Brief = { version: 1, whole: true, agentId: "chat", parentAgentId: null, title: "Fix login", state: "done", stateSince: at, goal: { text: "Fix the login bug", source: "model" }, labels: [], questions: [], permissions: [], steps: [], prs: [], failed: [], paste: [], source: { text: "Fix the login bug", at, link: null, messageId: "u1" }, activity: [turn({ reply: "Fixed it" })], edits: 0, readOnly: false, tests: null, evidence: [], worktrees: [], files: [], helperRead: null, updatedAt: at };
 const ref = { messageId: "a1", turnId: "t1" };
 const failure = { ...ref, messageId: null, title: null, stepIndex: null, at, note: null };
 const planFile = { id: "file:/w/docs/export_plan.md", name: "export_plan.md", path: "/w/docs/export_plan.md", created: true };
@@ -50,6 +50,8 @@ export const situations: Record<string, { brief: Brief | null; members?: BriefVi
   detached: { brief: base, workspace: { gitRuntime: { currentBranch: null, isDirty: false } } },
   unread: { brief: base, workspace: { gitRuntime: null } },
   checkout: { brief: base, workspace: { workspaceKind: "local_checkout", gitRuntime: { isPaseoOwnedWorktree: false } } },
+  // What a chat left in git: a worktree to remove, one that holds work, a merged branch and a main checkout behind.
+  leftovers: { brief: { ...base, title: "Ship the export" } },
   child: { brief: { ...base, parentAgentId: "lead" }, workspace: {} },
   // A long chat at work: the running turn, turns with steps and edits, older ones whose reply is read on a press, many pull requests.
   chat: { brief: { ...base, state: "working", title: "Release the export", steps: [{ text: "Write the export", status: "completed" }, { text: "Release it", status: "in_progress" }],
@@ -66,13 +68,26 @@ window.fixture = { situation: "slack", sent: [] as string[], dismissed: [] as st
 const workspace = { id: "w1", name: "fix-login", title: null, projectId: "p", projectDisplayName: "web", projectRootPath: "/web", projectKind: "git", workspaceKind: "worktree", workspaceDirectory: "/w", status: "done", archivingAt: null, gitRuntime: { currentBranch: "fix-login", isDirty: false, aheadOfOrigin: 2, isPaseoOwnedWorktree: true }, scripts: [] };
 // What the host app gives the panel: this host's workspaces and chats.
 window.host = { workspaces: () => { const given = situations[window.fixture.situation]!.workspace; return given ? [{ ...workspace, ...given, gitRuntime: given.gitRuntime === null ? null : { ...workspace.gitRuntime, ...(given.gitRuntime as object | undefined) } }] : []; }, agents: [{ id: "chat", workspaceId: "w1", parentAgentId: null }, { id: "other", workspaceId: "w1", parentAgentId: null }, { id: "kid", workspaceId: "w1", parentAgentId: "other" }] };
+const leftovers = [
+  { id: "wt-export", kind: "worktree", name: "export", blocked: null, notes: ["Branch feature/export stays; origin/main has all its commits.", "Files git ignores, such as .env, go with the folder."], running: false },
+  { id: "wt-draft", kind: "worktree", name: "export-draft", blocked: "It has uncommitted files, and removing the folder deletes them: src/export.ts.", notes: [], running: false },
+  { id: "br-old", kind: "branch", name: "feature/export-first-try", blocked: null, notes: ["origin/main has all its commits. Its copy on origin stays."], running: false },
+  { id: "ff-web", kind: "forward", name: "web", blocked: null, notes: ["Its main is 7 commits behind origin/main, as of the last fetch."], running: false },
+];
+const counted = { turns: 15, steps: 245, inputTokens: 92_000_000, cachedTokens: 91_200_000, cacheWriteTokens: 957_100, outputTokens: 141_500, timedOutputTokens: 141_500, modelMs: 1_648_000, toolMs: 840_000, ttftMs: 5000, ttftSteps: 1 };
+window.fixture.statsReady = { status: "ready", provider: "claude", partial: false, stats: counted, tools: {} };
+Object.assign(window.fixture, { stats: window.fixture.statsReady, closed: [], panels: [] });
 const client = {
+  openPanel: (...given: unknown[]) => { window.fixture.panels.push(given); },
   rpc: async (contract: { name: string }, input: Record<string, unknown>) => {
     const current = situations[window.fixture.situation]!;
     if (contract.name === "activities.rebuild") { window.fixture.rebuilds = (window.fixture.rebuilds ?? 0) + 1; window.fixture.fresh.push(input.fresh ?? null); }
     if (contract.name === "activities.read" || contract.name === "activities.rebuild") return { brief: current.brief && { ...current.brief, questions: current.brief.questions.filter((q) => !window.fixture.dismissed.includes(q.id)), failed: current.brief.failed.filter((f) => !window.fixture.dismissed.includes(f.id)), files: current.brief.files.filter((f) => !window.fixture.dismissed.includes(f.id) && !window.fixture.trashed.includes(f.id)) }, members: current.members ?? [], helper: true };
     if (contract.name === "activities.dismiss") { window.fixture.dismissed.push(input.itemId); return { ok: true }; }
     if (contract.name === "activities.trash-file") { window.fixture.trashed.push(input.itemId); return { ok: true }; }
+    if (contract.name === "activities.close-out") { if (window.fixture.closeOutFails) throw new Error("Paseo is not connected yet"); return { items: window.fixture.situation === "leftovers" ? leftovers.filter((item) => !window.fixture.closed.includes(item.id) && !window.fixture.dismissed.includes(item.id)).map((item) => ({ ...item, running: window.fixture.slow === item.id })) : [] }; }
+    if (contract.name === "activities.close-out-run") { if (window.fixture.closeOutError) throw new Error(window.fixture.closeOutError); if (window.fixture.slowNext) { window.fixture.slow = input.itemId; return { done: false }; } window.fixture.closed.push(input.itemId); return { done: true }; }
+    if (contract.name === "morphise.stats.read") return window.fixture.stats;
     if (contract.name === "activities.reply") { if (window.fixture.replyFails) throw new Error("offline"); return { reply: input.at === "2026-12-24T03:00:00Z" ? null : `## Reply of ${input.at}` }; }
     if (contract.name === "swarm.read") return current.swarm ?? null;
     if (contract.name === "swarm.start") { window.fixture.started.push(input); current.swarm = { ...current.swarm!, status: "running", members: [{ agentId: "kid-1", title: "API part", result: null, latest: null, gone: false }, { agentId: "kid-2", title: "UI part", result: "done", latest: null, gone: false }] }; return current.swarm; }
@@ -96,9 +111,9 @@ window.host.rpc = async (name: string, input: Record<string, unknown>) => {
   if (name === "artifacts.open") { window.fixture.shown = input; return { path: "/s/report.md" }; }
   return null;
 };
-const Panel = createActivitiesPanel(client as never, true) as unknown as (props: Record<string, unknown>) => React.ReactNode;
+const Panel = createActivitiesPanel(client as never, { artifacts: true, stats: true }) as unknown as (props: Record<string, unknown>) => React.ReactNode;
 const PanelWithoutArtifacts = createActivitiesPanel(client as never) as unknown as (props: Record<string, unknown>) => React.ReactNode;
-const Sidebar = createActivitiesSidebar(client as never, true) as unknown as (props: Record<string, unknown>) => React.ReactNode;
+const Sidebar = createActivitiesSidebar(client as never, { artifacts: true, stats: true }) as unknown as (props: Record<string, unknown>) => React.ReactNode;
 const root = createRoot(document.getElementById("root") as never);
 const light = { surface0: "#ffffff", surface1: "#f4f4f5", surface2: "#e4e4e7", foreground: "#18181b", foregroundMuted: "#66666e", border: "#dcdce0", accent: "#1f5fd0", accentForeground: "#ffffff", statusWarning: "#9a6700", statusDanger: "#c0362c", statusSuccess: "#1a7f45" };
 window.render = (situation: string, compact: boolean, scheme: "dark" | "light" = "dark", artifacts = "none") => {

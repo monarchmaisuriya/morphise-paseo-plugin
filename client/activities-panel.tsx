@@ -16,6 +16,7 @@ import { Button, Icon, IconButton, useTokens, type Tokens } from "./ui/kit";
 import { CleanUp } from "./activities-clean-up";
 import { Excerpt, FirstLine, Group, ICON, indent, RichText, Row, Section, surface, TextButton } from "./activities-parts";
 import { WithArtifacts } from "./activities-artifacts";
+import { StatsCard } from "./activities-stats";
 import { ago, History, NowCard } from "./activities-history";
 import { actionLine, activitiesChat, activitiesCount, latestAction, shownPrs, shownSteps, STEPS_SHOWN } from "./activities-target";
 
@@ -30,8 +31,10 @@ function stateColor(t: Tokens, state: BriefState) {
   return state === "waiting" ? t.c.statusWarning : state === "failed" ? t.c.statusDanger : state === "working" ? t.c.accent : state === "done" ? t.c.statusSuccess : t.c.foregroundMuted;
 }
 
-/** `artifacts`: whether the project's artifacts are listed too. */
-export function createActivitiesPanel(client: PluginClientContext, artifacts = false) {
+/** Cards that a setting can leave out: the project's artifacts, and the chat's session stats. */
+export interface OptionalCards { artifacts?: boolean; stats?: boolean }
+
+export function createActivitiesPanel(client: PluginClientContext, { artifacts = false, stats = false }: OptionalCards = {}) {
   function Body({ agentId, theme, layout, navigation, tab, workspaceId, host }: { agentId: string } & Pick<PluginAgentPanelProps, "theme" | "layout" | "navigation" | "tab" | "workspaceId" | "host">) {
     const t = useTokens(theme, layout.compact);
     const toast = useToast();
@@ -42,6 +45,7 @@ export function createActivitiesPanel(client: PluginClientContext, artifacts = f
     const [ownWorktrees, setOwnWorktrees] = useState(true);
     const [now, setNow] = useState(() => new Date());
     const [action, setAction] = useState<string | null>(null);
+    const [scrolled, setScrolled] = useState(false);
     const generation = useRef(0);
     const load = useCallback(async () => {
       const mine = ++generation.current;
@@ -86,7 +90,7 @@ export function createActivitiesPanel(client: PluginClientContext, artifacts = f
     const act = async (key: string, run: () => Promise<unknown>, done?: string) => {
       if (busy) return;
       setBusy(key);
-      try { await run(); if (done) toast.show(done); }
+      try { const said = await run(); const text = done ?? (typeof said === "string" ? said : null); if (text) toast.show(text); }
       catch (cause) { toast.error(cause instanceof Error ? cause.message : String(cause)); }
       // A failed action can have done part of its work, so the panel reads again either way.
       finally { await load(); setBusy(null); }
@@ -100,18 +104,25 @@ export function createActivitiesPanel(client: PluginClientContext, artifacts = f
       if (error && !view) return <View style={{ padding: t.inset, gap: t.space.sm }}><Text accessibilityRole="alert" style={t.text.danger}>Activities could not load: {error}</Text><Button t={t} label="Try again" onPress={() => void load()} /></View>;
       if (!view) return <View style={{ padding: t.inset }}><Text style={t.text.meta}>Loading…</Text></View>;
       const brief = view.brief;
+      const statsCard = stats ? <StatsCard t={t} client={client} agentId={agentId} workspaceId={workspaceId} /> : null;
       return (
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: t.space.md, gap: t.space.sm }}>
+        <View style={{ flex: 1, minHeight: 0 }}>
+        {/* The header stays while the cards scroll under it, with a line between them once they do. */}
+        <View style={{ paddingHorizontal: t.space.md, paddingTop: t.space.md, borderBottomWidth: 1, borderBottomColor: scrolled ? t.c.border : "transparent" }}>
           <Header t={t} brief={brief} now={now} onRebuild={() => act("rebuild", () => client.rpc(briefRebuild, { agentId, fresh: true }), "Rebuilt from the chat")} busy={busy === "rebuild"} />
+        </View>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: t.space.md, paddingTop: t.space.xs, gap: t.space.sm }} scrollEventThrottle={32} onScroll={(event) => setScrolled(event.nativeEvent.contentOffset.y > 0)}>
+          {brief?.goal?.source === "model" ? <RichText t={t} selectable style={{ color: t.c.foregroundMuted, paddingHorizontal: t.space.xs, paddingBottom: t.space.xs }} text={brief.goal.text} /> : null}
           {swarm && swarm.status !== "discarded" ? <SwarmBlock t={t} swarm={swarm} ownWorktrees={ownWorktrees} setOwnWorktrees={setOwnWorktrees} busy={busy}
             onStart={() => act("swarm:start", () => client.rpc(swarmStart, { leadId: agentId, ownWorktrees }), "Swarm started")}
             onDiscard={() => act("swarm:discard", () => client.rpc(swarmDiscard, { leadId: agentId }), "Split discarded")}
             onFinish={() => act("swarm:finish", () => client.rpc(swarmFinish, { leadId: agentId }), "Sent what has come in")}
             openAgent={navigation ? (id) => navigation.openAgent({ agentId: id }) : undefined} /> : null}
-          {brief ? <BriefBlocks t={t} brief={brief} helper={view.helper} busy={busy} send={send} dismiss={dismiss} now={now} action={action} artifactsCard={artifactsCard} readReply={readReply} copy={(text) => void copyText(text).then(() => toast.show("Copied"), (cause: unknown) => toast.error(String(cause)))} /> : artifactsCard}
+          {brief ? <BriefBlocks t={t} brief={brief} helper={view.helper} busy={busy} send={send} dismiss={dismiss} now={now} action={action} statsCard={statsCard} artifactsCard={artifactsCard} readReply={readReply} copy={(text) => void copyText(text).then(() => toast.show("Copied"), (cause: unknown) => toast.error(String(cause)))} /> : <>{statsCard}{artifactsCard}</>}
           {view.members.length ? <Members t={t} members={view.members} openAgent={navigation ? (id) => navigation.openAgent({ agentId: id }) : undefined} /> : null}
-          <CleanUp t={t} client={client} view={view} hostId={host.id} workspaceId={workspaceId} busy={busy} act={act} keep={(file) => void dismiss(file.id)} trash={(file) => void act(`trash:${file.id}`, () => client.rpc(briefTrashFile, { agentId, itemId: file.id }), `Moved ${file.name} to the Trash`)} />
+          <CleanUp t={t} client={client} view={view} hostId={host.id} workspaceId={workspaceId} busy={busy} act={act} keep={(itemId) => void dismiss(itemId)} trash={(file) => void act(`trash:${file.id}`, () => client.rpc(briefTrashFile, { agentId, itemId: file.id }), `Moved ${file.name} to the Trash`)} />
         </ScrollView>
+        </View>
       );
     };
     return <WithArtifacts on={artifacts} theme={theme} layout={layout} workspaceId={workspaceId} tab={tab} agentId={agentId}>{content}</WithArtifacts>;
@@ -122,8 +133,8 @@ export function createActivitiesPanel(client: PluginClientContext, artifacts = f
 }
 
 // Activities in the right sidebar: one per workspace, showing the chat in focus (see activitiesChat).
-export function createActivitiesSidebar(client: PluginClientContext, artifacts = false) {
-  const Panel = createActivitiesPanel(client, artifacts);
+export function createActivitiesSidebar(client: PluginClientContext, cards: OptionalCards = {}) {
+  const Panel = createActivitiesPanel(client, cards);
   return function ActivitiesSidebar(props: PluginWorkspacePanelProps) {
     const last = useRef<string | null>(null);
     const agentId = useWorkspaceLayout(props.workspaceId, (state) => activitiesChat(state, last.current));
@@ -131,7 +142,7 @@ export function createActivitiesSidebar(client: PluginClientContext, artifacts =
     const t = useTokens(props.theme, props.layout.compact);
     if (!agentId) {
       return (
-        <WithArtifacts on={artifacts} theme={props.theme} layout={props.layout} workspaceId={props.workspaceId} tab={props.tab} agentId={null}>
+        <WithArtifacts on={!!cards.artifacts} theme={props.theme} layout={props.layout} workspaceId={props.workspaceId} tab={props.tab} agentId={null}>
           {(card) => (
             <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: t.space.md, gap: t.space.md }}>
               <Text style={[t.text.meta, { paddingHorizontal: t.space.xs }]}>Open a chat in this workspace to see its Activities here.</Text>
@@ -150,8 +161,8 @@ const PR_PILLS = ["merged", "repos"];
 // What a card below already says.
 const CARD_PILLS = [...PR_PILLS, "failed"];
 
-// The chat's state and since when, its name, and (from the helper) what it is for. The first message is not shown as
-// the goal: it is often an answer ("1-a, 2-b"), and Started from below holds it.
+// The chat's name, its state and since when, and short facts. What it is for scrolls with the cards, and only when the
+// helper wrote it: the first message is often an answer ("1-a, 2-b"), and Started from holds it.
 function Header({ t, brief, now, onRebuild, busy }: { t: Tokens; brief: Brief | null; now: Date; onRebuild(): void; busy: boolean }) {
   const state = brief?.state ?? "idle";
   const since = brief?.stateSince ? ago(brief.stateSince, now) : null;
@@ -162,7 +173,6 @@ function Header({ t, brief, now, onRebuild, busy }: { t: Tokens; brief: Brief | 
         <Text accessibilityRole="header" selectable numberOfLines={2} style={{ flex: 1, minWidth: 0, color: t.c.foreground, fontSize: t.size("lg"), fontWeight: "600" }}>{brief?.title ?? "Untitled chat"}</Text>
         <IconButton t={t} size="sm" icon="RefreshCw" label={busy ? "Rebuilding" : "Rebuild from the chat"} disabled={busy} onPress={onRebuild} />
       </View>
-      {brief?.goal?.source === "model" ? <RichText t={t} selectable style={{ color: t.c.foregroundMuted }} text={brief.goal.text} /> : null}
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: t.space.sm, rowGap: 2 }}>
         <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: stateColor(t, state) }} />
         <Text style={[t.text.meta, { color: stateColor(t, state), fontWeight: "600" }]}>{STATE_LABEL[state]}</Text>
@@ -258,7 +268,7 @@ const EVIDENCE: Record<Brief["evidence"][number]["kind"], { label: string; icon:
   issue: { label: "Issue", icon: "CircleDot" }, run: { label: "Run", icon: "CirclePlay" }, other: { label: "Link", icon: "Link" },
 };
 
-function BriefBlocks({ t, brief, helper, busy, send, dismiss, copy, now, action, artifactsCard, readReply }: { action: string | null; artifactsCard: ReactNode; readReply(at: string): Promise<string | null>; t: Tokens; brief: Brief; helper: boolean; busy: string | null; send(text: string): void; dismiss(...ids: string[]): void; copy(text: string): void; now: Date }) {
+function BriefBlocks({ t, brief, helper, busy, send, dismiss, copy, now, action, statsCard, artifactsCard, readReply }: { action: string | null; statsCard: ReactNode; artifactsCard: ReactNode; readReply(at: string): Promise<string | null>; t: Tokens; brief: Brief; helper: boolean; busy: string | null; send(text: string): void; dismiss(...ids: string[]): void; copy(text: string): void; now: Date }) {
   const [stepsOpen, setStepsOpen] = useState(false);
   const [allPrs, setAllPrs] = useState(false);
   const asks = brief.permissions.length + brief.questions.length;
@@ -303,6 +313,7 @@ function BriefBlocks({ t, brief, helper, busy, send, dismiss, copy, now, action,
           {brief.steps.length > STEPS_SHOWN ? <TextButton t={t} icon={stepsOpen ? "ChevronUp" : "ChevronDown"} label={stepsOpen ? "Show fewer steps" : `Show all ${brief.steps.length} steps`} onPress={() => setStepsOpen(!stepsOpen)} /> : null}
         </Group>
       ) : null}
+      {statsCard}
       {brief.prs.length ? (
         <Group t={t} icon="GitPullRequest" title="Pull requests" summary={(prFacts.some((fact) => fact.endsWith(" merged")) ? prFacts : [brief.prs.length, ...prFacts]).join(" · ")}>
           {prs.map((pr) => <PullRequest key={pr.url} t={t} pr={pr} now={now} />)}

@@ -1,8 +1,9 @@
-// The end of a finished chat's Activities: the plan files it made, and the worktree it ran in.
+// The end of a finished chat's Activities, its close-out list: the plan files it made, the worktree it ran in, and what it
+// left in git (worktrees and merged branches it made, a main checkout that is behind). Each is done on a second press.
 import { type PluginClientContext, useAgents } from "@getpaseo/plugin/client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Text, View } from "react-native";
-import { offersCleanUp, type PlanFile, type BriefView } from "../shared/chat-brief";
+import { briefCloseOut, briefCloseOutRun, offersCleanUp, type CloseOutItem, type PlanFile, type BriefView } from "../shared/chat-brief";
 import { Section } from "./activities-parts";
 import { archiveOutcome, blockedMessage } from "./archive-result";
 import { removeWorktree } from "./clean-up";
@@ -13,7 +14,7 @@ import { Button, Icon, type Tokens } from "./ui/kit";
 const DOUBLE_CLICK_MS = 500;
 
 /** Acts on the second press; the first one is forgotten after 4 seconds. */
-function ConfirmButton({ t, icon, label, confirmLabel, disabled, onConfirm }: { t: Tokens; icon: string; label: string; confirmLabel: string; disabled: boolean; onConfirm(): void }) {
+function ConfirmButton({ t, icon, label, confirmLabel, name, disabled, onConfirm }: { t: Tokens; icon: string; label: string; confirmLabel: string; /** What it acts on, for screen readers. */ name?: string; disabled: boolean; onConfirm(): void }) {
   const [armed, setArmed] = useState(false);
   const armedAt = useRef(0);
   useEffect(() => {
@@ -21,16 +22,39 @@ function ConfirmButton({ t, icon, label, confirmLabel, disabled, onConfirm }: { 
     const timer = setTimeout(() => setArmed(false), 4000);
     return () => clearTimeout(timer);
   }, [armed]);
-  return <Button t={t} size="sm" icon={icon} variant={armed ? "danger" : "secondary"} label={armed ? confirmLabel : label} disabled={disabled} onPress={() => {
+  return <Button t={t} size="sm" icon={icon} variant={armed ? "danger" : "secondary"} label={armed ? confirmLabel : label} accessibilityLabel={name && `${armed ? confirmLabel : label}: ${name}`} disabled={disabled} onPress={() => {
     if (!armed) { armedAt.current = Date.now(); return setArmed(true); }
     if (Date.now() - armedAt.current < DOUBLE_CLICK_MS) return;
     setArmed(false); onConfirm();
   }} />;
 }
 
+/** What one row is, what is said about it, and what it offers. */
+function CloseOutRow({ t, icon, name, notes, onKeep, disabled, children }: { t: Tokens; icon: string; name: string; notes?: string; onKeep(): void; disabled: boolean; children: ReactNode }) {
+  return (
+    <View style={{ gap: 2 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: t.space.xs }}>
+        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 140, minWidth: 0, flexDirection: "row", alignItems: "center", gap: t.space.sm }}>
+          <Icon name={icon} size={14} color={t.c.foregroundMuted} />
+          <Text selectable style={[t.text.body, { flex: 1, minWidth: 0 }]}>{name}</Text>
+        </View>
+        <Button t={t} size="sm" variant="ghost" label="Keep" accessibilityLabel={`Keep ${name}`} disabled={disabled} onPress={onKeep} />
+        {children}
+      </View>
+      {notes ? <Text style={t.text.meta}>{notes}</Text> : null}
+    </View>
+  );
+}
+
+const ACTIONS: Record<CloseOutItem["kind"], { icon: string; press: string; label: string; confirm: string; doing: string; done(name: string): string }> = {
+  worktree: { icon: "FolderGit2", press: "FolderX", label: "Remove worktree", confirm: "Press again to remove", doing: "Removing it. A large folder takes a while.", done: (name) => `Removed worktree ${name}` },
+  branch: { icon: "GitBranch", press: "Trash2", label: "Delete branch", confirm: "Press again to delete", doing: "Deleting it.", done: (name) => `Deleted branch ${name}` },
+  forward: { icon: "FolderGit2", press: "FastForward", label: "Fast-forward", confirm: "Press again to fast-forward", doing: "Fast-forwarding it.", done: (name) => `Fast-forwarded ${name}` },
+};
+
 export function CleanUp({ t, client, view, hostId, workspaceId, busy, act, keep, trash }: {
   t: Tokens; client: PluginClientContext; view: BriefView; hostId: string; workspaceId: string; busy: string | null;
-  act(key: string, run: () => Promise<unknown>, done?: string): Promise<void>; keep(file: PlanFile): void; trash(file: PlanFile): void;
+  act(key: string, run: () => Promise<unknown>, done?: string): Promise<void>; keep(itemId: string): void; trash(file: PlanFile): void;
 }) {
   const hostIds = useMemo(() => [hostId], [hostId]);
   const info = useHostWorkspaces(hostIds).infoOf({ hostId, id: workspaceId });
@@ -38,28 +62,46 @@ export function CleanUp({ t, client, view, hostId, workspaceId, busy, act, keep,
   // A sub-agent closes with the chat that started it, so it counts only when that chat is in another workspace.
   const here = new Set(useAgents({ hosts: hostIds, where: (agent) => agent.workspaceId === workspaceId }).map((agent) => agent.id));
   const others = useAgents({ hosts: hostIds, where: (agent) => agent.workspaceId === workspaceId && agent.id !== chatId && !(agent.parentAgentId && here.has(agent.parentAgentId)) }).length;
-  if (!view.brief || !offersCleanUp(view)) return null;
+  // What git answers takes longer than the brief, so it follows; each new reading of the brief asks again.
+  const offered = offersCleanUp(view);
+  const [git, setGit] = useState<{ items: CloseOutItem[]; error: string | null }>({ items: [], error: null });
+  useEffect(() => {
+    if (!offered || !chatId) return;
+    let current = true;
+    client.rpc(briefCloseOut, { agentId: chatId }).then(({ items }) => { if (current) setGit({ items, error: null }); },
+      (cause: unknown) => { if (current) setGit({ items: [], error: cause instanceof Error ? cause.message : String(cause) }); });
+    return () => { current = false; };
+  }, [client, chatId, offered, view]);
+  if (!view.brief || !offered) return null;
   const { files } = view.brief;
   const worktree = removeWorktree(info, others);
   const name = info && info !== "loading" ? info.name : "this worktree";
-  if (!files.length && !worktree) return null;
+  if (!files.length && !worktree && !git.items.length && !git.error) return null;
   const remove = () => act("worktree", async () => {
     const outcome = archiveOutcome(await client.paseo.workspaces.ref(workspaceId).archive());
     if (outcome.kind === "blocked") throw new Error(blockedMessage(name, outcome.reasons));
     if (outcome.kind === "failed") throw new Error(`Could not remove the worktree: ${outcome.error}`);
   }, `Archived ${name}`);
+  const run = (item: CloseOutItem) => act(`close-out:${item.id}`, async () => {
+    const { done } = await client.rpc(briefCloseOutRun, { agentId: view.brief!.agentId, itemId: item.id });
+    return done ? ACTIONS[item.kind].done(item.name) : `Still working on ${item.name}. It goes from the list when it is done.`;
+  });
   return (
-    <Section t={t} icon="Sparkles" title="Clean up" gap={t.space.sm}>
+    <Section t={t} icon="Sparkles" title="Close out" gap={t.space.sm}>
       {files.map((file) => (
-        <View key={file.id} style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: t.space.xs }}>
-          <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 140, minWidth: 0, flexDirection: "row", alignItems: "center", gap: t.space.sm }}>
-            <Icon name="FileText" size={14} color={t.c.foregroundMuted} />
-            <Text selectable style={[t.text.body, { flex: 1, minWidth: 0 }]}>{file.name}</Text>
-          </View>
-          <Button t={t} size="sm" variant="ghost" label="Keep" accessibilityLabel={`Keep ${file.name}`} disabled={!!busy} onPress={() => keep(file)} />
+        <CloseOutRow key={file.id} t={t} icon="FileText" name={file.name} onKeep={() => keep(file.id)} disabled={!!busy}>
           <ConfirmButton t={t} icon="Trash2" label="Move to Trash" confirmLabel="Press again to move it" disabled={!!busy} onConfirm={() => trash(file)} />
-        </View>
+        </CloseOutRow>
       ))}
+      {git.items.map((item) => {
+        const action = ACTIONS[item.kind];
+        return (
+          <CloseOutRow key={item.id} t={t} icon={action.icon} name={item.name} notes={item.running ? action.doing : item.blocked ?? item.notes.join(" ")} onKeep={() => keep(item.id)} disabled={!!busy || item.running}>
+            <ConfirmButton t={t} icon={action.press} label={action.label} confirmLabel={action.confirm} name={item.name} disabled={!!busy || item.running || item.blocked !== null} onConfirm={() => void run(item)} />
+          </CloseOutRow>
+        );
+      })}
+      {git.error ? <Text accessibilityRole="alert" style={t.text.danger}>What is left in git could not be read: {git.error}</Text> : null}
       {worktree ? (
         <View style={{ gap: t.space.xs }}>
           <View style={{ flexDirection: "row" }}><ConfirmButton t={t} icon="FolderX" label="Remove worktree" confirmLabel="Press again to remove" disabled={!!busy || worktree.blocked !== null} onConfirm={() => void remove()} /></View>

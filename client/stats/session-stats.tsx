@@ -1,20 +1,17 @@
-// Session stats in the app: one Stats button in each workspace's top bar (beside the reminder button) whose popover
-// shows the open chat's readings, a Stats panel, and the rows the Agents details pane shows. Readings come from the
-// daemon (`morphise.stats.read`), which reads the chat's own log; they refresh every 2 s while something on screen
-// shows them. After Harness Stats by kogekiplay (MIT, see NOTICE.md).
-import { type AgentRef, type PluginAgentPanelProps, type PluginButtonContentProps, type PluginButtonIconProps, type PluginButtonRegistration, type PluginClientContext, useAgent, useAgents } from "@getpaseo/plugin/client";
+// Session stats in the app: the Stats panel, and the rows the Agents details pane shows; Activities has a card of them
+// (activities-stats.tsx). Readings come from the daemon (`morphise.stats.read`), which reads the chat's own log; they
+// refresh every 2 s while something on screen shows them. After Harness Stats by kogekiplay (MIT, see NOTICE.md).
+import { type AgentRef, type PluginAgentPanelProps, type PluginClientContext, useAgent, useAgents } from "@getpaseo/plugin/client";
 import { type ReactNode, useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { cacheHitShare, outputSpeed, type StatsReadResult, statsRead, timeToFirstToken, totalTokens, type TurnReading } from "../../shared/stats";
 import type { ChatTools } from "../../shared/activity";
 import { chatName } from "../../shared/chat-status";
-import { activityRows, cacheHitTone, formatDuration, formatShare, formatSpeed, formatTokens, headerLabel, paceLine, rankedUses, timeLine, timeSplit, tokenParts, toolsRows, topTokenParts, turnRows, usageRows } from "../../shared/stats-format";
+import { activityRows, cacheHitTone, formatDuration, formatShare, formatSpeed, formatTokens, rankedUses, timeSplit, tokenParts, toolsRows, turnRows, usageRows } from "../../shared/stats-format";
 import { BLUE, PURPLE, withAlpha } from "../ui/hues";
 import { formatElapsed } from "../../shared/time-text";
-import { type Chats, chatForWorkspace } from "../chats";
-import { createValueStore, type ValueStore, useValue } from "../profile-store";
 import { createStatsCache } from "./cache";
-import { Button, Card, Icon, PopoverBody, STAT_ROW_GAP, StatTile, Tag, type Tokens, useTokens } from "../ui/kit";
+import { Button, Card, STAT_ROW_GAP, StatTile, type Tokens, useTokens } from "../ui/kit";
 import { radius } from "../../shared/design/tokens";
 
 export const STATS_PANEL_ID = "stats";
@@ -22,7 +19,7 @@ const REFRESH_MS = 2000;
 
 export type StatsReader = (agentId: string, turns?: boolean) => Promise<StatsReadResult>;
 
-// One reader, with one cache, per app connection, shared by the pills, the panel and the details pane.
+// One reader, with one cache, per app connection, shared by Activities, the panel and the details pane.
 const readers = new WeakMap<PluginClientContext, StatsReader>();
 export function statsReader(client: PluginClientContext): StatsReader {
   let read = readers.get(client);
@@ -69,10 +66,6 @@ export function StatsRows({ t, result, kinds }: { t: Tokens; result: StatsReadRe
     </View>
   );
 }
-
-// The chat open in Morphise's sidebar view, which knows it (top-bar buttons are told only their workspace); null when
-// that view is not in use, and the stats button then shows the workspace's first open chat.
-export const openChat = createValueStore<string | null>(null);
 
 // A labelled number: small muted label, the value below; `size` "hero" for the two headline readings.
 function Figure({ t, label, value, tone, size = "small", align = "left" }: { t: Tokens; label: string; value: string; tone?: string; size?: "hero" | "small"; align?: "left" | "right" }) {
@@ -315,70 +308,8 @@ function NoReading({ t, result }: { t: Tokens; result: Exclude<StatsReadResult, 
   return <Text style={t.text.small}>{result.reason}</Text>;
 }
 
-const hitColor = (t: Tokens, hit: number | null) => (hit === null ? undefined : { good: t.c.statusSuccess, fair: t.c.statusWarning, poor: t.c.statusDanger }[cacheHitTone(hit)]);
+export const hitColor = (t: Tokens, hit: number | null) => (hit === null ? undefined : { good: t.c.statusSuccess, fair: t.c.statusWarning, poor: t.c.statusDanger }[cacheHitTone(hit)]);
 const partColors = (t: Tokens) => ({ cacheRead: t.c.statusSuccess, cacheWrite: t.c.statusWarning, output: PURPLE, newInput: t.c.foregroundMuted });
-
-const GLANCE_TOOLS = 3;
-
-// The popover: a glance, not the whole panel. Total tokens and cache hit, one bar with its two biggest parts named,
-// the pace in a line or two, and the three most used skills and MCP tools; every other reading is in the panel.
-function StatsGlance({ t, result }: { t: Tokens; result: StatsReadResult | null }) {
-  if (!result || result.status !== "ready") return <NoReading t={t} result={result} />;
-  const { stats, tools } = result;
-  const hit = cacheHitShare(stats);
-  const partColor = partColors(t);
-  const parts = tokenParts(stats);
-  const time = timeLine(stats);
-  const uses = rankedUses(tools).slice(0, GLANCE_TOOLS);
-  return (
-    <View style={{ gap: 16 }}>
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", gap: 12 }}>
-        <Figure t={t} size="hero" label="Total tokens" value={formatTokens(totalTokens(stats))} />
-        <Figure t={t} size="hero" label="Cache hit" value={formatShare(hit)} tone={hitColor(t, hit)} align="right" />
-      </View>
-      <View style={{ gap: 8 }}>
-        <StackedBar t={t} height={8} label={parts.map((part) => `${part.label} ${formatTokens(part.tokens)}`).join(", ")} parts={parts.map((part) => ({ share: part.share, color: partColor[part.key] }))} />
-        <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 12, rowGap: 4 }}>
-          {topTokenParts(stats, 2).map((part) => (
-            <View key={part.key} style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-              <View style={{ width: 7, height: 7, borderRadius: radius.sm, backgroundColor: partColor[part.key] }} />
-              <Text style={[t.text.small, { color: t.c.foregroundMuted }]}>{part.label}</Text>
-              <Text style={[t.text.small, { color: t.c.foreground, fontVariant: ["tabular-nums"] }]}>{formatTokens(part.tokens)}</Text>
-            </View>
-          ))}
-        </View>
-      </View>
-      <View style={{ gap: 4 }}>
-        <Text style={[t.text.small, { color: t.c.foregroundMuted, fontVariant: ["tabular-nums"] }]} numberOfLines={1}>
-          {paceLine(stats)}
-        </Text>
-        {time ? (
-          <Text style={[t.text.small, { color: t.c.foregroundMuted, fontVariant: ["tabular-nums"] }]} numberOfLines={1}>
-            {time}
-          </Text>
-        ) : null}
-      </View>
-      {uses.length ? (
-        <View style={{ gap: 8, paddingTop: 16, borderTopWidth: 1, borderTopColor: t.c.border }}>
-          <Text style={t.text.meta}>Most used</Text>
-          <View style={{ gap: 6 }}>
-            {uses.map((use) => (
-              <View key={`${use.kind}:${use.name}`} accessibilityLabel={`${use.name}, ${use.kind === "skill" ? "skill" : "MCP tool"}, used ${use.count} times`} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                <Text style={[t.text.body, { flex: 1 }]} numberOfLines={1} ellipsizeMode="middle">
-                  {use.name}
-                  {use.kind === "skill" ? <Text style={[t.text.small, { color: t.c.foregroundMuted }]}>  skill</Text> : null}
-                </Text>
-                {use.failures ? <Text style={[t.text.small, { color: t.c.statusDanger }]}>{use.failures} failed</Text> : null}
-                <Text style={[t.text.small, { color: t.c.foregroundMuted, fontVariant: ["tabular-nums"] }]}>{use.count}</Text>
-              </View>
-            ))}
-          </View>
-        </View>
-      ) : null}
-      {result.partial ? <Text style={t.text.small}>Still reading a long log; the numbers grow as it goes.</Text> : null}
-    </View>
-  );
-}
 
 const TURN_ROWS = 10;
 // A turn whose opening line had no timestamp has no start time (0).
@@ -509,60 +440,6 @@ function SubAgentsCard({ t, read, agentId }: { t: Tokens; read: StatsReader; age
       {subs.length > SUB_AGENT_ROWS ? <Button t={t} variant="ghost" label={all ? "Show fewer" : `Show all ${subs.length}`} onPress={() => setAll(!all)} /> : null}
     </Card>
   );
-}
-
-// The Stats button in one workspace's top bar. Its icon polls the chat on screen and writes the label (tokens and cache
-// hit); its popover picks among the workspace's open chats.
-export function addStatsHeaderButton(client: PluginClientContext, read: StatsReader, chats: ValueStore<Chats>, workspaceId: string): () => void {
-  let registration: PluginButtonRegistration | null = null;
-  const useDefaultChat = () => chatForWorkspace(useValue(chats), workspaceId, useValue(openChat));
-  function StatsButtonIcon(props: PluginButtonIconProps) {
-    const result = useSessionStats(read, useDefaultChat());
-    const label = headerLabel(result);
-    useEffect(() => registration?.update({ label }), [label]);
-    return <Icon name="Gauge" size={props.size} color={props.color} />;
-  }
-  function StatsPopover(props: PluginButtonContentProps) {
-    const t = useTokens(props.theme, props.layout.compact);
-    const list = useValue(chats);
-    const fallback = useDefaultChat();
-    const [picked, setPicked] = useState<string | null>(null);
-    const open = [...list].filter(([, chat]) => chat.workspaceId === workspaceId && !chat.closed);
-    const chatId = picked && list.has(picked) ? picked : fallback;
-    const result = useSessionStats(read, chatId);
-    return (
-      <PopoverBody t={t} width={420} gap={16}>
-        {open.length > 1 ? (
-          // Pulled out by the tabs' own padding, so their text lines up with the readings below.
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -8 }} contentContainerStyle={{ gap: 6 }}>
-            {open.map(([id, chat]) => (
-              <Tag key={id} t={t} label={chat.title} on={id === chatId} onPress={() => setPicked(id)} />
-            ))}
-          </ScrollView>
-        ) : null}
-        {chatId ? <StatsGlance t={t} result={result} /> : <Text style={t.text.small}>Open a chat in this workspace to see its stats.</Text>}
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, borderTopWidth: 1, borderTopColor: t.c.border, paddingTop: 8 }}>
-          <Text style={[t.text.small, { flex: 1, color: t.c.foregroundMuted }]} numberOfLines={1}>
-            From the chat's log · times are estimated
-          </Text>
-          {chatId ? (
-            <Button
-              t={t}
-              variant="ghost"
-              icon="PanelRight"
-              label="Open panel"
-              onPress={() => {
-                props.close();
-                client.openPanel(STATS_PANEL_ID, { workspaceId, agentId: chatId });
-              }}
-            />
-          ) : null}
-        </View>
-      </PopoverBody>
-    );
-  }
-  registration = client.addHeaderButton({ id: "morphise-stats", workspaceId, button: { title: "Session stats", label: "Stats", icon: StatsButtonIcon, behavior: { kind: "popover", Content: StatsPopover } } });
-  return () => registration?.remove();
 }
 
 // The Stats panel for a chat: every reading at once.
