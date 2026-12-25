@@ -3,20 +3,33 @@
 // an optional model helper (off by default). Plan: docs/2026-12-24-2344_activities-panel_plan.md.
 import { defineRpc, defineSettings, defineSubscription } from "@getpaseo/plugin";
 import { z } from "zod";
-import { readSteps } from "./steps";
-import { extractPrLinks } from "./workspace-pr";
+import { runningTask, readSteps, taskIndex } from "./steps";
+import { extractPrLinks, RecordedPrSchema } from "./workspace-pr";
 import { summarizeToolCall } from "./chat-view";
+import { collectEvidence, evidenceSchema } from "./evidence";
+import { hideSecrets, looksSecret } from "./secret-text";
+import { exitCodeOf, plainText, runsTests, testOutcome, type ShellResult } from "./test-run";
+
+export { hideSecrets, looksSecret };
 
 export const ACTIVITIES_PANEL_ID = "activities";
 export const MAX_ACTIVITY = 10;
 export const MAX_FAILED = 5;
+const MAX_FILES = 20;
 
 const stepSchema = z.object({ text: z.string(), status: z.enum(["pending", "in_progress", "completed"]) });
 const itemRef = { id: z.string(), messageId: z.string().nullable(), turnId: z.string().nullable() };
 export const questionSchema = z.object({ ...itemRef, text: z.string(), answers: z.array(z.string().max(40)).max(4) });
 export const pasteSchema = z.object({ ...itemRef, label: z.string(), text: z.string() });
-export const failedSchema = z.object({ ...itemRef, command: z.string(), exitCode: z.number().nullable() });
-export const prSchema = z.object({ url: z.string(), number: z.number(), repo: z.string(), at: z.string().nullable() });
+export const failedSchema = z.object({ ...itemRef, command: z.string(), exitCode: z.number().nullable(),
+  // The step of `steps` that was running when it failed, when it failed, and its first line that reads like an error.
+  stepIndex: z.number().nullable().default(null), at: z.string().nullable().default(null), note: z.string().nullable().default(null) });
+export const prSchema = z.object({ url: z.string(), number: z.number(), repo: z.string(), at: z.string().nullable(),
+  // GitHub's own answer, added by the daemon; null until it is known.
+  status: RecordedPrSchema.pick({ state: true, checks: true, review: true, fetchedAt: true }).nullable().default(null) });
+/** A plan file the chat touched. `created`: the chat wrote it before it read or edited it, so it is the chat's own. */
+export const planFileSchema = z.object({ id: z.string(), name: z.string(), path: z.string(), created: z.boolean() });
+export type PlanFile = z.infer<typeof planFileSchema>;
 export const activitySchema = z.object({ turnId: z.string().nullable(), at: z.string().nullable(), outcome: z.enum(["completed", "failed", "canceled"]), text: z.string() });
 export const permissionSchema = z.object({ id: z.string(), title: z.string() });
 
@@ -37,6 +50,13 @@ export const briefSchema = z.object({
   paste: z.array(pasteSchema),
   source: z.object({ text: z.string(), at: z.string().nullable(), link: z.string().nullable(), messageId: z.string().nullable() }).nullable(),
   activity: z.array(activitySchema),
+  // The latest turn's completed file edits (null: not known), and whether all its tool calls only read.
+  edits: z.number().nullable().default(null),
+  readOnly: z.boolean().default(false),
+  // The last test run whose result can be read, until a file changes after a pass.
+  tests: z.object({ outcome: z.enum(["passed", "failed"]), command: z.string(), at: z.string().nullable() }).nullable().default(null),
+  evidence: z.array(evidenceSchema).default([]),
+  files: z.array(planFileSchema).default([]),
   // The reply the helper last read (its messageId, else its turn id); its questions and paste text belong to it.
   helperRead: z.string().nullable().default(null),
   updatedAt: z.string(),
@@ -53,32 +73,11 @@ export type BriefView = z.infer<typeof briefViewSchema>;
 const agentInput = z.object({ agentId: z.string().min(1).max(200) });
 export const briefRead = defineRpc({ name: "activities.read", input: agentInput, output: briefViewSchema });
 export const briefRebuild = defineRpc({ name: "activities.rebuild", input: agentInput, output: briefViewSchema });
-export const briefDismiss = defineRpc({ name: "activities.dismiss", input: agentInput.extend({ itemId: z.string().min(1).max(400) }), output: z.object({ ok: z.literal(true) }) });
+export const briefDismiss = defineRpc({ name: "activities.dismiss", input: agentInput.extend({ itemId: z.string().min(1).max(4200) }), output: z.object({ ok: z.literal(true) }) });
 export const briefChanges = defineSubscription({ name: "activities.changes", input: agentInput, event: z.object({ agentId: z.string() }) });
 
 /** Activities' host settings: the model helper is off until turned on (Settings, Chat). */
 export const activitiesSettings = defineSettings({ id: "activities", scope: "host", version: 1, schema: z.object({ helper: z.boolean().default(false) }) });
-
-// ---- Secrets ----------------------------------------------------------------------------------------------------
-
-const SECRET = [
-  /\bsk-[A-Za-z0-9_-]{16,}/g,
-  /\bgh[pousr]_[A-Za-z0-9]{20,}/g,
-  /\bgithub_pat_[A-Za-z0-9_]{20,}/g,
-  /\bxox[abposr]-[A-Za-z0-9-]{10,}/g,
-  /\bAKIA[0-9A-Z]{16}\b/g,
-  /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(-----END [A-Z ]*PRIVATE KEY-----|$)/g,
-  // Long base64 runs, but not hex (commit hashes) and not paths: needs upper and lower case and a digit, and no slash.
-  /\b(?=[A-Za-z0-9+]*[A-Z])(?=[A-Za-z0-9+]*[a-z])(?=[A-Za-z0-9+]*[0-9])[A-Za-z0-9+]{40,}={0,2}(?![A-Za-z0-9+/=])/g,
-];
-/** True when the text holds something shaped like a key or token. */
-export function looksSecret(value: string): boolean {
-  return SECRET.some((pattern) => { pattern.lastIndex = 0; return pattern.test(value); });
-}
-/** The text with each key-shaped span replaced by "[hidden]". */
-export function hideSecrets(value: string): string {
-  return SECRET.reduce((out, pattern) => out.replace(pattern, "[hidden]"), value);
-}
 
 // ---- Rules ------------------------------------------------------------------------------------------------------
 
@@ -119,8 +118,75 @@ function lastAssistant(entries: readonly Entry[]): Entry | null {
   return null;
 }
 
-/** The rule-built brief from a chat's timeline (oldest first) and its live state. The model fields stay empty. */
-export function buildBrief(agent: { id: string; parentAgentId: string | null; title: string | null }, entries: readonly Entry[], live: LiveState, outcomes: ReadonlyMap<string, "completed" | "failed" | "canceled">, now: number): Brief {
+/** Each tool call once, in the order it began, as its last entry has it. */
+function toolCalls(entries: readonly Entry[]): Map<string, Entry> {
+  const calls = new Map<string, Entry>();
+  for (const entry of entries) { const item = record(entry.item); if (item?.type === "tool_call") calls.set(str(item.callId) || `#${calls.size}`, entry); }
+  return calls;
+}
+
+/** A shell call as it ran, whole: rows cut the command to its first line. */
+function shellResult(item: unknown): ShellResult | null {
+  const summary = summarizeToolCall(item);
+  const detail = record(record(item)?.detail);
+  return summary?.detail === "shell" ? { command: str(detail?.command), output: str(detail?.output), status: summary.status, exitCode: typeof detail?.exitCode === "number" ? detail.exitCode : null } : null;
+}
+
+const COMMAND_CUT = 200;
+const ERROR_LINE = /\b(?:error|fatal|failed|failure|panic|exception|assert\w*|cannot|not found|denied|refused|timed out)\b|\w(?:Error|Exception)\b|[✗✘×]/i;
+/** The line of a failed command that says why: the first that reads like an error, else the last. */
+function failureNote(output: string): string | null {
+  const lines = plainText(output).split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !/^Exit code \d+$/i.test(line));
+  const line = lines.find((value) => ERROR_LINE.test(value)) ?? lines.at(-1);
+  return line ? hideSecrets(oneLine(line, 200)) : null;
+}
+
+/** The last test run's result; a newer run that cannot be read, or a file changed after a pass, leaves none. */
+function lastTests(calls: Iterable<Entry>): Brief["tests"] {
+  let tests: Brief["tests"] = null;
+  for (const entry of calls) {
+    const shell = shellResult(entry.item);
+    if (shell && runsTests(shell.command)) {
+      const outcome = testOutcome(shell);
+      tests = outcome && { outcome, command: hideSecrets(oneLine(shell.command, COMMAND_CUT)), at: entry.timestamp ?? null };
+    } else if (tests?.outcome === "passed") {
+      const summary = summarizeToolCall(entry.item);
+      if ((summary?.detail === "edit" || summary?.detail === "write") && summary.status === "completed") tests = null;
+    }
+  }
+  return tests;
+}
+
+const isPlanFile = (path: string) => /\.md$/i.test(path) && (/(?:^|[^a-z])plan(?:[^a-z]|$)/i.test(path.split(/[\\/]/).at(-1)!) || /[\\/]plans[\\/]/i.test(path));
+/** The plan files the chat touched, oldest first. What was first known about a file stays: only the first touch tells who made it. */
+function planFiles(calls: Iterable<Entry>, earlier: readonly PlanFile[]): PlanFile[] {
+  const files = new Map(earlier.map((file) => [file.path, file]));
+  for (const entry of calls) {
+    const summary = summarizeToolCall(entry.item);
+    if (summary?.status !== "completed" || !["read", "edit", "write"].includes(summary.detail)) continue;
+    const detail = record(record(entry.item)?.detail);
+    const path = str(detail?.filePath);
+    if (!isPlanFile(path) || files.has(path)) continue;
+    files.set(path, { id: `file:${path}`, name: path.split(/[\\/]/).at(-1)!, path, created: summary.detail === "write" });
+  }
+  return [...files.values()].slice(-MAX_FILES);
+}
+
+/** Which step of the latest plan was running when each entry was posted, when exactly one was and it is still in the plan. */
+function stepsRunning(entries: readonly Entry[]): Map<Entry, number> {
+  const plan = [...entries].reverse().find((entry) => readSteps(entry.item))?.item;
+  const at = new Map<Entry, number>();
+  let index: number | null = null;
+  for (const entry of entries) {
+    if (readSteps(entry.item)) { const task = runningTask(entry.item); index = task ? taskIndex(plan, task) : null; }
+    if (index !== null) at.set(entry, index);
+  }
+  return at;
+}
+
+/** The rule-built brief from a chat's timeline (oldest first) and its live state. The model fields stay empty. `earlier`
+ *  is the stored brief: evidence and plan files it holds stay when their messages are older than the entries read. */
+export function buildBrief(agent: { id: string; parentAgentId: string | null; title: string | null }, entries: readonly Entry[], live: LiveState, outcomes: ReadonlyMap<string, "completed" | "failed" | "canceled">, now: number, earlier: Brief | null = null): Brief {
   const all = turns(entries);
   let steps: Brief["steps"] = [];
   for (let index = entries.length - 1; index >= 0; index--) { const found = readSteps(entries[index]!.item); if (found) { steps = found; break; } }
@@ -130,18 +196,16 @@ export function buildBrief(agent: { id: string; parentAgentId: string | null; ti
     const repo = `${link.owner}/${link.repo}`;
     const known = prs.findIndex((pr) => pr.url === link.url);
     if (known >= 0) prs.splice(known, 1);
-    prs.push({ url: link.url, number: link.number, repo, at: link.at });
+    prs.push({ url: link.url, number: link.number, repo, at: link.at, status: null });
   }
   // Failed commands in the latest turns that have any; each call counted once, in its latest state.
   const failed: Brief["failed"] = [];
+  const stepAt = stepsRunning(entries);
   for (const turn of [...all].reverse()) {
-    const calls = new Map<string, Entry>();
-    for (const entry of turn.entries) { const item = record(entry.item); if (item?.type === "tool_call") calls.set(str(item.callId) || `#${calls.size}`, entry); }
-    for (const [callId, entry] of [...calls].reverse()) {
-      const summary = summarizeToolCall(entry.item);
-      if (summary?.detail !== "shell" || summary.status !== "failed") continue;
-      const exit = /^exit (\d+)$/.exec(summary.facts.find((fact) => fact.startsWith("exit ")) ?? "");
-      failed.push({ id: `failed:${entry.turnId ?? ""}:${callId}`, messageId: null, turnId: entry.turnId ?? null, command: hideSecrets(oneLine(summary.subject, 200)), exitCode: exit ? Number(exit[1]) : null });
+    for (const [callId, entry] of [...toolCalls(turn.entries)].reverse()) {
+      const shell = shellResult(entry.item);
+      if (shell?.status !== "failed") continue;
+      failed.push({ id: `failed:${entry.turnId ?? ""}:${callId}`, messageId: null, turnId: entry.turnId ?? null, command: hideSecrets(oneLine(shell.command.trim().split("\n")[0]!, COMMAND_CUT)), exitCode: exitCodeOf(shell), stepIndex: stepAt.get(entry) ?? null, at: entry.timestamp ?? null, note: failureNote(shell.output) });
       if (failed.length >= MAX_FAILED) break;
     }
     if (failed.length) break;
@@ -158,12 +222,20 @@ export function buildBrief(agent: { id: string; parentAgentId: string | null; ti
   const state: BriefState = live.permissions.length ? "waiting" : live.running ? "working" : live.outcome === "failed" ? "failed" : live.outcome ? "done" : all.length ? "done" : "idle";
   const labels: string[] = [];
   const latest = all.at(-1);
+  let edits: number | null = null;
+  let readOnly = false;
   if (latest) {
-    let edits = 0;
-    for (const entry of latest.entries.slice(1)) { const summary = summarizeToolCall(entry.item); if ((summary?.detail === "edit" || summary?.detail === "write") && summary.status === "completed") edits++; }
+    const calls = [...toolCalls(latest.entries.slice(1)).values()].flatMap((entry) => summarizeToolCall(entry.item) ?? []);
+    edits = calls.filter((call) => (call.detail === "edit" || call.detail === "write") && call.status === "completed").length;
+    readOnly = !live.running && calls.every((call) => call.detail === "read" || call.detail === "search" || call.detail === "fetch");
     if (!live.running) labels.push(edits ? `${edits} file change${edits === 1 ? "" : "s"}` : "No files changed");
   }
   if (steps.length) labels.push(`${steps.filter((step) => step.status === "completed").length} of ${steps.length} steps done`);
+  const calls = toolCalls(entries);
+  const messages = entries.flatMap((entry) => {
+    const text = promptText(entry.item) ?? (record(entry.item)?.type === "assistant_message" ? str(record(entry.item)?.text) : "");
+    return text ? [{ text, at: entry.timestamp ?? null }] : [];
+  });
   return {
     version: 1,
     agentId: agent.id,
@@ -181,6 +253,11 @@ export function buildBrief(agent: { id: string; parentAgentId: string | null; ti
     paste: [],
     source,
     activity,
+    edits,
+    readOnly,
+    tests: lastTests(calls.values()),
+    evidence: collectEvidence(messages, earlier?.evidence),
+    files: planFiles(calls.values(), earlier?.files ?? []),
     helperRead: null,
     updatedAt: new Date(now).toISOString(),
   };
@@ -235,7 +312,7 @@ export function latestReply(entries: readonly Entry[]): { text: string; messageI
 
 /** Takes out dismissed items. */
 export function visibleBrief(brief: Brief, dismissed: ReadonlySet<string>): Brief {
-  return { ...brief, questions: brief.questions.filter((item) => !dismissed.has(item.id)), paste: brief.paste.filter((item) => !dismissed.has(item.id)), failed: brief.failed.filter((item) => !dismissed.has(item.id)) };
+  return { ...brief, questions: brief.questions.filter((item) => !dismissed.has(item.id)), paste: brief.paste.filter((item) => !dismissed.has(item.id)), failed: brief.failed.filter((item) => !dismissed.has(item.id)), files: brief.files.filter((item) => !dismissed.has(item.id)) };
 }
 
 /** How many things need the person: open prompts and unanswered questions. */
