@@ -5,7 +5,7 @@ import { copyText, useToast } from "@getpaseo/plugin/client/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { briefChanges, briefDismiss, briefRead, briefRebuild, briefTrashFile, type Brief, type BriefState, type BriefView, type Member } from "../shared/chat-brief";
-import { briefPills, type BriefPill } from "../shared/brief-pills";
+import { briefPills } from "../shared/brief-pills";
 import { PR_STATUS_AGE_MS, prStages, prStanding, type PrStage } from "../shared/pr-stages";
 import { overlaps, swarmDiscard, swarmFinish, swarmRead, swarmStart, type Swarm } from "../shared/swarm";
 import { formatElapsed } from "../shared/time-text";
@@ -13,9 +13,9 @@ import { stillOpen } from "../shared/workspace-pr";
 import { commandTitle } from "../shared/command-title";
 import { plainLine } from "../shared/markdown-text";
 import { Prose } from "./polish/rows/prose";
-import { Button, Icon, IconButton, Tag, useTokens, type Tokens } from "./ui/kit";
+import { Button, Icon, IconButton, useTokens, type Tokens } from "./ui/kit";
 import { CleanUp } from "./activities-clean-up";
-import { Excerpt, FirstLine, Group, ICON, indent, RichText, Row, Section, TextButton } from "./activities-parts";
+import { Excerpt, FirstLine, Group, ICON, indent, RichText, Row, Section, surface, TextButton } from "./activities-parts";
 import { activitiesChat, activitiesCount, shownSteps, STEPS_SHOWN } from "./activities-target";
 
 // A little longer than a status is good for, so each read finds it due.
@@ -120,34 +120,32 @@ export function createActivitiesSidebar(client: PluginClientContext) {
 
 // Facts about the pull requests, shown beside their title.
 const PR_PILLS = ["merged", "repos"];
+// What a card below already says.
+const CARD_PILLS = [...PR_PILLS, "failed"];
 
 // The chat's state and since when, its name, and (from the helper) what it is for. The first message is not shown as
 // the goal: it is often an answer ("1-a, 2-b"), and Started from below holds it.
 function Header({ t, brief, now, onRebuild, busy }: { t: Tokens; brief: Brief | null; now: Date; onRebuild(): void; busy: boolean }) {
   const state = brief?.state ?? "idle";
   const since = brief?.stateSince ? ago(brief.stateSince, now) : null;
-  const pills = brief ? briefPills(brief).filter((pill) => !PR_PILLS.includes(pill.key)) : [];
-  const loud = pills.filter((pill) => pill.tone !== "muted"), quiet = pills.filter((pill) => pill.tone === "muted");
+  const facts = brief ? briefPills(brief).filter((pill) => !CARD_PILLS.includes(pill.key)) : [];
   return (
-    <View style={{ gap: t.space.xs, paddingHorizontal: t.space.xs, paddingBottom: t.space.xs }}>
+    <View style={{ gap: t.space.xs, paddingHorizontal: t.space.xs, paddingBottom: t.space.sm }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.sm }}>
         <Text accessibilityRole="header" selectable numberOfLines={2} style={{ flex: 1, minWidth: 0, color: t.c.foreground, fontSize: t.size("lg"), fontWeight: "600" }}>{brief?.title ?? "Untitled chat"}</Text>
         <IconButton t={t} size="sm" icon="RefreshCw" label={busy ? "Rebuilding" : "Rebuild from the chat"} disabled={busy} onPress={onRebuild} />
       </View>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.sm }}>
-        <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: stateColor(t, state) }} />
-        <Text style={[t.text.heading, { color: stateColor(t, state) }]}>{STATE_LABEL[state]}</Text>
-        <Text numberOfLines={1} style={[t.text.meta, { flex: 1 }]}>{since ?? ""}</Text>
-      </View>
       {brief?.goal?.source === "model" ? <RichText t={t} selectable style={{ color: t.c.foregroundMuted }} text={brief.goal.text} /> : null}
-      {loud.length ? <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.space.xs, paddingTop: t.space.xs }}>{loud.map((pill) => <Tag key={pill.key} t={t} label={pill.text} color={toneColor(t, pill.tone)} />)}</View> : null}
-      {quiet.length ? <Text style={t.text.meta}>{quiet.map((pill) => pill.text).join(" · ")}</Text> : null}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: t.space.sm, rowGap: 2 }}>
+        <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: stateColor(t, state) }} />
+        <Text style={[t.text.meta, { color: stateColor(t, state), fontWeight: "600" }]}>{STATE_LABEL[state]}</Text>
+        {since ? <Text style={t.text.meta}>{since}</Text> : null}
+        {facts.map((fact) => <Text key={fact.key} style={[t.text.meta, fact.tone === "danger" && { color: t.c.statusDanger }]}>{`· ${fact.text}`}</Text>)}
+      </View>
       {!brief ? <Text style={t.text.meta}>No messages yet. This fills in after the first turn.</Text> : null}
     </View>
   );
 }
-
-const toneColor = (t: Tokens, tone: BriefPill["tone"]) => tone === "success" ? t.c.statusSuccess : tone === "warning" ? t.c.statusWarning : tone === "danger" ? t.c.statusDanger : t.c.foregroundMuted;
 
 const exitText = (exitCode: number | null) => (exitCode === null ? "failed" : `exit ${exitCode}`);
 
@@ -157,24 +155,23 @@ const fixRequest = (failed: Brief["failed"][number]) => {
 };
 
 // What the command does and the line that says why it failed; on a press the whole command and what to do about it.
-function FailedCommand({ t, failed, now, busy, send, dismiss, copy }: { t: Tokens; failed: Brief["failed"][number]; now: Date; busy: string | null; send(text: string): void; dismiss(...ids: string[]): void; copy(text: string): void }) {
+function FailedCommand({ t, failed, marked, now, busy, send, dismiss, copy }: { t: Tokens; marked: boolean; failed: Brief["failed"][number]; now: Date; busy: string | null; send(text: string): void; dismiss(...ids: string[]): void; copy(text: string): void }) {
   const [open, setOpen] = useState(false);
   const title = failed.title ?? commandTitle(failed.command);
   return (
     <View>
       <Row t={t} top onPress={() => setOpen(!open)} expanded={open} label={`${open ? "Hide" : "Show"} failed command ${title}, ${exitText(failed.exitCode)}`}>
-        <FirstLine t={t}><Icon name="CircleX" size={ICON} color={t.c.statusDanger} /></FirstLine>
+        {marked ? <FirstLine t={t}><Icon name="CircleX" size={ICON} color={t.c.statusDanger} /></FirstLine> : null}
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <Text numberOfLines={open ? undefined : 1} style={[t.text.body, { fontFamily: "monospace", fontSize: t.size("code") }]}>{title}</Text>
-          {failed.note ? <Text selectable={open} numberOfLines={open ? undefined : 1} style={t.text.meta}>{failed.note}</Text> : null}
+          {failed.note || !open ? <Text selectable={open} numberOfLines={open ? undefined : 1} style={t.text.meta}>{failed.note ?? exitText(failed.exitCode)}</Text> : null}
         </View>
-        {failed.exitCode === null ? null : <FirstLine t={t}><Text style={t.text.meta}>{exitText(failed.exitCode)}</Text></FirstLine>}
         <FirstLine t={t}><Icon name={open ? "ChevronDown" : "ChevronRight"} size={ICON} color={t.c.foregroundMuted} /></FirstLine>
       </Row>
       {open ? (
-        <View style={{ gap: t.space.sm, paddingLeft: indent(t), paddingBottom: t.space.sm }}>
-          {failed.command !== title ? <Text selectable style={{ color: t.c.foreground, fontFamily: "monospace", fontSize: t.size("code"), padding: t.space.sm, borderRadius: t.radius.control, backgroundColor: t.c.surface1 }}>{failed.command}</Text> : null}
-          {failed.at ? <Text style={t.text.meta}>{ago(failed.at, now)}</Text> : null}
+        <View style={{ gap: t.space.sm, paddingLeft: marked ? indent(t) : 0, paddingTop: t.space.xs, paddingBottom: t.space.sm }}>
+          {failed.command !== title ? <Text selectable style={{ color: t.c.foreground, fontFamily: "monospace", fontSize: t.size("code"), padding: t.space.sm, borderRadius: t.radius.control, backgroundColor: surface.mark(t) }}>{failed.command}</Text> : null}
+          <Text style={t.text.meta}>{[exitText(failed.exitCode), ago(failed.at, now)].filter(Boolean).join(" · ")}</Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.space.xs }}>
             <Button t={t} size="sm" label="Ask the agent to fix" disabled={!!busy} onPress={() => send(fixRequest(failed))} />
             <Button t={t} size="sm" variant="ghost" icon="Copy" label="Copy command" onPress={() => copy(failed.command)} />
@@ -189,14 +186,14 @@ function FailedCommand({ t, failed, now, busy, send, dismiss, copy }: { t: Token
 const OUTCOME = { completed: null, failed: "Failed", canceled: "Stopped" } as const;
 
 // One reply: its first lines without marks, and on a press the reply as the chat shows it.
-function Turn({ t, turn, now, first }: { t: Tokens; turn: Brief["activity"][number]; now: Date; first: boolean }) {
+function Turn({ t, turn, now }: { t: Tokens; turn: Brief["activity"][number]; now: Date }) {
   const [open, setOpen] = useState(false);
   const outcome = OUTCOME[turn.outcome];
   const words = turn.text || "(no reply)";
   const meta = <Text style={t.text.meta}>{outcome ? <Text style={{ color: t.c.statusDanger }}>{outcome}</Text> : null}{[outcome && "", ago(turn.at, now)].filter((value) => value !== null).join(" · ")}</Text>;
   const canOpen = !!turn.reply && turn.reply !== plainLine(turn.text);
   return (
-    <View style={first ? null : { borderTopWidth: 1, borderTopColor: t.c.border }}>
+    <View>
       <Row t={t} top onPress={canOpen ? () => setOpen(!open) : undefined} expanded={canOpen ? open : undefined} label={`${open ? "Hide" : "Show"} reply: ${plainLine(words).slice(0, 80)}`}>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           {meta}
@@ -209,7 +206,7 @@ function Turn({ t, turn, now, first }: { t: Tokens; turn: Brief["activity"][numb
   );
 }
 
-const stageColor = (t: Tokens, state: PrStage["state"]) => state === "done" ? t.c.statusSuccess : state === "current" ? t.c.statusWarning : state === "failed" ? t.c.statusDanger : t.c.surface2;
+const stageColor = (t: Tokens, state: PrStage["state"]) => state === "done" ? t.c.statusSuccess : state === "current" ? t.c.statusWarning : state === "failed" ? t.c.statusDanger : surface.mark(t);
 
 // How far a pull request is: one bar and its words per stage.
 function PrStages({ t, stages }: { t: Tokens; stages: readonly PrStage[] }) {
@@ -239,14 +236,13 @@ function PullRequest({ t, pr, now }: { t: Tokens; pr: Brief["prs"][number]; now:
       <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.sm }}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Row t={t} onPress={() => void openExternalUrl(pr.url)} label={`Open ${pr.repo} pull request ${pr.number}${stages.length ? `: ${stages.map((stage) => stage.label).join(", ")}` : ""}`}>
-            <Icon name="GitPullRequest" size={ICON} color={t.c.accent} />
-            <Text numberOfLines={1} style={[t.text.body, { flex: 1, color: t.c.accent }]}>{name}</Text>
-            <Text style={[t.text.meta, standing && { color: stageColor(t, standing.state) }]}>{standing?.label ?? ago(pr.at, now) ?? ""}</Text>
+            <Text numberOfLines={1} style={[t.text.body, { flex: 1 }]}>{name}</Text>
+            <Text style={[t.text.meta, standing && !isFinished(pr) && { color: stageColor(t, standing.state) }]}>{standing?.label ?? ago(pr.at, now) ?? ""}</Text>
           </Row>
         </View>
         {standing ? <View style={{ marginRight: -t.space.xs }}><IconButton t={t} size={t.compact ? "md" : "sm"} icon={open ? "ChevronDown" : "ChevronRight"} label={`${open ? "Hide" : "Show"} stages of ${name}`} onPress={() => setChoice(!open)} /></View> : null}
       </View>
-      {standing && open ? <View style={{ paddingLeft: indent(t), paddingBottom: t.space.sm }}><PrStages t={t} stages={stages} /><Text style={t.text.meta}>{ago(pr.at, now) ?? ""}</Text></View> : null}
+      {standing && open ? <View style={{ paddingBottom: t.space.sm }}><PrStages t={t} stages={stages} /><Text style={t.text.meta}>{ago(pr.at, now) ?? ""}</Text></View> : null}
     </View>
   );
 }
@@ -267,10 +263,9 @@ function BriefBlocks({ t, brief, helper, busy, send, dismiss, copy, now }: { t: 
   // A failure of the latest turn is about how the chat stands now; an older one waits behind its title.
   const isCurrent = (failed: Brief["failed"][number]) => brief.state === "failed" || (failed.turnId !== null && failed.turnId === brief.activity[0]?.turnId);
   const stepsDone = brief.steps.filter((step) => step.status === "completed").length;
-  const newestFailure = loose.reduce<string | null>((newest, failed) => (failed.at && (!newest || failed.at > newest) ? failed.at : newest), null);
   const prs = [...brief.prs].sort((a, b) => Number(isFinished(a)) - Number(isFinished(b)));
   const prFacts = briefPills(brief).filter((pill) => PR_PILLS.includes(pill.key)).map((pill) => pill.text);
-  const failedCommand = (failed: Brief["failed"][number]) => <FailedCommand key={failed.id} t={t} failed={failed} now={now} busy={busy} send={send} dismiss={dismiss} copy={copy} />;
+  const failedCommand = (failed: Brief["failed"][number], marked: boolean) => <FailedCommand key={failed.id} t={t} failed={failed} marked={marked} now={now} busy={busy} send={send} dismiss={dismiss} copy={copy} />;
   return (
     <>
       {asks === 0 ? null : <Section t={t} icon="Hand" title={`Needs you · ${asks}`} tone={t.c.statusWarning} gap={t.space.md}>
@@ -287,7 +282,7 @@ function BriefBlocks({ t, brief, helper, busy, send, dismiss, copy, now }: { t: 
       </Section>}
       {brief.steps.length ? (
         <Group t={t} icon="ListChecks" title="Steps" summary={`${stepsDone} of ${brief.steps.length} done${ofStep.length ? ` · ${ofStep.length} failed` : ""}`} defaultOpen={stepsDone < brief.steps.length || ofStep.some((entry) => isCurrent(entry.failed))}>
-          <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: brief.steps.length, now: stepsDone }} style={{ height: 4, marginVertical: 4, borderRadius: 2, backgroundColor: t.c.surface2, overflow: "hidden" }}>
+          <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: brief.steps.length, now: stepsDone }} style={{ height: 4, marginBottom: t.space.sm, borderRadius: 2, backgroundColor: surface.mark(t), overflow: "hidden" }}>
             <View style={{ height: 4, width: `${(100 * stepsDone) / brief.steps.length}%`, backgroundColor: t.c.statusSuccess }} />
           </View>
           {shownSteps(brief.steps, stepsOpen, ofStep.map((entry) => entry.index)).map(({ step, index }) => (
@@ -296,7 +291,7 @@ function BriefBlocks({ t, brief, helper, busy, send, dismiss, copy, now }: { t: 
               <Icon name={step.status === "completed" ? "CircleCheck" : step.status === "in_progress" ? "CircleDot" : "Circle"} size={ICON} color={step.status === "completed" ? t.c.statusSuccess : step.status === "in_progress" ? t.c.accent : t.c.foregroundMuted} />
               <RichText t={t} style={[{ flex: 1 }, step.status === "completed" && { color: t.c.foregroundMuted }]} text={`${step.text}${step.status === "in_progress" ? " (running)" : ""}`} />
             </Row>
-            {ofStep.some((entry) => entry.index === index) ? <View style={{ paddingLeft: indent(t) }}>{ofStep.filter((entry) => entry.index === index).map((entry) => failedCommand(entry.failed))}</View> : null}
+            {ofStep.some((entry) => entry.index === index) ? <View style={{ paddingLeft: indent(t) }}>{ofStep.filter((entry) => entry.index === index).map((entry) => failedCommand(entry.failed, true))}</View> : null}
             </View>
           ))}
           {brief.steps.length > STEPS_SHOWN ? <TextButton t={t} icon={stepsOpen ? "ChevronUp" : "ChevronDown"} label={stepsOpen ? "Show fewer steps" : `Show all ${brief.steps.length} steps`} onPress={() => setStepsOpen(!stepsOpen)} /> : null}
@@ -308,9 +303,9 @@ function BriefBlocks({ t, brief, helper, busy, send, dismiss, copy, now }: { t: 
         </Group>
       ) : null}
       {loose.length ? (
-        <Group t={t} icon="SquareTerminal" title="Failed commands" summary={[loose.length, newestFailure && `latest ${ago(newestFailure, now)}`].filter(Boolean).join(" · ")} defaultOpen={loose.some(isCurrent)}>
-          {loose.map(failedCommand)}
-          {loose.length > 1 ? <View style={{ paddingLeft: indent(t) }}><TextButton t={t} label="Dismiss all" accessibilityLabel="Dismiss all failed commands" disabled={!!busy} onPress={() => dismiss(...loose.map((failed) => failed.id))} /></View> : null}
+        <Group t={t} icon="SquareTerminal" tone={loose.some(isCurrent) ? t.c.statusDanger : undefined} title="Failed commands" summary={loose.length} gap={t.space.xs} defaultOpen={loose.some(isCurrent)}>
+          {loose.map((failed) => failedCommand(failed, false))}
+          {loose.length > 1 ? <TextButton t={t} label="Dismiss all" accessibilityLabel="Dismiss all failed commands" disabled={!!busy} onPress={() => dismiss(...loose.map((failed) => failed.id))} /> : null}
         </Group>
       ) : null}
       {brief.evidence.length ? (
@@ -318,7 +313,7 @@ function BriefBlocks({ t, brief, helper, busy, send, dismiss, copy, now }: { t: 
           {brief.evidence.map((link) => (
             <Row key={link.id} t={t} onPress={() => void openExternalUrl(link.url)} label={`Open ${link.label}`}>
               <Icon name={EVIDENCE[link.kind].icon} size={ICON} color={t.c.accent} />
-              <Text numberOfLines={1} style={[t.text.body, { flex: 1, minWidth: 0, color: t.c.accent }]}>{link.label}</Text>
+              <Text numberOfLines={1} style={[t.text.body, { flex: 1, minWidth: 0 }]}>{link.label}</Text>
               <Text style={t.text.meta}>{[EVIDENCE[link.kind].label, ago(link.at, now)].filter(Boolean).join(" · ")}</Text>
             </Row>
           ))}
@@ -336,12 +331,12 @@ function BriefBlocks({ t, brief, helper, busy, send, dismiss, copy, now }: { t: 
         </Group>
       ) : null}
       {brief.activity.length ? (
-        <Group t={t} icon="History" title="Recent turns" summary={[brief.activity.length, ago(brief.activity[0]?.at ?? null, now)].filter(Boolean).join(" · ")} defaultOpen={false}>
-          {brief.activity.map((turn, index) => <Turn key={turn.turnId ?? index} t={t} turn={turn} now={now} first={index === 0} />)}
+        <Group t={t} icon="History" title="Recent turns" summary={brief.activity.length} gap={t.space.xs} defaultOpen={false}>
+          {brief.activity.map((turn, index) => <Turn key={turn.turnId ?? index} t={t} turn={turn} now={now} />)}
         </Group>
       ) : null}
       {brief.source ? (
-        <Group t={t} icon="Flag" title="Started from" defaultOpen={false} gap={t.space.xs} summary={`${brief.source.link ? "a link" : "your prompt"}${brief.source.at ? ` · ${ago(brief.source.at, now)}` : ""}`}>
+        <Group t={t} icon="Flag" title="Started from" defaultOpen={false} gap={t.space.xs} summary={ago(brief.source.at, now)}>
           <Excerpt t={t} text={brief.source.text} name="the first message" />
           {brief.source.link ? <Text selectable style={t.text.meta}>{brief.source.link}</Text> : null}
         </Group>
@@ -382,7 +377,7 @@ function SwarmBlock({ t, swarm, ownWorktrees, setOwnWorktrees, busy, onStart, on
     );
   }
   return (
-    <View style={{ gap: t.space.md, padding: t.space.md, borderRadius: t.radius.card, borderWidth: 1, borderColor: t.c.accent }}>
+    <View style={{ gap: t.space.md, padding: t.space.md, borderRadius: t.radius.panel, borderWidth: 1, borderColor: t.c.accent, backgroundColor: surface.card(t) }}>
       <Text accessibilityRole="header" style={t.text.heading}>Proposed swarm · {swarm.parts.length} agents</Text>
       <RichText t={t} text={swarm.summary} />
       <Text style={t.text.meta}>Nothing starts until you press Start. Each part runs as its own agent on {swarm.model ?? "this chat's model"}{swarm.mode ? ` in ${swarm.mode} mode` : ""}, all at once on your provider quota: {swarm.parts.length} full agent sessions, about {swarm.parts.length} times one chat's tokens, plus a turn here to combine them.</Text>

@@ -3,18 +3,25 @@ import { useState } from "react";
 import { Pressable, type StyleProp, Text, type TextStyle, View } from "react-native";
 import { inlineParts } from "../shared/markdown-text";
 import { Prose } from "./polish/rows/prose";
+import { isDarkSurface, withAlpha } from "./ui/hues";
 import { Button, Icon, type Tokens, useHover } from "./ui/kit";
 
 /** Width of a row's leading icon and the gap after it: what sits under a row's text starts there. */
 export const ICON = 14;
 export const indent = (t: Tokens) => ICON + t.space.sm;
 
+// The sidebar and a tab have different backgrounds, and in dark themes a tab's is the theme's own next gray. A tint of
+// the text colour is a step off whichever is behind it. Light themes take half, which keeps muted text readable on it.
+const shade = (t: Tokens, alpha: number) => withAlpha(t.c.foreground, isDarkSurface(t.c.surface0) ? alpha : alpha / 2) ?? t.c.surface2;
+/** Colours of a card, of a row in it under the pointer, and of a mark (code, a bar's empty part) on it. */
+export const surface = { card: (t: Tokens) => shade(t, 0.08), hover: (t: Tokens) => shade(t, 0.06), mark: (t: Tokens) => shade(t, 0.12) };
+
 /** One line (or a few) of Markdown: bold, code and link names drawn, no marks shown. */
 export function RichText({ t, text, style, numberOfLines, selectable, before = "" }: { t: Tokens; text: string; style?: StyleProp<TextStyle>; numberOfLines?: number; selectable?: boolean; before?: string }) {
   const parts = inlineParts(text);
   return (
     <Text selectable={selectable} numberOfLines={numberOfLines} style={[t.text.body, style]}>
-      {before}{parts.map((part, index) => (part.bold || part.code ? <Text key={index} style={[part.bold && { fontWeight: "600" }, part.code && { fontFamily: "monospace", backgroundColor: t.c.surface2 }]}>{part.text}</Text> : part.text))}
+      {before}{parts.map((part, index) => (part.bold || part.code ? <Text key={index} style={[part.bold && { fontWeight: "600" }, part.code && { fontFamily: "monospace", fontSize: t.size("code"), backgroundColor: surface.mark(t) }]}>{part.text}</Text> : part.text))}
     </Text>
   );
 }
@@ -37,12 +44,12 @@ export function TextButton({ t, icon, label, accessibilityLabel, disabled, onPre
   return <View style={{ flexDirection: "row", marginLeft: -t.space.sm - 1 }}><Button t={t} size="sm" variant="ghost" icon={icon} label={label} accessibilityLabel={accessibilityLabel} disabled={disabled} onPress={onPress} /></View>;
 }
 
-/** A block's frame: a hairline on the panel's own background. */
+/** A block's card: a gray a step off the panel's background. Only a card with a tone has a line around it. */
 export function Frame({ t, tone, children }: { t: Tokens; tone?: string; children: React.ReactNode }) {
-  return <View style={{ borderWidth: 1, borderColor: tone ?? t.c.border, borderRadius: t.radius.card }}>{children}</View>;
+  return <View style={{ borderWidth: 1, borderColor: tone ?? "transparent", borderRadius: t.radius.panel, backgroundColor: surface.card(t), overflow: "hidden" }}>{children}</View>;
 }
 
-const heading = (t: Tokens) => ({ flexDirection: "row" as const, alignItems: "center" as const, gap: t.space.sm, minHeight: t.compact ? 44 : 36, paddingHorizontal: t.space.md });
+const heading = (t: Tokens) => ({ flexDirection: "row" as const, alignItems: "center" as const, gap: t.space.sm, minHeight: t.compact ? 48 : 40, paddingHorizontal: t.space.md });
 const inside = (t: Tokens, gap: number) => ({ gap, paddingHorizontal: t.space.md, paddingBottom: t.space.md });
 
 /** A block that always shows. */
@@ -57,7 +64,7 @@ export function Section({ t, icon, title, tone, gap = 0, children }: { t: Tokens
 
 // A block with a header that folds it: a title and a short summary. It opens or folds by itself as the chat moves on,
 // until a person chooses.
-export function Group({ t, icon, title, summary, defaultOpen = true, gap = 0, children }: { t: Tokens; icon: string; title: string; summary?: string | number | null; defaultOpen?: boolean; gap?: number; children: React.ReactNode }) {
+export function Group({ t, icon, title, summary, tone, defaultOpen = true, gap = 0, children }: { t: Tokens; icon: string; tone?: string; title: string; summary?: string | number | null; defaultOpen?: boolean; gap?: number; children: React.ReactNode }) {
   const [choice, setChoice] = useState<boolean | null>(null);
   const hover = useHover();
   const open = choice ?? defaultOpen;
@@ -65,8 +72,8 @@ export function Group({ t, icon, title, summary, defaultOpen = true, gap = 0, ch
     <Frame t={t}>
       <View accessibilityRole="header">
         <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={[`${open ? "Hide" : "Show"} ${title}`, summary].filter(Boolean).join(", ")} onPress={() => setChoice(!open)} onHoverIn={hover.onHoverIn} onHoverOut={hover.onHoverOut}
-          style={({ pressed }) => [heading(t), { borderRadius: t.radius.card - 1, backgroundColor: hover.hovered || pressed ? t.c.surface1 : "transparent" }]}>
-          <Icon name={icon} size={ICON} color={t.c.foregroundMuted} />
+          style={({ pressed }) => [heading(t), { backgroundColor: hover.hovered || pressed ? surface.hover(t) : "transparent" }]}>
+          <Icon name={icon} size={ICON} color={tone ?? t.c.foregroundMuted} />
           <Text style={t.text.heading}>{title}</Text>
           <Text numberOfLines={1} style={[t.text.meta, { flex: 1, textAlign: "right" }]}>{summary ?? ""}</Text>
           <Icon name={open ? "ChevronDown" : "ChevronRight"} size={ICON} color={t.c.foregroundMuted} />
@@ -84,7 +91,7 @@ export function Row({ t, children, onPress, label, expanded, top = false }: { t:
   if (!onPress) return <View style={line}>{children}</View>;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={expanded === undefined ? undefined : { expanded }} onPress={onPress} onHoverIn={hover.onHoverIn} onHoverOut={hover.onHoverOut}
-      style={({ pressed }) => [line, { flexShrink: 1, marginHorizontal: -t.space.xs, paddingHorizontal: t.space.xs, borderRadius: t.radius.control, backgroundColor: hover.hovered || pressed ? t.c.surface1 : "transparent" }]}>
+      style={({ pressed }) => [line, { flexShrink: 1, marginHorizontal: -t.space.sm, paddingHorizontal: t.space.sm, borderRadius: t.radius.control, backgroundColor: hover.hovered || pressed ? surface.hover(t) : "transparent" }]}>
       {children}
     </Pressable>
   );
