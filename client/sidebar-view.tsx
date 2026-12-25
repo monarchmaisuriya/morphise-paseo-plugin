@@ -219,7 +219,7 @@ const toggleSelected = (workspaceKey: string) => {
   viewUi.set({ ...ui, selected: ui.selected.includes(workspaceKey) ? ui.selected.filter((key) => key !== workspaceKey) : [...ui.selected, workspaceKey] });
 };
 
-// A chat row opens with its source tile, under its workspace's tile, then its provider's mark in a column of its own.
+// A chat row opens with its provider mark under the workspace tile, then its source tile.
 // `COLUMN.chat` is where that second column starts, from the row's padding; a sub-agent's mark stands in it.
 const PROVIDER_MARK = 12;
 const COLUMN = { gap: 8, chat: TILE_SIZE + 8 } as const;
@@ -586,7 +586,7 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
         showActions={linksTasks(shared, reference.hostId) && shared.chatReminders.has(reference.id)}
         main={
           <>
-            {sub ? <StatusMark indicator={indicator} branch shared={shared} reason={attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title} /> : <><View style={{ width: TILE_SIZE, height: 20, alignItems: "center", justifyContent: "center", flexShrink: 0 }}><MutedMark status><SourceTile source={source} status={{ indicator, reason: attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title, now: +now }} colors={props.theme.colors} size={CHAT_TILE_SIZE} /></MutedMark></View><View testID={`morphise-chat-provider-${chat.provider}`} accessibilityLabel={`Provider: ${chat.provider}`} style={{ width: PROVIDER_MARK, height: 20, alignItems: "center", justifyContent: "center", flexShrink: 0 }}><MutedMark><ProviderIcon provider={chat.provider} hostId={reference.hostId} size={PROVIDER_MARK} color={providerIconColor(chat.provider, props.theme.colors.foreground)} /></MutedMark></View></>}
+            {sub ? <StatusMark indicator={indicator} branch shared={shared} reason={attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title} /> : <><View testID={`morphise-chat-provider-${chat.provider}`} accessibilityLabel={`Provider: ${chat.provider}`} style={styles.iconColumn}><MutedMark><ProviderIcon provider={chat.provider} hostId={reference.hostId} size={PROVIDER_MARK} color={providerIconColor(chat.provider, props.theme.colors.foreground)} /></MutedMark></View><View style={{ width: CHAT_TILE_SIZE, height: 20, alignItems: "center", justifyContent: "center", flexShrink: 0 }}><MutedMark status><SourceTile source={source} status={{ indicator, reason: attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title, now: +now }} colors={props.theme.colors} size={CHAT_TILE_SIZE} /></MutedMark></View></>}
             <Text style={[styles.childLabel, onActivePath ? { color: props.theme.colors.foreground } : null, indicator === "attention" ? { fontWeight: "600", color: props.theme.colors.foreground } : null]} numberOfLines={1}>
               {chat.name}
             </Text>
@@ -1129,17 +1129,29 @@ function WorkspaceRow({ reference, visiting = false, shared }: { reference: Work
   // own section); everywhere else the workspace row stays collapsed and dimmed like any row that is not open.
   const openHere = !section || (props.active.agent ? owningRowKey(listedTree, props.active.agent.key, true) !== null : !visiting);
   const active = isOpen && openHere;
+  // A workspace's only chat needs no row of its own; one left by the filter does, since it says which chat it is.
+  const chatsShown = isOpen && openHere && listsChats(visiting || tree.top.length > 1 ? "show" : "hide", chats, listedTree.children, shared.listing);
+  // Move left padding outside the highlight so icons and branch lines stay in place.
+  if (chatsShown) {
+    const inset = 4;
+    const { row, grandchild, more } = styles;
+    styles = {
+      ...styles,
+      row: { ...row, marginHorizontal: row.marginHorizontal + inset, paddingLeft: row.paddingLeft - inset },
+      grandchild: { ...grandchild, paddingLeft: grandchild.paddingLeft - inset },
+      more: { ...more, marginHorizontal: more.marginHorizontal + inset },
+    };
+  }
+  const cardShared = chatsShown ? { ...shared, styles } : shared;
   const workspaceText = muting && active ? c.foreground : undefined;
   if (workspaceText) styles = { ...styles, label: { ...styles.label, color: workspaceText }, meta: { ...styles.meta, color: workspaceText }, time: { ...styles.time, color: workspaceText }, added: { ...styles.added, color: workspaceText }, removed: { ...styles.removed, color: workspaceText } };
-  const rowShared = workspaceText ? { ...shared, styles, workspaceText } : shared;
+  const rowShared = workspaceText ? { ...shared, styles, workspaceText } : cardShared;
   // Marks only offered where they change what the row shows: never on a row that needs the user,
   // no "Mark as done" on a done row, and undoing only a mark that is in force and visible.
   const applies = markApplies(workspace.indicator, workspace.since, mark);
   const markable = workspace.indicator !== "needs_input" && workspace.indicator !== "failed";
   const markedDone = applies && mark.kind === "done" && workspace.indicator !== "done";
   const markedUnread = applies && mark.kind === "unread" && workspace.indicator !== "attention";
-  // A workspace's only chat needs no row of its own; one left by the filter does, since it says which chat it is.
-  const chatsShown = isOpen && openHere && listsChats(visiting || tree.top.length > 1 ? "show" : "hide", chats, listedTree.children, shared.listing);
   // Exactly one row is highlighted: the open chat or sub-agent when it is listed here, else the
   // workspace. `openChat` is the listed chat that holds it, and stays listed past the limit.
   const openChat = chatsShown ? owningRowKey(listedTree, props.active.agent?.key ?? null, true) : null;
@@ -1488,7 +1500,7 @@ function WorkspaceRow({ reference, visiting = false, shared }: { reference: Work
         )}
       </Dropdown>
       {reminding ? <InlinePicker target={{ kind: "workspace", workspaceId: reference.id, title: workspace.title }} title={workspace.title} onDone={() => setReminding(false)} shared={shared} /> : null}
-      {chatsShown ? <WorkspaceChats workspaceKey={visiting && section ? `${section.id}:${reference.key}` : reference.key} chats={chats} subsOf={listedTree.children} openKey={openChat ?? props.active.agent?.key ?? null} shared={shared} /> : null}
+      {chatsShown ? <WorkspaceChats workspaceKey={visiting && section ? `${section.id}:${reference.key}` : reference.key} chats={chats} subsOf={listedTree.children} openKey={openChat ?? props.active.agent?.key ?? null} shared={cardShared} /> : null}
     </View>
   );
 }
