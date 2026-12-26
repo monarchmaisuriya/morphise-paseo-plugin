@@ -68,6 +68,8 @@ export const situations: Record<string, { brief: Brief | null; members?: BriefVi
   team: { brief: base },
   empty: { brief: null },
   native: { brief: base },
+  successCalls: { brief: base },
+  offlineCalls: { brief: base, members: [{ agentId: "missing", title: "Offline chat", state: "idle", goal: null, needsYou: 0 }] },
   lead: { brief: base, members: [{ agentId: "kid-1", title: "API part", state: "working", goal: "Add the endpoint", needsYou: 0 }, { agentId: "kid-2", title: "UI part", state: "waiting", goal: "Add the button", needsYou: 1 }], swarm: { version: 1, leadId: "chat", status: "proposed", summary: "Add CSV export", parts: [{ title: "API", goal: "Add the endpoint", files: ["server/api.ts"], done: "tests pass" }, { title: "UI", goal: "Add the button", files: ["server/api.ts", "client/button.tsx"], done: "button shows" }], ownWorktrees: true, members: [], proposedAt: at, startedAt: null, resultsSentAt: null, error: null, model: "claude/opus-4", mode: "bypassPermissions", autoAccept: false } },
 };
 
@@ -105,7 +107,7 @@ const client = {
     if (contract.name === "swarm.discard") { current.swarm = { ...current.swarm!, status: "discarded" }; return current.swarm; }
     throw new Error(contract.name);
   },
-  paseo: { workspaces: { ref: (id: string) => ({ archive: async (options?: unknown) => { window.fixture.archives.push([id, options ?? null]); return window.fixture.answer ?? { archivedAt: at, error: null }; } }) }, agents: { ref: () => ({ send: async (text: string) => { if (window.fixture.sendFails) throw new Error("offline"); window.fixture.sent.push(text); }, timeline: { subscribe: (handler: (update: unknown) => void) => { window.fixture.emit = handler; return () => { window.fixture.emit = null; }; }, refetch: async () => window.fixture.situation === "native" ? new Promise(resolve => { window.fixture.history = resolve; }) : ({ entries: window.fixture.situation === "chat" ? [{ item: { type: "tool_call", name: "Bash", status: "running", detail: { type: "shell", command: "npm run build" } } }] : [] }) } }) } },
+  paseo: { workspaces: { ref: (id: string) => ({ archive: async (options?: unknown) => { window.fixture.archives.push([id, options ?? null]); return window.fixture.answer ?? { archivedAt: at, error: null }; } }) }, agents: { ref: () => ({ send: async (text: string) => { if (window.fixture.sendFails) throw new Error("offline"); window.fixture.sent.push(text); }, timeline: { subscribe: (handler: (update: unknown) => void) => { window.fixture.emit = handler; return () => { window.fixture.emit = null; }; }, refetch: async () => window.fixture.situation === "offlineCalls" ? Promise.reject(new Error("offline")) : window.fixture.situation === "native" ? new Promise(resolve => { window.fixture.history = resolve; }) : ({ entries: ["successCalls", "team"].includes(window.fixture.situation) ? completedCalls : window.fixture.situation === "chat" ? [{ item: { type: "tool_call", name: "Bash", status: "running", detail: { type: "shell", command: "npm run build" } } }] : [] }) } }) } },
 };
 // What the daemon answers for the project's artifacts; `fixture.artifacts` is the list.
 const artifact = (id: string, given: Record<string, unknown>) => ({ id, title: id, description: null, filename: `${id}.md`, kind: "markdown", mime: "text/markdown", size: 2048, createdAt: at, updatedAt: at, agentId: "chat", agentTitle: "Fix login", provider: "claude", workspaceId: "w1", workspaceName: "fix-login", sourcePath: null, origin: "tool", ...given });
@@ -121,10 +123,15 @@ window.host.rpc = async (name: string, input: Record<string, unknown>) => {
   if (name === "artifacts.open") { window.fixture.shown = input; return { path: "/s/report.md" }; }
   return null;
 };
+const completedCalls = ["Checkbrief", "Swarmplan", "Reviewprefer"].map(callId => ({
+  item: { type: "tool_call", callId, status: "completed", detail: { type: "sub_agent", subAgentType: callId } },
+}));
+
 const teamStatus = { hasSwarm: true, title: "Release checks", activeCount: 2, waitingCount: 1, state: "running" } as const;
+const stoppedTeam = { ...teamStatus, state: "stopped" } as const;
 const Panel = createActivitiesPanel(client as never, { artifacts: true, stats: true, team: {
   subscribe: () => () => {},
-  read: (id) => id === "chat" && window.fixture.situation === "team" ? teamStatus : null,
+  read: (id) => id === "chat" && window.fixture.situation === "team" ? teamStatus : window.fixture.situation === "offlineCalls" ? stoppedTeam : null,
   open: (_, target) => { window.fixture.teamOpened = target; },
 } }) as unknown as (props: Record<string, unknown>) => React.ReactNode;
 const PanelWithoutArtifacts = createActivitiesPanel(client as never) as unknown as (props: Record<string, unknown>) => React.ReactNode;
@@ -137,7 +144,7 @@ window.render = (situation: string, compact: boolean, scheme: "dark" | "light" =
   const Shown = situation === "closed" ? Sidebar : artifacts === "off" ? PanelWithoutArtifacts : Panel;
   root.render(
     <QueryClientProvider key={`${situation}:${artifacts}`} client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <Shown params={{ agentId: "chat" }} workspaceId="w1" host={{ id: "local", label: "This Mac" }} theme={{ colors: scheme === "light" ? light : colors } as never} layout={{ compact, platform: "web" }} tab={{ id: "tab", state: undefined, setModified: () => {}, setState: () => {}, setTitle: (title: string | null) => { window.fixture.title = title; } }} navigation={{ openAgent: ({ agentId }: { agentId: string }) => window.fixture.opened.push(agentId), openWorkspace: () => {} }} />
+      <Shown params={{ agentId: "chat" }} workspaceId="w1" host={{ id: "local", label: "This Mac" }} theme={{ colors: scheme === "light" ? light : colors } as never} layout={{ compact, platform: "web" }} tab={{ id: "tab", state: undefined, setModified: () => {}, setState: () => {}, setTitle: (title: string | null) => { window.fixture.title = title; } }} navigation={situation === "offlineCalls" ? undefined : { openAgent: ({ agentId }: { agentId: string }) => window.fixture.opened.push(agentId), openWorkspace: () => {} }} />
     </QueryClientProvider>,
   );
 };

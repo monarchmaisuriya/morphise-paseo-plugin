@@ -90,9 +90,16 @@ export function Section({ t, icon, title, tone, gap = 0, action, children }: { t
   );
 }
 
+export function GroupSummary({ t, title, summary }: { t: Tokens; title: string; summary?: string | number | null }) {
+  return <View accessibilityLiveRegion="polite" style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: t.space.xs }}>
+    <Text style={cardTitle(t)}>{title}</Text>
+    {summary ? <Pill t={t} text={String(summary)} wrap /> : null}
+  </View>;
+}
+
 // A block with a header that folds it: a title and a short summary. It opens or folds by itself as the chat moves on,
 // until a person chooses.
-export function Group({ t, icon, title, summary, defaultOpen = true, gap = 0, children }: { t: Tokens; icon: string; title: string; summary?: string | number | null; defaultOpen?: boolean; gap?: number; children: React.ReactNode }) {
+export function Group({ t, icon, title, summary, wrapSummary, defaultOpen = true, gap = 0, children }: { t: Tokens; icon: string; title: string; summary?: string | number | null; wrapSummary?: boolean; defaultOpen?: boolean; gap?: number; children: React.ReactNode }) {
   const [choice, setChoice] = useState<boolean | null>(null);
   const hover = useHover();
   const fade = useHoverFade();
@@ -104,8 +111,10 @@ export function Group({ t, icon, title, summary, defaultOpen = true, gap = 0, ch
         <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={[`${open ? "Hide" : "Show"} ${title}`, summary].filter(Boolean).join(", ")} onPress={() => setChoice(!open)} onLongPress={card?.arm} onHoverIn={hover.onHoverIn} onHoverOut={hover.onHoverOut}
           style={({ pressed }) => [heading(t), RING_INSIDE, fade, { borderRadius: t.radius.panel - 1, backgroundColor: hover.hovered || pressed ? surface.hover(t) : "transparent" }]}>
           <Icon name={card && hover.hovered ? "GripVertical" : icon} size={ICON} color={t.c.foregroundMuted} />
-          <Text style={cardTitle(t)}>{title}</Text>
-          <View style={{ flex: 1, minWidth: 0, alignItems: "flex-end" }}>{summary === null || summary === undefined || summary === "" ? null : <Pill t={t} text={String(summary)} />}</View>
+          {wrapSummary ? <GroupSummary t={t} title={title} summary={summary} /> : <>
+            <Text style={cardTitle(t)}>{title}</Text>
+            <View style={{ flex: 1, minWidth: 0, alignItems: "flex-end" }}>{summary === null || summary === undefined || summary === "" ? null : <Pill t={t} text={String(summary)} />}</View>
+          </>}
           <FoldArrow t={t} open={open} size={ICON} />
         </Pressable>
       </View>}

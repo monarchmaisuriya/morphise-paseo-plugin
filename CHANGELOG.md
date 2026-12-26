@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.221.2 - 2026-12-26
+
+- Activities folds completed subagent calls into one row. Expand it to see names. Failures stay visible in the summary and appear first in the list.
+- Managed swarms and linked chats keep their own controls above call history. Chats needing input come first.
+
 ## 0.221.1 - 2026-12-26
 
 - Eligible main chats now ask the model to use Morphise's proposal tool first for swarm requests. Free-text routing depends on provider support and model behavior. Use `/morphise-swarm <task>` for a direct start in an idle chat without a pending proposal.

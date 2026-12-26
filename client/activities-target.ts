@@ -69,14 +69,24 @@ export function shownPrs<Pr extends Brief["prs"][number]>(prs: readonly Pr[], fi
   return [...newest.filter((pr) => !finished(pr)), ...(all ? done : done.slice(0, FINISHED_PRS_SHOWN))];
 }
 
-export interface ProviderCall { id: string; title: string; status: string }
+const callPriority = ["failed", "unknown", "running", "canceled", "completed"] as const;
+export interface ProviderCall { id: string; title: string; status: typeof callPriority[number] }
+
+export function callHistory(calls: readonly ProviderCall[]) {
+  const rows = [...calls].reverse().sort((a, b) => callPriority.indexOf(a.status) - callPriority.indexOf(b.status));
+  const first = rows[0]?.status;
+  const count = rows.filter(call => call.status === first).length;
+  const more = rows.length - count;
+  const summary = first ? `${count} ${first}${more ? ` · ${more} more` : ""}` : "";
+  return { rows, summary, failed: first === "failed" ? count : 0, completed: first === "completed" };
+}
 
 /** A provider call ID identifies activity, not an addressable Paseo chat. */
 export function providerCall(item: unknown): ProviderCall | null {
   const call = item as { type?: string; callId?: unknown; status?: string; detail?: { type?: string; subAgentType?: unknown } } | null;
   if (call?.type !== "tool_call" || call.detail?.type !== "sub_agent" || typeof call.callId !== "string" || !call.callId.trim()) return null;
   const name = call.detail.subAgentType;
-  const status = call.status === "running" ? "Call running" : call.status === "completed" ? "Call completed" : call.status === "failed" ? "Call failed" : call.status === "canceled" ? "Call canceled" : "Status unknown";
+  const status = callPriority.find(value => value === call.status) ?? "unknown";
   return { id: call.callId, title: typeof name === "string" && name.trim() ? name.trim() : "Sub-agent", status };
 }
 

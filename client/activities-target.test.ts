@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { actionLine, activitiesChat, latestAction, pastTurns, shownPrs, shownSteps } from "./activities-target";
+import { callHistory, providerCall, recentCalls, actionLine, activitiesChat, latestAction, pastTurns, shownPrs, shownSteps } from "./activities-target";
 
 const tab = (id: string, paneId: string, panelId: string, agentId?: string) => ({ id, paneId, panelId, params: agentId ? { agentId } : {}, locations: ["workspace"] as const, title: id, modified: false });
 
@@ -63,4 +63,18 @@ it("finds the call under way in a chat that was already working, but not one fro
   expect(latestAction([asked, call, said])).toBe("Running npm run build");
   expect(latestAction([call, asked, said])).toBeNull();
   expect(latestAction([])).toBeNull();
+});
+
+it("summarizes retained calls by ID and surfaces failures before the newest successes", () => {
+  const call = (callId: string, status: string) => providerCall({ type: "tool_call", callId, status, detail: { type: "sub_agent", subAgentType: "Review" } })!;
+  expect(call("a", "unknown-state").status).toBe("unknown");
+  expect(call(" ", "running")).toBeNull();
+  const history = recentCalls([call("old", "running"), call("bad", "failed")], Array.from({ length: 49 }, (_, i) => call(String(i), "completed")));
+  const mixed = callHistory(history);
+  expect(mixed.summary).toBe("1 failed · 49 more");
+  expect(mixed.rows[0].id).toBe("bad");
+  expect(mixed.rows[1].id).toBe("48");
+  const updated = callHistory(recentCalls(history, [call("bad", "completed")]));
+  expect(updated.summary).toBe("50 completed");
+  expect(updated.completed).toBe(true);
 });
