@@ -1037,9 +1037,16 @@ function WorkspaceCard({ title, workspace, info, host, shared }: { title: string
   );
 }
 
-// `visiting`: the workspace belongs in another Status section and is listed here too, for the chats that belong in this one.
-// Its row then speaks for the latest of those chats: that chat's status, time, message and source.
-function WorkspaceRow({ reference, visiting = false, shared }: { reference: WorkspaceRef; visiting?: boolean; shared: Shared }) {
+function workspaceTimestamp(since: string | null, activity: string | null, prompt: string | null, created: string | null, now: Date) {
+  return sidebarTimestamp(since, [
+    { at: activity, label: "Last activity" },
+    { at: prompt, label: "Last prompt" },
+    { at: prompt === null ? created : null, label: "Workspace created" },
+  ], now, true);
+}
+
+// A visiting row represents chats in this section while its workspace belongs to another.
+function WorkspaceRow({ reference, visiting = false, completedActivity, shared }: { reference: WorkspaceRef; visiting?: boolean; completedActivity?: string | null; shared: Shared }) {
   const { props, config, now, t, shows } = shared;
   let { styles } = shared;
   const c = props.theme.colors;
@@ -1251,7 +1258,9 @@ function WorkspaceRow({ reference, visiting = false, shared }: { reference: Work
       </View>
     );
   // Running/asking states show genuine duration; settled rows label observed activity age.
-  const timestamp = sidebarTimestamp(applies || visiting ? null : workspace.since, visiting ? [{ at: latestChat?.last ?? null, label: "Last activity" }] : [{ at: info?.lastActive ?? null, label: "Last activity" }, { at: workspace.lastPrompt, label: "Last prompt" }, { at: workspace.lastPrompt === null ? workspace.createdAt : null, label: "Workspace created" }], now, true);
+  const timestamp = visiting
+    ? workspaceTimestamp(null, completedActivity === undefined ? latestChat?.last ?? null : completedActivity, null, null, now)
+    : workspaceTimestamp(applies ? null : workspace.since, info?.lastActive ?? null, workspace.lastPrompt, workspace.createdAt, now);
   const elapsed = shows.lastActivity ? timestamp?.elapsed ?? null : null;
   const linked = linksTasks(shared, reference.hostId);
   const reminder = linked ? shared.workspaceReminders.get(reference.id) ?? null : null;
@@ -2190,16 +2199,14 @@ function useNestedSections(on: boolean, attentionOf: Shared["attentionOf"]) {
 }
 
 function workspaceRows(config: ViewConfig) {
-  return function useWorkspaceRows(filter: Filter, props: PluginSidebarViewProps, showBackground: boolean, infoOf: Shared["infoOf"], groups: ProjectGroups, attentionOf: Shared["attentionOf"], presentation = config, statusDesign = false, scope?: StatusSection): RowSource {
+  return function useWorkspaceRows(filter: Filter, props: PluginSidebarViewProps, showBackground: boolean, infoOf: Shared["infoOf"], groups: ProjectGroups, attentionOf: Shared["attentionOf"], presentation = config, statusDesign = false, scope?: StatusSection, now = new Date()): RowSource {
   const config = presentation;
-  const compareBase = compareWorkspaces(config);
   // Like Paseo's own sidebar, pinned workspaces get their own section above the groups.
   const pinnedApart = config.groupBy !== "none" && !statusDesign;
   // "Your groups" groups workspaces by project first, then places the projects under the user's groups.
   const custom = config.groupBy === "custom";
   const keyConfig: ViewConfig = custom ? { ...config, groupBy: "project" } : config;
     const marked = (workspace: PluginWorkspaceSnapshot) => withMark(workspace, infoOf, attentionOf);
-    const compare = (left: PluginWorkspaceSnapshot, right: PluginWorkspaceSnapshot) => compareBase(marked(left), marked(right));
     // A workspace is listed in the section of its own state, and in every other section that some of its chats or sub-agents
     // belong in. A Done or Unread mark speaks for the whole workspace, so a marked one stays whole.
     const nestedStates = useNestedSections(!!scope, attentionOf);
@@ -2212,6 +2219,42 @@ function workspaceRows(config: ViewConfig) {
     const splits = (workspace: PluginWorkspaceSnapshot) => !home(workspace) && holding.has(workspace.ref.key) && !isMarked(workspace);
     const shown = (workspace: PluginWorkspaceSnapshot) => isVisible(workspace, showBackground) && (home(workspace) || splits(workspace)) && matchesFilter(marked(workspace), filter);
     const split = new Set(useWorkspaces({ where: (workspace) => shown(workspace) && splits(workspace) }).map((ref) => ref.key));
+    const splitChat = (agent: PluginAgentSnapshot) => split.has(agent.workspace.key) && nestedStates.of.get(agent.ref.key) === scope;
+    // A workspace active elsewhere contributes only the activity of its finished chats and sub-agents here.
+    const splitDetails = useAgents({ where: splitChat, groupBy: (agent) => scope === "completed"
+      ? JSON.stringify([agent.workspace.key, agent.lastActivityAt])
+      : detailKey(chatIndicator(permissionSnapshot(agent, attentionOf)), null) });
+    const finished = new Map<string, string>();
+    if (scope === "completed") {
+      for (const group of splitDetails) {
+        const [key, at] = JSON.parse(group.key) as [string, string | null];
+        const previous = finished.get(key);
+        if (at && Date.parse(at) <= +now && (!previous || Date.parse(at) > Date.parse(previous))) finished.set(key, at);
+      }
+    }
+    // The same time drives the row, the Completed summary and the first row that places each project.
+    const detailGroups = useWorkspaces({
+      where: (workspace) => !!scope && shown(workspace) && (scope === "completed" || home(workspace)),
+      groupBy: (workspace) => {
+        const row = marked(workspace);
+        if (scope !== "completed") return detailKey(row.indicator, row.statusEnteredAt);
+        const at = split.has(row.ref.key) ? finished.get(row.ref.key)
+          : workspaceTimestamp(isMarked(workspace) ? null : row.statusEnteredAt, row.lastActivityAt, row.lastPromptAt, row.createdAt, now)?.at;
+        return detailKey("done", at ?? null);
+      },
+    });
+    const times = new Map<string, number>();
+    const byCompletion = scope === "completed" && config.orderBy === "activity";
+    if (byCompletion) {
+      for (const group of detailGroups) {
+        const at = group.key.split(DETAIL_SEPARATOR)[1];
+        if (at) for (const ref of group.items) times.set(ref.key, Date.parse(at));
+      }
+    }
+    const compareBase = compareWorkspaces<PluginWorkspaceSnapshot>(config, byCompletion
+      ? (left, right) => (times.get(right.ref.key) ?? Number.MIN_SAFE_INTEGER) - (times.get(left.ref.key) ?? Number.MIN_SAFE_INTEGER)
+      : undefined);
+    const compare = (left: PluginWorkspaceSnapshot, right: PluginWorkspaceSnapshot) => compareBase(marked(left), marked(right));
     const pinned = useWorkspaces({ where: (workspace) => shown(workspace) && workspace.pinnedAt !== null, orderBy: compare });
     const inGroups = (workspace: PluginWorkspaceSnapshot) => shown(workspace) && !(pinnedApart && workspace.pinnedAt !== null);
     // The same hook in both branches, so the hook order never depends on the grouping.
@@ -2233,21 +2276,18 @@ function workspaceRows(config: ViewConfig) {
     const waitingRefs = useWorkspaces({ where: (workspace) => isVisible(workspace, showBackground) && (!scope || statusLayoutKey(marked(workspace).indicator) === `status-layout:${scope}`) && needsAttention(marked(workspace).indicator), orderBy: compare });
     const next = nextAttention(withHidden(attentionOrder(sections, new Set(waitingRefs.map((ref) => ref.key))), waitingRefs), props.active.workspace?.key ?? null);
     // The chats that bring other sections' workspaces here count in the summary too, and Next goes to them last.
-    const splitChat = (agent: PluginAgentSnapshot) => split.has(agent.workspace.key) && nestedStates.of.get(agent.ref.key) === scope;
-    const splitDetails = useAgents({ where: splitChat, groupBy: (agent) => detailKey(scope === "completed" ? "done" : chatIndicator(permissionSnapshot(agent, attentionOf)), scope === "completed" ? agent.lastActivityAt : null) });
     const splitNext = useAgents({ where: (agent) => scope === "awaiting" && splitChat(agent), orderBy: ["lastActivityAt", "desc"] }).find((ref) => ref.key !== props.active.agent?.key);
-    const detailGroups = useWorkspaces({ where: (workspace) => !!scope && shown(workspace) && home(workspace), groupBy: (workspace) => detailKey(marked(workspace).indicator, workspace.statusEnteredAt) });
     return {
       sections,
       protectedKeys,
       onNext: next ? () => props.navigation.openWorkspace(next) : splitNext ? () => props.navigation.openAgent(splitNext) : null,
       noun: "workspaces",
-      renderRow: (reference, shared) => <WorkspaceRow key={reference.key} reference={reference as WorkspaceRef} visiting={!!shared.section && split.has(reference.key)} shared={shared} />,
+      renderRow: (reference, shared) => <WorkspaceRow key={reference.key} reference={reference as WorkspaceRef} visiting={!!shared.section && split.has(reference.key)} completedActivity={scope === "completed" ? finished.get(reference.key) ?? null : undefined} shared={shared} />,
       nested,
       projectRefs,
       nestedIn: nestedStates.of,
       split,
-      detail: (now) => detailFrom(scope, [...detailGroups, ...splitDetails], now),
+      detail: (now) => detailFrom(scope, scope === "completed" ? detailGroups : [...detailGroups, ...splitDetails], now),
     };
   };
 }
@@ -2341,7 +2381,9 @@ function StatusSectionView({ id, useRows, shared, state, projects, openSettings,
   const localState = { ...state, ...value.filters };
   // A section is already one status, so status filters never apply inside it (an earlier saved choice is ignored too).
   const filter: Filter = { statuses: [], search: "", projects: config.list === "workspaces" ? localState.projectFilter : [], changedOnly: config.list === "workspaces" && localState.changedOnly, pinnedOnly: config.list === "workspaces" && localState.pinnedOnly };
-  const source = useRows(filter, shared.props, state.showBackground, shared.infoOf, shared.groups.doc, shared.attentionOf, config, false, id);
+  // A new completion can arrive after the last minute tick. Use one current cutoff for the order, rows and summary.
+  const now = id === "completed" ? new Date() : shared.now;
+  const source = useRows(filter, shared.props, state.showBackground, shared.infoOf, shared.groups.doc, shared.attentionOf, config, false, id, now);
   const [menu, setMenu] = useState(false);
   // The header is the drag handle: the web lifts it after the mouse moves a few pixels, a phone after a long press.
   const dragHandlers = useCardDragHandlers("", id, drag);
@@ -2351,7 +2393,7 @@ function StatusSectionView({ id, useRows, shared, state, projects, openSettings,
   // Under a card, the first project heading's 10px top margin is taken back (the card already separates it; later projects
   // keep theirs, as in Classic). Its own 40px height leaves about 12px of air above its tile, 16px with the card's 4px
   // margin. SECTION_END_GAP gives the same air below the last row, so a section card has equal space above and below it.
-  const sectionShared = { ...shared, config, statuses: STATUS_SECTION_STATES[id], section: source.nestedIn ? { id, of: source.nestedIn } : undefined, drag: null, projectSummaries: undefined, groups: { ...shared.groups, projectRefs: source.projectRefs } };
+  const sectionShared = { ...shared, now, config, statuses: STATUS_SECTION_STATES[id], section: source.nestedIn ? { id, of: source.nestedIn } : undefined, drag: null, projectSummaries: undefined, groups: { ...shared.groups, projectRefs: source.projectRefs } };
   const update = (patch: Partial<typeof value>) => saveOptions({ ...value, ...patch });
   const saveFilters = (patch: Partial<ViewState>) => update({ filters: { focusTab: localState.focusTab, focusSelected: localState.focusSelected, statusFilter: localState.statusFilter, hideDone: localState.hideDone, projectFilter: localState.projectFilter, changedOnly: localState.changedOnly, pinnedOnly: localState.pinnedOnly, ...patch } });
   const count = new Set(source.sections.flatMap((section) => section.items.map((ref) => ref.key))).size;
@@ -2373,7 +2415,7 @@ function StatusSectionView({ id, useRows, shared, state, projects, openSettings,
   const firstIsProject = !source.nested && !!source.sections[0]?.key.startsWith("project:");
   const rows = (section: RowSource["sections"][number]) => renderRows(section, { source, shared: sectionShared, config, prefix: `status-section:${id}:` });
   return <View testID={`morphise-status-section-${id}`} style={sticky !== null ? LAYOUT_TRANSPARENT : null}>
-    <View ref={cardRef} testID={`morphise-status-sticky-${id}`} style={sticky !== null ? stickyHeader(sticky, t.compact ? 44 : 36, t.c.surface0) : null}><SidebarSectionHeader title={STATUS_SECTION_TITLES[id]} count={count} detail={details ? source.detail(shared.now) : null} collapsed={folded} toggle={() => setFolded(!folded)} anchor={anchor} next={id === "awaiting" ? source.onNext : undefined} menu={() => setMenu(!menu)} menuOpen={menu} drag={dragHandlers} onLongPress={TOUCH ? () => drag.arm(id) : undefined} t={t} /></View>
+    <View ref={cardRef} testID={`morphise-status-sticky-${id}`} style={sticky !== null ? stickyHeader(sticky, t.compact ? 44 : 36, t.c.surface0) : null}><SidebarSectionHeader title={STATUS_SECTION_TITLES[id]} count={count} detail={details ? source.detail(now) : null} collapsed={folded} toggle={() => setFolded(!folded)} anchor={anchor} next={id === "awaiting" ? source.onNext : undefined} menu={() => setMenu(!menu)} menuOpen={menu} drag={dragHandlers} onLongPress={TOUCH ? () => drag.arm(id) : undefined} t={t} /></View>
     {!folded && count > 0 ? <View testID={`morphise-status-body-${id}`} style={headed ? { paddingBottom: SECTION_END_GAP, marginTop: firstIsProject ? -(shared.styles.project.marginTop as number) : 0 } : { paddingTop: FLAT_GAP - 4, paddingBottom: FLAT_GAP }}>{source.nested ? <>{source.sections.filter((section) => section.key === "pinned").map(rows)}{source.nested.map((group, index) => <View key={group.key}><UserGroupHeading group={group} index={index} count={group.sections.reduce((sum, section) => sum + section.items.length, 0)} collapsed={shared.isExpanded(`folded:${id}:${group.key}`)} onToggle={() => shared.setExpanded(`folded:${id}:${group.key}`, !shared.isExpanded(`folded:${id}:${group.key}`))} shared={sectionShared} />{!shared.isExpanded(`folded:${id}:${group.key}`) ? group.sections.map(rows) : null}</View>)}</> : source.sections.map(rows)}</View> : null}
     {!folded && count === 0 ? <Text style={shared.styles.empty}>No {source.noun} match this section's filters</Text> : null}
     {viewUi.get().selecting && config.list === "workspaces" ? <BulkBar shown={new Map(source.sections.flatMap((section) => section.items.filter((ref) => !source.split?.has(ref.key)).map((ref) => [ref.key, ref as WorkspaceRef] as const)))} shared={sectionShared} /> : null}
