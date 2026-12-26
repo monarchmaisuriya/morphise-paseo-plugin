@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.221.6 - 2026-12-26
+
+- Quick Replies uses a soft, rounded background and a question count. Select a progress mark to revisit a question. Single choices still advance without submitting.
+
 ## 0.221.5 - 2026-12-26
 
 - Quick Replies labels questions and moves to the next question after a single choice. The last answer stays open for review. Selecting an option never submits the form.

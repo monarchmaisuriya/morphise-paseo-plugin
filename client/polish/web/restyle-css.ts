@@ -128,18 +128,29 @@ const TRACK_BAR = '[data-chat-rail-lane="true"]:has(> * > [data-testid="composer
 // Only single-select lists of plain labels fit the compact reply layout. Keep descriptions,
 // code previews, checkboxes and free-text-only forms in the native vertical flow.
 export const QUICK = `:root[data-cp-rt-replies="on"] ${QUESTION}:has([role="radiogroup"]):not(:has([data-testid="question-form-option-description"], [data-testid="question-form-option-preview"]))`;
-const QUESTION_ACCENT = "var(--cp-accent, var(--colors-accent))";
+const NAV = `${QUICK} [data-testid="question-form-question-nav"]:has([role="tab"][aria-selected="true"][aria-label])`;
+const TAB = `${NAV} > [role="tab"]`;
 const REPLIES = `${QUICK} [role="radiogroup"]`;
 const REPLY = `${REPLIES} > [role="radio"]`;
 
 export const QUICK_REPLIES_CSS = `
-${QUICK} { padding: 10px 4px 10px 14px !important; background-color: transparent !important; border: 0 !important; border-inline-start: 2px solid ${QUESTION_ACCENT} !important; border-radius: 0 !important; }
-${QUICK}::before { content: "Question for you"; color: ${QUESTION_ACCENT}; font: 600 13px/18px system-ui; }
-${QUICK}:has([role="tab"][aria-selected="true"] + [role="tab"])::before { content: "Question for you  ·  Select to continue"; }
+${QUICK} { padding: 14px !important; background-color: var(--cp-raised, var(--colors-surface1)) !important; border: 0 !important; border-radius: 14px !important; }
+${QUICK}:not(:has([data-testid="question-form-question-nav"]))::before { content: "Question for you"; font: 600 13px/18px system-ui; color: var(--cp-fg, var(--colors-foreground)); }
 ${QUICK} [data-testid="question-form-current-question"] p { color: var(--cp-fg, var(--colors-foreground)) !important; }
-${QUICK} [data-testid="question-form-question-nav"], ${QUICK} div:has(> [data-testid="question-form-current-question"]) { padding: 0 !important; }
-${QUICK} [role="tab"] { background-color: transparent !important; border-color: transparent !important; }
-${QUICK} [role="tab"][aria-selected="true"] { background-color: var(--cp-control, var(--colors-surface2)) !important; }
+${QUICK} div:has(> [data-testid="question-form-current-question"]) { padding: 0 !important; }
+/* The selected tab supplies Paseo's count. Keep the original tab targets and focus order. */
+${NAV} { position: relative !important; flex-flow: row wrap !important; justify-content: flex-end !important; gap: 0 !important; padding: 0 !important; padding-inline-start: 120px !important; }
+${TAB} { position: static !important; display: flex !important; align-items: center !important; justify-content: center !important; background: transparent !important; border: 0 !important; padding: 0 !important; width: 24px !important; min-height: 28px !important; }
+${TAB} > * { display: none !important; }
+${TAB}[aria-selected="true"]::before { content: attr(aria-label); position: absolute; inset-inline-start: 0; top: 50%; transform: translateY(-50%); pointer-events: none; font: 600 13px/18px system-ui; color: var(--cp-fg, var(--colors-foreground)); }
+${TAB}::after { content: ""; width: 18px; height: 5px; border-radius: 5px; background-color: var(--cp-fg, var(--colors-foreground)); opacity: .16; }
+${TAB}:where(:has(svg), :hover)::after { opacity: .55; }
+${TAB}[aria-selected="true"]::after { opacity: 1; }
+@media (forced-colors: active) {
+  ${TAB}::after { forced-color-adjust: none; background-color: ButtonText; }
+}
+${QUICK}:has([role="tab"][aria-selected="true"] + [role="tab"]) [data-testid="question-form-primary-action"][aria-disabled="true"] { display: none !important; }
+${QUICK}:has([role="tab"][aria-selected="true"] + [role="tab"]) > div:last-child:has([data-testid="question-form-primary-action"][aria-disabled="true"])::after { content: "Select to continue"; align-self: center; color: var(--cp-muted, var(--colors-foreground-muted)); font: 400 12px/18px system-ui; }
 ${QUICK} div:has(> [role="radiogroup"]), ${REPLIES} { flex-direction: row !important; align-items: center !important; flex-wrap: wrap !important; gap: 8px !important; }
 ${REPLIES}, ${REPLY} { max-width: 100% !important; }
 ${REPLY} { background-color: var(--cp-control, var(--colors-surface2)) !important; padding: 7px 12px !important; min-height: 36px !important; border-radius: 9px !important; }

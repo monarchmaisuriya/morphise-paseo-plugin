@@ -22,7 +22,7 @@ p { margin:0; color:var(--colors-foreground-muted) }
 ${QUICK_REPLIES_CSS}
 </style>
 <div data-testid="question-form-card" style="background:#222;padding:12px;gap:12px">
-  <div data-testid="question-form-question-nav"><button role="tab">Question 1</button><button role="tab">Question 2</button></div>
+  <div data-testid="question-form-question-nav"><button role="tab" aria-label="Question 1 of 2"><span>Question 1</span></button><button role="tab" aria-label="Question 2 of 2"><span>Question 2</span></button></div>
   <div data-testid="question-form-body"><div style="gap:12px">
     <div style="padding:0 12px 4px"><div data-testid="question-form-current-question"><div class="enrm-text"><p>How should Misa process dictation?</p></div></div></div>
     <div style="gap:8px">
@@ -64,10 +64,16 @@ const assert = require("node:assert/strict");
       }
     });
     await page.evaluate(() => {window.stopReplies=(${installQuestionAdvance.toString()})(${JSON.stringify(QUICK)});});
+    const heading = () => page.locator('[role=tab][aria-selected=true]').evaluate(el=>getComputedStyle(el,"::before").content);
+    const card = page.getByTestId("question-form-card");
+    assert.equal(await card.evaluate(el=>getComputedStyle(el).borderInlineStartWidth),"0px");
+    assert.match(await heading(),/Question 1 of 2/);
+    assert.ok(await tabs.first().evaluate(el=>el.clientWidth>=24 && el.clientHeight>=24 && getComputedStyle(el,"::after").height==="5px"));
     const active = () => tabs.first().getAttribute('aria-selected');
     await first.click();
     await settle();
     assert.equal(await active(),'false','choosing an option advances to the next tab');
+    assert.match(await heading(),/Question 2 of 2/);
     await page.getByTestId('question-form-primary-action').evaluate(el=>{el.textContent='Submit';el.setAttribute('aria-disabled','false')});
     await last.click();
     await settle();
@@ -82,7 +88,7 @@ const assert = require("node:assert/strict");
     await settle();
     assert.equal(await active(),'false','keyboard selection advances');
     await tabs.first().click();
-    assert.match(await page.getByTestId("question-form-card").evaluate(el=>getComputedStyle(el,"::before").content),/Question for you/);
+    assert.match(await heading(),/Question 1 of 2/);
     assert.equal((await box(first)).y, (await box(last)).y, "short replies share a row");
     assert.ok((await box(other)).x > (await box(last)).x, "custom answer sits beside short replies");
     await page.getByRole("tab").last().focus();
@@ -141,6 +147,8 @@ const assert = require("node:assert/strict");
     await first.click();
     await settle();
     assert.equal(await active(),'true','unmount removes the handler');
+    await page.getByTestId('question-form-question-nav').evaluate(el=>el.remove());
+    assert.match(await card.evaluate(el=>getComputedStyle(el,"::before").content),/Question for you/);
     console.log("PASS quick replies");
   } finally { await browser.close(); }
 })()`;
