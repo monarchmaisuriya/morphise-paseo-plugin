@@ -127,12 +127,16 @@ const TRACK_BAR = '[data-chat-rail-lane="true"]:has(> * > [data-testid="composer
 
 // Only single-select lists of plain labels fit the compact reply layout. Keep descriptions,
 // code previews, checkboxes and free-text-only forms in the native vertical flow.
-const QUICK = `:root[data-cp-rt-replies="on"] ${QUESTION}:has([role="radiogroup"]):not(:has([data-testid="question-form-option-description"], [data-testid="question-form-option-preview"]))`;
+export const QUICK = `:root[data-cp-rt-replies="on"] ${QUESTION}:has([role="radiogroup"]):not(:has([data-testid="question-form-option-description"], [data-testid="question-form-option-preview"]))`;
+const QUESTION_ACCENT = "var(--cp-accent, var(--colors-accent))";
 const REPLIES = `${QUICK} [role="radiogroup"]`;
 const REPLY = `${REPLIES} > [role="radio"]`;
 
 export const QUICK_REPLIES_CSS = `
-${QUICK} { padding: 8px 4px !important; background-color: transparent !important; border: 0 !important; }
+${QUICK} { padding: 10px 4px 10px 14px !important; background-color: transparent !important; border: 0 !important; border-inline-start: 2px solid ${QUESTION_ACCENT} !important; border-radius: 0 !important; }
+${QUICK}::before { content: "Question for you"; color: ${QUESTION_ACCENT}; font: 600 13px/18px system-ui; }
+${QUICK}:has([role="tab"][aria-selected="true"] + [role="tab"])::before { content: "Question for you  ·  Select to continue"; }
+${QUICK} [data-testid="question-form-current-question"] p { color: var(--cp-fg, var(--colors-foreground)) !important; }
 ${QUICK} [data-testid="question-form-question-nav"], ${QUICK} div:has(> [data-testid="question-form-current-question"]) { padding: 0 !important; }
 ${QUICK} [role="tab"] { background-color: transparent !important; border-color: transparent !important; }
 ${QUICK} [role="tab"][aria-selected="true"] { background-color: var(--cp-control, var(--colors-surface2)) !important; }

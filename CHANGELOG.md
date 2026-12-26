@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.221.5 - 2026-12-26
+
+- Quick Replies labels questions and moves to the next question after a single choice. The last answer stays open for review. Selecting an option never submits the form.
+- Activities separates Swarm board totals from linked chats. Worker statuses use quiet marks beside their labels and completed names fade slightly.
+
 ## 0.221.4 - 2026-12-26
 
 - Finished unread chats and sub-agents stay in Awaiting until read, including in workspaces with running chats.

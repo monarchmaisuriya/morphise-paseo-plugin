@@ -65,7 +65,7 @@ export const situations: Record<string, { brief: Brief | null; members?: BriefVi
       turn({ turnId: "t8", at: "2026-12-25T08:30:00Z", text: "The export works.", request: "Add an export to the reports page", edits: 3, finished: ["Write the export"], endedAt: "2026-12-25T08:42:00Z", asked: "Should I release it now?" }),
       turn({ turnId: "t7", at: "2026-12-25T08:00:00Z", text: "Stopped halfway.", request: "Try the other library", outcome: "canceled", endedAt: "2026-12-25T08:05:00Z" }),
       ...Array.from({ length: 6 }, (_, index) => turn({ turnId: null, at: `2026-12-24T0${8 - index}:00:00Z`, text: `Answer ${6 - index}`, request: `Question ${6 - index}`, replyKept: true }))] } },
-  team: { brief: base, members: ["verify", "memory", "desktop", "goals", "followup"].map(title => ({ agentId: title, title, state: "working" as const, goal: "You are " + title + ". Your brief from coordinator", needsYou: 0 })) },
+  team: { brief: base, members: ["verify", "memory", "desktop", "goals", "followup"].map(title => ({ agentId: title, title, state: title === "memory" ? "done" as const : "working" as const, goal: "You are " + title + ". Your brief from coordinator", needsYou: 0 })) },
   empty: { brief: null },
   native: { brief: base },
   successCalls: { brief: base },
@@ -127,7 +127,7 @@ const completedCalls = ["Checkbrief", "Swarmplan", "Reviewprefer"].map(callId =>
   item: { type: "tool_call", callId, status: "completed", detail: { type: "sub_agent", subAgentType: callId } },
 }));
 
-const teamStatus = { hasSwarm: true, title: "Release checks", activeCount: 5, waitingCount: 0, state: "running" } as const;
+const teamStatus = { hasSwarm: true, title: "Release checks", activeCount: 4, waitingCount: 2, state: "running" } as const;
 const stoppedTeam = { ...teamStatus, state: "stopped" } as const;
 const Panel = createActivitiesPanel(client as never, { artifacts: true, stats: true, team: {
   subscribe: () => () => {},

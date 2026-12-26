@@ -173,16 +173,17 @@ export function createActivitiesPanel(client: PluginClientContext, { artifacts =
       const details = <>
         {board && team ? <Row t={t} label="Open board" onPress={() => team.open(client, { workspaceId, agentId })}>
           <View style={{ flex: 1, minWidth: 0, gap: t.space.xs }}>
-            <RichText t={t} numberOfLines={2} text={board.title || "Shared board"} />
+            <RichText t={t} style={{ fontWeight: "600" }} numberOfLines={2} text={board.title || "Shared board"} />
             <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: t.space.xs }}>
-              <Text style={t.text.meta}>{board.state === "stopped" ? "Stopped" : `${board.activeCount} working · ${board.waitingCount} waiting`}</Text>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
-                <Text style={[t.text.meta, { color: t.c.accent }]}>Open board</Text>
-                <Icon name="ChevronRight" size={12} color={t.c.accent} />
+              <Text style={t.text.meta}>{board.state === "stopped" ? "Stopped" : `Board · ${board.activeCount} working · ${board.waitingCount} waiting`}</Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.xs, backgroundColor: surface.hover(t), paddingHorizontal: t.space.sm, paddingVertical: t.space.xs, borderRadius: t.radius.control }}>
+                <Text style={[t.text.meta, { color: t.c.accent, fontWeight: "500" }]}>Open board</Text>
+                <Icon name="ArrowRight" size={12} color={t.c.accent} />
               </View>
             </View>
           </View>
         </Row> : null}
+        {board && members.length ? <View style={{ height: 1, backgroundColor: surface.mark(t), marginVertical: t.space.xs }} /> : null}
         {members.length ? <Members t={t} members={members} openAgent={navigation ? (id) => navigation.openAgent({ agentId: id }) : undefined} /> : null}
         {split ? <>
           {board || members.length ? <Text style={t.text.meta}>Split results</Text> : null}
@@ -526,15 +527,18 @@ function ProviderActivity({ t, history, inline = false }: { t: Tokens; history: 
 }
 
 function Members({ t, members, openAgent }: { t: Tokens; members: readonly Member[]; openAgent?: (id: string) => void }) {
+  const workingColor = useCardHue(t, "work");
   return (
     <>
       {[...members].sort((a, b) => Number(!!b.needsYou) - Number(!!a.needsYou)).map((member) => {
         const name = member.title ?? "Untitled agent";
         const status = member.needsYou && member.state !== "waiting" ? `${STATE_LABEL[member.state]} · ${member.needsYou} need${member.needsYou === 1 ? "s" : ""} you` : STATE_LABEL[member.state];
         return <Row key={member.agentId} t={t} onPress={openAgent ? () => openAgent(member.agentId) : undefined} label={`Open ${name}, ${status}`}>
-          <StateMark t={t} state={member.state} size={12} />
-          <Text numberOfLines={1} style={[t.text.body, { flex: 1, minWidth: 0 }]}>{name}</Text>
-          <Text style={[t.text.meta, { flexShrink: 1 }]}>{status}</Text>
+          <Text numberOfLines={1} style={[t.text.body, { flex: 1, minWidth: 0 }, member.state === "done" && !member.needsYou && { color: t.c.foregroundMuted }]}>{name}</Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.xs, maxWidth: "60%" }}>
+            {member.state === "working" ? <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: workingColor }} /> : <StateMark t={t} state={member.state} size={12} />}
+            <Text style={[t.text.meta, { flexShrink: 1 }]}>{status}</Text>
+          </View>
           {openAgent ? <Icon name="ChevronRight" size={12} color={t.c.foregroundMuted} /> : null}
         </Row>;
       })}

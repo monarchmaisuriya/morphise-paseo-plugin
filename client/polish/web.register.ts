@@ -15,6 +15,8 @@ import { setRailProviders } from "./web/model-picker";
 import { stylePluginViews } from "./web/plugin-views";
 import { bindPromptKeys } from "./web/prompts";
 import { restyleNative } from "./web/restyle";
+import { installQuestionAdvance } from "./web/question-advance";
+import { QUICK } from "./web/restyle-css";
 import { setLanguage, setRichText } from "./web/rich-text";
 import { paintSidebar } from "./web/sidebar";
 import { watchTables } from "./web/tables";
@@ -129,6 +131,7 @@ export const registerWeb: PolishPart = ({ client }) => {
     subscribePrefs,
   );
   const unstylePluginViews = stylePluginViews();
+  const stopQuestionAdvance = installQuestionAdvance(QUICK);
   // Lifting button text changes Paseo's own controls, so it runs only with the restyle on
   // (Morphise leaves Paseo's look alone by default).
   let uncenter: (() => void) | null = null;
@@ -219,6 +222,7 @@ export const registerWeb: PolishPart = ({ client }) => {
     unbindPromptKeys();
     unicons();
     uncenter?.();
+    stopQuestionAdvance();
     unstylePluginViews();
     unrestyle();
     unpaintSidebar();
