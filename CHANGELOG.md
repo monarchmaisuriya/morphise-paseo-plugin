@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.223.1 - 2026-12-26
+
+- Nested chats now start with the source icon. The provider appears on the right just before the timestamp and uses the same size as the workspace provider icons.
+- Chat titles, timestamps, source tiles and minimum row height match the workspace. Long titles still truncate. The workspace provider stack stays in place.
+
 ## 0.223.0 - 2026-12-26
 
 - Open Cleaner → Advanced review to explore disk use, compare scans, inspect project build folders and developer caches, and review macOS app data and system health. These checks are read-only. No new automatic cleanup categories.

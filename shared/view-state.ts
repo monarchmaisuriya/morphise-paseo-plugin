@@ -34,9 +34,7 @@ export const viewStateSettings = defineSettings({
 export type ViewState = z.infer<typeof viewStateSettings.schema>;
 
 // The sidebar view's sizes and look are fixed; only muting inactive rows, and whether muted rows go monochrome, are this
-// device's choice. Touch screens keep rows
-// tall enough for a finger. `childHeight`: the rows that hang off a workspace (chats, sub-agents), 8 shorter than its own
-// row so the tree reads tight; 40 on touch screens. Older rows saved a text size, spacing and the like; they are ignored.
+// device's choice. Compact project headings keep a separate minimum height.
 export function sidebarLook(look: Pick<ViewState, "muteInactive" | "mutedMonochrome">, touch: boolean) {
   const height = 44;
   return {

@@ -44,8 +44,6 @@ export function useChatSource(agent: { key: string; id: string } | null, input: 
 }
 
 export const TILE_SIZE = 24;
-/** The tile of a chat listed under its workspace. */
-export const CHAT_TILE_SIZE = 16;
 
 const DOT_OVERLAP = 2;
 
