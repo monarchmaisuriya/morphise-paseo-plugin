@@ -46,7 +46,7 @@ afterEach(async () => {
 });
 
 it("registers its RPCs under Morphise's machine-cleaner names", () => {
-  expect([...handlers.keys()].sort()).toEqual(["machine-cleaner.caches", "machine-cleaner.cleanitem", "machine-cleaner.disk", "machine-cleaner.largefiles", "machine-cleaner.measure", "machine-cleaner.scan", "machine-cleaner.schedule.run", "machine-cleaner.schedule.status"]);
+  expect([...handlers.keys()].sort()).toEqual(["machine-cleaner.caches", "machine-cleaner.cancel", "machine-cleaner.cleanitem", "machine-cleaner.disk", "machine-cleaner.inspect", "machine-cleaner.largefiles", "machine-cleaner.measure", "machine-cleaner.scan", "machine-cleaner.schedule.run", "machine-cleaner.schedule.status"]);
 });
 
 it("finds an orphaned worktree folder and an old rotated log, and removes only the item asked for", async () => {

@@ -7,6 +7,7 @@ import { expandHome, fileIdentity, hasSymlinkBelow, isExcluded, isInside, realpa
 import { inspectWorktree, worktreeRisk } from "./git";
 import type { CleanerPaseo, ScanOptions } from "./options";
 import { collectReferencedDirectories, isReferenced, missingVolumeReason, workspaceDirectory, type WorkspaceLike } from "./projects";
+import { mountedImages } from "./installer-review";
 import { installerCandidate } from "./large-files";
 import { moveToTrash } from "./trash";
 
@@ -24,6 +25,7 @@ interface RemovalOutcome {
   message: string | null;
   /** True when the item went to the Trash: its space comes back only when the Trash is emptied. */
   trashed?: boolean;
+  location?: string | null;
 }
 
 /**
@@ -185,9 +187,15 @@ async function removeLargeFile(item: Artifact, options: ScanOptions): Promise<Re
     return { bytes: 0, message: "File or scan settings changed. Rescan before moving it to the Trash." };
   }
   // Large files are user data: they go to the Trash so a wrong pick can be put back.
+  if (process.platform === "darwin" && /\.(dmg|iso)$/i.test(real)) {
+    const mounted = await mountedImages().catch(() => null);
+    if (!mounted || mounted.includes(real) || info.nlink !== 1 || fileIdentity(await lstat(real)) !== item.meta.identity) {
+      return { bytes: 0, message: "Disk image mounted, shared, changed or mount state unavailable. Keep it and verify in Disk Utility." };
+    }
+  }
   const trashed = await moveToTrash(real);
   if (!trashed.ok) return { bytes: 0, message: trashed.message ?? "Could not move the file to the Trash." };
-  return { bytes: item.bytes, message: null, trashed: true };
+  return { bytes: item.bytes, message: null, trashed: true, location: trashed.location };
 }
 
 async function archiveWorkspace(item: Artifact, paseo: CleanerPaseo | null): Promise<RemovalOutcome> {
@@ -369,6 +377,7 @@ async function cleanArtifactNow(
       ok,
       bytes: ok ? outcome.bytes : 0,
       trashed: ok && outcome.trashed === true,
+      location: outcome.location,
       message: outcome.message,
     };
   } catch (error) {

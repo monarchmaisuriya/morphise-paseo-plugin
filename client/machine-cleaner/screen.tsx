@@ -29,6 +29,7 @@ import {
   toggleGroup,
   toggleItem,
 } from "./scan-store";
+import { Advanced } from "./advanced";
 import { SchedulePanel } from "./schedule-panel";
 
 type Colors = PluginScreenProps["theme"]["colors"];
@@ -434,6 +435,7 @@ function CleanerContent({ theme, layout, host }: PluginScreenProps) {
   const stackRiskBars = compact || fontScale > 1.15;
   const toast = useToast();
 
+  const disk = useRpc(diskUsageRpc);
   const scanRpcFn = useRpc(scanRpc);
   const cachesRpcFn = useRpc(cachesRpc);
   const largeFilesRpcFn = useRpc(largeFilesRpc);
@@ -442,6 +444,7 @@ function CleanerContent({ theme, layout, host }: PluginScreenProps) {
 
   useEffect(() => {
     configure({
+      available: async () => (await disk({}))?.availableBytes,
       scan: scanRpcFn,
       caches: cachesRpcFn,
       largeFiles: largeFilesRpcFn,
@@ -451,7 +454,7 @@ function CleanerContent({ theme, layout, host }: PluginScreenProps) {
     ensureHost(host.id);
     const state = getSnapshot();
     if (!state.scan && !state.busy) void startScan("deep");
-  }, [host.id, scanRpcFn, cachesRpcFn, largeFilesRpcFn, measureRpcFn, cleanItemRpcFn]);
+  }, [host.id, disk, scanRpcFn, cachesRpcFn, largeFilesRpcFn, measureRpcFn, cleanItemRpcFn]);
 
   const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   const { scan, selected, busy, phase, progress, error, failures, lastRun, lastTitles } = snapshot;
@@ -471,7 +474,7 @@ function CleanerContent({ theme, layout, host }: PluginScreenProps) {
       if (failed.length === 0) {
         toast.show(
           lastRun.freedBytes > 0 || lastRun.trashedBytes > 0
-            ? `Freed ${formatBytes(lastRun.freedBytes)}${trashNote}`
+            ? `Removed ~${formatBytes(lastRun.freedBytes)}${trashNote}`
             : "Cleanup finished",
           { variant: "success" },
         );
@@ -584,6 +587,8 @@ function CleanerContent({ theme, layout, host }: PluginScreenProps) {
 
         <DiskMeter key={host.id} colors={colors} token={snapshot.token} cleaning={busy === "clean"} />
 
+        <Advanced key={"review-" + host.id} colors={colors} history={snapshot.history} />
+
         {error ? (
           <View accessibilityRole="alert" style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: 8, borderWidth: 1, borderColor: colors.statusDanger }}>
             <Icon name="TriangleAlert" size={16} color={colors.statusDanger} />
@@ -673,7 +678,7 @@ function CleanerContent({ theme, layout, host }: PluginScreenProps) {
             <Pressable accessibilityRole="button" accessibilityState={{ expanded: showDetails }} onPress={() => setShowDetails(!showDetails)} style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 32 }}>
               <Icon name={showDetails ? "ChevronDown" : "ChevronRight"} size={14} color={colors.foregroundMuted} />
               <Text style={{ color: colors.foregroundMuted, fontSize: 12 }}>
-                {lastRun ? `Last cleanup freed ${formatBytes(lastRun.freedBytes)}` : "Scan notes"}
+                {lastRun ? `Last cleanup removed ~${formatBytes(lastRun.freedBytes)}` : "Scan notes"}
                 {failures.length > 0 ? ` · ${failures.length} not removed` : ""}
                 {scan.warnings.length > 0 ? ` · ${scan.warnings.length} note${scan.warnings.length === 1 ? "" : "s"}` : ""}
               </Text>

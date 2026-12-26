@@ -144,3 +144,30 @@ it.each([true, false])("ignores a previous host's cleanup response (success: %s)
   await cleaning;
   expect(getSnapshot()).toBe(before);
 });
+
+it("retains partial outcomes and measured volume change only during the host session", async () => {
+  ensureHost("receipt");
+  const space = [100, 94];
+  configure({
+    available: async () => space.shift(),
+    scan: async () => scan([group("files", [item("old", false), item("changed", false)])]),
+    caches: async () => { throw new Error("unused"); },
+    largeFiles: async () => { throw new Error("unused"); },
+    measure: async () => ({ items: [] }),
+    cleanItem: async ({ id }) => {
+      if (id === "changed") throw new Error("disconnected");
+      return { id, ok: true, bytes: 10, trashed: true, location: "Trash/old 2", message: null };
+    },
+  });
+  await startScan("quick");
+  toggleItem("old");
+  toggleItem("changed");
+  await cleanSelected();
+  await startScan("quick");
+  expect(getSnapshot().history).toMatchObject([{ delta: -6, items: [
+    { path: "/tmp/old", result: { location: "Trash/old 2" } },
+    { path: "/tmp/changed", result: { message: "disconnected" } },
+  ] }]);
+  ensureHost("another");
+  expect(getSnapshot().history).toEqual([]);
+});

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.223.0 - 2026-12-26
+
+- Open Cleaner → Advanced review to explore disk use, compare scans, inspect project build folders and developer caches, and review macOS app data and system health. These checks are read-only. No new automatic cleanup categories.
+- Enable older installers in General → Cleaner for duplicate checks and macOS package and disk image details. ZIP name previews are a separate opt-in. Cleaner checks disk images again before moving them to Trash on macOS.
+- History keeps the latest 20 manual cleanup receipts in memory. It shows skipped items, available Trash locations and the measured change in free space on the Paseo volume. Reloading the client or changing hosts clears receipts.
+
 ## 0.222.0 - 2026-12-26
 
 - Machine cleaner is now Cleaner. Existing settings and exclusions stay in place.

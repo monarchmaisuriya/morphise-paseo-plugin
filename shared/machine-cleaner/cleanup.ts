@@ -118,6 +118,7 @@ export const CleanItemResultSchema = z.object({
   bytes: z.number(),
   /** True when the item went to the Trash; its bytes are freed only once the Trash is emptied. */
   trashed: z.boolean().default(false),
+  location: z.string().nullable().optional(),
   message: z.string().nullable(),
 });
 export type CleanItemResult = z.infer<typeof CleanItemResultSchema>;
@@ -174,3 +175,21 @@ export const cleanItemRpc = defineRpc({
   }),
   output: CleanItemResultSchema,
 });
+
+const inspection = z.object({
+  token: tokenSchema,
+  mode: z.enum(["disk", "projects", "tools", "apps", "installers", "status"]),
+  path: z.string().max(4096).optional(),
+  archives: z.boolean().optional(),
+});
+export type Inspection = z.infer<typeof inspection>;
+const report = z.object({
+  rows: z.array(z.object({
+    path: z.string(), detail: z.string(), size: z.number(), allocated: z.number(),
+    folder: z.boolean().optional(), free: z.number().optional(), volume: z.string().optional(),
+  })),
+  warnings: z.array(z.string()),
+});
+export type Report = z.infer<typeof report>;
+export const inspectRpc = defineRpc({ name: "machine-cleaner.inspect", input: inspection, output: report });
+export const cancelRpc = defineRpc({ name: "machine-cleaner.cancel", input: z.object({ token: tokenSchema }), output: z.boolean() });
