@@ -83,7 +83,7 @@ Your tools, possibly listed under an MCP server or behind a tool search:
 
 - \`paseo_swarm_post_message\` posts to the board. Use it to report what you have done or found, to ask another agent for something, and to answer what others asked of you.
 - \`paseo_swarm_read_board\` reads the board, oldest first. Without \`since\` you get what you have not read yet.
-- \`paseo_swarm\` with \`status\` shows who is in the swarm.
+- \`paseo_swarm_status\` with \`status\` shows who is in the swarm.
 
 Use these and no other swarm, team, or messaging tool for this, even if one has a similar name.
 

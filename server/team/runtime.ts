@@ -12,9 +12,9 @@ import { diagnoseStall, MAX_REMINDERS, MONITOR, reminders, STALL_MS } from "./st
 import { COORDINATOR, DATA_ROOT, validSessionId, newMember, type Plan, type Post, Swarm, type SwarmPhase } from "./store";
 
 import { ID_KEY, NAME_KEY } from "../../shared/team/identity";
+import { swarmToolNames } from "../../shared/team/tool-names";
 export { ID_KEY, NAME_KEY };
 const START_PROMPT = "Run this as a swarm. You are the coordinator.";
-const TOOL_NAMES = ["paseo_swarm", "paseo_swarm_post_message", "paseo_swarm_read_board"];
 const RESERVED = ["all", COORDINATOR, MONITOR, "narrator"];
 /** Longer than this, a wake-up lists the posts instead of quoting them. */
 const INLINE_LIMIT = 8_000;
@@ -147,9 +147,9 @@ export class SwarmRuntime {
     return name === COORDINATOR ? coordinatorProtocol() : workerProtocol(name, `${this.root}/brain/${agentId}/`);
   }
 
-  private requireTools(agentId: string, provider: string) {
+  private requireTools(agentId: string, provider: string, worker = false) {
     const capabilities = this.capabilities.get(agentId);
-    if (capabilities?.tools && Array.isArray(capabilities.disabledTools) && !TOOL_NAMES.some((name) => capabilities.disabledTools.includes(name))) return capabilities;
+    if (capabilities?.tools && Array.isArray(capabilities.disabledTools) && !swarmToolNames(worker).some((name) => capabilities.disabledTools.includes(name))) return capabilities;
     throw new Error(
       `This ${provider} session cannot use Paseo tools, which a swarm needs. Turn on Paseo tools for the host and for ${provider} in Settings. The provider must also support HTTP MCP servers.`,
     );
@@ -363,7 +363,7 @@ export class SwarmRuntime {
       });
       let capabilities: Capabilities;
       try {
-        capabilities = this.requireTools(handle.id, launch.label);
+        capabilities = this.requireTools(handle.id, launch.label, true);
         if (agentId !== handle.id) throw new Error("Worker identity changed.");
         if (!swarm.running || this.disposed) throw new Error("The swarm was stopped.");
       } catch (error) {
