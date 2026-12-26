@@ -19,12 +19,12 @@ import { CardList, CardScroller } from "./activities-cards";
 import { CleanUp } from "./activities-clean-up";
 import { formatElapsed } from "../shared/time-text";
 import { ACTIVITIES_TEXT_STEP, CardButton, Excerpt, FirstLine, Group, ICON, indent, RichText, Row, RowEnd, Section, surface, TextButton } from "./activities-parts";
-import { ActivitiesLook, Fill, Pill, Reveal, RunningMark, StateMark, StatePill, StepMark, useCardHue } from "./activities-look";
+import { ActivitiesLook, Fill, Reveal, RunningMark, StateMark, StepMark, useCardHue } from "./activities-look";
 import { WithArtifacts } from "./activities-artifacts";
 import { StatsCard } from "./activities-stats";
 import { useDeviceValue } from "./device-choices";
 import { ago, History, NowCard } from "./activities-history";
-import { ChangedFiles, NextCard, TimelineCard } from "./activities-insights";
+import { ChangedFiles, TimelineCard } from "./activities-insights";
 import { actionLine, activitiesChat, activitiesCount, latestAction, shownPrs, shownSteps, STEPS_SHOWN } from "./activities-target";
 
 // A little longer than a status is good for, so each read finds it due.
@@ -202,6 +202,7 @@ function Header({ t, brief, now, onRebuild, onName, busy, naming, arranging, onA
   const heading = brief ? chatHeading(brief) : null;
   const since = brief?.stateSince ? ago(brief.stateSince, now)?.replace(/ ago$/, "") : null;
   const facts = brief ? briefPills(brief).filter((pill) => !CARD_PILLS.includes(pill.key)).map((pill) => pill.text) : [];
+  const details = [since, ...facts].filter(Boolean).join(" · ");
   return (
     <View style={{ gap: t.space.xs, paddingHorizontal: t.space.xs, paddingBottom: t.space.sm }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.sm }}>
@@ -210,10 +211,10 @@ function Header({ t, brief, now, onRebuild, onName, busy, naming, arranging, onA
         <IconButton t={t} size="sm" icon="ArrowUpDown" tone={arranging ? t.c.accent : undefined} label={arranging ? "Done arranging cards" : "Arrange cards"} onPress={onArrange} />
         <IconButton t={t} size="sm" icon="RefreshCw" label={busy ? "Rebuilding" : "Rebuild from the chat"} disabled={busy} onPress={onRebuild} />
       </View>
-      {/* The state in its colour, then the quiet facts. */}
-      <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.sm }}>
-        <StatePill t={t} state={state} label={STATE_LABEL[state]} />
-        <Text numberOfLines={1} style={[t.text.meta, { flex: 1 }]}>{[since, ...facts].filter(Boolean).join(" · ")}</Text>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.xs }}>
+        <StateMark t={t} state={state} size={12} />
+        <Text style={t.text.meta}>{STATE_LABEL[state]}</Text>
+        {details ? <Text numberOfLines={1} style={[t.text.meta, { flex: 1, fontVariant: ["tabular-nums"] }]}>· {details}</Text> : null}
       </View>
       {!brief ? <Text style={t.text.meta}>No messages yet. This fills in after the first turn.</Text> : null}
     </View>
@@ -282,24 +283,25 @@ function PrMark({ t, state }: { t: Tokens; state: PrState }) {
   return <Icon name={state === "merged" ? "GitMerge" : state === "closed" ? "GitPullRequestClosed" : state === "draft" ? "GitPullRequestDraft" : "GitPullRequest"} size={ICON} color={color} />;
 }
 
-// One line: its mark and name open it, and one word says where it stands. The stages show by themselves while it is open.
-function PullRequest({ t, pr, now }: { t: Tokens; pr: Brief["prs"][number]; now: Date }) {
+// The header already names the outcome when every request in a list merged. The stages still open separately.
+function PullRequest({ t, pr, now, allMerged }: { t: Tokens; allMerged: boolean; pr: Brief["prs"][number]; now: Date }) {
   const [choice, setChoice] = useState<boolean | null>(null);
   const stages = pr.status ? prStages(pr.status) : [];
   const standing = prStanding(stages);
   const open = choice ?? !isFinished(pr);
-  const name = `${pr.repo.split("/")[1]} #${pr.number}`;
-  const merged = useCardHue(t, "merged");
-  // Where it stands, in that state's colour; a stage still ahead is gray.
-  const standingColor = pr.status?.state === "merged" ? merged : pr.status?.state === "closed" ? t.c.statusDanger : standing && standing.state !== "next" ? stageColor(t, standing.state) : undefined;
+  const title = pr.repo.split("/")[1];
+  const name = `${title} #${pr.number}`;
   return (
     <View>
       <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.sm }}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Row t={t} onPress={() => void openExternalUrl(pr.url)} label={`Open ${pr.repo} pull request ${pr.number}${stages.length ? `: ${stages.map((stage) => stage.label).join(", ")}` : ""}`}>
             <PrMark t={t} state={pr.status?.state ?? "unknown"} />
-            <Text numberOfLines={1} style={[t.text.body, { flex: 1 }]}>{name}</Text>
-            {standing ? <Pill t={t} text={standing.label} color={standingColor} /> : <Text style={t.text.meta}>{ago(pr.at, now) ?? ""}</Text>}
+            <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: t.space.xs }}>
+              <Text numberOfLines={1} ellipsizeMode="tail" style={[t.text.body, { flexShrink: 1, minWidth: 0 }]}>{title}</Text>
+              <Text numberOfLines={1} style={[t.text.body, { flexShrink: 0 }]}>#{pr.number}</Text>
+            </View>
+            {!allMerged ? <Text numberOfLines={1} style={t.text.meta}>{standing?.label ?? ago(pr.at, now) ?? ""}</Text> : null}
           </Row>
         </View>
         {standing ? <View style={{ marginRight: -t.space.xs }}><IconButton t={t} size={t.compact ? "md" : "sm"} icon={open ? "ChevronDown" : "ChevronRight"} label={`${open ? "Hide" : "Show"} stages of ${name}`} onPress={() => setChoice(!open)} /></View> : null}
@@ -364,11 +366,12 @@ function BriefBlocks({ t, brief, helper, busy, send, answer, dismiss, copy, now,
   const stepsFailed = ofStep.filter((entry) => isCurrent(entry.failed)).length;
   const stepsDone = brief.steps.filter((step) => step.status === "completed").length;
   const prs = shownPrs(brief.prs, isFinished, allPrs);
-  const prFacts = briefPills(brief).filter((pill) => PR_PILLS.includes(pill.key)).map((pill) => pill.text);
+  const prFacts = briefPills(brief).filter((pill) => PR_PILLS.includes(pill.key));
+  const merged = prFacts.find((pill) => pill.key === "merged");
+  const prSummary = [merged ? null : brief.prs.length, ...prFacts.map((pill) => pill.text)].filter(Boolean).join(" · ");
   const failedCommand = (failed: Brief["failed"][number]) => <FailedCommand key={failed.id} t={t} failed={failed} now={now} busy={busy} send={send} dismiss={dismiss} copy={copy} />;
   const cards: Partial<Record<ActivityCard, ReactNode>> = {
       ...others,
-      next: <NextCard t={t} brief={brief} />,
       timeline: <TimelineCard t={t} brief={brief} now={now} />,
       "files-changed": <ChangedFiles t={t} brief={brief} now={now} />,
       "needs-you": asks === 0 ? null : <Section t={t} icon="Hand" title={`Needs you · ${asks}`} tone={t.c.statusWarning} gap={t.space.md}>
@@ -394,8 +397,8 @@ function BriefBlocks({ t, brief, helper, busy, send, answer, dismiss, copy, now,
         </Group>
       ) : null,
       "pull-requests": brief.prs.length ? (
-        <Group t={t} icon="GitPullRequest" title="Pull requests" summary={(prFacts.some((fact) => fact.endsWith(" merged")) ? prFacts : [brief.prs.length, ...prFacts]).join(" · ")}>
-          {prs.map((pr) => <PullRequest key={pr.url} t={t} pr={pr} now={now} />)}
+        <Group t={t} icon="GitPullRequest" title="Pull requests" summary={prSummary}>
+          {prs.map((pr) => <PullRequest key={pr.url} t={t} pr={pr} now={now} allMerged={merged?.tone === "success"} />)}
           {allPrs || prs.length < brief.prs.length ? <TextButton t={t} icon={allPrs ? "ChevronUp" : "ChevronDown"} label={allPrs ? "Show fewer pull requests" : `Show all ${brief.prs.length} pull requests`} onPress={() => setAllPrs(!allPrs)} /> : null}
         </Group>
       ) : null,

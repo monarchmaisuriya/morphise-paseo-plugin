@@ -522,6 +522,8 @@ ${BUBBLE} > button > [dir] { font-size: 12px !important; font-weight: 500 !impor
    12 under each paragraph), which left 28 between paragraphs and pushed rows and prompts apart. */
 /* As padding: in an opened turn (Paseo 0.14) the item is the turn's rail, and a margin would break its line. */
 [data-cp-part="msg-item"] { margin-bottom: 0 !important; padding-bottom: var(--cp-d-item) !important; }
+/* A styled reply leaves the item gap above a group. Match it below, where Paseo still supplies 16px. */
+[data-cp-merged-steps] { margin-top: 0 !important; margin-bottom: calc(var(--cp-d-item) - 16px) !important; }
 [data-testid="assistant-message"] { padding-top: var(--cp-d-pad) !important; padding-bottom: var(--cp-d-pad) !important; }
 /* A paragraph alone in its block; consecutive paragraphs (a quote, the plan card) keep Paseo's gap between them. */
 [data-testid="assistant-message"] ${md("p")}:last-child { margin-bottom: 0 !important; }
