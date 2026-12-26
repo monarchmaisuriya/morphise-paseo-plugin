@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.221.3 - 2026-12-26
+
+- Removed the instruction below the expanded Subagent calls list in Activities.
+
 ## 0.221.2 - 2026-12-26
 
 - Activities folds completed subagent calls into one row. Expand it to see names. Failures stay visible in the summary and appear first in the list.

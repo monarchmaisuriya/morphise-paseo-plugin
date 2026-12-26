@@ -509,7 +509,6 @@ function ProviderActivity({ t, history, inline = false }: { t: Tokens; history: 
       </View>
     ))}
     {rows.length > 5 ? <TextButton t={t} label={all ? "Show fewer calls" : `Show all ${rows.length} calls`} onPress={() => setAll(!all)} /> : null}
-    <Text style={t.text.meta}>For current status, open Subagents above the message box.</Text>
   </>;
   if (!inline) return <Group t={t} icon="History" title={title} summary={summary} defaultOpen={!completed} gap={t.space.xs} wrapSummary>{body}</Group>;
   return <View style={{ borderTopWidth: 1, borderTopColor: t.c.border, marginTop: t.space.xs, paddingTop: t.space.xs, gap: t.space.xs }}>
