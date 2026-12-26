@@ -12,10 +12,10 @@ const agent: BriefAgent = { id: "chat", parentAgentId: null, title: "chat", prov
 const user = { turnId: "t1", item: { type: "user_message", text: "go", messageId: "u1" } };
 const answer = (id: string) => ({ turnId: "t1", item: { type: "assistant_message", text: "Which one?", messageId: id } });
 const wrote = (path: string) => ({ turnId: "t1", item: { type: "tool_call", callId: path, status: "completed", detail: { type: "write", filePath: path, content: "x" } } });
-function setup(entries: unknown[], extra: Partial<BriefDeps> = {}, helperReply = "") {
+function setup(entries: unknown[], extra: Partial<BriefDeps> = {}, helperReply = "", list: BriefPaseo["agents"]["list"] = async () => ({ entries: [] })) {
   const paseo = { agents: {
     ref: () => ({ timeline: { refetch: async () => ({ entries }) }, refresh: async () => ({ agent: { title: "chat", labels: {}, cwd } }) }),
-    list: async () => ({ entries: [] }),
+    list,
     create: async () => ({ waitForFinish: async () => ({ status: "idle", error: null, lastMessage: helperReply }), archive: async () => {} }),
   }, config: { get: async () => ({ config: {} }) } } as unknown as BriefPaseo;
   const store = createBriefStore({ dir: () => dir, now: Date.now, helperOn: async () => !!helperReply, log: () => {}, gh: async () => { throw new Error("no gh here"); }, git: async () => null, gitOutput: async () => { throw new Error("no git here"); }, trash: async () => ({ ok: false, location: null, message: "no Trash here" }), ...extra });
@@ -33,7 +33,7 @@ it("moves only a plan file it offers to the Trash, by its id", async () => {
   expect((await store.view("chat")).brief!.files.map((file) => file.name)).toEqual(["x_plan.md"]);
   await expect(store.trashFile("chat", `file:${gone}`)).rejects.toThrow("no longer");
   await expect(store.trashFile("chat", "file:/etc/plan.md")).rejects.toThrow("no longer");
-  await store.trashFile("chat", `file:${mine}`);
+  await store.trashFile("chat", `file:${mine}`, (await store.view("chat")).brief!.files[0]!.identity);
   expect(binned).toEqual([mine]);
   expect((await store.view("chat")).brief!.files).toEqual([]);
 });
@@ -43,7 +43,7 @@ it("says why a file could not be moved, and keeps offering it", async () => {
   await writeFile(mine, "x");
   const store = setup([user, wrote(mine)], { git: async () => 128, trash: async () => ({ ok: false, location: null, message: "It sits on another volume." }) });
   await store.turnEnded(agent, "t1", "completed");
-  await expect(store.trashFile("chat", `file:${mine}`)).rejects.toThrow("another volume");
+  await expect(store.trashFile("chat", `file:${mine}`, (await store.view("chat")).brief!.files[0]!.identity)).rejects.toThrow("another volume");
   expect((await store.view("chat")).brief!.files).toHaveLength(1);
 });
 
@@ -96,4 +96,29 @@ it("offers and moves no file while the chat works again", async () => {
   expect([asked, binned]).toEqual([0, []]);
   await store.turnEnded(agent, "t1", "completed");
   expect((await store.view("chat")).brief!.files).toHaveLength(1);
+});
+
+it("refuses a different plan file after review", async () => {
+  const mine = join(cwd, "x_plan.md");
+  await writeFile(mine, "x");
+  const store = setup([user, wrote(mine)], { git: async () => 128 });
+  await store.turnEnded(agent, "t1", "completed");
+  const file = (await store.view("chat")).brief!.files[0]!;
+  await writeFile(mine, "changed");
+  await expect(store.trashFile("chat", file.id, file.identity)).rejects.toThrow("file changed");
+});
+
+it("withholds cleanup when child status fails or a background child on the next page is active", async () => {
+  const mine = join(cwd, "x_plan.md");
+  await writeFile(mine, "x");
+  let failed = true;
+  const store = setup([user, wrote(mine)], { git: async () => 128 }, "", async ({ page }) => {
+    if (failed) throw new Error("offline");
+    return page?.cursor ? { entries: [{ agent: { id: "second", status: "running", background: true } }] }
+      : { entries: [], pageInfo: { hasMore: true, nextCursor: "next" } };
+  });
+  await store.turnEnded(agent, "t1", "completed");
+  expect((await store.view("chat")).cleanupBlocked).toBe(true);
+  failed = false;
+  expect((await store.view("chat")).brief!.files).toEqual([]);
 });

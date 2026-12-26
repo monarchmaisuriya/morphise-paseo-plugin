@@ -32,7 +32,7 @@ export function registerActivities(server: PluginServerContext) {
   server.handle(briefRebuild, async ({ agentId, fresh }, { paseo }) => { connect(paseo); return store.rebuildNow(agentId, fresh); });
   server.handle(briefDismiss, async ({ agentId, itemId }) => { await store.dismiss(agentId, itemId); return { ok: true as const }; });
   server.handle(briefReply, async ({ agentId, at }) => ({ reply: await store.reply(agentId, at) }));
-  server.handle(briefTrashFile, async ({ agentId, itemId }, { paseo }) => { connect(paseo); await store.trashFile(agentId, itemId); return { ok: true as const }; });
+  server.handle(briefTrashFile, async ({ agentId, itemId, identity }, { paseo }) => { connect(paseo); await store.trashFile(agentId, itemId, identity); return { ok: true as const }; });
   server.handle(briefCloseOut, async ({ agentId }, { paseo }) => { connect(paseo); return { items: await store.closeOut(agentId) }; });
   server.handle(briefCloseOutRun, async ({ agentId, itemId }, { paseo }) => { connect(paseo); return store.runCloseOut(agentId, itemId); });
   server.handle(briefLines, async (_input, { paseo }) => { connect(paseo); return { lines: await store.lines() }; });

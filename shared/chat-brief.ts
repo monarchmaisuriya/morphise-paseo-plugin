@@ -38,7 +38,7 @@ export const prSchema = z.object({ url: z.string(), number: z.number(), repo: z.
   // GitHub's own answer, added by the daemon; null until it is known.
   status: RecordedPrSchema.pick({ state: true, checks: true, review: true, fetchedAt: true }).nullable().default(null) });
 /** A plan file the chat touched. `created`: the chat wrote it before it read or edited it, so it is the chat's own. */
-export const planFileSchema = z.object({ id: z.string(), name: z.string(), path: z.string(), created: z.boolean() });
+export const planFileSchema = z.object({ identity: z.string().optional(), id: z.string(), name: z.string(), path: z.string(), created: z.boolean() });
 export type PlanFile = z.infer<typeof planFileSchema>;
 /** A file the chat edited or wrote. `created`: the chat wrote it before it read or edited it. `at`: its latest change. */
 export const changedFileSchema = z.object({ path: z.string(), name: z.string(), created: z.boolean(), at: z.string().nullable() });
@@ -97,7 +97,7 @@ export type BriefState = Brief["state"];
 /** A brief with the items the person dismissed taken out, and the chat's members. */
 export const memberSchema = z.object({ agentId: z.string(), title: z.string().nullable(), state: briefSchema.shape.state, goal: z.string().nullable(), needsYou: z.number() });
 export type Member = z.infer<typeof memberSchema>;
-export const briefViewSchema = z.object({ brief: briefSchema.nullable(), members: z.array(memberSchema), helper: z.boolean() });
+export const briefViewSchema = z.object({ brief: briefSchema.nullable(), members: z.array(memberSchema), helper: z.boolean(), cleanupBlocked: z.boolean().optional() });
 export type BriefView = z.infer<typeof briefViewSchema>;
 
 const agentInput = z.object({ agentId: z.string().min(1).max(200) });
@@ -108,7 +108,7 @@ export const briefDismiss = defineRpc({ name: "activities.dismiss", input: agent
 /** The reply of a turn whose reply the panel was not sent. */
 export const briefReply = defineRpc({ name: "activities.reply", input: agentInput.extend({ at: z.string().min(1).max(64) }), output: z.object({ reply: z.string().nullable() }) });
 /** Moves a plan file the brief offers to the Trash; the daemon looks its path up again by the item's id. */
-export const briefTrashFile = defineRpc({ name: "activities.trash-file", input: agentInput.extend({ itemId: z.string().min(1).max(4200) }), output: z.object({ ok: z.literal(true) }) });
+export const briefTrashFile = defineRpc({ name: "activities.trash-file", input: agentInput.extend({ identity: z.string().max(160).optional(), itemId: z.string().min(1).max(4200) }), output: z.object({ ok: z.literal(true) }) });
 /** One thing left over from a chat's work that a press tidies: a worktree it made, a merged branch of it, or a main checkout that is behind. */
 export const closeOutItemSchema = z.object({ id: z.string(), kind: z.enum(["worktree", "branch", "forward"]), name: z.string(),
   /** Why it cannot be done now; null when it can. */
@@ -509,8 +509,8 @@ export function memberOf(brief: Brief, dismissed: ReadonlySet<string>): Member {
 }
 
 /** Whether a chat is offered its close-out list: only a top-level chat with nothing left to do: its steps are done, and neither it nor a member is working or asking. */
-export function offersCleanUp({ brief, members }: BriefView): boolean {
-  return !!brief && brief.state === "done" && brief.parentAgentId === null
+export function offersCleanUp({ brief, members, cleanupBlocked }: BriefView): boolean {
+  return !cleanupBlocked && !!brief && brief.state === "done" && brief.parentAgentId === null
     && brief.steps.every((step) => step.status === "completed")
     && brief.questions.length === 0 && brief.permissions.length === 0
     && members.every((member) => member.state !== "working" && member.state !== "waiting" && member.needsYou === 0);

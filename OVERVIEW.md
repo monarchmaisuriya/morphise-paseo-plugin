@@ -174,13 +174,17 @@ Branch cleanup lists registered Git projects and local branch eligibility. Nothi
 
 Chat loaders, including Center dot ring with White color, work independently of Restyle on desktop/web without applying its theme or layout.
 
-## Machine cleaner
+## Cleaner
 
-**Machine cleaner** (a sidebar header row, or the Command Center) finds the disk space Paseo and developer tools leave behind on the daemon's computer and removes only what you tick and confirm. Opening it runs a quick scan of Paseo's own leftovers, then a deep scan of developer and app caches, large files and folder sizes; each part shows as it finishes, scans continue when the screen closes, and reopening shows the last result.
+**Cleaner** (a sidebar header row, or the Command Center) finds the disk space Paseo and developer tools leave behind on the daemon's computer and removes only what you tick and confirm. Opening it runs a quick scan of Paseo's own leftovers, then a deep scan of developer and app caches, large files and folder sizes; each part shows as it finishes, scans continue when the screen closes, and reopening shows the last result.
 
 It finds worktrees under Paseo's worktrees folder that no workspace or agent uses, workspaces whose folder is gone, plugin copies and data Paseo no longer loads, local branches whose upstream was deleted and that are merged, old daemon logs and config backups, abandoned plugin install folders, about twenty developer caches, app caches (`~/Library/Caches` on macOS, `~/.cache` on Linux) and files above a size you set in the folders you set.
 
-Nothing is ticked after a scan. A cleanup re-checks each item and skips one whose risk changed since you confirmed it. A worktree is never removed when Git cannot read it, when it is locked, or when `git worktree remove` refuses, and is never deleted recursively; branches use `git branch -d`; broken workspaces are archived through Paseo with no files touched; caches must sit under your home folder, not behind a symbolic link, and are emptied while their folder is kept; large files go to the Trash. Excluded paths protect their folder and every parent. Sizes are estimates: pnpm and Bun caches are linked into projects, so clearing them can free far less than their size. It does not empty the Trash, touch Docker, or change caches that need administrator access. Settings (Settings › General › Machine cleaner) are stored for the host. Adapted from Machine Cleaner by dutchakdev (MIT, see NOTICE.md).
+Nothing is ticked after a scan. A cleanup re-checks each item and skips one whose risk changed since you confirmed it. A worktree is never removed when Git cannot read it, when it is locked, or when `git worktree remove` refuses, and is never deleted recursively; branches use `git branch -d`; broken workspaces are archived through Paseo with no files touched; caches must sit under your home folder, not behind a symbolic link, and are emptied while their folder is kept; large files go to the Trash. Excluded paths protect their folder and every parent. Sizes are estimates: pnpm and Bun caches are linked into projects, so clearing them can free far less than their size. It does not empty the Trash, touch Docker, or change caches that need administrator access. Settings (Settings › General › Cleaner) are stored for the host. Adapted from Machine Cleaner by dutchakdev (MIT, see NOTICE.md).
+
+**Include older installers** in Cleaner settings adds up to 200 installer or disk image candidates (DMG, PKG, MPKG, ISO, XIP) unchanged for 30 days to the deep scan. Review the paths carefully. A disk image may contain personal files. This option starts off and does not change the schedule.
+
+**Review cleanup?** in Activities appears after a completed plan has actionable leftovers. Review opens the existing close-out controls. Not now folds the question. Nothing is removed by finishing a plan. Refresh before confirming if the file has changed.
 
 **Select all** above the list ticks every item shown, after the category and the search, never hidden ones; **Select safe only** ticks just the items rated safe, and each group's header ticks its whole group (half-ticked when only some are).
 

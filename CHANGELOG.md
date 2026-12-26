@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.222.0 - 2026-12-26
+
+- Machine cleaner is now Cleaner. Existing settings and exclusions stay in place.
+- After a plan finishes, Activities asks whether to review actionable leftovers. Review shows the items and their checks. Not now leaves them alone. Plan completion never removes anything.
+- In General → Cleaner, turn on Include older installers to find DMG, PKG, MPKG, ISO and XIP files unchanged for at least 30 days, even below the large-file threshold. This scans only configured folders. Installer candidates require manual review.
+- Cleaner checks file identity again before moving a scanned file to the Trash. Activities checks plan files too and withholds cleanup when child status cannot be verified.
+
 ## 0.221.9 - 2026-12-26
 
 - Session stats and Artifacts stay connected during large Swarm refreshes. Swarm counts steps in small pages and shares overlapping requests.

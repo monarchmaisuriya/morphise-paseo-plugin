@@ -334,6 +334,30 @@ describe("missingVolumeReason", () => {
 });
 
 describe("large-file cleanup", () => {
+  it("finds old installer candidates only when enabled, once across overlapping roots", async () => {
+    const root = join(home, "downloads");
+    await mkdir(root);
+    const old = join(root, "old.DMG");
+    await writeFile(old, "image");
+    await writeFile(join(root, "recent.pkg"), "package");
+    await writeFile(join(root, "personal.zip"), "archive");
+    await utimes(old, 1, 1);
+    const scan = (enabled: boolean) => collectLargeFiles([home, root], 999999, Date.now(), [], enabled);
+    expect((await scan(false)).artifacts).toHaveLength(0);
+    expect((await scan(true)).artifacts).toMatchObject([{ path: old, selected: false, risk: "destructive" }]);
+    expect((await collectLargeFiles([root], 999999, Date.now(), [old], true)).artifacts).toHaveLength(0);
+  });
+
+  it("refuses a replacement at the same path even if the size is unchanged", async () => {
+    const path = join(home, "replace.bin");
+    await writeFile(path, "old");
+    const item = (await collectLargeFiles([path], 1, Date.now())).artifacts[0]!;
+    await writeFile(path, "new");
+    await utimes(path, 42, 42);
+    expect((await clean(item, "destructive", { ...options, largeFileRoots: [home], largeFileThresholdBytes: 1 })).ok).toBe(false);
+    expect(existsSync(path)).toBe(true);
+  });
+
   it("skips excluded subtrees before ranking large files", async () => {
     const excluded = join(home, "private");
     await mkdir(excluded);
@@ -350,7 +374,7 @@ describe("large-file cleanup", () => {
     await writeFile(join(downloads, "movie.bin"), "x".repeat(64));
     const outside = join(base, `outside-${Date.now()}.bin`);
     await writeFile(outside, "x".repeat(64));
-    const scanOptions = { ...options, largeFileRoots: [downloads] };
+    const scanOptions = { ...options, largeFileRoots: [downloads], largeFileThresholdBytes: 1 };
 
     const scan = await collectLargeFiles([downloads], 1, Date.now());
     const inside = scan.artifacts.find((entry) => entry.path === join(downloads, "movie.bin"));
@@ -413,4 +437,16 @@ describe("cache cleanup", () => {
     expect((await clean(cacheItem(join(userHome, ".cache", "demo")))).ok).toBe(false);
     expect(existsSync(join(elsewhere, "keep.txt"))).toBe(true);
   });
+});
+
+it("keeps older installers visible alongside a full list of larger files", async () => {
+  const root = join(home, "many");
+  await mkdir(root);
+  for (let i = 0; i < 200; i++) await writeFile(join(root, String(i)), "larger");
+  const image = join(root, "small.dmg");
+  await writeFile(image, "x");
+  await utimes(image, 1, 1);
+  const { artifacts } = await collectLargeFiles([root], 4, Date.now(), [], true);
+  expect(artifacts).toHaveLength(201);
+  expect(artifacts.at(-1)?.path).toBe(image);
 });

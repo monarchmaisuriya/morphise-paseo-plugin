@@ -191,6 +191,7 @@ export function createActivitiesPanel(client: PluginClientContext, { artifacts =
         </> : null}
         {history ? <ProviderActivity t={t} history={history} inline /> : null}
       </>;
+      const finishedPlan = !!brief?.steps.length && brief.state === "done" && brief.steps.every(step => step.status === "completed");
       const managed = board || members.length || split;
       const others: Partial<Record<ActivityCard, ReactNode>> = {
         swarm: managed || history || proposed || swarmError ? <>
@@ -201,7 +202,7 @@ export function createActivitiesPanel(client: PluginClientContext, { artifacts =
         stats: stats ? <StatsCard t={t} client={client} agentId={agentId} workspaceId={workspaceId} /> : null,
         artifacts: artifactsCard,
 
-        "close-out": <CleanUp t={t} client={client} view={view} hostId={host.id} workspaceId={workspaceId} busy={busy} act={act} keep={(itemId) => void dismiss(itemId)} trash={(file) => void act(`trash:${file.id}`, () => client.rpc(briefTrashFile, { agentId, itemId: file.id }), `Moved ${file.name} to the Trash`)} />,
+        "close-out": <CleanUp key={agentId} t={t} client={client} view={view} hostId={host.id} workspaceId={workspaceId} busy={busy} act={act} keep={(itemId) => void dismiss(itemId)} trash={(file) => void act(`trash:${file.id}`, () => client.rpc(briefTrashFile, { agentId, itemId: file.id, identity: file.identity }), `Moved ${file.name} to the Trash`)} />,
       };
       return (
         <View style={{ flex: 1, minHeight: 0 }}>
@@ -209,7 +210,7 @@ export function createActivitiesPanel(client: PluginClientContext, { artifacts =
         <View style={{ paddingHorizontal: t.space.md, paddingTop: t.space.md, borderBottomWidth: 1, borderBottomColor: scrolled ? t.c.border : "transparent" }}>
           <Header t={t} brief={brief} now={now} onRebuild={() => act("rebuild", () => client.rpc(briefRebuild, { agentId, fresh: true }), "Rebuilt from the chat")} busy={busy === "rebuild"} naming={naming} onName={() => void nameChat()} arranging={arranging} onArrange={() => setArranging(!arranging)} />
         </View>
-        <CardScroller t={t} order={order} onOrder={saveOrder} saveError={orderError} arranging={arranging} onArranged={() => setArranging(false)} onScrolled={setScrolled}>
+        <CardScroller t={t} order={finishedPlan && !arranging && !savedOrder.length ? ["close-out", ...order.filter(card => card !== "close-out")] : order} onOrder={saveOrder} saveError={orderError} arranging={arranging} onArranged={() => setArranging(false)} onScrolled={setScrolled}>
           {brief?.goal?.source === "model" && chatHeading(brief).from !== "goal" ? <RichText t={t} selectable style={{ color: t.c.foregroundMuted, paddingHorizontal: t.space.xs, paddingBottom: t.space.xs }} text={brief.goal.text} /> : null}
           {brief ? <BriefBlocks t={t} brief={brief} helper={view.helper} busy={busy} send={send} answer={answer} dismiss={dismiss} now={now} action={action} others={others} readReply={readReply} copy={(text) => void copyText(text).then(() => toast.show("Copied"), (cause: unknown) => toast.error(String(cause)))} /> : <CardList t={t} cards={others} />}
         </CardScroller>

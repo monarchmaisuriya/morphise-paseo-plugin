@@ -1,6 +1,6 @@
 // Adapted from Machine Cleaner by dutchakdev (MIT, v1.2.0, commit 62f34eded9088a0869cd40b2e1889606605e3329); see NOTICE.md.
 import { execFile } from "node:child_process";
-import { constants, type StatsFs } from "node:fs";
+import { constants, type Stats, type StatsFs } from "node:fs";
 import { access, lstat, opendir, readdir, realpath, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
@@ -224,6 +224,10 @@ export async function safeStat(path: string) {
   } catch {
     return null;
   }
+}
+
+export function fileIdentity(info: Stats) {
+  return [info.dev, info.ino, info.size, info.mtimeMs, info.ctimeMs].join(":");
 }
 
 /** Expands a leading `~` and resolves the path. */

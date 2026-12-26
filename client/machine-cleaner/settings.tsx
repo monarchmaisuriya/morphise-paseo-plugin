@@ -285,6 +285,13 @@ export function CleanerSettingsScreen({ theme }: PluginSurfaceProps) {
         hint="Deep scans rank individual files above this size. They are user data and are never selected automatically."
         colors={colors}
       >
+        <SettingsSwitch
+          label="Include older installers"
+          hint="Also list DMG, PKG, MPKG, ISO and XIP files unchanged for 30 days in these folders, even below the size limit. Review disk images for personal data."
+          value={values.scanInstallers}
+          onValueChange={(scanInstallers) => save({ scanInstallers })}
+          disabled={saving}
+        />
         <Segmented
           label="Large-file threshold"
           value={values.largeFileThresholdMB}

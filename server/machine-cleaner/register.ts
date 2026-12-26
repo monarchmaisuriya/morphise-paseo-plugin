@@ -175,6 +175,7 @@ export function registerMachineCleanerServer(server: PluginServerContext) {
       options.largeFileThresholdBytes,
       startedAt,
       options.excludedPaths,
+      options.scanInstallers,
     );
     const group = buildLargeFilesGroup(
       result.artifacts,
@@ -192,7 +193,7 @@ export function registerMachineCleanerServer(server: PluginServerContext) {
       );
     }
     if (result.roots.length === 0) {
-      warnings.push("No large-file scan root exists; set one in Settings → General → Machine cleaner.");
+      warnings.push("No large-file scan root exists; set one in Settings → General → Cleaner.");
     }
     return {
       scannedAt: new Date(startedAt).toISOString(),

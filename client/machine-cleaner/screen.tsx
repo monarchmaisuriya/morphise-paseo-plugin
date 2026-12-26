@@ -563,7 +563,7 @@ function CleanerContent({ theme, layout, host }: PluginScreenProps) {
         <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
           <View style={{ flexGrow: 1, flexBasis: 220, minWidth: 0, gap: 4 }}>
             <Text accessibilityRole="header" style={{ color: colors.foreground, fontSize: 20, fontWeight: "600" }}>
-              Machine cleaner
+              Cleaner
             </Text>
             <Text accessibilityLiveRegion="polite" numberOfLines={1} style={{ color: colors.foregroundMuted, fontSize: 12 }}>
               {host.label} · {phaseLabel ?? scanLabel}
