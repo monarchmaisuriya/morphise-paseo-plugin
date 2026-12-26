@@ -250,11 +250,12 @@ describe("watchers & index.server integration", () => {
     const previousHome = process.env.PASEO_HOME;
     process.env.PASEO_HOME = tmpRoot;
     const { default: contributeServer } = await import("../../server/team/index.server");
-    const cleanup = contributeServer(mockServer);
+    const cleanup = contributeServer(mockServer, { launchTeam: async () => { throw new Error("unexpected start"); } });
     if (previousHome === undefined) delete process.env.PASEO_HOME;
     else process.env.PASEO_HOME = previousHome;
     assert.equal(registeredSettingsId, "swarm-team");
     assert.deepEqual([...handlers.keys()].sort(), [
+      "swarm.start-board",
       "team.frame-image",
       "team.member-transcript",
       "team.messages-page",

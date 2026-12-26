@@ -10,7 +10,7 @@ import { type ActivityCard, activityCardSettings, cardOrder } from "../shared/ac
 import { briefChanges, briefDismiss, briefRead, briefRebuild, briefReply, briefTrashFile, chatHeading, type Brief, type BriefState, type BriefView, type Member } from "../shared/chat-brief";
 import { briefPills } from "../shared/brief-pills";
 import { PR_STATUS_AGE_MS, prStages, prStanding, type PrStage } from "../shared/pr-stages";
-import { overlaps, swarmDiscard, swarmFinish, swarmRead, swarmStart, type Swarm } from "../shared/swarm";
+import { overlaps, swarmDiscard, swarmFinish, swarmRead, swarmStart, swarmStartBoard, type Swarm } from "../shared/swarm";
 import { stillOpen } from "../shared/workspace-pr";
 import { commandTitle } from "../shared/command-title";
 import { plainLine } from "../shared/markdown-text";
@@ -25,12 +25,12 @@ import { StatsCard } from "./activities-stats";
 import { useDeviceValue } from "./device-choices";
 import { ago, History, NowCard } from "./activities-history";
 import { ChangedFiles, TimelineCard } from "./activities-insights";
-import { actionLine, activitiesChat, activitiesCount, latestAction, shownPrs, shownSteps, STEPS_SHOWN } from "./activities-target";
+import { providerCall, recentCalls, type ProviderCall, actionLine, activitiesChat, activitiesCount, latestAction, shownPrs, shownSteps, STEPS_SHOWN } from "./activities-target";
 
 // A little longer than a status is good for, so each read finds it due.
 const PR_REFRESH_MS = PR_STATUS_AGE_MS + 10_000;
 // How many of the chat's latest messages are read to find the tool call under way.
-const ACTION_TAIL = 20;
+const ACTION_TAIL = 100;
 // How often a title being written is asked for, and for how long.
 const NAME_POLL_MS = 1500, NAME_POLLS = 120;
 
@@ -55,11 +55,13 @@ export function createActivitiesPanel(client: PluginClientContext, { artifacts =
     const [view, setView] = useState<BriefView | null>(null);
     const teamStatus = useSyncExternalStore(team?.subscribe ?? noTeamSubscription, () => team?.read(agentId) ?? null);
     const [swarm, setSwarm] = useState<Swarm | null>(null);
+    const [swarmError, setSwarmError] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState<string | null>(null);
     const [naming, setNaming] = useState(false);
     const [ownWorktrees, setOwnWorktrees] = useState(true);
     const [now, setNow] = useState(() => new Date());
+    const [calls, setCalls] = useState<ProviderCall[]>([]);
     const [action, setAction] = useState<string | null>(null);
     const [scrolled, setScrolled] = useState(false);
     const [arranging, setArranging] = useState(false);
@@ -69,9 +71,9 @@ export function createActivitiesPanel(client: PluginClientContext, { artifacts =
     const load = useCallback(async () => {
       const mine = ++generation.current;
       try {
-        const [next, nextSwarm] = await Promise.all([client.rpc(briefRead, { agentId }), client.rpc(swarmRead, { leadId: agentId }).catch(() => null)]);
+        const [next, nextSwarm] = await Promise.all([client.rpc(briefRead, { agentId }), client.rpc(swarmRead, { leadId: agentId }).catch((cause: unknown) => new Error(cause instanceof Error ? cause.message : String(cause)))]);
         if (mine !== generation.current) return;
-        setView(next); setSwarm(nextSwarm); setError(null);
+        setView(next); setSwarmError(nextSwarm instanceof Error ? nextSwarm.message : null); setSwarm(nextSwarm instanceof Error ? null : nextSwarm); setError(null);
       } catch (cause) { if (mine === generation.current) setError(cause instanceof Error ? cause.message : String(cause)); }
     }, [agentId]);
     useEffect(() => { void load(); }, [load]);
@@ -82,20 +84,27 @@ export function createActivitiesPanel(client: PluginClientContext, { artifacts =
       let timer: ReturnType<typeof setTimeout> | null = null;
       const handle = client.paseo.agents.ref(agentId) as unknown as { timeline?: { subscribe(handler: (update: unknown) => void): () => void; refetch(options: { direction: "tail"; limit: number }): Promise<{ entries: readonly { item: unknown }[] }> } };
       if (!handle.timeline?.subscribe) return;
-      let heard = false;
+      let heard = false, closed = false;
       const unsubscribe = handle.timeline.subscribe((update) => {
         const event = (update as { event?: { type?: string; item?: { type?: string; status?: string } } })?.event;
         if (event?.type !== "timeline") return;
         heard = true;
         if (event.item?.type === "user_message") setAction(null);
+        const call = providerCall(event.item);
+        if (call) setCalls(previous => recentCalls(previous, [call]));
         const line = actionLine(event.item);
         if (line) setAction(line);
         if (!(event.item?.type === "todo" || event.item?.type === "user_message" || (event.item?.type === "tool_call" && event.item.status === "failed"))) return;
         timer ??= setTimeout(() => { timer = null; const mine = ++generation.current; void client.rpc(briefRebuild, { agentId }).then((next) => { if (mine === generation.current) setView(next); }, () => undefined); }, 3000);
       });
       // What was already under way when the panel opened, unless something newer has come since.
-      void handle.timeline.refetch({ direction: "tail", limit: ACTION_TAIL }).then((page) => { if (!heard) setAction(latestAction(page.entries)); }, () => undefined);
-      return () => { heard = true; if (timer) clearTimeout(timer); unsubscribe(); };
+      void handle.timeline.refetch({ direction: "tail", limit: ACTION_TAIL }).then((page) => {
+        if (closed) return;
+        if (!heard) setAction(latestAction(page.entries));
+        const history = page.entries.map(entry => providerCall(entry.item)).filter((call): call is ProviderCall => !!call);
+        if (history.length) setCalls(live => recentCalls(history, live));
+      }, () => undefined);
+      return () => { closed = true; if (timer) clearTimeout(timer); unsubscribe(); };
     }, [agentId]);
     useEffect(() => { const timer = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(timer); }, []);
     // Reading an open pull request also asks for its stage again, so an open panel follows it to its merge.
@@ -144,24 +153,33 @@ export function createActivitiesPanel(client: PluginClientContext, { artifacts =
       if (error && !view) return <View style={{ padding: t.inset, gap: t.space.sm }}><Text accessibilityRole="alert" style={t.text.danger}>Activities could not load: {error}</Text><Button t={t} icon="RotateCw" label="Try again" onPress={() => void load()} /></View>;
       if (!view || orderLoading) return <View style={{ padding: t.inset }}><Text style={t.text.meta}>Loading…</Text></View>;
       const brief = view.brief;
+      const members = view.members.filter(member => !swarm?.members.some(part => part.agentId === member.agentId));
       // The cards that need more than the brief.
       const others: Partial<Record<ActivityCard, ReactNode>> = {
-        swarm: swarm && swarm.status !== "discarded" ? <SwarmBlock t={t} swarm={swarm} ownWorktrees={ownWorktrees} setOwnWorktrees={setOwnWorktrees} busy={busy}
+        swarm: swarmError ? <Text accessibilityRole="alert" style={t.text.danger}>{swarmError}</Text> : swarm && swarm.status !== "discarded" ? <SwarmBlock live={view.members} t={t} swarm={swarm} ownWorktrees={ownWorktrees} setOwnWorktrees={setOwnWorktrees} busy={busy}
+          onBoard={team && (!teamStatus?.hasSwarm || teamStatus.state === "stopped") ? () => act("swarm:board", async () => {
+            await client.rpc(swarmStartBoard, swarm);
+            team.open(client, { workspaceId, agentId });
+          }, "Morphise Swarm started") : undefined}
           onStart={() => act("swarm:start", () => client.rpc(swarmStart, { leadId: agentId, ownWorktrees }), "Swarm started")}
           onDiscard={() => act("swarm:discard", () => client.rpc(swarmDiscard, { leadId: agentId }), "Split discarded")}
           onFinish={() => act("swarm:finish", () => client.rpc(swarmFinish, { leadId: agentId }), "Sent what has come in")}
           openAgent={navigation ? (id) => navigation.openAgent({ agentId: id }) : undefined} /> : null,
         stats: stats ? <StatsCard t={t} client={client} agentId={agentId} workspaceId={workspaceId} /> : null,
         artifacts: artifactsCard,
-        members: view.members.length ? <Members t={t} members={view.members} openAgent={navigation ? (id) => navigation.openAgent({ agentId: id }) : undefined} /> : null,
+
         "close-out": <CleanUp t={t} client={client} view={view} hostId={host.id} workspaceId={workspaceId} busy={busy} act={act} keep={(itemId) => void dismiss(itemId)} trash={(file) => void act(`trash:${file.id}`, () => client.rpc(briefTrashFile, { agentId, itemId: file.id }), `Moved ${file.name} to the Trash`)} />,
       };
-      if (team && teamStatus?.hasSwarm) {
+      if ((team && teamStatus?.hasSwarm) || members.length || calls.length) {
         others.swarm = <>
-          <Group t={t} icon="Network" title="Swarm team" gap={t.space.xs}>
-            <RichText t={t} text={teamStatus.title || "Shared board"} />
-            <Text style={t.text.meta}>{teamStatus.state === "stopped" ? "Stopped" : `${teamStatus.activeCount} working · ${teamStatus.waitingCount} waiting`}</Text>
-            <TextButton t={t} label="Open swarm board" onPress={() => team.open(client, { workspaceId, agentId })} />
+          <Group t={t} icon="Network" title="Swarm" gap={t.space.xs}>
+            {team && teamStatus?.hasSwarm ? <>
+              <RichText t={t} text={teamStatus.title || "Shared board"} />
+              <Text style={t.text.meta}>{teamStatus.state === "stopped" ? "Stopped" : `${teamStatus.activeCount} working · ${teamStatus.waitingCount} waiting`}</Text>
+              <TextButton t={t} label="Open swarm board" onPress={() => team.open(client, { workspaceId, agentId })} />
+            </> : null}
+            {members.length ? <Members t={t} members={members} openAgent={navigation ? (id) => navigation.openAgent({ agentId: id }) : undefined} /> : null}
+            {calls.length ? <ProviderActivity t={t} calls={calls} /> : null}
           </Group>
           {others.swarm}
         </>;
@@ -461,9 +479,24 @@ function BriefBlocks({ t, brief, helper, busy, send, answer, dismiss, copy, now,
   return <CardList t={t} cards={cards} />;
 }
 
+function ProviderActivity({ t, calls }: { t: Tokens; calls: readonly ProviderCall[] }) {
+  const [all, setAll] = useState(false);
+  return <>
+    <Text style={t.text.meta}>Native calls · last reported</Text>
+    {calls.slice(all ? 0 : -5).reverse().map(call => (
+      <View key={call.id} style={{ flexDirection: "row", alignItems: "center", gap: t.space.sm }}>
+        <Text numberOfLines={1} style={[t.text.body, { flex: 1 }]}>{call.title}</Text>
+        <Text style={t.text.meta}>{call.status}</Text>
+      </View>
+    ))}
+    {calls.length > 5 ? <TextButton t={t} label={all ? "Show fewer calls" : `Show all ${calls.length} calls`} onPress={() => setAll(!all)} /> : null}
+    <Text style={t.text.meta}>Inspect native workers from the subagents menu above the message box.</Text>
+  </>;
+}
+
 function Members({ t, members, openAgent }: { t: Tokens; members: readonly Member[]; openAgent?: (id: string) => void }) {
   return (
-    <Group t={t} icon="Users" title="Members" summary={members.length}>
+    <>
       {members.map((member) => (
         <Row key={member.agentId} t={t} onPress={openAgent ? () => openAgent(member.agentId) : undefined} label={`Open ${member.title ?? "member"}`} top>
           <FirstLine t={t}><StateMark t={t} state={member.state} size={ICON} /></FirstLine>
@@ -473,21 +506,31 @@ function Members({ t, members, openAgent }: { t: Tokens; members: readonly Membe
           </View>
         </Row>
       ))}
-    </Group>
+    </>
   );
 }
 
-function SwarmBlock({ t, swarm, ownWorktrees, setOwnWorktrees, busy, onStart, onDiscard, onFinish, openAgent }: { t: Tokens; swarm: Swarm; ownWorktrees: boolean; setOwnWorktrees(value: boolean): void; busy: string | null; onStart(): void; onDiscard(): void; onFinish(): void; openAgent?: (id: string) => void }) {
+function SwarmBlock({ t, live, swarm, ownWorktrees, setOwnWorktrees, busy, onBoard, onStart, onDiscard, onFinish, openAgent }: { t: Tokens; live: readonly Member[]; swarm: Swarm; ownWorktrees: boolean; setOwnWorktrees(value: boolean): void; busy: string | null; onBoard?: () => void; onStart(): void; onDiscard(): void; onFinish(): void; openAgent?: (id: string) => void }) {
   const clash = overlaps(swarm.parts);
   if (swarm.status === "running" || swarm.status === "stopped") {
     const reported = swarm.members.filter((member) => member.result !== null).length;
-    const state = (member: Swarm["members"][number]) => (member.result !== null ? "Reported" : member.gone ? "Archived" : member.latest ? "Needs a look" : "Working");
     return (
       <Group t={t} icon="Network" title="Swarm" gap={t.space.xs}>
         <RichText t={t} text={swarm.summary} />
         <Text style={t.text.meta}>{swarm.resultsSentAt ? "Results were sent to this chat." : `${reported} of ${swarm.members.length} parts reported. Results go to this chat when all have.`}</Text>
         {swarm.error ? <Text accessibilityRole="alert" style={t.text.danger}>{swarm.error}</Text> : null}
-        {swarm.members.map((member) => <Row key={member.agentId} t={t} onPress={openAgent ? () => openAgent(member.agentId) : undefined} label={`Open ${member.title}`}>{member.result === null && !member.latest && !member.gone ? <RunningMark t={t} size={ICON} /> : <Icon name={member.result !== null ? "CircleCheck" : "CircleAlert"} size={ICON} color={member.result !== null ? t.c.statusSuccess : t.c.statusWarning} />}<Text style={[t.text.body, { flex: 1 }]}>{member.title}</Text><Text style={t.text.meta}>{state(member)}</Text></Row>)}
+        {swarm.members.map(member => {
+          const child = live.find(entry => entry.agentId === member.agentId);
+          const report = member.result !== null ? "Reported" : member.gone ? "Archived" : swarm.resultsSentAt ? "No report" : member.latest ? "Needs a look" : "";
+          const status = child ? [STATE_LABEL[child.state], child.needsYou ? `${child.needsYou} need${child.needsYou === 1 ? "s" : ""} you` : "", report].filter(Boolean).join(" · ") : report || "Awaiting report";
+          return <Row key={member.agentId} t={t} onPress={openAgent && !member.gone ? () => openAgent(member.agentId) : undefined} label={`Open ${member.title}`}>
+            {child ? <StateMark t={t} state={child.state} size={ICON} /> : <Icon name={member.result !== null ? "CircleCheck" : "CircleAlert"} size={ICON} color={t.c.foregroundMuted} />}
+            <View style={{ flex: 1 }}>
+              <Text style={t.text.body}>{member.title}</Text>
+              <Text style={t.text.meta}>{status}</Text>
+            </View>
+          </Row>;
+        })}
         {!swarm.resultsSentAt ? <View style={{ flexDirection: "row" }}><CardButton t={t} variant="secondary" icon="Send" label={busy === "swarm:finish" ? "Sending…" : "Finish now"} disabled={!!busy} accessibilityLabel="Finish now: send the parts that reported, and stop waiting for the rest" onPress={onFinish} /></View> : null}
       </Group>
     );
@@ -495,8 +538,8 @@ function SwarmBlock({ t, swarm, ownWorktrees, setOwnWorktrees, busy, onStart, on
   return (
     <Section t={t} icon="Network" title={`Proposed swarm · ${swarm.parts.length} agents`} tone={t.c.accent} gap={t.space.md}>
       <RichText t={t} text={swarm.summary} />
-      <Text style={t.text.meta}>Nothing starts until you press Start. Each part runs as its own agent on {swarm.model ?? "this chat's model"}{swarm.mode ? ` in ${swarm.mode} mode` : ""}, all at once on your provider quota: {swarm.parts.length} full agent sessions, about {swarm.parts.length} times one chat's tokens, plus a turn here to combine them.</Text>
-      {swarm.mode && /bypass|full|yolo|never/i.test(swarm.mode) ? <Text accessibilityRole="alert" style={{ color: t.c.statusWarning, fontSize: t.text.meta.fontSize }}>This chat's mode ({swarm.mode}) runs tools without asking, so every part will too.</Text> : null}
+      <Text style={t.text.meta}>Coordinator runs on {swarm.model ?? "this chat's model"}{swarm.mode ? ` in ${swarm.mode} mode` : ""}. Starting workers uses your provider quota.</Text>
+      {swarm.autoAccept || (swarm.mode && /bypass|full|yolo|never/i.test(swarm.mode)) ? <Text accessibilityRole="alert" style={{ color: t.c.statusWarning, fontSize: t.text.meta.fontSize }}>This chat runs tools without asking. Workers can inherit that permission.</Text> : null}
       {swarm.parts.map((part, index) => (
         <View key={`${index}:${part.title}`} style={{ gap: 2 }}>
           <Text style={t.text.body}>{index + 1}. {part.title}</Text>
@@ -505,13 +548,18 @@ function SwarmBlock({ t, swarm, ownWorktrees, setOwnWorktrees, busy, onStart, on
         </View>
       ))}
       {clash.length ? <Text accessibilityRole="alert" style={{ color: t.c.statusWarning, fontSize: t.text.meta.fontSize }}>Overlap: {clash.map((entry) => `${entry.file} is in ${entry.parts.join(" and ")}`).join("; ")}. Two agents editing one file can undo each other's work.</Text> : null}
+      {onBoard ? <>
+        <Text style={t.text.meta}>The coordinator assigns work to up to five workers. They share this workspace and can edit the same files.</Text>
+        <Button t={t} variant="primary" icon="Network" label={busy === "swarm:board" ? "Starting…" : "Start Morphise Swarm"} disabled={!!busy} onPress={onBoard} />
+        <Text style={t.text.meta}>Or run a fixed split without a board</Text>
+      </> : null}
       <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: ownWorktrees }} aria-checked={ownWorktrees} onPress={() => setOwnWorktrees(!ownWorktrees)} style={{ flexDirection: "row", alignItems: "center", gap: t.space.sm, minHeight: t.compact ? 44 : 28 }}>
         <Icon name={ownWorktrees ? "SquareCheck" : "Square"} size={16} color={ownWorktrees ? t.c.accent : t.c.foregroundMuted} />
         <Text style={[t.text.body, { flex: 1 }]}>Give each agent its own worktree (a separate copy of the code on its own branch)</Text>
       </Pressable>
       {ownWorktrees ? <Text style={t.text.meta}>Each worktree branches from the repository's default branch, so it does not have this chat's uncommitted changes. Commit or push them first if the parts need them.</Text> : null}
       <View style={{ flexDirection: "row", gap: t.space.sm, flexWrap: "wrap" }}>
-        <Button t={t} variant="primary" icon="Play" label={busy === "swarm:start" ? "Starting…" : `Start ${swarm.parts.length} agents`} disabled={!!busy} onPress={onStart} />
+        <Button t={t} variant={onBoard ? "secondary" : "primary"} icon="Play" label={busy === "swarm:start" ? "Starting…" : `Start ${swarm.parts.length} agents`} disabled={!!busy} onPress={onStart} />
         <Button t={t} variant="ghost" icon="X" label="Discard" disabled={!!busy} onPress={onDiscard} />
       </View>
     </Section>

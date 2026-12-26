@@ -292,6 +292,7 @@ export function createBriefStore(deps: BriefDeps) {
         if (agent.archivedAt || agent.background) continue;
         const child = await settle(agent.id, await readBrief(agent.id));
         if (child) members.push(memberOf({ ...child, title: agent.title ?? child.title }, await readDismissed(agent.id)));
+        else members.push({ agentId: agent.id, title: agent.title ?? null, state: agent.status === "running" || agent.status === "initializing" ? "working" : agent.status === "error" ? "failed" : "idle", goal: null, needsYou: 0 });
       }
     }
     if (!brief) return { brief: null, members, helper };

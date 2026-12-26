@@ -68,3 +68,23 @@ export function shownPrs<Pr extends Brief["prs"][number]>(prs: readonly Pr[], fi
   const done = newest.filter(finished);
   return [...newest.filter((pr) => !finished(pr)), ...(all ? done : done.slice(0, FINISHED_PRS_SHOWN))];
 }
+
+export interface ProviderCall { id: string; title: string; status: string }
+
+/** A provider call ID identifies activity, not an addressable Paseo chat. */
+export function providerCall(item: unknown): ProviderCall | null {
+  const call = item as { type?: string; callId?: unknown; status?: string; detail?: { type?: string; subAgentType?: unknown } } | null;
+  if (call?.type !== "tool_call" || call.detail?.type !== "sub_agent" || typeof call.callId !== "string" || !call.callId.trim()) return null;
+  const name = call.detail.subAgentType;
+  const status = call.status === "running" ? "Call running" : call.status === "completed" ? "Call completed" : call.status === "failed" ? "Call failed" : call.status === "canceled" ? "Call canceled" : "Status unknown";
+  return { id: call.callId, title: typeof name === "string" && name.trim() ? name.trim() : "Sub-agent", status };
+}
+
+export function recentCalls(older: readonly ProviderCall[], newer: readonly ProviderCall[]): ProviderCall[] {
+  const calls = new Map<string, ProviderCall>();
+  for (const call of [...older, ...newer]) {
+    calls.delete(call.id);
+    calls.set(call.id, call);
+  }
+  return [...calls.values()].slice(-50);
+}

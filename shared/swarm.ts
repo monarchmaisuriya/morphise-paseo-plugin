@@ -38,11 +38,13 @@ export const swarmSchema = z.object({
   // What the members run with, shown before Start: the lead's model and mode, read when the split was saved.
   model: z.string().nullable().default(null),
   mode: z.string().nullable().default(null),
+  autoAccept: z.boolean().default(false),
 });
 export type Swarm = z.infer<typeof swarmSchema>;
 
 const leadInput = z.object({ leadId: z.string().min(1).max(200) });
 export const swarmRead = defineRpc({ name: "swarm.read", input: leadInput, output: swarmSchema.nullable() });
+export const swarmStartBoard = defineRpc({ name: "swarm.start-board", input: swarmSchema, output: z.object({ started: z.boolean() }) });
 export const swarmStart = defineRpc({ name: "swarm.start", input: leadInput.extend({ ownWorktrees: z.boolean() }), output: swarmSchema });
 export const swarmDiscard = defineRpc({ name: "swarm.discard", input: leadInput, output: swarmSchema.nullable() });
 /** Ends a running swarm now: members that reported are sent to the lead; the others keep running as ordinary sub-agents. */

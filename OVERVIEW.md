@@ -4,6 +4,10 @@ Morphise uses English. The Swarm Team panel also supports Simplified Chinese. Us
 
 **Quick replies.** Simple questions use compact quick replies on the web and desktop. Longer answers wrap. Detailed options and previews keep their full layout. Paseo still handles selection, custom answers and submission.
 
+**Swarm in Activities.** When you request a swarm or parallel agents, Morphise asks eligible main chats to use `swarm_propose` first. The provider must support the tool and the model may still choose native agents. Open Activities to review the proposal. **Start Morphise Swarm** starts a coordinator on a shared board. The coordinator assigns work. Pick the fixed split instead if each part needs its own worktree. Review or discard a pending proposal before using the direct command.
+
+The Swarm card links to the board and to child chats Paseo exposes. For native calls, it shows the last reported call status, which can differ from a worker's current state. Open the subagents menu above the message box to inspect those workers. The card keeps up to 50 calls from the latest 100 timeline entries at opening and new events while open. It never transfers or restarts existing workers.
+
 **Swarm Team.** Use `/morphise-swarm <task>` to start a shared team. In a draft, choose a setup first. Starting authorizes the coordinator to run up to five workers at once in the same workspace. Workers consume provider quota and can edit shared files. The existing proposal and worktree flow remains available.
 
 Open the swarm board from Activities or Open Swarm Board. Search posts, reply, inspect workers, replay activity and stop the team. Stopping archives workers and retains local history. Mixed providers and discovery of external Antigravity history are off by default.

@@ -10,6 +10,21 @@ const render=async(name,compact,scheme='dark',artifacts='none')=>{await p.evalua
 const noOverflow=async(label)=>assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'No sideways overflow: '+label);
 for(const [width,compact] of [[390,true],[300,false],[1280,false]]){
   await p.setViewportSize({width,height:1100});
+  await render('native',compact);
+  await p.waitForFunction(()=>window.fixture.history && window.fixture.emit);
+  await p.evaluate(()=>{
+    const call=(callId,subAgentType,status)=>({type:'tool_call',callId,status,name:'Sub-agent',detail:{type:'sub_agent',subAgentType,description:'private worker instructions'}});
+    window.fixture.emit({event:{type:'timeline',item:call('a','Voicechat','completed')}});
+    window.fixture.history({entries:[{item:call('b','Bench','running')},{item:call('a','Voicechat','running')}]});
+    window.fixture.history=null;
+  });
+  await p.getByText('Voicechat',{exact:true}).waitFor();
+  await p.getByText('Bench',{exact:true}).waitFor();
+  assert.equal(await p.getByText('Voicechat',{exact:true}).count(),1);
+  await p.getByText('Call completed',{exact:true}).waitFor();
+  assert.equal(await p.getByText('private worker instructions',{exact:true}).count(),0);
+  assert.equal(await p.getByRole('button',{name:'Open swarm board'}).count(),0);
+  await noOverflow('provider activity '+width);
   await render('longPr',compact);
   const longPr=p.getByRole('button',{name:/^Open acme\/morphise-paseo-plugin-with-a-long-name pull request 12345/});
   await longPr.waitFor();
@@ -84,7 +99,7 @@ for(const [width,compact] of [[390,true],[300,false],[1280,false]]){
   await p.getByRole('button',{name:'Open swarm board'}).click();
   assert.deepEqual(await p.evaluate(()=>window.fixture.teamOpened),{workspaceId:'w1',agentId:'chat'});
   await noOverflow('team '+width);
-  await render('lead',compact);await p.getByText('Proposed swarm · 2 agents',{exact:true}).waitFor();await p.getByText(/^Overlap: server\/api\.ts is in API and UI\./).waitFor();await p.getByText('Members',{exact:true}).waitFor();await p.getByText(/Waiting on you · 1 needs you · Add the button/).waitFor();await p.getByText(/on claude\/opus-4 in bypassPermissions mode/).waitFor();await p.getByText(/runs tools without asking, so every part will too/).waitFor();await p.getByText(/branches from the repository's default branch/).waitFor();await noOverflow('lead '+width);
+  await render('lead',compact);await p.getByText('Proposed swarm · 2 agents',{exact:true}).waitFor();await p.getByText(/^Overlap: server\/api\.ts is in API and UI\./).waitFor();await p.getByText('Swarm',{exact:true}).waitFor();await p.getByRole('button',{name:'Start Morphise Swarm',exact:true}).waitFor();await p.getByText(/Waiting on you · 1 needs you · Add the button/).waitFor();await p.getByText(/on claude\/opus-4 in bypassPermissions mode/).waitFor();await p.getByText(/runs tools without asking. Workers can inherit that permission/).waitFor();await p.getByText(/branches from the repository's default branch/).waitFor();await noOverflow('lead '+width);
   await render('sidebar',compact);await p.getByText('Fix leftover failed job rows (running)',{exact:true}).waitFor();assert.equal(await p.getByText('Step 3',{exact:true}).count(),0,'a long plan shows the steps around the one under way');await p.getByText('115 of 118 done',{exact:true}).waitFor();assert.equal(await p.getByText('1-a, 2-a, 3-a, 4-b',{exact:true}).count(),0,'the first message is not shown as the goal');await noOverflow('sidebar '+width);
   assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('#root > *')).backgroundColor),'rgba(0, 0, 0, 0)','the panel shows the background of the sidebar or tab it sits in');
   assert.match(await cardColor('History'),/^rgba\(238, 238, 238, 0\.0\d+\)$/,'a card is a tint of the text colour, so it shows on any background');
@@ -126,9 +141,17 @@ for(const kind of ['checkout','child','slack','working','question']){await rende
 await render('finished',false);const trash=()=>p.getByRole('button',{name:'Move to Trash',exact:true});await trash().dblclick();assert.deepEqual(await p.evaluate(()=>window.fixture.trashed),[],'a double click is one press');await p.clock.runFor(600);await p.getByRole('button',{name:'Press again to move it',exact:true}).click();await p.waitForFunction(()=>window.fixture.trashed[0]==='file:/w/docs/export_plan.md');await p.getByText('export_plan.md',{exact:true}).waitFor({state:'detached'});
 const removeIt=()=>p.getByRole('button',{name:'Remove worktree',exact:true}),again=()=>p.getByRole('button',{name:'Press again to remove',exact:true});await removeIt().click();await again().waitFor();assert.equal(await p.evaluate(()=>window.fixture.archives.length),0,'one press archives nothing');await p.clock.runFor(4100);await removeIt().click();await p.clock.runFor(600);await again().click();await p.waitForFunction(()=>window.fixture.archives.length===1);assert.deepEqual(await p.evaluate(()=>window.fixture.archives),[['w1',null]],'archived without force');
 await p.evaluate(()=>{window.fixture.answer={archivedAt:null,error:null,warnings:[{message:'An agent is still running.'}]}});await removeIt().click();await p.clock.runFor(600);await again().click();await p.waitForFunction(()=>window.fixture.toasts.some(text=>/kept fix-login open: An agent is still running/.test(text)));
-await render('lead',false);await p.waitForFunction(()=>window.fixture.title==='Activities · 1');await p.getByRole('checkbox').click();await p.getByRole('button',{name:'Start 2 agents',exact:true}).click();await p.waitForFunction(()=>window.fixture.started.length===1);assert.deepEqual(await p.evaluate(()=>window.fixture.started[0]),{leadId:'chat',ownWorktrees:false});
+await render('lead',false);
+const sharedStart=p.getByRole('button',{name:'Start Morphise Swarm',exact:true});
+await sharedStart.focus();await p.keyboard.press('Enter');
+await p.waitForFunction(()=>window.fixture.approved?.summary==='Add CSV export');
+assert.equal(await p.evaluate(()=>window.fixture.started.length),0);
+await p.waitForFunction(()=>window.fixture.title==='Activities · 1');await p.getByRole('checkbox').click();await p.getByRole('button',{name:'Start 2 agents',exact:true}).click();await p.waitForFunction(()=>window.fixture.started.length===1);assert.deepEqual(await p.evaluate(()=>window.fixture.started[0]),{leadId:'chat',ownWorktrees:false});
 await p.getByText('1 of 2 parts reported. Results go to this chat when all have.',{exact:true}).waitFor();await p.getByText('Working',{exact:true}).first().waitFor();
-assert.equal(await p.getByRole('button',{name:'Open API part',exact:true}).count(),2,'the swarm block and Members both list it');await p.getByRole('button',{name:'Open API part',exact:true}).first().click();assert.deepEqual(await p.evaluate(()=>window.fixture.opened),['kid-1']);await p.getByRole('button',{name:/^Finish now/}).click();await p.waitForFunction(()=>window.fixture.finished===true);await p.getByText('Results were sent to this chat.',{exact:true}).waitFor();assert.equal(await p.getByRole('button',{name:/^Finish now/}).count(),0);
+await p.getByText('Waiting on you · 1 needs you · Reported',{exact:true}).waitFor();
+assert.equal(await p.getByRole('button',{name:'Open API part',exact:true}).count(),1,'the split lists each child once');await p.getByRole('button',{name:'Open API part',exact:true}).first().click();assert.deepEqual(await p.evaluate(()=>window.fixture.opened),['kid-1']);await p.getByRole('button',{name:/^Finish now/}).click();await p.waitForFunction(()=>window.fixture.finished===true);await p.getByText('Results were sent to this chat.',{exact:true}).waitFor();assert.equal(await p.getByRole('button',{name:/^Finish now/}).count(),0);
+await p.getByText('No report',{exact:true}).waitFor();
+assert.equal(await p.getByText('Working',{exact:true}).count(),0);
 // Dragging a card by its header: the drop line, the new order, and that order in another chat and after a remount.
 const drawn=()=>p.getByRole('header').or(p.getByRole('heading')).evaluateAll((nodes)=>nodes.map((node)=>node.textContent.replace(/\d.*$/,'').replace(/ ·.*$/,'').trim()).slice(1));
 const spot=async(title)=>{const box=await p.getByText(title,{exact:true}).first().boundingBox();return{x:box.x+8,y:box.y+box.height/2};};
