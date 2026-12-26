@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.221.7 - 2026-12-26
+
+- Swarm uses quieter tabs, controls and cards across Overview, Board, Members, Graph and Raw.
+- Graph replaces the bees and honeycomb with initials, status dots and rounded task groups. The map and GIF export share the new design. Mentions uses plain labels.
+- Replay controls wrap on narrow panels so Export GIF stays within reach.
+
 ## 0.221.6 - 2026-12-26
 
 - Quick Replies uses a soft, rounded background and a question count. Select a progress mark to revisit a question. Single choices still advance without submitting.

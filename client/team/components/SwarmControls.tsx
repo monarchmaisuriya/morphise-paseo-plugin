@@ -136,8 +136,7 @@ const styles = StyleSheet.create({
   stopButton: {
     height: 28,
     paddingHorizontal: 9,
-    borderRadius: 6,
-    borderWidth: 1,
+    borderRadius: 8,
     flexDirection: "row",
     alignItems: "center",
     gap: 5,

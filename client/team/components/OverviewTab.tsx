@@ -1991,8 +1991,7 @@ const styles = StyleSheet.create({
   },
   goalCard: {
     width: "100%",
-    borderWidth: 1,
-    borderRadius: 8,
+    borderRadius: 12,
     padding: 12,
     gap: 4,
   },
@@ -2007,8 +2006,7 @@ const styles = StyleSheet.create({
   },
   threadCard: {
     width: "100%",
-    borderWidth: 1,
-    borderRadius: 8,
+    borderRadius: 12,
     overflow: "hidden",
   },
   threadHeader: {
@@ -2098,8 +2096,7 @@ const styles = StyleSheet.create({
   },
   frameCard: {
     width: 210,
-    borderWidth: 1,
-    borderRadius: 8,
+    borderRadius: 12,
     overflow: "hidden",
   },
   frameThumbWrap: {
@@ -2191,8 +2188,7 @@ const styles = StyleSheet.create({
   },
   narratorCard: {
     width: "100%",
-    borderWidth: 1,
-    borderRadius: 8,
+    borderRadius: 12,
     padding: 12,
     gap: 12,
   },

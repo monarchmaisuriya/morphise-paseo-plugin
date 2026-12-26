@@ -183,7 +183,7 @@ export function MembersTab({
                       {member.name}
                     </Text>
                     {isYou ? <Badge label={t("members.you")} theme={theme} tone="accent" /> : null}
-                    {showRoleBadge ? (
+                    {showRoleBadge && roleText(t, member.role).toLowerCase() !== member.name.toLowerCase() ? (
                       <Badge
                         label={roleText(t, member.role)}
                         theme={theme}
@@ -409,8 +409,7 @@ const styles = StyleSheet.create({
   },
   card: {
     width: "100%",
-    borderWidth: 1,
-    borderRadius: 8,
+    borderRadius: 12,
     padding: 12,
     gap: 8,
   },
@@ -480,7 +479,7 @@ const styles = StyleSheet.create({
     gap: 7,
     paddingHorizontal: 9,
     paddingVertical: 6,
-    borderRadius: 6,
+    borderRadius: 8,
   },
   activityText: {
     flex: 1,
