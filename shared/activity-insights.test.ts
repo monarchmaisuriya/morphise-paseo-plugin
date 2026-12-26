@@ -1,47 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { decisions, nextAction, timeline } from "./activity-insights";
+import { decisions, timeline } from "./activity-insights";
 import { briefSchema, type Brief, type Turn } from "./chat-brief";
 
 const at = (minute: number) => `2026-12-25T09:${String(minute).padStart(2, "0")}:00Z`;
 const MINUTE = 60_000;
 const turn = (given: Partial<Turn>): Turn => ({ turnId: "t", at: at(0), endedAt: at(1), asked: null, outcome: "completed", text: "", reply: null, request: "", edits: 0, finished: [], replyKept: false, ...given });
 const brief = (given: Partial<Brief>): Brief => briefSchema.parse({ version: 1, agentId: "chat", parentAgentId: null, title: null, state: "done", stateSince: null, goal: null, labels: [], questions: [], permissions: [], steps: [], prs: [], failed: [], paste: [], source: null, activity: [], updatedAt: at(0), ...given });
-const pr = (status: Partial<NonNullable<Brief["prs"][number]["status"]>> | null) => ({ url: "https://github.com/acme/web/pull/42", number: 42, repo: "acme/web", at: at(3), status: status && { state: "open" as const, checks: "success" as const, review: null, fetchedAt: at(3), ...status } });
-
-describe("next action", () => {
-  it("puts what waits on the person first", () => {
-    expect(nextAction(brief({ state: "waiting", permissions: [{ id: "p", title: "Run npm install" }], activity: [turn({ outcome: "failed" })] }))).toEqual({ tone: "you", text: "Answer the permission request: Run npm install" });
-    expect(nextAction(brief({ questions: [{ id: "q", messageId: null, turnId: null, text: "Which id?", answers: [] }] }))).toEqual({ tone: "you", text: "Answer the question: Which id?" });
-    expect(nextAction(brief({ questions: [1, 2].map((n) => ({ id: `q${n}`, messageId: null, turnId: null, text: "Which?", answers: [] })) }))?.text).toBe("Answer 2 questions");
-  });
-  it("asks for nothing while the chat works", () => {
-    expect(nextAction(brief({ state: "working", activity: [turn({}), turn({ outcome: "failed" })] }))).toEqual({ tone: "calm", text: "Nothing needed. The agent is working." });
-  });
-  it("names a failure of the latest turn before anything later in the flow", () => {
-    expect(nextAction(brief({ state: "failed", activity: [turn({ outcome: "failed" })], prs: [pr({})] }))).toEqual({ tone: "failed", text: "The last turn failed. Read the error, then retry or redirect." });
-    expect(nextAction(brief({ activity: [turn({ turnId: "t2" })], failed: [{ id: "f", messageId: null, turnId: "t2", command: "npm run lint", title: "npm run lint", exitCode: 2, stepIndex: null, at: null, note: null }] }))?.text).toBe("Check the failed command: npm run lint");
-    expect(nextAction(brief({ activity: [turn({ turnId: "t2" })], failed: [{ id: "f", messageId: null, turnId: "t1", command: "npm run lint", title: "npm run lint", exitCode: 2, stepIndex: null, at: null, note: null }] }))?.tone).toBe("calm");
-    expect(nextAction(brief({ activity: [turn({})], tests: { outcome: "failed", command: "npm test", at: null } }))).toEqual({ tone: "failed", text: "Tests failed. Ask for a fix: npm test" });
-  });
-  it("follows a pull request to its next stage", () => {
-    const next = (status: Parameters<typeof pr>[0]) => nextAction(brief({ activity: [turn({})], prs: [pr(status)] }))?.text;
-    expect(next({ checks: "failure" })).toBe("Fix the failing checks on #42");
-    expect(next({ review: "changes_requested" })).toBe("Address the review on #42");
-    expect(next({ checks: "pending" })).toBe("Wait for the checks on #42");
-    expect(next({ state: "draft" })).toBe("Mark #42 ready for review");
-    expect(next({ review: "pending" })).toBe("Get a review on #42");
-    expect(next({ review: "approved" })).toBe("Merge #42");
-    expect(next({ state: "merged" })).toBe("Nothing needed. Send the next request when ready.");
-  });
-  it("ends on the reply's question, the text to paste, the changes to review, then nothing", () => {
-    expect(nextAction(brief({ activity: [turn({ asked: "Should I release it?" })] }))).toEqual({ tone: "you", text: "Answer: Should I release it?" });
-    expect(nextAction(brief({ activity: [turn({})], paste: [{ id: "p", messageId: null, turnId: null, label: "Commit message", text: "Fix" }] }))?.text).toBe("Copy the text that is ready to paste: Commit message");
-    expect(nextAction(brief({ activity: [turn({})], changed: [{ path: "src/a.ts", name: "a.ts", created: false, at: null }, { path: "src/b.ts", name: "b.ts", created: true, at: null }] }))?.text).toBe("Review the 2 changed files");
-    expect(nextAction(brief({ activity: [turn({})] }))).toEqual({ tone: "calm", text: "Nothing needed. Send the next request when ready." });
-    expect(nextAction(brief({ state: "idle" }))).toBeNull();
-  });
-});
-
 describe("decisions", () => {
   it("pairs each question a reply ended on with the next message", () => {
     const activity = [turn({ at: at(9), asked: "Release now?" }), turn({ at: at(6), request: "Use the short id" }), turn({ at: at(3), asked: "Which id should it use?" }), turn({ at: at(0), request: "Add an export" })];

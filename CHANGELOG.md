@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.219.5 - 2026-12-26
+
+- Activities shows the chat status and time on one quiet line. The Next card is gone. Needs you and Failed commands remain available.
+- The Pull requests header keeps its count pill. Long repository names shorten with an ellipsis so the PR number stays visible. Lists that are entirely merged show that status once in the header.
+- Grouped command summaries have balanced space above and below, both folded and expanded.
+
 ## 0.219.4 - 2026-12-25
 
 - Nested chats use smaller titles, timestamps and icons. The provider mark and source icon sit closer together without changing the row height.

@@ -2,7 +2,7 @@
 import { defineSettings } from "@getpaseo/plugin";
 import { z } from "zod";
 
-export const ACTIVITY_CARDS = ["swarm", "next", "needs-you", "now", "timeline", "steps", "stats", "pull-requests", "failed", "files-changed", "evidence", "paste", "artifacts", "history", "source", "members", "close-out"] as const;
+export const ACTIVITY_CARDS = ["swarm", "needs-you", "now", "timeline", "steps", "stats", "pull-requests", "failed", "files-changed", "evidence", "paste", "artifacts", "history", "source", "members", "close-out"] as const;
 export type ActivityCard = (typeof ACTIVITY_CARDS)[number];
 
 /** Kept on this device, for every chat. An empty order is the default one; `colorAndMotion` off draws the model's bar gray and keeps the cards still. */

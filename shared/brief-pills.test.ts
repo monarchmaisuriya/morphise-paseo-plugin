@@ -26,6 +26,7 @@ describe("briefPills", () => {
     expect(texts({ tests: { ...tests, outcome: "passed" } })).toEqual(["success: Last tests passed"]);
   });
   it("counts merged pull requests only when every status is known", () => {
+    expect(texts({ prs: [pr("a/x", "merged")] })).toEqual(["success: 1 merged"]);
     expect(texts({ prs: [pr("a/x", "merged"), pr("a/y", "open")] })).toEqual(["warning: 1 of 2 merged", "muted: 2 repos"]);
     expect(texts({ prs: [pr("a/x", "merged"), pr("a/x", "merged")] })).toEqual(["success: 2 of 2 merged"]);
     expect(texts({ prs: [pr("a/x", "merged"), pr("a/x", null)] })).toEqual([]);

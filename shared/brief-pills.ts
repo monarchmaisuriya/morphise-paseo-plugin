@@ -13,9 +13,9 @@ export function briefPills(brief: Brief): BriefPill[] {
   const onlyTests = brief.tests?.outcome === "failed" && failed.length === 1 && failed[0]!.command === brief.tests.command;
   if (failed.length && !onlyTests) pills.push({ key: "failed", text: `${count(failed.length, "command")} failed`, tone: "danger" });
   if (brief.tests) pills.push({ key: "tests", text: `Last tests ${brief.tests.outcome}`, tone: brief.tests.outcome === "passed" ? "success" : "danger" });
-  if (brief.prs.length > 1 && brief.prs.every((pr) => pr.status)) {
+  if (brief.prs.length > 0 && brief.prs.every((pr) => pr.status)) {
     const merged = brief.prs.filter((pr) => pr.status?.state === "merged").length;
-    if (merged) pills.push({ key: "merged", text: `${merged} of ${brief.prs.length} merged`, tone: merged === brief.prs.length ? "success" : "warning" });
+    if (merged) pills.push({ key: "merged", text: merged === 1 && brief.prs.length === 1 ? "1 merged" : `${merged} of ${brief.prs.length} merged`, tone: merged === brief.prs.length ? "success" : "warning" });
   }
   const settled = brief.state !== "working" && brief.state !== "waiting";
   if (brief.edits === null) for (const label of brief.labels.filter((value) => !value.endsWith("steps done"))) pills.push({ key: label, text: label, tone: "muted" });

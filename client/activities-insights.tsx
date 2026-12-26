@@ -1,20 +1,12 @@
-// Three cards of Activities worked out from the brief: the one thing to do next, where the chat's time went, and the files it changed.
+// Activities cards worked out from the brief: where the chat's time went, and the files it changed.
 import { useState } from "react";
 import { Text, View } from "react-native";
-import { nextAction, timeline, type SpanKind } from "../shared/activity-insights";
+import { timeline, type SpanKind } from "../shared/activity-insights";
 import type { Brief } from "../shared/chat-brief";
 import { formatElapsed } from "../shared/time-text";
 import { useCardHue } from "./activities-look";
-import { Group, ICON, RichText, Row, Section, surface, TextButton } from "./activities-parts";
+import { Group, ICON, Row, Section, surface, TextButton } from "./activities-parts";
 import { Icon, type Tokens } from "./ui/kit";
-
-/** The one thing to do next. Its header takes the state's colour only when the chat waits on the person or something failed. */
-export function NextCard({ t, brief }: { t: Tokens; brief: Brief }) {
-  const next = nextAction(brief);
-  if (!next) return null;
-  const tone = next.tone === "you" ? t.c.statusWarning : next.tone === "failed" ? t.c.statusDanger : undefined;
-  return <Section t={t} icon={next.tone === "failed" ? "CircleAlert" : "ArrowRight"} title="Next" tone={tone}><RichText t={t} selectable numberOfLines={3} text={next.text} /></Section>;
-}
 
 const SPAN_LABEL: Record<SpanKind, string> = { working: "Working", waiting: "Waiting on you", idle: "Idle", failed: "Failed" };
 const SPAN_ORDER: readonly SpanKind[] = ["working", "waiting", "idle", "failed"];
