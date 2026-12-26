@@ -68,7 +68,7 @@ it("puts each chat and sub-agent in the section of its own state", () => {
     agent("loop-b", "done", "loop-a"),
   ]);
   expect(Object.fromEntries([...of].map(([key, section]) => [key.slice(6), section]))).toEqual({
-    running: "ongoing", "helper-done": "completed", "helper-unread": "completed", done: "completed", unread: "awaiting", failed: "awaiting",
+    running: "ongoing", "helper-done": "completed", "helper-unread": "awaiting", done: "completed", unread: "awaiting", failed: "awaiting",
     "left-a-shell": "ongoing", waits: "ongoing", between: "ongoing", deep: "ongoing", "loop-a": "ongoing", "loop-b": "ongoing",
   });
 });

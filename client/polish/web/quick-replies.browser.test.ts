@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { expect, it, vi } from "vitest";
 vi.mock("react-native", () => ({ Platform: { OS: "web" } }));
-import { NATIVE_CSS } from "./restyle-css";
+import { NATIVE_CSS, QUICK_REPLIES_CSS } from "./restyle-css";
 
 // Paseo 0.22.4 QuestionFormCard: two nested flex:1 Views inside each Pressable,
 // with the optional FormTextInput frame beside the radiogroup.
@@ -18,9 +18,10 @@ div { display:flex; flex-direction:column; flex-shrink:0; min-width:0; box-sizin
 button,input { font:inherit; background:#222; color:inherit; border:0; height:32px }
 p { margin:0; color:var(--colors-foreground-muted) }
 [role=radio] { padding:8px 12px; cursor:pointer }
-${NATIVE_CSS}
+${QUICK_REPLIES_CSS}
 </style>
 <div data-testid="question-form-card" style="background:#222;padding:12px;gap:12px">
+  <div data-testid="question-form-question-nav"><button role="tab">Question 1</button><button role="tab">Question 2</button></div>
   <div data-testid="question-form-body"><div style="gap:12px">
     <div style="padding:0 12px 4px"><div data-testid="question-form-current-question"><div class="enrm-text"><p>How should Misa process dictation?</p></div></div></div>
     <div style="gap:8px">
@@ -43,8 +44,11 @@ const assert = require("node:assert/strict");
     const answers = page.getByRole("radio"), first = answers.first(), last = answers.last();
     const other = page.getByRole("textbox");
     const box = el => el.boundingBox();
+    assert.ok((await box(last)).y > (await box(first)).y, "opt-out keeps the host layout");
+    await page.evaluate(()=>document.documentElement.setAttribute("data-cp-rt-replies","on"));
     assert.equal((await box(first)).y, (await box(last)).y, "short replies share a row");
     assert.ok((await box(other)).x > (await box(last)).x, "custom answer sits beside short replies");
+    await page.getByRole("tab").last().focus();
     await page.keyboard.press("Tab");
     assert.ok(await first.evaluate(el => el.matches(":focus-visible") && getComputedStyle(el).outlineStyle !== "none"));
     const before = await box(last);
@@ -82,6 +86,14 @@ const assert = require("node:assert/strict");
     });
     const checks = page.getByRole("checkbox");
     assert.ok((await box(checks.last())).y > (await box(checks.first())).y, "multiple choice remains stacked");
+    await page.getByRole("checkbox").first().evaluate(el=>{
+      el.parentElement.setAttribute("role","radiogroup");
+      el.parentElement.querySelectorAll("[role=checkbox]").forEach(o=>o.setAttribute("role","radio"));
+    });
+    await page.addStyleTag({content:${JSON.stringify(NATIVE_CSS)}});
+    assert.equal((await box(first)).y,(await box(last)).y,"reply layout also works with restyle");
+    await page.evaluate(()=>document.documentElement.removeAttribute("data-cp-rt-replies"));
+    assert.ok((await box(last)).y > (await box(first)).y,"restyle alone does not force quick replies");
     console.log("PASS quick replies");
   } finally { await browser.close(); }
 })()`;

@@ -48,6 +48,11 @@ export function MessagesTab(form: Form): ReactNode {
           <PreviewWidth theme={form.theme} compact={form.compact}>{(compact) => <MessagesPreview theme={form.theme} prefs={prefs} chat={form.profile.chat} compact={compact} />}</PreviewWidth>
         </SettingsCard>
       </SettingsSection>
+      <SettingsSection title="Quick replies" info="Desktop and web. Questions with descriptions, previews or multiple selections keep their full layout.">
+        <SettingsCard>
+          <SwitchField label="Show compact choices for simple questions" value={prefs.quickReplies} onChange={(value) => set("quickReplies", value)} />
+        </SettingsCard>
+      </SettingsSection>
       <SettingsSection title="Selection bar" info="Select text in a chat (desktop and web) to quote it into the message box, reply to it, ask a side chat about it, copy it, or bookmark it.">
         <SettingsCard>
           <SwitchField label="Show a bar over selected text" value={prefs.selection === "on"} onChange={(value) => set("selection", value)} />

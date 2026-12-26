@@ -55,6 +55,7 @@ function tolerant<Shape extends z.ZodRawShape>(shape: Shape) {
 export const polishSchema = tolerant({
   // Paseo's own items restyled to Morphise's chat design (web and desktop, experimental).
   restyle: z.boolean().optional(),
+  quickReplies: z.boolean().optional(),
   // The bar over text selected in a chat (web and desktop).
   selection: z.boolean().optional(),
   imageStacks: z.boolean().optional(),
@@ -88,7 +89,7 @@ export type PolishSettings = z.output<typeof polishSchema>;
 
 // Each switch's default; a saved value equal to it is removed (older Morphise versions reject keys
 // they do not know, so an unchanged profile carries none).
-export const POLISH_DEFAULTS: Partial<Record<keyof PolishSettings, unknown>> = { restyle: false, selection: true, imageStacks: false, html: true, linkIcons: true, hoverPreviews: false, tableCopy: false, runButtons: true, theme: "morphise", railDesign: "bordered", railIcons: "outlined", artifacts: true, folder: true, a2ui: true, notes: true, phoneNotify: false, phoneNotifySubagents: false, phoneNotifyCanceled: false };
+export const POLISH_DEFAULTS: Partial<Record<keyof PolishSettings, unknown>> = { restyle: false, quickReplies: true, selection: true, imageStacks: false, html: true, linkIcons: true, hoverPreviews: false, tableCopy: false, runButtons: true, theme: "morphise", railDesign: "bordered", railIcons: "outlined", artifacts: true, folder: true, a2ui: true, notes: true, phoneNotify: false, phoneNotifySubagents: false, phoneNotifyCanceled: false };
 
 // What the restyle's sub-options and the other fixed choices resolve to; read by code that compares a choice with its
 // unchanged value.
@@ -132,6 +133,7 @@ export interface Prefs {
   loaderWeight: "thin" | "regular" | "bold";
   loaderCustomColor: string;
   nativeStyle: "design" | "paseo";
+  quickReplies: boolean;
   windowStyle: "paseo" | "flat" | "floating";
   recap: "on" | "off";
   diagrams: "pele" | "mermaid";
@@ -220,6 +222,7 @@ export function polishPrefs(chat: ChatSettings | undefined): Prefs {
     loaderDirection: "normal",
     loaderWeight: "regular",
     loaderCustomColor: "",
+    quickReplies: polish.quickReplies !== false,
     nativeStyle: polish.restyle === true ? "design" : "paseo",
     windowStyle: "paseo",
     recap: recapOn(chat) ? "on" : "off",

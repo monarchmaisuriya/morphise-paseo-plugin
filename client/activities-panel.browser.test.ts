@@ -116,6 +116,11 @@ for(const [width,compact] of [[390,true],[300,false],[1280,false]]){
   assert.equal(await p.getByRole('button',{name:'Open board'}).count(),0);
   await render('team',compact);
   await p.getByText('Release checks',{exact:true}).waitFor();
+  const worker=p.getByRole('button',{name:/^Open verify/});
+  await worker.waitFor();
+  assert.equal(await p.getByText(/Your brief from coordinator/).count(),0);
+  const positions=await Promise.all(['verify','Working'].map(text=>worker.getByText(text,{exact:true}).evaluate(el=>{const r=el.getBoundingClientRect();return r.y+r.height/2})));
+  assert.ok(Math.abs(positions[0]-positions[1])<3,'worker and status share a row');
   await p.getByText('Morphise Swarm',{exact:true}).waitFor();
   await p.getByRole('button',{name:'Show Subagent calls, 3 completed'}).click();
   await p.getByText('Checkbrief',{exact:true}).waitFor();
@@ -128,7 +133,7 @@ for(const [width,compact] of [[390,true],[300,false],[1280,false]]){
   await p.getByRole('button',{name:'Open board'}).click();
   assert.deepEqual(await p.evaluate(()=>window.fixture.teamOpened),{workspaceId:'w1',agentId:'chat'});
   await noOverflow('team '+width);
-  await render('lead',compact);await p.getByText('Proposed swarm · 2 agents',{exact:true}).waitFor();await p.getByText(/^Overlap: server\/api\.ts is in API and UI\./).waitFor();await p.getByText('Linked chats',{exact:true}).waitFor();await p.getByRole('button',{name:'Start Morphise Swarm',exact:true}).waitFor();await p.getByText('1 needs input',{exact:true}).waitFor();await p.getByText(/Waiting on you · Add the button/).waitFor();await p.getByText(/on claude\/opus-4 in bypassPermissions mode/).waitFor();await p.getByText(/runs tools without asking. Workers can inherit that permission/).waitFor();await p.getByText(/branches from the repository's default branch/).waitFor();await noOverflow('lead '+width);
+  await render('lead',compact);await p.getByText('Proposed swarm · 2 agents',{exact:true}).waitFor();await p.getByText(/^Overlap: server\/api\.ts is in API and UI\./).waitFor();await p.getByText('Linked chats',{exact:true}).waitFor();await p.getByRole('button',{name:'Start Morphise Swarm',exact:true}).waitFor();await p.getByText('1 needs input',{exact:true}).waitFor();await p.getByRole('button',{name:/^Open UI part/}).getByText('Waiting on you',{exact:true}).waitFor();await p.getByText(/on claude\/opus-4 in bypassPermissions mode/).waitFor();await p.getByText(/runs tools without asking. Workers can inherit that permission/).waitFor();await p.getByText(/branches from the repository's default branch/).waitFor();await noOverflow('lead '+width);
   await render('sidebar',compact);await p.getByText('Fix leftover failed job rows (running)',{exact:true}).waitFor();assert.equal(await p.getByText('Step 3',{exact:true}).count(),0,'a long plan shows the steps around the one under way');await p.getByText('115 of 118 done',{exact:true}).waitFor();assert.equal(await p.getByText('1-a, 2-a, 3-a, 4-b',{exact:true}).count(),0,'the first message is not shown as the goal');await noOverflow('sidebar '+width);
   assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('#root > *')).backgroundColor),'rgba(0, 0, 0, 0)','the panel shows the background of the sidebar or tab it sits in');
   assert.match(await cardColor('History'),/^rgba\(238, 238, 238, 0\.0\d+\)$/,'a card is a tint of the text colour, so it shows on any background');

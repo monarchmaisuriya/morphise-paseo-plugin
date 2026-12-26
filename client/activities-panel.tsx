@@ -173,11 +173,15 @@ export function createActivitiesPanel(client: PluginClientContext, { artifacts =
       const details = <>
         {board && team ? <Row t={t} label="Open board" onPress={() => team.open(client, { workspaceId, agentId })}>
           <View style={{ flex: 1, minWidth: 0, gap: t.space.xs }}>
-            <RichText t={t} text={board.title || "Shared board"} />
-            <Text style={t.text.meta}>{board.state === "stopped" ? "Stopped" : `${board.activeCount} working · ${board.waitingCount} waiting`}</Text>
+            <RichText t={t} numberOfLines={2} text={board.title || "Shared board"} />
+            <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: t.space.xs }}>
+              <Text style={t.text.meta}>{board.state === "stopped" ? "Stopped" : `${board.activeCount} working · ${board.waitingCount} waiting`}</Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
+                <Text style={[t.text.meta, { color: t.c.accent }]}>Open board</Text>
+                <Icon name="ChevronRight" size={12} color={t.c.accent} />
+              </View>
+            </View>
           </View>
-          <Text style={[t.text.body, { color: t.c.accent }]}>Open board</Text>
-          <Icon name="ChevronRight" size={ICON} color={t.c.foregroundMuted} />
         </Row> : null}
         {members.length ? <Members t={t} members={members} openAgent={navigation ? (id) => navigation.openAgent({ agentId: id }) : undefined} /> : null}
         {split ? <>
@@ -524,16 +528,16 @@ function ProviderActivity({ t, history, inline = false }: { t: Tokens; history: 
 function Members({ t, members, openAgent }: { t: Tokens; members: readonly Member[]; openAgent?: (id: string) => void }) {
   return (
     <>
-      {[...members].sort((a, b) => Number(!!b.needsYou) - Number(!!a.needsYou)).map((member) => (
-        <Row key={member.agentId} t={t} onPress={openAgent ? () => openAgent(member.agentId) : undefined} label={`Open ${member.title ?? "member"}`} top>
-          <FirstLine t={t}><StateMark t={t} state={member.state} size={ICON} /></FirstLine>
-          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-            <Text style={t.text.body}>{member.title ?? "Untitled agent"}</Text>
-            <Text style={t.text.meta}>{STATE_LABEL[member.state]}{member.needsYou && member.state !== "waiting" ? ` · ${member.needsYou} need${member.needsYou === 1 ? "s" : ""} you` : ""}{member.goal ? ` · ${plainLine(member.goal)}` : ""}</Text>
-          </View>
-          {openAgent ? <RowEnd t={t} time={null} open={false} /> : null}
-        </Row>
-      ))}
+      {[...members].sort((a, b) => Number(!!b.needsYou) - Number(!!a.needsYou)).map((member) => {
+        const name = member.title ?? "Untitled agent";
+        const status = member.needsYou && member.state !== "waiting" ? `${STATE_LABEL[member.state]} · ${member.needsYou} need${member.needsYou === 1 ? "s" : ""} you` : STATE_LABEL[member.state];
+        return <Row key={member.agentId} t={t} onPress={openAgent ? () => openAgent(member.agentId) : undefined} label={`Open ${name}, ${status}`}>
+          <StateMark t={t} state={member.state} size={12} />
+          <Text numberOfLines={1} style={[t.text.body, { flex: 1, minWidth: 0 }]}>{name}</Text>
+          <Text style={[t.text.meta, { flexShrink: 1 }]}>{status}</Text>
+          {openAgent ? <Icon name="ChevronRight" size={12} color={t.c.foregroundMuted} /> : null}
+        </Row>;
+      })}
     </>
   );
 }

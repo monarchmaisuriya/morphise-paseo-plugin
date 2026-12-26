@@ -17,6 +17,13 @@ describe("Paseo page restyle", () => {
     platform.OS = "web";
   });
 
+  it("enables quick replies by default and allows opting out with either appearance", () => {
+    expect(rootChoices(polishPrefs(undefined)).replies).toBe("on");
+    expect(rootChoices(polishPrefs({ polish: { restyle: true } })).replies).toBe("on");
+    expect(rootChoices(polishPrefs({ polish: { quickReplies: false } })).replies).toBe("a");
+    expect(rootChoices(polishPrefs({ polish: { restyle: true, quickReplies: false } })).replies).toBe("a");
+  });
+
   it("keeps image stacks off while Paseo's own look is chosen", () => {
     expect(rootChoices(polishPrefs({ polish: { imageStacks: true } })).stacks).toBe("off");
     expect(rootChoices(polishPrefs({ polish: { restyle: true, imageStacks: true } })).stacks).toBe("on");
@@ -25,7 +32,7 @@ describe("Paseo page restyle", () => {
   it("writes only the fixed choices that differ from Paseo's look: the loader, small thumbnails and the table style", () => {
     for (const choices of [rootChoices(polishPrefs(undefined)), rootChoices(polishPrefs({ polish: { restyle: true } }))]) {
       const written = Object.fromEntries(Object.entries(choices).filter(([, value]) => value !== "a"));
-      expect(written).toEqual({ images: "small", stacks: written.stacks, stackopen: "hover", steps: "full", loader: "arc", table: "d" });
+      expect(written).toEqual({ replies: "on", images: "small", stacks: written.stacks, stackopen: "hover", steps: "full", loader: "arc", table: "d" });
       expect([choices.width, choices["float-radius"], choices["float-gap"], choices["loader-color"], choices.thumbs, choices.window]).toEqual(["a", "a", "a", "a", "a", "a"]);
       expect(optionVariables(choices)).toEqual({});
     }

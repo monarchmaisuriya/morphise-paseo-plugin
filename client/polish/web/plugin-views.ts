@@ -1,6 +1,7 @@
 // Ported from Chat Polish (lthieu96/paseo-chat-polish, MIT, see NOTICE.md): client/web/plugin-views.ts
 import { Platform } from "react-native";
 import type { WebDocument } from "./dom";
+import { QUICK_REPLIES_CSS } from "./restyle-css";
 import { stopFollowingExpansion } from "./prompts";
 
 declare const document: WebDocument;
@@ -9,7 +10,7 @@ declare const document: WebDocument;
 export function stylePluginViews() {
   if (Platform.OS !== "web" || typeof document === "undefined") return () => {};
   const style = document.createElement("style");
-  style.textContent = `
+  style.textContent = QUICK_REPLIES_CSS + `
 @supports (corner-shape: squircle) { [data-cp-squircle="card"] { border-radius: 28px !important; corner-shape: squircle; } }
 [data-cp-row] { transition: opacity 80ms ease-out, background-color 80ms ease-out; }
 [data-cp-row] [dir] { transition: color 80ms ease-out; }
