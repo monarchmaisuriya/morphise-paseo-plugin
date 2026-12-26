@@ -69,6 +69,11 @@ const unreadVisit=page.getByTestId('morphise-status-section-awaiting').getByRole
 await helperUnread(true);
 assert.equal(await unreadVisit.count(),1,'an unread helper brings its workspace to Awaiting');
 assert.equal(await visiting.count(),1,'its read sibling stays in Completed');
+const rowSizes=await unreadVisit.evaluate(button=>['Running task','New'].map(value=>{
+  const label=[...button.querySelectorAll('*')].find(e=>!e.children.length&&e.textContent===value);
+  return label&&getComputedStyle(label).fontSize;
+}));
+assert.deepEqual(rowSizes,['14px','10px'],'Workspace titles stay at 14 px with a smaller New badge');
 await unreadVisit.click();
 assert.equal(await page.evaluate(()=>window.fixture.openedChat),'local:n-subdone','Awaiting opens the unread helper');
 await helperUnread(false);
@@ -100,9 +105,10 @@ const nestedLayout=await page.getByRole('button',{name:/^Open chat Nested runnin
   const tile=button.querySelector('[data-testid^="morphise-source-tile-"]').getBoundingClientRect();
   const text=[...button.querySelectorAll('*')].filter(e=>!e.children.length&&e.textContent);
   const title=text.find(e=>e.textContent==='Nested running'),time=text.find(e=>e.textContent==='3h');
-  return {provider:provider.width,tile:tile.width,badge:provider.width===ring.offsetWidth&&provider.height===ring.offsetHeight&&provider.bottom===status.bottom&&status.left-provider.right===3&&provider.left-tile.left===tile.right-status.right&&provider.top-source.bottom>=1,titleGap:title.getBoundingClientRect().left-tile.right,title:getComputedStyle(title).fontSize,time:getComputedStyle(time).fontSize,height:button.parentElement.getBoundingClientRect().height};
+  const center=rect=>(rect.top+rect.bottom)/2;
+  return {titleOffset:center(title.getBoundingClientRect())-center(tile),timeOffset:center(time.getBoundingClientRect())-center(tile),provider:provider.width,tile:tile.width,badge:provider.width===ring.offsetWidth&&provider.height===ring.offsetHeight&&provider.bottom===status.bottom&&status.left-provider.right===3&&provider.left-tile.left===tile.right-status.right&&provider.top-source.bottom>=1,titleGap:title.getBoundingClientRect().left-tile.right,title:getComputedStyle(title).fontSize,time:getComputedStyle(time).fontSize,height:button.parentElement.getBoundingClientRect().height};
 });
-assert.deepEqual(nestedLayout,{provider:8,tile:24,badge:true,titleGap:8,title:'14px',time:'12px',height:44},'The provider matches the status ring size and baseline');
+assert.deepEqual(nestedLayout,{titleOffset:-1,timeOffset:0,provider:8,tile:24,badge:true,titleGap:8,title:'13px',time:'12px',height:44},'The provider matches the status ring size and baseline');
 await page.evaluate(()=>{window.fixture.activeAgent=window.fixture.agents.find(a=>a.id==='n-run').ref;window.fixture.refresh()});
 const selectedChat=page.getByRole('button',{name:/^Open chat Nested running/}).first();
 await page.waitForFunction(()=>{const button=document.querySelector('[aria-label^="Open chat Nested running"]');return button&&getComputedStyle(button.parentElement).backgroundColor!=='rgba(0, 0, 0, 0)'});

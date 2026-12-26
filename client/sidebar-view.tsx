@@ -277,7 +277,8 @@ function viewStyles(theme: Theme, config: ViewConfig, look: ReturnType<typeof si
     selected: { backgroundColor: withAlpha(c.surface2, 0.7) ?? c.surface2 },
     hovered: { backgroundColor: c.surface1 },
     label: { color: c.foreground, fontSize: rowText, flexShrink: 1 },
-    childLabel: { color: c.foregroundMuted, fontSize: rowText, flexShrink: 1 },
+    childLabel: { color: c.foregroundMuted, fontSize: scaledFont(theme, "base", 13), flexShrink: 1 },
+    newBadge: { color: c.accent, fontSize: scaledFont(theme, "sm", 10), flexShrink: 0 },
     secondary: { color: c.foregroundMuted, fontSize: size("sm"), flexShrink: 1, opacity: 0.75 },
     time: { color: c.foregroundMuted, fontSize: size("sm"), marginLeft: "auto" as const, flexShrink: 0 },
     // Short times share a right edge and a width, so what stands before them lines up too.
@@ -588,12 +589,12 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
                 } />
               </MutedMark>
             )}
-            <View style={[styles.line, { flex: 1, minWidth: 0, minHeight: TILE_SIZE }]}>
+            <View style={[styles.line, { flex: 1, minWidth: 0, minHeight: TILE_SIZE, bottom: 1 }]}>
               <Text style={[styles.childLabel, selected || onActivePath ? { color: props.theme.colors.foreground } : null, indicator === "attention" ? { fontWeight: "600", color: props.theme.colors.foreground } : null]} numberOfLines={1}>
                 {chat.name}
               </Text>
               <DraftMark agent={reference} color={props.theme.colors.foregroundMuted} />
-              {indicator === "attention" ? <Text style={{ color: props.theme.colors.accent, fontSize: scaledFont(props.theme, "sm", 11), flexShrink: 0 }}>New</Text> : null}
+              {indicator === "attention" ? <Text style={styles.newBadge}>New</Text> : null}
               {waiting && !sub ? (
                 <Text accessibilityLabel={`${waiting} sub-agents waiting on you`} style={[styles.meta, { color: props.theme.colors.statusWarning }]}>
                   {waiting} waiting
@@ -1324,7 +1325,7 @@ function WorkspaceRow({ reference, visiting = false, shared }: { reference: Work
           <View testID={`workspace-title-content-${reference.key}`} style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 6 }}>
           {titleText}
           {checkoutMark}
-           {indicator === "attention" ? <Text accessibilityLabel="New unread result" style={{ color: c.accent, fontSize: scaledFont(shared.props.theme, "sm", 11), fontWeight: "600", flexShrink: 0 }}>New</Text> : null}
+           {indicator === "attention" ? <Text accessibilityLabel="New unread result" style={[styles.newBadge, { fontWeight: "600" }]}>New</Text> : null}
           {draftMark}
           {pinIcon}
           </View>
@@ -1342,7 +1343,7 @@ function WorkspaceRow({ reference, visiting = false, shared }: { reference: Work
       {mark0}
       {titleText}
       {checkoutMark}
-       {indicator === "attention" ? <Text accessibilityLabel="New unread result" style={{ color: c.accent, fontSize: scaledFont(shared.props.theme, "sm", 11), fontWeight: "600", flexShrink: 0 }}>New</Text> : null}
+       {indicator === "attention" ? <Text accessibilityLabel="New unread result" style={[styles.newBadge, { fontWeight: "600" }]}>New</Text> : null}
       {pr ? <PullRequestBadge pr={pr} checks={shows.checks} shared={rowShared} /> : null}
       {details}
       {draftMark}
@@ -1580,7 +1581,7 @@ function ChatRow({ reference, shared }: { reference: AgentRef; shared: Shared })
               {chat.name}
             </Text>
             <DraftMark agent={reference} color={props.theme.colors.foregroundMuted} />
-            {indicator === "attention" ? <Text style={{ color: props.theme.colors.accent, fontSize: scaledFont(props.theme, "sm", 11), flexShrink: 0 }}>New</Text> : null}
+            {indicator === "attention" ? <Text style={styles.newBadge}>New</Text> : null}
             {!groupedByWorkspace && workspace ? <Text style={styles.secondary} numberOfLines={1}>{workspace}</Text> : null}
           </>
         }
