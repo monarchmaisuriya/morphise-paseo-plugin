@@ -61,10 +61,10 @@ export function SourceTile({ source, status, colors, size = TILE_SIZE, providerM
   const dotSize = size < TILE_SIZE ? 7 : TILE_BADGE_SIZE, ring = TILE_BADGE_RING;
   const glyph = Math.round(size * 0.58), inset = (size - glyph) / 2;
   const spinner = dot ? <StatusSpinner dot={dot.dot} spin={dot.spin} colors={colors} size={dotSize} stroke={1.5} halo={providerMark ? undefined : { width: ring, color: colors.surface2 }} testID={`morphise-status-dot-${dot.dot}`} /> : null;
-  const icon = <Icon name={CHAT_SOURCE_ICONS[source]} size={glyph} color={colors.foreground} />;
+  const icon = <Icon name={CHAT_SOURCE_ICONS[source]} size={providerMark ? 12.5 : glyph} color={colors.foreground} />;
   if (providerMark) {
     return <View ref={tooltip} testID={`morphise-source-tile-${source}`} accessibilityLabel={explanation} style={{ width: size, height: size, flexShrink: 0, alignItems: "center", gap: 1 }}>
-      {icon}
+      <View style={{ height: glyph, justifyContent: "center" }}>{icon}</View>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>{providerMark}{spinner}</View>
     </View>;
   }

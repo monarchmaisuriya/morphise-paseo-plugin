@@ -90,13 +90,15 @@ const compactRuntime=page.getByTestId('workspace-runtime-local-Settled task');
 assert.equal(await compactRuntime.innerText(),'30m','Compact runtime shows the duration alone');
 assert.match(await compactRuntime.getAttribute('aria-label'),/^Last 24 hours: 30 min/,'The recording window remains accessible');
 assert.equal(await page.getByRole('button',{name:/^Open workspace Settled task,.*Last 24 hours: 30 min/}).count(),1,'Only the workspace with recorded time announces its runtime window');
+const parentIcon=await visiting.locator('[data-testid^="morphise-source-tile-"] svg').first().boundingBox();
+assert.equal(parentIcon.width,14,'Workspace source size stays unchanged');
 const bare=await page.getByRole('button',{name:/^Open chat Finished parent/}).first().evaluate(button=>{
   const tile=button.querySelector('[data-testid^="morphise-source-tile-"]');
   const source=tile.querySelector('svg').getBoundingClientRect();
   const provider=button.querySelector('[data-testid^="morphise-chat-provider-"] svg').getBoundingClientRect();
   return [getComputedStyle(tile).backgroundColor,source.width,provider.width,provider.top-source.bottom,(provider.left+provider.right-source.left-source.right)/2];
 });
-assert.deepEqual(bare,['rgba(0, 0, 0, 0)',14,8,1,0],'Without status the provider sits centered below the bare source');
+assert.deepEqual(bare,['rgba(0, 0, 0, 0)',12.5,8,1.75,0],'Without status the provider sits centered below the bare source');
 const nestedLayout=await page.getByRole('button',{name:/^Open chat Nested running/}).first().evaluate(button=>{
   const ring=button.querySelector('[data-testid^="morphise-status-dot-"]');
   const status=ring.getBoundingClientRect();
@@ -106,9 +108,9 @@ const nestedLayout=await page.getByRole('button',{name:/^Open chat Nested runnin
   const text=[...button.querySelectorAll('*')].filter(e=>!e.children.length&&e.textContent);
   const title=text.find(e=>e.textContent==='Nested running'),time=text.find(e=>e.textContent==='3h');
   const center=rect=>(rect.top+rect.bottom)/2;
-  return {titleOffset:center(title.getBoundingClientRect())-center(tile),timeOffset:center(time.getBoundingClientRect())-center(tile),provider:provider.width,tile:tile.width,badge:provider.width===ring.offsetWidth&&provider.height===ring.offsetHeight&&provider.bottom===status.bottom&&status.left-provider.right===3&&provider.left-tile.left===tile.right-status.right&&provider.top-source.bottom>=1,titleGap:title.getBoundingClientRect().left-tile.right,title:getComputedStyle(title).fontSize,time:getComputedStyle(time).fontSize,height:button.parentElement.getBoundingClientRect().height};
+  return {source:source.width,titleOffset:center(title.getBoundingClientRect())-center(tile),timeOffset:center(time.getBoundingClientRect())-center(tile),provider:provider.width,tile:tile.width,badge:provider.width===ring.offsetWidth&&provider.height===ring.offsetHeight&&provider.bottom===status.bottom&&status.left-provider.right===3&&provider.left-tile.left===tile.right-status.right&&provider.top-source.bottom>=1,titleGap:title.getBoundingClientRect().left-tile.right,title:getComputedStyle(title).fontSize,time:getComputedStyle(time).fontSize,height:button.parentElement.getBoundingClientRect().height};
 });
-assert.deepEqual(nestedLayout,{titleOffset:-1,timeOffset:0,provider:8,tile:24,badge:true,titleGap:8,title:'13px',time:'12px',height:44},'The provider matches the status ring size and baseline');
+assert.deepEqual(nestedLayout,{source:12.5,titleOffset:-1,timeOffset:0,provider:8,tile:24,badge:true,titleGap:8,title:'13px',time:'12px',height:44},'The provider matches the status ring size and baseline');
 await page.evaluate(()=>{window.fixture.activeAgent=window.fixture.agents.find(a=>a.id==='n-run').ref;window.fixture.refresh()});
 const selectedChat=page.getByRole('button',{name:/^Open chat Nested running/}).first();
 await page.waitForFunction(()=>{const button=document.querySelector('[aria-label^="Open chat Nested running"]');return button&&getComputedStyle(button.parentElement).backgroundColor!=='rgba(0, 0, 0, 0)'});

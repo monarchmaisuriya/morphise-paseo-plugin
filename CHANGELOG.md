@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.223.6 - 2026-12-26
+
+- Nested chat source icons now measure 12.5 px. Workspace source icons stay at 14 px. The provider and status ring keep their size and position.
+
 ## 0.223.5 - 2026-12-26
 
 - Nested chat titles now use 13 px at the default text scale and sit 1 px higher. Sidebar New badges use 10 px. Workspace titles, timestamps and row heights stay unchanged.
