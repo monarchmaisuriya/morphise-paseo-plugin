@@ -115,6 +115,7 @@ it("gives the tool only to top-level interactive chats, and refuses sub-agents a
   const base = { purpose: "interactive", background: false, labels: {}, metadata: {}, capabilities: { tools: true, disabledTools: [], appendSystemPrompt: true, mcpServers: true }, tools: [] };
   expect((await hook({ request: base }))?.tools).toEqual([tool]);
   expect(await hook({ request: { ...base, labels: { "paseo.parent-agent-id": "p" } } })).toBeUndefined();
+  expect(await hook({ request: { ...base, metadata: { "morphise.team.id": "lead" } } })).toBeUndefined();
   expect(await hook({ request: { ...base, background: true } })).toBeUndefined();
   expect(await hook({ request: { ...base, purpose: "history" } })).toBeUndefined();
   expect(await hook({ request: { ...base, capabilities: { ...base.capabilities, disabledTools: ["swarm_propose"] } } })).toBeUndefined();

@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 import { defineAgentTool, type AgentToolDefinition } from "@getpaseo/plugin/server";
 import { asksBack, overlaps, partBranch, partPrompt, proposalInput, resultsMessage, SWARM_MEMBER, SWARM_MAX_PARTS, SWARM_TOOL, swarmSchema, type Swarm } from "../shared/swarm";
 import { deliverableTools } from "./open-capabilities";
+import { ID_KEY as TEAM_ID } from "../shared/team/identity";
 import { TITLE_HELPER } from "./titles";
 
 const SAFE_ID = /^[A-Za-z0-9._:-]{1,200}$/;
@@ -167,7 +168,7 @@ export function createSwarmTool(swarms: Swarms) {
     description: `Propose splitting the user's task into ${2}-${SWARM_MAX_PARTS} independent parts, each done by its own agent in parallel. Use it only when the user asks for a swarm, parallel agents or a split. Nothing starts until the user approves the split in the chat's Activities tab. Give each part its own files so no two parts edit the same file, and a concrete done condition. After calling it, tell the user to review and start it in Activities; the results will come back to you in one message.`,
     input: proposalInput,
     async execute(input, { agent }) {
-      if (agent.parentAgentId || (agent as { background?: boolean }).background || agent.metadata?.[TITLE_HELPER] === true) return { text: "Only the user's own top-level chat can propose a swarm.", isError: true };
+      if (agent.metadata?.[TEAM_ID] || agent.parentAgentId || (agent as { background?: boolean }).background || agent.metadata?.[TITLE_HELPER] === true) return { text: "Only the user's own top-level chat can propose a swarm.", isError: true };
       try {
         const swarm = await swarms.propose(agent.id, input);
         const clash = overlaps(swarm.parts);
@@ -180,7 +181,7 @@ export function createSwarmTool(swarms: Swarms) {
 /** For `agent.open.before`: top-level interactive chats get the tool. */
 export function swarmToolHook(tool: ReturnType<typeof createSwarmTool>) {
   return async <Request extends { purpose: string; background?: boolean; labels?: Readonly<Record<string, string>>; metadata?: Readonly<Record<string, unknown>>; capabilities?: Parameters<typeof deliverableTools>[0]; tools: AgentToolDefinition[] }>({ request }: { request: Request }): Promise<Request | undefined> => {
-    if (request.purpose === "history" || request.background === true || request.labels?.["paseo.parent-agent-id"] || request.metadata?.[TITLE_HELPER] === true) return undefined;
+    if (request.metadata?.[TEAM_ID] || request.purpose === "history" || request.background === true || request.labels?.["paseo.parent-agent-id"] || request.metadata?.[TITLE_HELPER] === true) return undefined;
     return deliverableTools(request.capabilities, [tool]).length ? { ...request, tools: [...request.tools, tool] } : undefined;
   };
 }

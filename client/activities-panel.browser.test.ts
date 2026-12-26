@@ -78,6 +78,12 @@ for(const [width,compact] of [[390,true],[300,false],[1280,false]]){
   await render('prompt',compact,'dark','broken');await p.getByText('Artifacts could not load: The store is locked.',{exact:true}).waitFor();await render('prompt',compact,'dark','off');await p.getByText('Started from',{exact:true}).waitFor();assert.equal(await p.getByText('Artifacts',{exact:true}).count(),0,'no artifacts while they are switched off');
   await render('closed',compact,'dark','some');await p.getByText(/^Open a chat in this workspace/).waitFor();await p.getByRole('button',{name:'Open artifact Queue notes',exact:true}).waitFor();await noOverflow('closed '+width);
   await render('empty',compact);await p.getByText('No messages yet. This fills in after the first turn.',{exact:true}).waitFor();
+  assert.equal(await p.getByRole('button',{name:'Open swarm board'}).count(),0);
+  await render('team',compact);
+  await p.getByText('Release checks',{exact:true}).waitFor();
+  await p.getByRole('button',{name:'Open swarm board'}).click();
+  assert.deepEqual(await p.evaluate(()=>window.fixture.teamOpened),{workspaceId:'w1',agentId:'chat'});
+  await noOverflow('team '+width);
   await render('lead',compact);await p.getByText('Proposed swarm · 2 agents',{exact:true}).waitFor();await p.getByText(/^Overlap: server\/api\.ts is in API and UI\./).waitFor();await p.getByText('Members',{exact:true}).waitFor();await p.getByText(/Waiting on you · 1 needs you · Add the button/).waitFor();await p.getByText(/on claude\/opus-4 in bypassPermissions mode/).waitFor();await p.getByText(/runs tools without asking, so every part will too/).waitFor();await p.getByText(/branches from the repository's default branch/).waitFor();await noOverflow('lead '+width);
   await render('sidebar',compact);await p.getByText('Fix leftover failed job rows (running)',{exact:true}).waitFor();assert.equal(await p.getByText('Step 3',{exact:true}).count(),0,'a long plan shows the steps around the one under way');await p.getByText('115 of 118 done',{exact:true}).waitFor();assert.equal(await p.getByText('1-a, 2-a, 3-a, 4-b',{exact:true}).count(),0,'the first message is not shown as the goal');await noOverflow('sidebar '+width);
   assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('#root > *')).backgroundColor),'rgba(0, 0, 0, 0)','the panel shows the background of the sidebar or tab it sits in');

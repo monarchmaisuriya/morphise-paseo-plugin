@@ -222,6 +222,7 @@ const toggleSelected = (workspaceKey: string) => {
 // A chat row opens with its provider mark under the workspace tile, then its source tile.
 // `COLUMN.chat` is where that second column starts, from the row's padding; a sub-agent's mark stands in it.
 const PROVIDER_MARK = 9;
+const CHAT_CARD_INSET = 4;
 const COLUMN = { gap: 8, chat: TILE_SIZE } as const;
 // Sizes match Paseo's own sidebar (measured on 0.16.0-beta.1): 36px rows inset 8px with an 8px
 // radius, 14px titles, 12px muted section labels and dimmer 12px times; the selected row uses
@@ -1133,7 +1134,7 @@ function WorkspaceRow({ reference, visiting = false, shared }: { reference: Work
   const chatsShown = isOpen && openHere && listsChats(visiting || tree.top.length > 1 ? "show" : "hide", chats, listedTree.children, shared.listing);
   // Move left padding outside the highlight so icons and branch lines stay in place.
   if (chatsShown) {
-    const inset = 4;
+    const inset = CHAT_CARD_INSET;
     const { row, grandchild, more } = styles;
     styles = {
       ...styles,
@@ -1358,7 +1359,7 @@ function WorkspaceRow({ reference, visiting = false, shared }: { reference: Work
     .join(", ");
 
   return (
-    <View>
+    <View style={chatsShown ? { paddingBottom: CHAT_CARD_INSET } : undefined}>
       {chatsShown ? <View testID="morphise-chat-card" pointerEvents="none" style={styles.chatCard} /> : null}
       {renameField ?? (
         <RowShell

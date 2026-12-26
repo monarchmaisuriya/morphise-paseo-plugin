@@ -3,7 +3,7 @@
 // proposed is reviewed and started here.
 import { openExternalUrl, type PluginAgentPanelProps, type PluginClientContext, type PluginWorkspacePanelProps, useSettings, useSubscription, useWorkspaceLayout } from "@getpaseo/plugin/client";
 import { copyText, useToast } from "@getpaseo/plugin/client/ui";
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { startTitle, titleStatus } from "../shared/agent-titles";
 import { type ActivityCard, activityCardSettings, cardOrder } from "../shared/activities-cards";
@@ -37,13 +37,23 @@ const NAME_POLL_MS = 1500, NAME_POLLS = 120;
 export const STATE_LABEL: Record<BriefState, string> = { working: "Working", waiting: "Waiting on you", failed: "Failed", done: "Done", idle: "Not started" };
 
 /** Cards that a setting can leave out: the project's artifacts, and the chat's session stats. */
-export interface OptionalCards { artifacts?: boolean; stats?: boolean }
+export interface OptionalCards {
+  artifacts?: boolean;
+  stats?: boolean;
+  team?: {
+    subscribe(listener: () => void): () => void;
+    read(id: string): Pick<import("../shared/team/contracts").SwarmStatusSummary, "hasSwarm" | "title" | "activeCount" | "waitingCount" | "state"> | null;
+    open(client: PluginClientContext, target: { workspaceId: string; agentId: string }): void;
+  };
+}
+const noTeamSubscription = () => () => {};
 
-export function createActivitiesPanel(client: PluginClientContext, { artifacts = false, stats = false }: OptionalCards = {}) {
+export function createActivitiesPanel(client: PluginClientContext, { artifacts = false, stats = false, team }: OptionalCards = {}) {
   function Body({ agentId, theme, layout, navigation, tab, workspaceId, host }: { agentId: string } & Pick<PluginAgentPanelProps, "theme" | "layout" | "navigation" | "tab" | "workspaceId" | "host">) {
     const t = useTokens(theme, layout.compact, ACTIVITIES_TEXT_STEP);
     const toast = useToast();
     const [view, setView] = useState<BriefView | null>(null);
+    const teamStatus = useSyncExternalStore(team?.subscribe ?? noTeamSubscription, () => team?.read(agentId) ?? null);
     const [swarm, setSwarm] = useState<Swarm | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState<string | null>(null);
@@ -146,6 +156,16 @@ export function createActivitiesPanel(client: PluginClientContext, { artifacts =
         members: view.members.length ? <Members t={t} members={view.members} openAgent={navigation ? (id) => navigation.openAgent({ agentId: id }) : undefined} /> : null,
         "close-out": <CleanUp t={t} client={client} view={view} hostId={host.id} workspaceId={workspaceId} busy={busy} act={act} keep={(itemId) => void dismiss(itemId)} trash={(file) => void act(`trash:${file.id}`, () => client.rpc(briefTrashFile, { agentId, itemId: file.id }), `Moved ${file.name} to the Trash`)} />,
       };
+      if (team && teamStatus?.hasSwarm) {
+        others.swarm = <>
+          <Group t={t} icon="Network" title="Swarm team" gap={t.space.xs}>
+            <RichText t={t} text={teamStatus.title || "Shared board"} />
+            <Text style={t.text.meta}>{teamStatus.state === "stopped" ? "Stopped" : `${teamStatus.activeCount} working · ${teamStatus.waitingCount} waiting`}</Text>
+            <TextButton t={t} label="Open swarm board" onPress={() => team.open(client, { workspaceId, agentId })} />
+          </Group>
+          {others.swarm}
+        </>;
+      }
       return (
         <View style={{ flex: 1, minHeight: 0 }}>
         {/* The header stays while the cards scroll under it, with a line between them once they do. */}

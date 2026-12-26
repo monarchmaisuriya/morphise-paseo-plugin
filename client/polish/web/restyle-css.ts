@@ -125,6 +125,12 @@ const REPLY_WIDTH_CSS = `:root[data-cp-rt-width] :is([data-testid="agent-chat-sc
 // The composer's pill bar: the chat rail lane that holds the pills' scroller.
 const TRACK_BAR = '[data-chat-rail-lane="true"]:has(> * > [data-testid="composer-track-scroll"], > * > * > [data-testid="composer-track-scroll"])';
 
+// Only single-select lists of plain labels fit the compact reply layout. Keep descriptions,
+// code previews, checkboxes and free-text-only forms in the native vertical flow.
+const QUICK = `${QUESTION}:has([role="radiogroup"]):not(:has([data-testid="question-form-option-description"], [data-testid="question-form-option-preview"]))`;
+const REPLIES = `${QUICK} [role="radiogroup"]`;
+const REPLY = `${REPLIES} > [role="radio"]`;
+
 const CHAT_CHROME_CSS = `
 ${FOOTER} { gap: 8px !important; min-height: 26px !important; align-items: center !important; }
 ${FOOTER} > [data-cp-part="fork"] { width: 20px !important; height: 20px !important; }
@@ -315,6 +321,35 @@ ${QUESTION} [role="radio"][aria-checked="true"] > div > div:first-child { border
 ${QUESTION} [role="radio"] > div > div:nth-child(2) > :first-child { color: var(--cp-fg) !important; }
 /* An option's description; an option with only a preview (0.12) has that in this slot, and it keeps Paseo's size. */
 ${QUESTION} [role="radio"] > div > div:nth-child(2) > :nth-child(2):not([data-testid="question-form-option-preview"]) { font-size: 12px !important; line-height: 18px !important; }
+${QUICK} { padding: 8px 4px !important; background-color: transparent !important; border: 0 !important; }
+${QUICK} [data-testid="question-form-question-nav"], ${QUICK} div:has(> [data-testid="question-form-current-question"]) { padding: 0 !important; }
+${QUICK} [role="tab"] { background-color: transparent !important; border-color: transparent !important; }
+${QUICK} [role="tab"][aria-selected="true"] { background-color: var(--cp-control) !important; }
+${QUICK} div:has(> [role="radiogroup"]), ${REPLIES} { flex-direction: row !important; align-items: center !important; flex-wrap: wrap !important; gap: 8px !important; }
+${REPLIES}, ${REPLY} { max-width: 100% !important; }
+${REPLY} { background-color: var(--cp-control) !important; padding: 7px 12px !important; min-height: 36px !important; border-radius: 9px !important; }
+${REPLY}:hover { background-color: color-mix(in srgb, var(--cp-control), var(--cp-fg) 8%) !important; }
+${REPLY}:focus-visible { outline: 2px solid var(--cp-accent) !important; outline-offset: 1px !important; }
+${REPLY} > div, ${REPLY} > div > div:nth-child(2) { flex: 0 1 auto !important; min-width: 0 !important; }
+${REPLY} p { overflow-wrap: anywhere !important; }
+@media (forced-colors: none) {
+  ${REPLY} > div > div:first-child:has(+ div) { display: none !important; }
+}
+@media (forced-colors: active) {
+  ${REPLY}[aria-checked="true"] > div > div:first-child:has(+ div) { border: 7px solid CanvasText !important; }
+}
+${REPLY}[aria-checked="true"] { background-color: color-mix(in srgb, var(--cp-control), var(--cp-accent) 16%) !important; box-shadow: inset 0 0 0 2px var(--cp-accent) !important; }
+/* Keep the native Other field in the row until the reader starts an answer. */
+${REPLIES} + div:has(input:placeholder-shown):not(:focus-within) { width: fit-content !important; max-width: 100% !important; background-color: transparent !important; }
+${REPLIES} + div input:placeholder-shown:not(:focus) { field-sizing: content; min-width: 48px !important; max-width: 100% !important; background-color: transparent !important; }
+${REPLIES} + div:has(input:not(:placeholder-shown), input:focus) { width: 100% !important; }
+${QUICK} > div:last-child { flex-direction: row !important; justify-content: space-between !important; flex-wrap: wrap !important; }
+${QUICK} :is([data-testid="question-form-dismiss"], [data-testid="question-form-primary-action"]) { background-color: transparent !important; border-color: transparent !important; min-height: 36px !important; padding: 0 4px !important; }
+${QUICK} [data-testid="question-form-primary-action"], ${QUICK} [data-testid="question-form-primary-action"] * { color: var(--cp-accent) !important; }
+${QUICK} [data-testid="question-form-primary-action"] svg { stroke: var(--cp-accent) !important; }
+@media (any-pointer: coarse) {
+  ${REPLY}, ${QUICK} :is([role="tab"], [data-testid="question-form-dismiss"], [data-testid="question-form-primary-action"]) { min-height: 44px !important; }
+}
 ${PLAN} { border-radius: 12px !important; padding: 0 !important; gap: 0 !important; border-color: var(--cp-rule) !important; overflow: hidden !important; }
 ${PLAN} > button:first-child { padding: 12px 16px !important; border-bottom: 1px solid var(--cp-rule) !important; }
 [data-cp-part="plan-head"] * { font-weight: 600 !important; }

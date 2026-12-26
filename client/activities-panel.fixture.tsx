@@ -65,6 +65,7 @@ export const situations: Record<string, { brief: Brief | null; members?: BriefVi
       turn({ turnId: "t8", at: "2026-12-25T08:30:00Z", text: "The export works.", request: "Add an export to the reports page", edits: 3, finished: ["Write the export"], endedAt: "2026-12-25T08:42:00Z", asked: "Should I release it now?" }),
       turn({ turnId: "t7", at: "2026-12-25T08:00:00Z", text: "Stopped halfway.", request: "Try the other library", outcome: "canceled", endedAt: "2026-12-25T08:05:00Z" }),
       ...Array.from({ length: 6 }, (_, index) => turn({ turnId: null, at: `2026-12-24T0${8 - index}:00:00Z`, text: `Answer ${6 - index}`, request: `Question ${6 - index}`, replyKept: true }))] } },
+  team: { brief: base },
   empty: { brief: null },
   lead: { brief: base, members: [{ agentId: "kid-1", title: "API part", state: "working", goal: "Add the endpoint", needsYou: 0 }, { agentId: "kid-2", title: "UI part", state: "waiting", goal: "Add the button", needsYou: 1 }], swarm: { version: 1, leadId: "chat", status: "proposed", summary: "Add CSV export", parts: [{ title: "API", goal: "Add the endpoint", files: ["server/api.ts"], done: "tests pass" }, { title: "UI", goal: "Add the button", files: ["server/api.ts", "client/button.tsx"], done: "button shows" }], ownWorktrees: true, members: [], proposedAt: at, startedAt: null, resultsSentAt: null, error: null, model: "claude/opus-4", mode: "bypassPermissions" } },
 };
@@ -118,7 +119,12 @@ window.host.rpc = async (name: string, input: Record<string, unknown>) => {
   if (name === "artifacts.open") { window.fixture.shown = input; return { path: "/s/report.md" }; }
   return null;
 };
-const Panel = createActivitiesPanel(client as never, { artifacts: true, stats: true }) as unknown as (props: Record<string, unknown>) => React.ReactNode;
+const teamStatus = { hasSwarm: true, title: "Release checks", activeCount: 2, waitingCount: 1, state: "running" } as const;
+const Panel = createActivitiesPanel(client as never, { artifacts: true, stats: true, team: {
+  subscribe: () => () => {},
+  read: (id) => id === "chat" && window.fixture.situation === "team" ? teamStatus : null,
+  open: (_, target) => { window.fixture.teamOpened = target; },
+} }) as unknown as (props: Record<string, unknown>) => React.ReactNode;
 const PanelWithoutArtifacts = createActivitiesPanel(client as never) as unknown as (props: Record<string, unknown>) => React.ReactNode;
 const Sidebar = createActivitiesSidebar(client as never, { artifacts: true, stats: true }) as unknown as (props: Record<string, unknown>) => React.ReactNode;
 const root = createRoot(document.getElementById("root") as never);
