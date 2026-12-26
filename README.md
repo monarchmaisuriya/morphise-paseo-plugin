@@ -34,6 +34,8 @@ An open workspace and the chats listed under it share one slightly lighter card.
 
 In **Completed**, sorting workspaces by activity puts the newest displayed time first. When grouped by project, the first workspace sets its project’s position. A workspace still active elsewhere uses only its finished chats and sub-agents here. Pinned rows stay separate.
 
+Sub-agents show their own provider icon with a status indicator at the bottom-right. A finished, seen sub-agent keeps its provider icon without a status indicator. Regular chat and workspace row icons keep their existing layout.
+
 **Section header details** under Sidebar design (on by default) adds a short muted summary after each card's count: Awaiting says why items wait (for example `2 waiting on you · 1 failed · 1 unread`), Ongoing shows the longest run (`longest 1h 55m`) and Completed the latest finish (`latest 3m`). Times are when each item entered its state; chats use their last activity for Completed. On a narrow sidebar the summary shortens first, and the card stays 36px tall.
 
 Section headers are sticky (fixed): the Awaiting, Ongoing and Completed cards stay stacked at the top of the list while you scroll, whether a section is open or folded, so you can always fold, open or reach a section's menu. Sticky headers work in the desktop and web app; on phones the cards scroll with the list.

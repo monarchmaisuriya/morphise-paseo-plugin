@@ -83,6 +83,9 @@ import { Button, Dropdown, Field, Icon as KitIcon, IconButton, MenuItem, Popover
 import { isDarkSurface, PURPLE, REMINDER_DUE, statusColor, tileColor, withAlpha } from "./ui/hues";
 import { usePulse } from "./ui/pulse";
 import { SidebarStatusMark } from "./sidebar-status-mark";
+import { StatusSpinner } from "./status-spinner";
+import { statusDot } from "../shared/status-dot";
+import { statusTooltip } from "../shared/status-tooltip";
 import { SourceTile, TILE_BADGE_SIZE, TILE_SIZE, useChatSource } from "./source-tile";
 import { PROVIDER_STACK_CHATS, ProviderStack } from "./provider-stack";
 import { providerIconColor } from "./provider-icons";
@@ -548,6 +551,16 @@ function previewText(preview: NonNullable<ReturnType<typeof useSidebarMessage>>)
   return preview.text ?? "No recent message in this chat";
 }
 
+function SubAgentIcon({ provider, hostId, indicator, reason, shared }: { provider: string; hostId: string; indicator: Indicator; reason?: string | null; shared: Shared }) {
+  const colors = shared.props.theme.colors, dot = statusDot(indicator);
+  const explanation = `Provider: ${provider}. ${statusTooltip(indicator, reason, undefined, +shared.now)}`;
+  const tooltip = useTooltip(explanation, colors);
+  return <View ref={tooltip} testID="morphise-subagent-icon" accessibilityLabel={explanation} style={{ width: TILE_SIZE, height: TILE_SIZE, alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+    <MutedMark><ProviderIcon provider={provider} hostId={hostId} size={16} color={providerIconColor(provider, colors.foreground)} /></MutedMark>
+    {dot ? <View pointerEvents="none" style={{ position: "absolute", right: 0, bottom: 0 }}><MutedMark status><StatusSpinner dot={dot.dot} spin={dot.spin} colors={colors} size={TILE_BADGE_SIZE} stroke={1.5} halo={{ width: 2, color: colors.surface2 }} testID={`morphise-status-dot-${dot.dot}`} /></MutedMark></View> : null}
+  </View>;
+}
+
 // A chat listed under its workspace, or a sub-agent under its chat (`sub`). Only the open one is
 // highlighted.
 function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; sub?: boolean; subs?: readonly AgentRef[]; shared: Shared }) {
@@ -580,7 +593,7 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
         showActions={linksTasks(shared, reference.hostId) && shared.chatReminders.has(reference.id)}
         main={
           <>
-            {sub ? <StatusMark indicator={indicator} branch shared={shared} reason={attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title} /> : (
+            {sub ? <SubAgentIcon provider={chat.provider} hostId={reference.hostId} indicator={indicator} shared={shared} reason={attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title} /> : (
               <MutedMark status>
                 <SourceTile source={source} status={{ indicator, reason: attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title, now: +now }} colors={props.theme.colors} providerMark={
                   <View pointerEvents="none" testID={`morphise-chat-provider-${chat.provider}`} accessibilityLabel={`Provider: ${chat.provider}`}>
