@@ -74,7 +74,7 @@ assert.equal(await page.evaluate(()=>window.fixture.openedChat),'local:n-subdone
 await helperUnread(false);
 await unreadVisit.waitFor({state:'detached'});
 await page.mouse.move(0,0);const chosen=()=>page.getByTestId('morphise-status-sections').getByRole('button',{name:/^Open (chat|workspace) /}).evaluateAll(es=>es.filter(e=>getComputedStyle(e.parentElement).backgroundColor!=='rgba(0, 0, 0, 0)').map(e=>e.getAttribute('aria-label').split(',')[0]));await page.evaluate(()=>{window.fixture.activeAgent=window.fixture.agents.find(a=>a.id==='n-done').ref;window.fixture.refresh()});await page.waitForTimeout(50);assert.deepEqual(await finished(),['Nested finished','Finished helper'],'With a finished chat open, Completed lists the finished chats of the running workspace, and no chat that still works');assert.deepEqual(await chosen(),['Open chat Nested finished'],'Only the open finished chat is highlighted');await page.evaluate(()=>{window.fixture.activeWorkspace={id:'other',hostId:'local',key:'local:other'};window.fixture.activeAgent=null;window.fixture.refresh()});await page.waitForTimeout(50);assert.deepEqual(await finished(),[],'Chats are listed only under the open workspace');assert.equal(await visiting.count(),1,'The workspace itself stays in Completed');assert.equal(await completed.getByTestId('workspace-providers-local:Running task').count(),1,'It is an ordinary row, with its providers under its tile');await page.evaluate(()=>{window.fixture.activeWorkspace=window.fixture.workspaces.find(w=>w.name==='Running task').ref;window.fixture.refresh()});await page.waitForTimeout(50);
-const card=await page.evaluate(()=>{const box=e=>{const r=e.getBoundingClientRect();return{left:r.left,right:r.right,top:r.top,bottom:r.bottom}};const cards=[...document.querySelectorAll('[data-testid="morphise-chat-card"]')].map(e=>({card:box(e),row:box(e.parentElement.querySelector('[data-testid^="morphise-source-tile-"]'))}));const marks=[...document.querySelectorAll('[data-testid^="morphise-chat-provider-"]')].map(mark=>({mark:box(mark),tile:box(mark.closest('[aria-label^="Open chat "]').querySelector('[data-testid^="morphise-source-tile-"]'))}));return{cards,marks}});assert.ok(card.cards.length>0&&card.cards.every(c=>c.row.top>=c.card.top&&c.row.left>=c.card.left),'An open workspace and its chats share one card, which starts at the workspace row');assert.ok(card.marks.length>0&&card.marks.every(m=>m.mark.left===m.tile.left&&m.mark.bottom===m.tile.bottom&&card.cards.some(c=>Math.abs((m.tile.left+m.tile.right)/2-(c.row.left+c.row.right)/2)<1&&m.tile.bottom<=c.card.bottom)),'Chat source tiles align with the workspace with a lower-left provider badge');
+const card=await page.evaluate(()=>{const box=e=>{const r=e.getBoundingClientRect();return{left:r.left,right:r.right,top:r.top,bottom:r.bottom}};const cards=[...document.querySelectorAll('[data-testid="morphise-chat-card"]')].map(e=>({card:box(e),row:box(e.parentElement.querySelector('[data-testid^="morphise-source-tile-"]'))}));const marks=[...document.querySelectorAll('[data-testid^="morphise-chat-provider-"]')].map(mark=>({mark:box(mark),tile:box(mark.closest('[aria-label^="Open chat "]').querySelector('[data-testid^="morphise-source-tile-"]'))}));return{cards,marks}});assert.ok(card.cards.length>0&&card.cards.every(c=>c.row.top>=c.card.top&&c.row.left>=c.card.left),'An open workspace and its chats share one card, which starts at the workspace row');assert.ok(card.marks.length>0&&card.marks.every(m=>m.mark.bottom===m.tile.bottom-1&&card.cards.some(c=>Math.abs((m.tile.left+m.tile.right)/2-(c.row.left+c.row.right)/2)<1&&m.tile.bottom<=c.card.bottom)),'Chat source tiles align with the workspace with the provider underneath');
 const cardInsets=await page.getByTestId('morphise-chat-card').evaluateAll(cards=>cards.map(card=>{
   const rows=card.parentElement.querySelectorAll('[aria-label^="Open chat "],[aria-label^="Open sub-agent "]');
   const last=rows[rows.length-1].parentElement.getBoundingClientRect(),outer=card.getBoundingClientRect();
@@ -85,23 +85,31 @@ const compactRuntime=page.getByTestId('workspace-runtime-local-Settled task');
 assert.equal(await compactRuntime.innerText(),'30m','Compact runtime shows the duration alone');
 assert.match(await compactRuntime.getAttribute('aria-label'),/^Last 24 hours: 30 min/,'The recording window remains accessible');
 assert.equal(await page.getByRole('button',{name:/^Open workspace Settled task,.*Last 24 hours: 30 min/}).count(),1,'Only the workspace with recorded time announces its runtime window');
+const bare=await page.getByRole('button',{name:/^Open chat Finished parent/}).first().evaluate(button=>{
+  const tile=button.querySelector('[data-testid^="morphise-source-tile-"]');
+  const source=tile.querySelector('svg').getBoundingClientRect();
+  const provider=button.querySelector('[data-testid^="morphise-chat-provider-"] svg').getBoundingClientRect();
+  return [getComputedStyle(tile).backgroundColor,source.width,provider.width,provider.top-source.bottom,(provider.left+provider.right-source.left-source.right)/2];
+});
+assert.deepEqual(bare,['rgba(0, 0, 0, 0)',14,8,1,0],'Without status the provider sits centered below the bare source');
 const nestedLayout=await page.getByRole('button',{name:/^Open chat Nested running/}).first().evaluate(button=>{
   const ring=button.querySelector('[data-testid^="morphise-status-dot-"]');
-  const halo=ring.parentElement.getBoundingClientRect();
+  const status=ring.getBoundingClientRect();
+  const source=button.querySelector('[data-testid^="morphise-source-tile-"] svg').getBoundingClientRect();
   const provider=button.querySelector('[data-testid^="morphise-chat-provider-"] svg').getBoundingClientRect();
   const tile=button.querySelector('[data-testid^="morphise-source-tile-"]').getBoundingClientRect();
   const text=[...button.querySelectorAll('*')].filter(e=>!e.children.length&&e.textContent);
   const title=text.find(e=>e.textContent==='Nested running'),time=text.find(e=>e.textContent==='3h');
-  return {provider:provider.width,tile:tile.width,badge:provider.width===ring.offsetWidth&&provider.height===ring.offsetHeight&&provider.bottom===halo.bottom-2&&provider.left===tile.left+2,titleGap:title.getBoundingClientRect().left-tile.right,title:getComputedStyle(title).fontSize,time:getComputedStyle(time).fontSize,height:button.parentElement.getBoundingClientRect().height};
+  return {provider:provider.width,tile:tile.width,badge:provider.width===ring.offsetWidth&&provider.height===ring.offsetHeight&&provider.bottom===status.bottom&&status.left-provider.right===3&&provider.left-tile.left===tile.right-status.right&&provider.top-source.bottom>=1,titleGap:title.getBoundingClientRect().left-tile.right,title:getComputedStyle(title).fontSize,time:getComputedStyle(time).fontSize,height:button.parentElement.getBoundingClientRect().height};
 });
 assert.deepEqual(nestedLayout,{provider:8,tile:24,badge:true,titleGap:8,title:'14px',time:'12px',height:44},'The provider matches the status ring size and baseline');
 await page.evaluate(()=>{window.fixture.activeAgent=window.fixture.agents.find(a=>a.id==='n-run').ref;window.fixture.refresh()});
-const selectedPreview=page.getByTestId('nested-chat-preview');
-await selectedPreview.getByText('Latest message preview',{exact:true}).first().waitFor({timeout:2500});
-assert.equal(await selectedPreview.count(),1);
-assert.ok((await page.getByRole('button',{name:/^Open chat Nested running/}).first().boundingBox()).height>44);
+const selectedChat=page.getByRole('button',{name:/^Open chat Nested running/}).first();
+await page.waitForFunction(()=>{const button=document.querySelector('[aria-label^="Open chat Nested running"]');return button&&getComputedStyle(button.parentElement).backgroundColor!=='rgba(0, 0, 0, 0)'});
+assert.equal((await selectedChat.boundingBox()).height,nestedLayout.height,'Selecting a chat keeps its single-line height');
+assert.equal(await selectedChat.getByText('Latest message preview').count(),0);
 await page.evaluate(()=>{window.fixture.activeAgent=null;window.fixture.refresh()});
-await selectedPreview.waitFor({state:'detached'});
+
 const gaps=await page.getByTestId('morphise-chat-card').first().evaluate(card=>{
   const edge=card.getBoundingClientRect(),group=card.parentElement.getBoundingClientRect();
   const rows=[...card.parentElement.querySelectorAll('[aria-label^="Open workspace "],[aria-label^="Open chat "],[aria-label^="Open sub-agent "]')].map(button=>{
