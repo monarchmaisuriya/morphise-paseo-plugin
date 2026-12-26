@@ -46,11 +46,18 @@ const QUIET = { dim: 0.3, faded: 0.45, soft: 0.65, full: 1 };
 const TEXT_STEP = { small: -2, medium: 0, large: 2 };
 const CODE_STEP = { small: -1, medium: 0, large: 2 };
 
-/** The spacing a row keeps from the timeline items around it; nested rows sit flush in their merged run. */
-export function useSpacing(nested?: boolean) {
+// Split Paseo's 16pt item gap adjustment evenly, whether a run has one step or many.
+const STEP_MARGIN = { compact: -8, normal: -6, spacious: -2 };
+export const STEP_ROW = { dataSet: { cpStepRow: "" } } as object;
+export function useStepSpacing(nested = false) {
+  const { density } = usePrefs();
+  return nested ? null : { marginVertical: STEP_MARGIN[density] };
+}
+
+/** Spacing for standalone cards and recaps. */
+export function useSpacing() {
   const { density } = usePrefs();
   const { look } = useRowSetup();
-  if (nested) return null;
   return (look.style === "compact" ? TIGHTER : TIGHT)[density];
 }
 

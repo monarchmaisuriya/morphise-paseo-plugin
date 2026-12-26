@@ -8,10 +8,9 @@ import type { AgentTimelineItem } from "../agent-types";
 import { useLanguage, useT } from "../i18n";
 import type { ImagesRow } from "../media/image-rows";
 import { ImagesItem } from "../media/views";
-import { usePrefs } from "../prefs";
 import { imageOnly, toolData, type stepsSchema, type ToolData } from "./model";
 import { Prose } from "./prose";
-import { alpha, Expand, FadeIn, Row, useDisclosure, useIndent, useSteady } from "./row";
+import { alpha, Expand, FadeIn, Row, STEP_ROW, useDisclosure, useIndent, useSteady, useStepSpacing } from "./row";
 import { changesOfTodo, noteShownAgent, runOf, runVersion, stepKey, stepSummary, subscribeRun } from "./steps";
 import { ThoughtItem } from "./thought-row";
 import { changeWords, TodoSteps } from "./todo-row";
@@ -60,10 +59,6 @@ function ImageStep(props: PluginTimelineItemProps<unknown> & { images: ImagesRow
   );
 }
 
-// Split the gap adjustment evenly between replies. Web reply styling replaces the host gaps separately.
-const GROUP_MARGIN = { compact: -8, normal: -6, spacious: -2 };
-const MERGED_ROW = { dataSet: { cpMergedSteps: "" } } as object;
-
 /** The merged row. Done, it says what the run did and how long it took; working, it names the step in progress; a failed step turns
  * the icon red. Open, it lists the steps as their own rows. A lone step renders as itself. The settings preview draws it from samples. */
 export function MergedSteps(props: PluginTimelineItemProps<unknown> & { steps: StepEntry[]; ms?: number; growing: boolean; defaultOpen?: boolean }) {
@@ -72,7 +67,7 @@ export function MergedSteps(props: PluginTimelineItemProps<unknown> & { steps: S
   const t = useT();
   const lang = useLanguage();
   const icons = !!useIndent("steps");
-  const { density } = usePrefs();
+  const spacing = useStepSpacing();
   // Inside the open list steps sit flush; a run of one stands in the timeline like any row.
   const step = ({ item: step, phase }: StepEntry, nested = true) => {
     if (step.type === "tool_call") return <ToolItem key={stepKey(step)} {...props} nested={nested} item={{ ...item, data: toolData(step, lang) }} />;
@@ -102,7 +97,7 @@ export function MergedSteps(props: PluginTimelineItemProps<unknown> & { steps: S
   const c = theme.colors;
   const failed = steps.filter((s) => s.item.type === "tool_call" && s.item.status === "failed").length;
   return (
-    <View {...MERGED_ROW} style={{ marginVertical: GROUP_MARGIN[density] }}>
+    <View {...STEP_ROW} style={spacing}>
       <Row
         theme={theme}
         compact={layout.compact}
