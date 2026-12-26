@@ -1,6 +1,14 @@
 # Third-party notices
 
-Morphise includes code ported from the following MIT-licensed Paseo plugins. The Swarm Team port is attributed by directory.
+Morphise includes code ported from the following Paseo plugins. The Swarm Team port is attributed by directory.
+
+## Smooth Scroll
+
+The chat scrolling behavior in `client/polish/web/smooth-scroll.ts` adapts [Smooth Scroll](https://github.com/joonheeu/paseo-plugin-collection/tree/e621ca1256cdf6a3f8f565eb97573e900778322e/smooth-scroll) under [Apache-2.0](third-party/smooth-scroll/LICENSE). Morphise uses typed DOM handlers, pane-local state, scoped observation and reversible installation.
+
+## Mute inactive browsers
+
+`client/polish/web/browser-audio.ts` adapts [Mute inactive browsers](https://github.com/kueronya/paseo-plugin-mute-inactive-browsers/tree/b8c3da724a41e968d5fcd0d54b36ff8f26e062bd) under its [MIT license](third-party/mute-inactive-browsers/LICENSE). Morphise uses profile preferences instead of standalone storage.
 
 ## Swarm Team
 

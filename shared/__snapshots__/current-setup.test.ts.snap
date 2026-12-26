@@ -102,6 +102,7 @@ exports[`draws the owner's current setup exactly as recorded 1`] = `
   "polish": {
     "barButtons": "both",
     "barPosition": "above",
+    "browserAudio": "never",
     "codePx": null,
     "commandColors": "always",
     "density": "normal",
@@ -199,6 +200,7 @@ exports[`draws the owner's current setup exactly as recorded 1`] = `
     "sidebarRailWidth": 44,
     "sidebarStatus": undefined,
     "sidebarToolbarFill": "filled",
+    "smoothScroll": false,
     "steps": "full",
     "syntax": "one-dark-darker-mariana",
     "tableCopy": false,

@@ -6,6 +6,8 @@ import { selectedSidebarColor } from "../../shared/polish/sidebar-color";
 import type { PolishPart } from "./context";
 import { currentPrefs, subscribePrefs } from "./prefs";
 import { currentTheme, subscribeTheme } from "./theme-registry";
+import { browserAudio } from "./web/browser-audio";
+import { startSmoothScroll } from "./web/smooth-scroll";
 import { setCompactHandler } from "./web/context-card";
 import { centerControlText } from "./web/control-font";
 import { readHostAppearance } from "./web/host";
@@ -131,6 +133,18 @@ export const registerWeb: PolishPart = ({ client }) => {
     subscribePrefs,
   );
   const unstylePluginViews = stylePluginViews();
+  const audio = browserAudio(client);
+  let stopScroll: (() => void) | undefined;
+  const syncScrollAndAudio = () => {
+    const { smoothScroll, browserAudio } = currentPrefs();
+    audio.setMode(browserAudio);
+    if (smoothScroll) stopScroll ??= startSmoothScroll();
+    else if (stopScroll) {
+      stopScroll();
+      stopScroll = undefined;
+    }
+  };
+  syncScrollAndAudio();
   const stopQuestionAdvance = installQuestionAdvance(QUICK);
   // Lifting button text changes Paseo's own controls, so it runs only with the restyle on
   // (Morphise leaves Paseo's look alone by default).
@@ -193,6 +207,7 @@ export const registerWeb: PolishPart = ({ client }) => {
   loadIcons();
   let diagrams = currentPrefs().diagrams;
   const unsubscribePrefs = subscribePrefs(() => {
+    syncScrollAndAudio();
     syncCenter();
     markRoot(currentPrefs());
     loadIcons();
@@ -222,6 +237,8 @@ export const registerWeb: PolishPart = ({ client }) => {
     unbindPromptKeys();
     unicons();
     uncenter?.();
+    stopScroll?.();
+    audio.dispose();
     stopQuestionAdvance();
     unstylePluginViews();
     unrestyle();
