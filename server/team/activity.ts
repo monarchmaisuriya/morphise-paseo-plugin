@@ -8,6 +8,7 @@ import { oneLine, replyQuestion, setLiveSummary, thinkingHeading, type Transcrip
 /** Snapshots within this time share one read. */
 const REFRESH_MS = 1_500;
 const TAIL = 12;
+const COUNT_PAGE = 256;
 
 const OWN_TOOLS: [suffix: string, label: string][] = [
   ["paseo_swarm_post_message", "Posting to the board"],
@@ -144,16 +145,36 @@ export class ActivityReader {
     if (changed) swarm.saveMembers();
   }
 
-  /** The newest entries, and how many there are in all. Reads the whole timeline only when it must. */
-  private async readTail(id: string, timeline: PaseoAgentTimelineHandle) {
-    const { entries, epoch, hasOlder } = await timeline.refetch({ direction: "tail", limit: TAIL });
+  // Live status and board subscriptions can request the same member during a long count.
+  private readonly pending = new Map<string, ReturnType<ActivityReader["countSteps"]>>();
+
+  private readTail(id: string, timeline: PaseoAgentTimelineHandle) {
+    const pending = this.pending.get(id);
+    if (pending) return pending;
+    const read = this.countSteps(id, timeline).finally(() => this.pending.delete(id));
+    this.pending.set(id, read);
+    return read;
+  }
+  private async countSteps(id: string, timeline: PaseoAgentTimelineHandle) {
+    let page = await timeline.refetch({ direction: "tail", limit: TAIL });
+    const { entries, epoch } = page;
     const known = this.counts.get(id);
-    let steps = entries.length;
-    if (hasOlder) {
-      steps =
-        known?.epoch === epoch && entries[0].seqStart <= known.seq
-          ? known.steps + entries.filter((entry) => entry.seqStart > known.seq).length
-          : (await timeline.refetch({ direction: "tail", limit: 0 })).entries.length;
+    let steps = 0;
+    // Sequence numbers can skip. Count rows in pages so a large history cannot monopolize the plugin connection.
+    for (;;) {
+      const overlap = known?.epoch === epoch ? page.entries.findIndex((entry) => entry.seqStart === known.seq) : -1;
+      if (known && overlap >= 0) {
+        steps += known.steps + page.entries.length - overlap - 1;
+        break;
+      }
+      steps += page.entries.length;
+      if (!page.hasOlder) break;
+      const cursor = page.startCursor;
+      if (!cursor) throw new Error("Missing cursor for older swarm activity");
+      page = await timeline.refetch({ direction: "before", cursor, limit: COUNT_PAGE });
+      if (page.epoch !== epoch || page.staleCursor || page.gap || page.hasOlder && (!page.startCursor || page.startCursor.seq >= cursor.seq)) {
+        throw new Error("Swarm activity changed during the count");
+      }
     }
     this.counts.set(id, { epoch, seq: entries.at(-1)?.seqStart ?? 0, steps });
     return { entries, steps };

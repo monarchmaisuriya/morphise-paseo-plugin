@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.221.9 - 2026-12-26
+
+- Session stats and Artifacts stay connected during large Swarm refreshes. Swarm counts steps in small pages and shares overlapping requests.
+- The parent chat button above the composer uses the same hollow blue status ring as chat tabs. It respects reduced motion.
+
 ## 0.221.8 - 2026-12-26
 
 - Messages adds optional smooth scrolling for new replies and keeps your place when you send with Enter while reading earlier messages.

@@ -2,6 +2,7 @@ import { Platform } from "react-native";
 import { STATUS_DOTS, STATUS_SPIN_MS, statusDot } from "../../../shared/status-dot";
 import type { Indicator } from "../../../shared/profile";
 import { applyStyleSheet } from "../../web";
+import { RUNNING_COLOR } from "./status-dots";
 import { watchDom, type WebDocument } from "./dom";
 
 declare const document: WebDocument;
@@ -32,7 +33,7 @@ ${HANDLE}[${DOT}] > :first-child::after { content: ""; position: absolute; right
 // variables, so tabs match the sidebar in either theme.
 const COLOR: Record<(typeof STATUS_DOTS)[number], string> = {
   waiting_on_you: "var(--colors-status-warning, #e0b040)",
-  running: "var(--colors-status-dot-running, var(--morphise-running-color, #5caaf6))",
+  running: RUNNING_COLOR,
   failed: "var(--colors-status-danger, #e5484d)",
   done_unread: "var(--colors-status-success, #30a46c)",
 };

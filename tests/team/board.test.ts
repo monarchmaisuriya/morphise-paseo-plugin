@@ -70,11 +70,13 @@ test("a swarm of two providers shows live activity, state, and the model in use"
         current: () => null,
         refresh: async () => (sessions[id] ? { agent: sessions[id].agent } : null),
         timeline: {
-          refetch: async ({ limit }: { limit: number }) => {
-            if (limit > 0) reads++;
+          refetch: async ({ limit, cursor }: { limit: number; cursor?: { seq: number } }) => {
+            assert.ok(limit > 0 && limit <= 256);
+            if (!cursor) reads++;
             const all = (sessions[id]?.entries ?? []).map((entry: object, seqStart: number) => ({ ...entry, seqStart }));
-            const entries = limit > 0 ? all.slice(-limit) : all;
-            return { entries, epoch: "e", hasOlder: entries.length < all.length };
+            const end = cursor?.seq ?? all.length;
+            const start = Math.max(0, end - limit);
+            return { entries: all.slice(start, end), epoch: "e", startCursor: { epoch: "e", seq: start }, hasOlder: start > 0 };
           },
         },
       }),
