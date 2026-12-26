@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.223.2 - 2026-12-26
+
+- Nested chats show the provider on the lower-left of the source tile, opposite the status indicator. Selecting a chat expands it to show its latest message.
+- Published pages and standalone output images stay in their original chat rows when a reply finishes. Interactive forms no longer get appended a second time after the reply. Previously moved forms keep their saved positions.
+
 ## 0.223.1 - 2026-12-26
 
 - Nested chats now start with the source icon. The provider appears on the right just before the timestamp and uses the same size as the workspace provider icons.

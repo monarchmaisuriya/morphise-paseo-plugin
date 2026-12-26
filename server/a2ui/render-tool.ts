@@ -19,15 +19,8 @@ export const RENDER_TOOL_NAME = "a2ui_render";
 
 type Paseo = AgentToolContext["paseo"];
 
-/**
- * Per-agent state.
- *
- * Paseo folds a finished turn behind a summary row and leaves only the agent's last reply in view,
- * so a surface rendered mid-turn would disappear into the fold. Each surface therefore gets a
- * "live" row while the turn runs. When the turn ends, its latest state is re-appended after the
- * reply (where it stays visible), the live row shrinks to a pointer, and the previous turn's copy
- * of the same surface is retired so only one interactive copy exists.
- */
+// A surface keeps its original timeline position. Only a later turn updating the
+// same surface retires the previous interactive copy.
 interface AgentState {
   surfaces: Map<string, SurfaceSnapshot>;
   generation: number;
@@ -96,13 +89,13 @@ async function rebuildState(paseo: Paseo, agentId: string): Promise<AgentState> 
   return state;
 }
 
-async function appendMoved(paseo: Paseo, agentId: string, rowId: string, surfaceId: string, reason: "moved" | "superseded") {
+async function retireSurface(paseo: Paseo, agentId: string, rowId: string, surfaceId: string) {
   await paseo.agents.ref(agentId).timeline.append({
     type: "plugin",
     id: rowId,
     kind: MOVED_KIND,
     version: 1,
-    data: { surfaceId, reason },
+    data: { surfaceId, reason: "superseded" },
   });
 }
 
@@ -113,23 +106,14 @@ export function settleTurn(agentId: string, paseo: Paseo): Promise<void> {
     if (state.live.size === 0) return;
     const live = [...state.live];
     state.live = new Map();
-    const generation = state.generation;
     state.generation += 1;
-    const timeline = paseo.agents.ref(agentId).timeline;
-    for (const [surfaceId, liveRowId] of live) {
-      const snapshot = state.surfaces.get(surfaceId);
-      if (!snapshot) continue;
-      const finalRowId = `final:${generation}:${surfaceId}`;
-      try {
-        await timeline.append({ type: "plugin", id: finalRowId, kind: TIMELINE_KIND, version: TIMELINE_VERSION, data: snapshot });
-        await appendMoved(paseo, agentId, liveRowId, surfaceId, "moved");
-        const previous = state.settled.get(surfaceId);
-        if (previous && previous !== finalRowId) await appendMoved(paseo, agentId, previous, surfaceId, "superseded");
-        state.settled.set(surfaceId, finalRowId);
-      } catch (error) {
-        console.error(`a2ui: could not settle surface ${surfaceId}`, error);
-      }
+    const retirements: Promise<void>[] = [];
+    for (const [surfaceId, rowId] of live) {
+      const previous = state.settled.get(surfaceId);
+      state.settled.set(surfaceId, rowId);
+      if (previous && previous !== rowId) retirements.push(retireSurface(paseo, agentId, previous, surfaceId));
     }
+    await Promise.all(retirements);
   });
 }
 
@@ -192,11 +176,11 @@ async function render(raw: unknown[] | string, agentId: string, paseo: Paseo) {
     }
     let liveRowId = state.live.get(surfaceId);
     if (!liveRowId) {
-      liveRowId = `live:${state.generation}:${surfaceId}`;
-      state.live.set(surfaceId, liveRowId);
+      liveRowId = `inline:${state.generation}:${surfaceId}`;
     }
     try {
       await timeline.append({ type: "plugin", id: liveRowId, kind: TIMELINE_KIND, version: TIMELINE_VERSION, data: snapshot });
+      state.live.set(surfaceId, liveRowId);
       rendered.push(snapshot.deleted ? `${surfaceId} (deleted)` : `${surfaceId} (revision ${snapshot.revision})`);
     } catch (error) {
       errors.push(`surface "${surfaceId}" could not be shown: ${(error as Error).message}`);

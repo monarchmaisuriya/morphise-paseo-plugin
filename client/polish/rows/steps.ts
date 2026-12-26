@@ -5,7 +5,6 @@ import { isHtmlTool } from "../../../shared/polish/html";
 import { translate, type Language } from "../../../shared/polish/i18n";
 import type { AgentTimelineItem } from "../agent-types";
 import { imageOnly } from "./model";
-import { isPreviewCall } from "./deliverables";
 
 // Merged steps: each run of consecutive thoughts and tool calls between replies folds into one row.
 // A transformer sees one item at a time, so the runs come from each open agent's own timeline (fetched
@@ -117,6 +116,10 @@ export function historyEntries(entries: readonly { item: Item; timestamp: string
     if (entry.item.type === "user_message" && entry.at !== undefined) ceiling = entry.at;
   }
   return list;
+}
+
+function isPreviewCall(item: Item | undefined): boolean {
+  return item?.type === "tool_call" && isHtmlTool(item.name.replace(/html_preview/gi, "html_render")) && /html_preview/i.test(item.name);
 }
 
 /** Paseo's rule: turn ids decide when both rows have one; without them a prompt or another agent's message starts a turn. */

@@ -541,6 +541,12 @@ function InlinePicker({ target, title, onDone, shared }: { target: ReminderTarge
   );
 }
 
+function previewText(preview: NonNullable<ReturnType<typeof useSidebarMessage>>) {
+  if (preview.status === "loading") return "Loading latest message…";
+  if (preview.status === "failed") return "Message preview unavailable";
+  return preview.text ?? "No recent message in this chat";
+}
+
 // A chat listed under its workspace, or a sub-agent under its chat (`sub`). Only the open one is
 // highlighted.
 function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; sub?: boolean; subs?: readonly AgentRef[]; shared: Shared }) {
@@ -548,6 +554,8 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
   const chat = useAgent(reference, (item) => ({ name: chatName(item), indicator: chatIndicator(item), workspaceId: item.workspaceId, last: item.lastActivityAt, title: item.title, bot: isBotChat(item.metadata), provider: item.provider }));
   // A chat under its workspace shows where it came from on its source tile, with its own status dot on the tile's lower-right
   // corner, and its provider on the lower-left; a sub-agent keeps its status dot.
+  const selected = props.active.agent?.key === reference.key;
+  const preview = useSidebarMessage(selected && !sub ? reference : null);
   const source = useChatSource(sub ? null : reference, { title: chat?.title ?? null, bot: chat?.bot ?? false, ownBranch: false });
   const remind = useRemindToggle();
   const attention = shared.attentionOf(reference.hostId);
@@ -560,13 +568,14 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
   const chatReminder = !sub && linksTasks(shared, reference.hostId) ? shared.chatReminders.get(reference.id) ?? null : null;
   // With muting on, nested chats follow the same rule as the rows above them: only the open chat and the chat holding the open
   // sub-agent stay at full colour; every other listed chat is muted (faded, and monochrome on web) until hovered or focused.
-  const onActivePath = styles.muteInactive && (props.active.agent?.key === reference.key || (!sub && subs.some((child) => child.key === props.active.agent?.key)));
+  const onActivePath = styles.muteInactive && (selected || (!sub && subs.some((child) => child.key === props.active.agent?.key)));
   return (
     <View>
       <RowShell
         grandchild={sub}
         stem={!sub && listedSubs.size > 0 && !remind.open ? styles.branch.sub.x : undefined}
-        selected={props.active.agent?.key === reference.key}
+        selected={selected}
+        twoLine={!!preview}
         dim={styles.muteInactive && !onActivePath}
         label={`Open chat ${chat.name}, ${STATUS_TITLES[indicator]}${waiting && !sub ? `, ${waiting} sub-agents waiting on you` : ""}`}
         onPress={() => props.navigation.openAgent(reference)}
@@ -574,26 +583,40 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
         showActions={linksTasks(shared, reference.hostId) && shared.chatReminders.has(reference.id)}
         main={
           <>
-            {sub ? <StatusMark indicator={indicator} branch shared={shared} reason={attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title} /> : <MutedMark status><SourceTile source={source} status={{ indicator, reason: attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title, now: +now }} colors={props.theme.colors} /></MutedMark>}
-            <Text style={[styles.childLabel, onActivePath ? { color: props.theme.colors.foreground } : null, indicator === "attention" ? { fontWeight: "600", color: props.theme.colors.foreground } : null]} numberOfLines={1}>
-              {chat.name}
-            </Text>
-            <DraftMark agent={reference} color={props.theme.colors.foregroundMuted} />
-            {indicator === "attention" ? <Text style={{ color: props.theme.colors.accent, fontSize: scaledFont(props.theme, "sm", 11), flexShrink: 0 }}>New</Text> : null}
-            {waiting && !sub ? (
-              <Text accessibilityLabel={`${waiting} sub-agents waiting on you`} style={[styles.meta, { color: props.theme.colors.statusWarning }]}>
-                {waiting} waiting
-              </Text>
-            ) : null}
-            {!sub || chatReminder ? (
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginLeft: "auto", flexShrink: 0 }}>
-                <ReminderMark reminder={chatReminder} now={now} shared={shared} />
-                {!sub ? <View testID={`morphise-chat-provider-${chat.provider}`} accessibilityLabel={`Provider: ${chat.provider}`} style={{ flexShrink: 0 }}><MutedMark><ProviderIcon provider={chat.provider} hostId={reference.hostId} size={PROVIDER_ICON_SIZE} color={providerIconColor(chat.provider, props.theme.colors.foreground)} /></MutedMark></View> : null}
+            {sub ? <StatusMark indicator={indicator} branch shared={shared} reason={attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title} /> : (
+              <View style={{ width: TILE_SIZE, height: TILE_SIZE, flexShrink: 0 }}>
+                <MutedMark status><SourceTile source={source} status={{ indicator, reason: attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title, now: +now }} colors={props.theme.colors} /></MutedMark>
+                <View pointerEvents="none" testID={`morphise-chat-provider-${chat.provider}`} accessibilityLabel={`Provider: ${chat.provider}`}
+                  style={{ position: "absolute", left: -4, bottom: -4, padding: 2, borderRadius: 7, backgroundColor: props.theme.colors.surface2 }}>
+                  <MutedMark><ProviderIcon provider={chat.provider} hostId={reference.hostId} size={PROVIDER_ICON_SIZE} color={providerIconColor(chat.provider, props.theme.colors.foreground)} /></MutedMark>
+                </View>
               </View>
-            ) : null}
+            )}
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <View style={[styles.line, { minHeight: TILE_SIZE }]}>
+                <Text style={[styles.childLabel, selected || onActivePath ? { color: props.theme.colors.foreground } : null, indicator === "attention" ? { fontWeight: "600", color: props.theme.colors.foreground } : null]} numberOfLines={1}>
+                  {chat.name}
+                </Text>
+                <DraftMark agent={reference} color={props.theme.colors.foregroundMuted} />
+                {indicator === "attention" ? <Text style={{ color: props.theme.colors.accent, fontSize: scaledFont(props.theme, "sm", 11), flexShrink: 0 }}>New</Text> : null}
+                {waiting && !sub ? (
+                  <Text accessibilityLabel={`${waiting} sub-agents waiting on you`} style={[styles.meta, { color: props.theme.colors.statusWarning }]}>
+                    {waiting} waiting
+                  </Text>
+                ) : null}
+              </View>
+              {preview ? <View testID="nested-chat-preview">
+                <Text numberOfLines={1} style={styles.meta}>{previewText(preview)}</Text>
+              </View> : null}
+            </View>
           </>
         }
-        trailing={elapsed ? <Text style={[styles.time, !sub || chatReminder ? styles.timeColumn : null, onActivePath ? { color: props.theme.colors.foreground } : null]}>{elapsed}</Text> : null}
+        trailing={elapsed || chatReminder ? (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 0, minHeight: TILE_SIZE }}>
+            <ReminderMark reminder={chatReminder} now={now} shared={shared} />
+            {elapsed ? <Text style={[styles.time, styles.timeColumn, selected || onActivePath ? { color: props.theme.colors.foreground } : null]}>{elapsed}</Text> : null}
+          </View>
+        ) : null}
         actions={TOUCH ? undefined : <RemindButton chat={reference}label={chat.name} onPress={remind.toggle} shared={shared} />}
         shared={shared}
       />
@@ -1248,7 +1271,7 @@ function WorkspaceRow({ reference, visiting = false, shared }: { reference: Work
   const changes = workspace.diff && workspace.diff.additions + workspace.diff.deletions > 0 ? workspace.diff : null;
   const twoLine = true;
   const meaning = semanticLine(indicator, reason);
-  const latest = twoLine && preview ? preview.status === "loading" ? "Loading latest message…" : preview.status === "failed" ? "Message preview unavailable" : preview.text ?? "No recent message in this chat" : null;
+  const latest = twoLine && preview ? previewText(preview) : null;
   const line = twoLine ? rowLine(indicator, reason, asks, latest) : null;
 
   // Second-line details, in Paseo's Display order. A row inside its project group never repeats
