@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.223.4 - 2026-12-26
+
+- Nested chats stay on one line when selected. The provider sits just below the bare source icon and moves left to make room for a status ring.
+
 ## 0.223.3 - 2026-12-26
 
 - Nested chat providers now match the 8 px status ring and line up with it on the opposite corner. The workspace provider stack stays at 10 px.

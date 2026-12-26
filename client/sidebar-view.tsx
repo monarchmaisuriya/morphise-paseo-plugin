@@ -83,7 +83,7 @@ import { Button, Dropdown, Field, Icon as KitIcon, IconButton, MenuItem, Popover
 import { isDarkSurface, PURPLE, REMINDER_DUE, statusColor, tileColor, withAlpha } from "./ui/hues";
 import { usePulse } from "./ui/pulse";
 import { SidebarStatusMark } from "./sidebar-status-mark";
-import { SourceTile, TILE_BADGE_RING, TILE_BADGE_SIZE, TILE_SIZE, useChatSource } from "./source-tile";
+import { SourceTile, TILE_BADGE_SIZE, TILE_SIZE, useChatSource } from "./source-tile";
 import { PROVIDER_STACK_CHATS, ProviderStack } from "./provider-stack";
 import { providerIconColor } from "./provider-icons";
 // A chat row's tile, sized to its smaller text.
@@ -127,9 +127,9 @@ function Text(props: ComponentProps<typeof NativeText>) {
 }
 // A row's marks (status spinner, source tile, provider icons) are drawn by their own components, outside the muted Text and
 // Icon wrappers; on a muted row they fade with the rest of it, and all but status marks also go monochrome.
-function MutedMark({ children, status = false }: { children: ReactNode; status?: boolean }) {
+function MutedMark({ children, status = false, alreadyFaded = false }: { children: ReactNode; status?: boolean; alreadyFaded?: boolean }) {
   const muting = useContext(MutedContent);
-  return muting === null ? <>{children}</> : <View style={mutedStyle(muting, status)}>{children}</View>;
+  return muting === null ? <>{children}</> : <View style={mutedStyle(alreadyFaded ? { ...muting, opacity: 1 } : muting, status)}>{children}</View>;
 }
 // What still asks for the user's attention on a muted row (a reminder) keeps its full colour.
 function Unmuted({ children }: { children: ReactNode }) {
@@ -552,10 +552,7 @@ function previewText(preview: NonNullable<ReturnType<typeof useSidebarMessage>>)
 function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; sub?: boolean; subs?: readonly AgentRef[]; shared: Shared }) {
   const { props, styles, now } = shared;
   const chat = useAgent(reference, (item) => ({ name: chatName(item), indicator: chatIndicator(item), workspaceId: item.workspaceId, last: item.lastActivityAt, title: item.title, bot: isBotChat(item.metadata), provider: item.provider }));
-  // A chat under its workspace shows where it came from on its source tile, with its own status dot on the tile's lower-right
-  // corner, and its provider on the lower-left; a sub-agent keeps its status dot.
   const selected = props.active.agent?.key === reference.key;
-  const preview = useSidebarMessage(selected && !sub ? reference : null);
   const source = useChatSource(sub ? null : reference, { title: chat?.title ?? null, bot: chat?.bot ?? false, ownBranch: false });
   const remind = useRemindToggle();
   const attention = shared.attentionOf(reference.hostId);
@@ -575,7 +572,6 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
         grandchild={sub}
         stem={!sub && listedSubs.size > 0 && !remind.open ? styles.branch.sub.x : undefined}
         selected={selected}
-        twoLine={!!preview}
         dim={styles.muteInactive && !onActivePath}
         label={`Open chat ${chat.name}, ${STATUS_TITLES[indicator]}${waiting && !sub ? `, ${waiting} sub-agents waiting on you` : ""}`}
         onPress={() => props.navigation.openAgent(reference)}
@@ -584,30 +580,25 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
         main={
           <>
             {sub ? <StatusMark indicator={indicator} branch shared={shared} reason={attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title} /> : (
-              <View style={{ width: TILE_SIZE, height: TILE_SIZE, flexShrink: 0 }}>
-                <MutedMark status><SourceTile paired source={source} status={{ indicator, reason: attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title, now: +now }} colors={props.theme.colors} /></MutedMark>
-                <View pointerEvents="none" testID={`morphise-chat-provider-${chat.provider}`} accessibilityLabel={`Provider: ${chat.provider}`}
-                  style={{ position: "absolute", left: 0, bottom: 0, padding: TILE_BADGE_RING, borderRadius: TILE_BADGE_SIZE / 2 + TILE_BADGE_RING, backgroundColor: props.theme.colors.surface2 }}>
-                  <MutedMark><ProviderIcon provider={chat.provider} hostId={reference.hostId} size={TILE_BADGE_SIZE} color={providerIconColor(chat.provider, props.theme.colors.foreground)} /></MutedMark>
-                </View>
-              </View>
+              <MutedMark status>
+                <SourceTile source={source} status={{ indicator, reason: attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title, now: +now }} colors={props.theme.colors} providerMark={
+                  <View pointerEvents="none" testID={`morphise-chat-provider-${chat.provider}`} accessibilityLabel={`Provider: ${chat.provider}`}>
+                    <MutedMark alreadyFaded><ProviderIcon provider={chat.provider} hostId={reference.hostId} size={TILE_BADGE_SIZE} color={providerIconColor(chat.provider, props.theme.colors.foreground)} /></MutedMark>
+                  </View>
+                } />
+              </MutedMark>
             )}
-            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-              <View style={[styles.line, { minHeight: TILE_SIZE }]}>
-                <Text style={[styles.childLabel, selected || onActivePath ? { color: props.theme.colors.foreground } : null, indicator === "attention" ? { fontWeight: "600", color: props.theme.colors.foreground } : null]} numberOfLines={1}>
-                  {chat.name}
+            <View style={[styles.line, { flex: 1, minWidth: 0, minHeight: TILE_SIZE }]}>
+              <Text style={[styles.childLabel, selected || onActivePath ? { color: props.theme.colors.foreground } : null, indicator === "attention" ? { fontWeight: "600", color: props.theme.colors.foreground } : null]} numberOfLines={1}>
+                {chat.name}
+              </Text>
+              <DraftMark agent={reference} color={props.theme.colors.foregroundMuted} />
+              {indicator === "attention" ? <Text style={{ color: props.theme.colors.accent, fontSize: scaledFont(props.theme, "sm", 11), flexShrink: 0 }}>New</Text> : null}
+              {waiting && !sub ? (
+                <Text accessibilityLabel={`${waiting} sub-agents waiting on you`} style={[styles.meta, { color: props.theme.colors.statusWarning }]}>
+                  {waiting} waiting
                 </Text>
-                <DraftMark agent={reference} color={props.theme.colors.foregroundMuted} />
-                {indicator === "attention" ? <Text style={{ color: props.theme.colors.accent, fontSize: scaledFont(props.theme, "sm", 11), flexShrink: 0 }}>New</Text> : null}
-                {waiting && !sub ? (
-                  <Text accessibilityLabel={`${waiting} sub-agents waiting on you`} style={[styles.meta, { color: props.theme.colors.statusWarning }]}>
-                    {waiting} waiting
-                  </Text>
-                ) : null}
-              </View>
-              {preview ? <View testID="nested-chat-preview">
-                <Text numberOfLines={1} style={styles.meta}>{previewText(preview)}</Text>
-              </View> : null}
+              ) : null}
             </View>
           </>
         }
