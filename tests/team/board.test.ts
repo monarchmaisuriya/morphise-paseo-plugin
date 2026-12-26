@@ -26,6 +26,7 @@ test("activity comes from the detail type, not from a provider's tool names", ()
     ["x", { type: "search", query: "foo" }, "Search foo"],
     ["TodoWrite", { type: "unknown", input: null, output: null }, "TodoWrite"],
     ["mcp__paseo__paseo_swarm_post_message", { type: "unknown", input: null, output: null }, "Posting to the board"],
+    ["paseo_paseo_swarm_status", { type: "unknown", input: null, output: null }, "Reading team status"],
   ];
   for (const [name, detail, expected] of cases) {
     const summary = run({}, [user, call(name, detail)]);

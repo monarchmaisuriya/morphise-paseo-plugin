@@ -2,6 +2,7 @@ import { type AgentToolContext, type AgentToolDefinition, defineAgentTool } from
 import { z } from "zod";
 import type { Caller, SwarmRuntime } from "./runtime";
 import { COORDINATOR } from "./store";
+import { SWARM_MANAGE_TOOL, SWARM_STATUS_TOOL, SWARM_POST_TOOL, SWARM_READ_TOOL } from "../../shared/team/tool-names";
 
 const need = <T>(value: T | undefined, field: string, action: string): T => {
   if (value === undefined || value === "") throw new Error(`${action} needs ${field}.`);
@@ -19,7 +20,7 @@ export function swarmTools(runtime: SwarmRuntime, worker = false): AgentToolDefi
 
   return [
     worker ? defineAgentTool({
-      name: "paseo_swarm",
+      name: SWARM_STATUS_TOOL,
       title: "Team status",
       description: "List team members, activity and the current plan phase.",
       input: z.object({ action: z.literal("status") }),
@@ -27,7 +28,7 @@ export function swarmTools(runtime: SwarmRuntime, worker = false): AgentToolDefi
         return json(await runtime.status(caller(context)));
       },
     }) : defineAgentTool({
-      name: "paseo_swarm",
+      name: SWARM_MANAGE_TOOL,
       title: "Swarm",
       description:
         "Manage this Paseo swarm. add: start a worker from name and brief. status: every member's state, model, and agentId. kill: remove one worker for good. plan: set the title, phase, and plan shown to the user (coordinator only). stop: end the swarm and archive every worker (coordinator only).",
@@ -81,7 +82,7 @@ export function swarmTools(runtime: SwarmRuntime, worker = false): AgentToolDefi
       },
     }),
     defineAgentTool({
-      name: "paseo_swarm_post_message",
+      name: SWARM_POST_TOOL,
       title: "Post to the swarm board",
       description:
         "Post to this Paseo swarm's board, tagged with your name. @name wakes that member and costs it a turn; @all wakes everyone. A post that names nobody wakes nobody.",
@@ -91,7 +92,7 @@ export function swarmTools(runtime: SwarmRuntime, worker = false): AgentToolDefi
       },
     }),
     defineAgentTool({
-      name: "paseo_swarm_read_board",
+      name: SWARM_READ_TOOL,
       title: "Read the swarm board",
       description:
         "Read this Paseo swarm's board, oldest first. Without since you get what you have not read yet. since: 0 reads from the beginning.",

@@ -3,6 +3,7 @@ type ToolCallDetail = Extract<AgentTimelineItem, { type: "tool_call" }>["detail"
 import path from "node:path";
 import type { PaseoAgent, PaseoApi, PaseoAgentTimelineHandle } from "./sdk";
 import type { Swarm } from "./store";
+import { SWARM_STATUS_TOOL } from "../../shared/team/tool-names";
 import { oneLine, replyQuestion, setLiveSummary, thinkingHeading, type TranscriptSummary } from "./swarm-engine";
 
 /** Snapshots within this time share one read. */
@@ -11,6 +12,7 @@ const TAIL = 12;
 const COUNT_PAGE = 256;
 
 const OWN_TOOLS: [suffix: string, label: string][] = [
+  [SWARM_STATUS_TOOL, "Reading team status"],
   ["paseo_swarm_post_message", "Posting to the board"],
   ["paseo_swarm_read_board", "Reading the board"],
   ["paseo_swarm", "Managing the swarm"],

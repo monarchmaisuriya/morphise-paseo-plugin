@@ -6,6 +6,12 @@ import { MORPHISE_AGENT_TOOLS } from "../../shared/tool-policy";
 import { startNewSwarmRpc, startSwarmRpc } from "../../shared/team/control";
 import { SWARM_SETTINGS_SCHEMA } from "../../shared/team/settings";
 import registerTeam from "../../server/team/index.server";
+import { COORDINATOR, newMember, Swarm } from "../../server/team/store";
+import { ID_KEY, NAME_KEY } from "../../shared/team/identity";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { vi } from "vitest";
 
 it("registers distinct team and approved-split endpoints on the same host", () => {
   const names = new Set<string>();
@@ -38,7 +44,36 @@ it("rejects empty commands and workspace IDs before starting a team", () => {
 });
 
 it("reports disabled team tools in Morphise's provider policy", () => {
-  expect(MORPHISE_AGENT_TOOLS).toEqual(expect.arrayContaining(["paseo_swarm", "paseo_swarm_post_message", "paseo_swarm_read_board"]));
+  expect(MORPHISE_AGENT_TOOLS).toEqual(expect.arrayContaining(["paseo_swarm", "paseo_swarm_status", "paseo_swarm_post_message", "paseo_swarm_read_board"]));
+});
+
+it("injects exact role tools and applies disabled policies at the real opening hook", async () => {
+  const root = await mkdtemp(join(tmpdir(), "swarm-role-hook-"));
+  vi.stubEnv("PASEO_HOME", root);
+  vi.resetModules();
+  const { DATA_ROOT } = await import("../../server/team/store");
+  const { default: register } = await import("../../server/team/index.server");
+  const swarm = Swarm.create("lead", newMember({ conversation_id: "lead", role: "coordinator", model: "opencode/test" }), DATA_ROOT);
+  swarm.members.reader = newMember({ conversation_id: "worker", role: "worker", model: "opencode/test" });
+  swarm.saveMembers();
+  const hooks = new Map<string, any>();
+  const server = { registerSettings: () => ({ read: async () => ({ status: "ready", values: {} }) }), handle: () => () => {}, addHook: (name: string, hook: any) => { hooks.set(name, hook); return () => {}; } } as unknown as PluginServerContext;
+  const off = register(server, {} as never);
+  const paseo = { agents: { ref: (id: string) => ({ refresh: async () => ({ agent: { id, status: "idle" } }) }) } };
+  const open = (worker: boolean, disabledTools: string[] = []) => hooks.get("agent.open.before")({ request: { agentId: worker ? "worker" : "lead", metadata: { [ID_KEY]: "lead", [NAME_KEY]: worker ? "reader" : COORDINATOR }, purpose: "interactive", tools: [], capabilities: { tools: true, appendSystemPrompt: true, disabledTools } } }, { paseo });
+  try {
+    expect((await open(false)).tools.map((tool: any) => tool.name)).toEqual(["paseo_swarm", "paseo_swarm_post_message", "paseo_swarm_read_board"]);
+    expect((await open(true)).tools.map((tool: any) => tool.name)).toEqual(["paseo_swarm_status", "paseo_swarm_post_message", "paseo_swarm_read_board"]);
+    expect(await open(false, ["paseo_swarm"])).toBeUndefined();
+    expect(await open(true, ["paseo_swarm_status"])).toBeUndefined();
+    expect((await open(true, ["paseo_swarm"])).tools[0].name).toBe("paseo_swarm_status");
+    expect((await open(false, ["paseo_swarm_status"])).tools[0].name).toBe("paseo_swarm");
+    expect(await open(false, ["paseo_swarm_read_board"])).toBeUndefined();
+    expect(await open(true, ["paseo_swarm_read_board"])).toBeUndefined();
+  } finally {
+    off(); vi.unstubAllEnvs(); vi.resetModules();
+    await rm(root, { recursive: true, force: true });
+  }
 });
 
 it("unwinds partial team registration and leaves the rest of Morphise available", async () => {

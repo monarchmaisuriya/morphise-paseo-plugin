@@ -1,5 +1,7 @@
 # morphise
 
+Swarm workers use `paseo_swarm_status` for status. Coordinators keep `paseo_swarm` for management. Board tools are shared unchanged. Each name has one stable contract, so OpenCode sessions can share a working directory. Workers still cannot add or remove workers, change the plan, or stop the swarm. When upgrading an active swarm from an older release, old worker bindings must close normally before new coordinator bindings start; a bridge reload alone does not retire them.
+
 Requires Paseo 0.22.3 or later. Provider artwork follows the selected host; Morphise keeps its own accent colours. Tab colours follow provider changes and reconnects, with directory observations released when the last agent tab closes. Existing selected-text queue behavior is unchanged.
 
 Morphise uses English. The Swarm Team panel also supports Simplified Chinese. User content and provider output keep their original language.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.223.10 - 2026-12-26
+
+- Swarm workers use a distinct status-only tool contract, preventing OpenCode tool-definition conflicts with coordinators in the same working directory. Worker management restrictions stay enforced.
+
 ## 0.223.9 - 2026-12-26
 
 - Sub-agent provider icons now measure 12 px. Status indicators and other row icons keep their existing sizes.

@@ -1,8 +1,9 @@
 // Morphise's agent tools that a provider's Paseo tool policy blocks, as the daemon saw on the latest open for that provider.
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
+import { SWARM_MANAGE_TOOL, SWARM_STATUS_TOOL, SWARM_POST_TOOL, SWARM_READ_TOOL } from "./team/tool-names";
 
-export const MORPHISE_AGENT_TOOLS = ["show_in_paseo", "swarm_propose", "paseo_swarm", "paseo_swarm_post_message", "paseo_swarm_read_board", "autofix_status", "autofix_enable", "autofix_disable"] as const;
+export const MORPHISE_AGENT_TOOLS = ["show_in_paseo", "swarm_propose", SWARM_MANAGE_TOOL, SWARM_STATUS_TOOL, SWARM_POST_TOOL, SWARM_READ_TOOL, "autofix_status", "autofix_enable", "autofix_disable"] as const;
 
 const blockedTools = z.object({ blocked: z.array(z.object({ provider: z.string(), tools: z.array(z.string()) })) });
 

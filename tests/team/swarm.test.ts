@@ -433,6 +433,34 @@ test("the worker tool only accepts status and rechecks the session identity", as
   s.runtime.dispose();
 });
 
+test.each(["add", "kill", "plan", "stop"])("workers cannot execute coordinator %s even through its handler", async action => {
+  const s = await team();
+  const { swarmTools } = await import("../../server/team/tools");
+  const [management] = swarmTools(s.runtime);
+  const context = { agent: s.agents.get("id-author"), paseo: (s.runtime as any).paseo };
+  await assert.rejects(async () => management.execute({ action, name: "verifier", brief: "forbidden", title: "forbidden" }, context as any), /coordinator/);
+  assert.equal(s.agents.get("id-verifier").archived, undefined);
+  assert.equal(s.who("author").swarm.running, true);
+  s.runtime.dispose();
+});
+
+test("worker status policy does not block coordinators but blocks workers", async () => {
+  const s = setup();
+  s.capabilities.disabledTools.push("paseo_swarm_status");
+  await s.runtime.start("lead", "work");
+  await assert.rejects(s.runtime.add(s.who("coordinator"), { name: "reader", brief: "read" }), /cannot use Paseo tools/);
+  assert.equal(s.agents.get("id-reader").archived, true);
+  s.runtime.dispose();
+});
+
+test("coordinator management policy does not block workers", async () => {
+  const s = await team();
+  s.capabilities.disabledTools.push("paseo_swarm");
+  await s.runtime.add(s.who("coordinator"), { name: "reader", brief: "read" });
+  assert.equal(s.who("reader").name, "reader");
+  s.runtime.dispose();
+});
+
 test.each(["stop", "dispose"])("%s during reload cancels the pending task", async (action) => {
   const s = setup();
   s.agents.get("lead").afterOpen = () => action === "stop" ? s.runtime.stop("lead") : s.runtime.dispose();
