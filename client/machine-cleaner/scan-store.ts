@@ -26,7 +26,14 @@ export interface CleanRun {
   results: CleanItemResult[];
 }
 
+export interface Receipt {
+  at: number;
+  items: { path: string; result?: CleanItemResult }[];
+  delta?: number;
+}
+
 export interface RpcSet {
+  available?(): Promise<number | undefined>;
   scan(input: { token: string }): Promise<ScanResult>;
   caches(input: { token: string }): Promise<ScanPart>;
   largeFiles(input: { token: string }): Promise<LargeFilesPart>;
@@ -39,6 +46,7 @@ export interface RpcSet {
 }
 
 export interface StoreSnapshot {
+  history: Receipt[];
   scan: ScanResult | null;
   selected: Set<string>;
   busy: Busy;
@@ -60,6 +68,7 @@ let currentToken = newToken();
 let currentHost: string | null = null;
 
 let snapshot: StoreSnapshot = {
+  history: [],
   scan: null,
   selected: new Set(),
   busy: null,
@@ -102,6 +111,7 @@ export function ensureHost(hostId: string) {
   currentHost = hostId;
   currentToken = newToken();
   snapshot = {
+    history: [],
     scan: null,
     selected: new Set(),
     busy: null,
@@ -384,8 +394,14 @@ export async function cleanSelected() {
   const token = snapshot.token;
   const titles = Object.fromEntries(targets.map((item) => [item.id, item.title]));
 
+  const items: Receipt["items"] = targets.map(item => ({ path: item.path ?? item.title }));
+  const at = Date.now();
+  const previous = snapshot.history.slice(0, 19);
+  const history = (delta?: number) => [{ at, items: [...items], delta }, ...previous];
+  const available = rpc.available;
   set({
     busy: "clean",
+    history: history(),
     phase: "clean",
     progress: null,
     error: null,
@@ -394,6 +410,7 @@ export async function cleanSelected() {
     lastTitles: titles,
   });
 
+  const before = available ? await available().catch(() => undefined) : undefined;
   const results: CleanItemResult[] = [];
   let freed = 0;
   let trashed = 0;
@@ -410,9 +427,13 @@ export async function cleanSelected() {
       results.push({ id: item.id, ok: false, bytes: 0, trashed: false, message: errorText(error) });
     }
     if (token !== currentToken) return;
-    set({ lastRun: { freedBytes: freed, trashedBytes: trashed, results: [...results] } });
+    items[index] = { path: items[index]!.path, result: results[index] };
+    set({ history: history(), lastRun: { freedBytes: freed, trashedBytes: trashed, results: [...results] } });
   }
 
+  const after = available ? await available().catch(() => undefined) : undefined;
+  if (token !== currentToken) return;
+  set({ history: history(before === undefined || after === undefined ? undefined : after - before) });
   const failed = results.filter((entry) => !entry.ok);
   const removed = new Set(results.filter((entry) => entry.ok).map((entry) => entry.id));
   const current = snapshot.scan;

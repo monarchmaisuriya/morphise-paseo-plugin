@@ -18,6 +18,7 @@ const group = (id, category, title, items) => ({ id, category, icon: 'Folder', t
 fixture.rpc = async (contract, input) => {
   contract.input.parse(input);
   fixture.calls.push({ name: contract.name, input: structuredClone(input) });
+  if (contract.name === 'machine-cleaner.inspect') return { rows: [{ path: input.path ? '/demo/project' : '/demo', size: 2048, allocated: 1024, detail: 'Volume 1', folder: true, free: 3000000 }], warnings: [] };
   if (contract.name === 'machine-cleaner.disk') return { totalBytes: 500e9, usedBytes: 400e9, availableBytes: 100e9 };
   if (contract.name === 'machine-cleaner.scan') {
     const groups = [group('logs', 'paseo', 'Old daemon logs', [item('log-1', 'log', '20261101-daemon.log', 'safe', true, 2e6), item('log-2', 'log', '20261102-daemon.log', 'safe', true, 3e6)])];
@@ -80,12 +81,20 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE), assert = require('n
     page.on('pageerror', error => errors.push(error.message));
     await page.route(/^https?:/, route => { requests.push(route.request().url()); return route.abort(); });
     await page.setContent('<style>body{margin:0}*{box-sizing:border-box}</style><div id="root"></div>');
-    await page.addScriptTag({ content: fs.readFileSync(0, 'utf8') });
+    const code = fs.readFileSync(0, 'utf8');
+    await page.addScriptTag({ content: code });
     const button = name => page.getByRole('button', { name, exact: true });
     const calls = name => page.evaluate(name => window.fixture.calls.filter(call => call.name === name).map(call => call.input), name);
     assert.deepEqual(await page.evaluate(() => window.fixture.commands), ['Cleaner'], 'a Command Center item opens it');
     await button('Cleaner').click();
     await page.waitForFunction(() => window.fixture.calls.some(c => c.name === 'machine-cleaner.caches'));
+    await button('Advanced review').click();
+    await button('Storage').click();
+    await button('Explore folder').click();
+    await page.getByText('/demo/project', { exact: true }).waitFor();
+    await button('Back').click();
+    await page.getByText(/since last scan/).waitFor();
+    await button('Hide advanced review').click();
     const ticked = name => page.getByRole('checkbox', { name, exact: true }).evaluate(node => node.getAttribute('aria-checked'));
     const boxes = page.getByRole('checkbox', { name: /^Select (20261101-daemon.log|20261102-daemon.log|npm)$/ });
     await boxes.first().waitFor();
@@ -116,6 +125,9 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE), assert = require('n
     const cleaned = await calls('machine-cleaner.cleanitem');
     assert.deepEqual(cleaned.map(c => c.id), ['log-1'], 'only the ticked item is cleaned');
     assert.equal(cleaned[0].expectedRisk, 'safe');
+    await button('Session history').click();
+    await page.getByText(/no automatic undo/).waitFor();
+    await button('Hide advanced review').click();
     await page.getByRole('button', { name: /^Scheduled cleanup: Off/ }).click();
     await page.getByRole('radio', { name: 'Weekly', exact: true }).click();
     assert.equal(await page.evaluate(() => window.fixture.settings.scheduleCadence), 'weekly');
@@ -130,6 +142,13 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE), assert = require('n
     const fits = await page.evaluate(() => ({ viewport: innerWidth, document: document.documentElement.scrollWidth }));
     assert.ok(fits.document <= fits.viewport, 'the screen fits ${width}px: ' + JSON.stringify(fits));
     assert.deepEqual(requests, [], 'the screen makes no network requests');
+    await page.reload();
+    await page.setContent('<div id="root"></div>');
+    await page.addScriptTag({ content: code });
+    await button('Cleaner').click();
+    await button('Advanced review').click();
+    await button('History').click();
+    await page.getByText('No manual cleanups this session.').waitFor();
     assert.deepEqual(errors, [], 'no browser errors');
     console.log('PASS machine cleaner ${width}');
   } finally { await browser.close(); }

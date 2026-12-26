@@ -9,7 +9,8 @@ import { diskUsageFromStats, isExcluded } from "./fs";
 import { collectLargeFiles } from "./large-files";
 import { paseoHome, readConfig, type ScanOptions, scanOptionsFromSettings, worktreesRoot } from "./options";
 import { buildCacheGroup, buildLargeFilesGroup, measureArtifacts, performScan } from "./scan";
-import { cachesRpc, cleanItemRpc, diskUsageRpc, largeFilesRpc, measureRpc, scanRpc } from "../../shared/machine-cleaner/cleanup";
+import { inspect } from "./inspect";
+import { inspectRpc, cancelRpc, cachesRpc, cleanItemRpc, diskUsageRpc, largeFilesRpc, measureRpc, scanRpc } from "../../shared/machine-cleaner/cleanup";
 import { cleanerSettings } from "../../shared/machine-cleaner/settings";
 import { CADENCE_MS, scheduleRunNowRpc, scheduleStatusRpc } from "../../shared/machine-cleaner/schedule";
 import type { CleanerPaseo } from "./options";
@@ -118,6 +119,23 @@ export function registerMachineCleanerServer(server: PluginServerContext) {
     const result = await schedule.runNow();
     if (!result) throw new Error("Choose what scheduled cleanup may remove first.");
     return result;
+  });
+
+  const inspections = new Map<string, AbortController>();
+  server.handle(cancelRpc, async ({ token }) => {
+    const controller = inspections.get(token);
+    controller?.abort();
+    return Boolean(controller);
+  });
+  server.handle(inspectRpc, async (input, { paseo }) => {
+    if (inspections.size >= 3 || inspections.has(input.token)) throw new Error("Inspection already running. Try again shortly.");
+    const controller = new AbortController();
+    inspections.set(input.token, controller);
+    try {
+      return await inspect(input, await readScanOptions(), paseo, controller.signal);
+    } finally {
+      inspections.delete(input.token);
+    }
   });
 
   server.handle(diskUsageRpc, async () => {
@@ -237,7 +255,7 @@ export function registerMachineCleanerServer(server: PluginServerContext) {
     );
     if (result.ok) plan.artifacts.delete(input.id);
     console.log(
-      `[machine-cleaner] cleanitem id=${input.id} ok=${result.ok} bytes=${result.bytes} trashed=${result.trashed}`,
+      `[machine-cleaner] cleanitem ok=${result.ok} bytes=${result.bytes} trashed=${result.trashed}`,
     );
     return result;
   });
@@ -245,6 +263,7 @@ export function registerMachineCleanerServer(server: PluginServerContext) {
   return () => {
     clearInterval(timer);
     void stopWatching();
+    for (const controller of inspections.values()) controller.abort();
     plans.clear();
   };
 }

@@ -387,6 +387,7 @@ describe("large-file cleanup", () => {
         ? join(process.env.HOME!, ".Trash", "movie.bin")
         : join(process.env.XDG_DATA_HOME!, "Trash", "files", "movie.bin");
     expect(existsSync(trashed)).toBe(true);
+    expect(result.location).toBe(trashed);
 
     const forged: Artifact = { ...inside!, id: `large-file:${outside}`, path: outside };
     expect((await clean(forged, "destructive", scanOptions)).ok).toBe(false);

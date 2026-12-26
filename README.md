@@ -607,6 +607,14 @@ Botwise 2.10.6 or later places its existing live body into Morphise’s ordered 
 
 ## Cleaner
 
+**Advanced review** runs on demand. Storage and Projects use the large-file folders in General → Cleaner. Add a project directory or mounted drive to review it. Storage measures allocated and logical bytes separately and counts hard links once. Each scan stops at 80,000 steps or about 12 seconds and shows up to 200 results. Partial totals are estimates. Project folders require a matching manifest. An active workspace, recent writes or protected files need extra care. No project result authorizes deletion.
+
+Developer tools checks known caches, logs and temporary files, keeping backups and archives separate. App data compares standard macOS app bundle identifiers with data folder names. Missing matches do not prove an uninstall. Keep shared containers, documents and credentials. System reports memory, load and volume space. These views cannot remove anything.
+
+Installer review requires the older installers setting. It compares up to 512 MiB of same-size candidates by content. ZIP previews list names without extracting files. On macOS, an unknown mount state blocks moving disk images to Trash. Inspect image contents yourself before confirming removal.
+
+History keeps up to 20 manual cleanup receipts in client memory, cleared on reload or host change. Move items back from the listed Trash location when available. Permanent removals have no automatic undo. The observed change on the Paseo volume includes other disk activity. Scheduled cleanup keeps its existing separate last-run status.
+
 **Cleaner** (a sidebar header row, or the Command Center) finds the disk space Paseo and developer tools leave behind on the daemon's computer and removes only what you tick and confirm. Opening it runs a quick scan of Paseo's own leftovers, then a deep scan of developer and app caches, large files and folder sizes; each part shows as it finishes, scans continue when the screen closes, and reopening shows the last result.
 
 It finds worktrees under Paseo's worktrees folder that no workspace or agent uses, workspaces whose folder is gone, plugin copies and data Paseo no longer loads, local branches whose upstream was deleted and that are merged, old daemon logs and config backups, abandoned plugin install folders, about twenty developer caches, app caches (`~/Library/Caches` on macOS, `~/.cache` on Linux) and files above a size you set in the folders you set.
