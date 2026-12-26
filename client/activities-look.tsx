@@ -26,10 +26,10 @@ export function useCardHue(t: Tokens, hue: CardHue): string {
   return useContext(ColorAndMotion) ? cardHue(t.c, hue) : t.c.foregroundMuted;
 }
 
-export function Pill({ t, text }: { t: Tokens; text: string }) {
+export function Pill({ t, text, wrap }: { t: Tokens; text: string; wrap?: boolean }) {
   return (
     <View style={{ flexShrink: 1, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: withAlpha(t.c.foreground, 0.08) ?? "transparent" }}>
-      <Text numberOfLines={1} style={[t.text.meta, { fontVariant: ["tabular-nums"] }]}>{text}</Text>
+      <Text numberOfLines={wrap ? undefined : 1} style={[t.text.meta, { fontVariant: ["tabular-nums"] }]}>{text}</Text>
     </View>
   );
 }
