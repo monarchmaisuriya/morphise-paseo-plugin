@@ -18,6 +18,7 @@ export const cleanerSettingsSchema = z.object({
   scanPluginLeftovers: z.boolean().default(true),
   /** Deep scans measure package-manager and build caches. */
   scanCaches: z.boolean().default(true),
+  scanInstallers: z.boolean().default(false),
   /** Deep scans look for individual files at least this large. */
   largeFileThresholdMB: z.number().int().min(50).max(102_400).default(500),
   /** Comma- or newline-separated roots for the large-file walk. `~` is expanded. */

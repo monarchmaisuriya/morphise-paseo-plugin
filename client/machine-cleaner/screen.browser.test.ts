@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 
 const browserTest = it.skipIf(!process.env.MORPHISE_UI_RUNTIME || !process.env.PLAYWRIGHT_MODULE);
 
-// The registered Machine cleaner screen in React Native Web: only the host (its RPCs, Modal and toasts) is faked.
+// The registered Cleaner screen in React Native Web: only the host (its RPCs, Modal and toasts) is faked.
 async function runBrowser(width: number) {
   const root = resolve(__dirname, "../.."), runtime = process.env.MORPHISE_UI_RUNTIME!;
   const entry = `
@@ -83,8 +83,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE), assert = require('n
     await page.addScriptTag({ content: fs.readFileSync(0, 'utf8') });
     const button = name => page.getByRole('button', { name, exact: true });
     const calls = name => page.evaluate(name => window.fixture.calls.filter(call => call.name === name).map(call => call.input), name);
-    assert.deepEqual(await page.evaluate(() => window.fixture.commands), ['Machine cleaner'], 'a Command Center item opens it');
-    await button('Machine cleaner').click();
+    assert.deepEqual(await page.evaluate(() => window.fixture.commands), ['Cleaner'], 'a Command Center item opens it');
+    await button('Cleaner').click();
     await page.waitForFunction(() => window.fixture.calls.some(c => c.name === 'machine-cleaner.caches'));
     const ticked = name => page.getByRole('checkbox', { name, exact: true }).evaluate(node => node.getAttribute('aria-checked'));
     const boxes = page.getByRole('checkbox', { name: /^Select (20261101-daemon.log|20261102-daemon.log|npm)$/ });

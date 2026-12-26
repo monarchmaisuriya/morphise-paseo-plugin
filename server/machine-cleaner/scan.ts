@@ -54,8 +54,8 @@ export function buildLargeFilesGroup(items: Artifact[], thresholdBytes: number):
     "large-files",
     "large-files",
     "FileWarning",
-    "Large files",
-    `Individual files of at least ${formatBytes(thresholdBytes)} under the configured roots. User data: review every path before removing.`,
+    items.some((item) => item.bytes < thresholdBytes) ? "Large files and installers" : "Large files",
+    `Files of at least ${formatBytes(thresholdBytes)} and any older installers included by Settings. Review every path before moving it to the Trash.`,
     false,
     items,
   );

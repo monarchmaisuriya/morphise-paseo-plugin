@@ -1,9 +1,10 @@
 // Adapted from Machine Cleaner by dutchakdev (MIT, v1.2.0, commit 62f34eded9088a0869cd40b2e1889606605e3329); see NOTICE.md.
-import { lstat, opendir } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import type { Stats } from "node:fs";
+import { lstat, opendir, realpath } from "node:fs/promises";
+import { basename, dirname, join, resolve } from "node:path";
 import type { Artifact, ArtifactFact } from "../../shared/machine-cleaner/cleanup";
 import { fact, isoFrom, modifiedFact } from "./facts";
-import { errorMessage, expandHome, isInside, safeStat } from "./fs";
+import { errorMessage, expandHome, fileIdentity, isInside } from "./fs";
 
 interface LargeFileScan {
   artifacts: Artifact[];
@@ -49,6 +50,10 @@ const LARGE_FILE_TIME_MS = 15_000;
 
 const LARGE_FILE_RESULT_CAP = 200;
 
+export function installerCandidate(path: string, modified: number, now: number) {
+  return /\.(dmg|pkg|mpkg|iso|xip)$/i.test(path) && now - modified >= 30 * 86400000;
+}
+
 /**
  * Walks only the configured roots, skips build and dependency folders, and keeps the largest
  * files. The walk is capped by entries, time and result count so a careless root cannot hang the
@@ -59,10 +64,25 @@ export async function collectLargeFiles(
   thresholdBytes: number,
   now: number,
   excludedPaths: readonly string[] = [],
+  scanInstallers = false,
 ): Promise<LargeFileScan> {
   const visited: string[] = [];
   const warnings: string[] = [];
-  const found: Array<{ path: string; size: number; mtimeMs: number }> = [];
+  const found: Array<{ path: string; size: number; mtimeMs: number; identity: string; installer: boolean }> = [];
+  const installers: typeof found = [];
+  const seenFiles = new Set<string>();
+  const consider = (path: string, info: Stats) => {
+    const installer = scanInstallers && installerCandidate(path, info.mtimeMs, now);
+    if (!info.isFile() || (!installer && info.size < thresholdBytes) || seenFiles.has(path)) return;
+    seenFiles.add(path);
+    const list = installer ? installers : found;
+    list.push({ path, size: info.size, mtimeMs: info.mtimeMs, identity: fileIdentity(info), installer });
+    if (list.length > LARGE_FILE_RESULT_CAP * 4) {
+      list.sort((left, right) => right.size - left.size);
+      list.length = LARGE_FILE_RESULT_CAP;
+      truncated = true;
+    }
+  };
   let entries = 0;
   let truncated = false;
   const seenRoots = new Set<string>();
@@ -75,16 +95,16 @@ export async function collectLargeFiles(
       truncated = true;
       break;
     }
-    const root = expandHome(rawRoot);
+    const root = resolve(expandHome(rawRoot));
     if (excluded(root) || seenRoots.has(root)) continue;
     seenRoots.add(root);
-    const info = await safeStat(root);
-    if (!info) continue;
+    const info = await lstat(root).catch(() => null);
+    if (!info || info.isSymbolicLink()) continue;
+    const canonical = await realpath(root).catch(() => null);
+    if (!canonical || excluded(canonical)) continue;
     visited.push(root);
     if (info.isFile()) {
-      if (info.size >= thresholdBytes) {
-        found.push({ path: root, size: info.size, mtimeMs: info.mtimeMs });
-      }
+      consider(root, info);
       continue;
     }
     if (!info.isDirectory()) continue;
@@ -128,21 +148,19 @@ export async function collectLargeFiles(
         } catch {
           continue;
         }
-        if (!fileInfo.isFile() || fileInfo.size < thresholdBytes) continue;
-        found.push({ path: child, size: fileInfo.size, mtimeMs: fileInfo.mtimeMs });
-        if (found.length > LARGE_FILE_RESULT_CAP * 4) {
-          found.sort((left, right) => right.size - left.size);
-          found.length = LARGE_FILE_RESULT_CAP;
-        }
+        consider(child, fileInfo);
       }
     }
   }
 
-  found.sort((left, right) => right.size - left.size);
-  const top = found.slice(0, LARGE_FILE_RESULT_CAP);
+  const top = [found, installers].flatMap(list => {
+    if (list.length > LARGE_FILE_RESULT_CAP) truncated = true;
+    return list.sort((left, right) => right.size - left.size).slice(0, LARGE_FILE_RESULT_CAP);
+  });
   const artifacts = top.map<Artifact>((file) => {
     const extension = file.path.includes(".") ? file.path.slice(file.path.lastIndexOf(".") + 1) : "";
     const facts: ArtifactFact[] = [modifiedFact(file.mtimeMs, now)];
+    if (file.installer) facts.unshift(fact("Review", "Installer or disk image · 30+ days", "muted"));
     if (extension.length > 0 && extension.length <= 8) {
       facts.push(fact("Type", extension.toUpperCase(), "muted"));
     }
@@ -159,7 +177,7 @@ export async function collectLargeFiles(
       facts,
       risk: "destructive",
       selected: false,
-      meta: {},
+      meta: { identity: file.identity },
     };
   });
   return { artifacts, roots: visited, truncated, warnings };

@@ -10,16 +10,16 @@ import { CleanerSettingsScreen } from "./settings";
 export const MACHINE_CLEANER_SCREEN = "machine-cleaner";
 
 function CleanerSidebarItem({ currentScreen, openScreen }: PluginSidebarItemProps) {
-  return <SidebarRow icon="Eraser" label="Machine cleaner" active={currentScreen?.screenId === MACHINE_CLEANER_SCREEN} onPress={() => openScreen({ screenId: MACHINE_CLEANER_SCREEN })} />;
+  return <SidebarRow icon="Eraser" label="Cleaner" active={currentScreen?.screenId === MACHINE_CLEANER_SCREEN} onPress={() => openScreen({ screenId: MACHINE_CLEANER_SCREEN })} />;
 }
 
 export function registerMachineCleanerClient(client: PluginClientContext) {
   const removers = [
-    client.addScreen({ id: MACHINE_CLEANER_SCREEN, title: "Machine cleaner", Component: CleanerScreen }),
-    client.addSidebarHeaderItem({ id: MACHINE_CLEANER_SCREEN, title: "Machine cleaner", Component: CleanerSidebarItem }),
+    client.addScreen({ id: MACHINE_CLEANER_SCREEN, title: "Cleaner", Component: CleanerScreen }),
+    client.addSidebarHeaderItem({ id: MACHINE_CLEANER_SCREEN, title: "Cleaner", Component: CleanerSidebarItem }),
     client.addCommandCenterItem({
       id: "open-machine-cleaner",
-      title: "Machine cleaner",
+      title: "Cleaner",
       icon: "Eraser",
       keywords: ["cleanup", "disk", "space", "cache", "worktree", "workspace", "plugin", "logs", "large files"],
       context: "global",

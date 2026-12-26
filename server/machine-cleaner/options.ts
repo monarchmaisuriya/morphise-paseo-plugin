@@ -30,6 +30,7 @@ export interface ScanOptions {
   scanPluginLeftovers: boolean;
   /** Deep scans measure package-manager and build caches. */
   scanCaches: boolean;
+  scanInstallers: boolean;
   largeFileThresholdBytes: number;
   largeFileRoots: string[];
   /** Absolute paths that must never be scanned or cleaned. */
@@ -44,6 +45,7 @@ export const DEFAULT_SCAN_OPTIONS: ScanOptions = {
   worktreeGraceMs: 15 * 60 * 1000,
   scanPluginLeftovers: true,
   scanCaches: true,
+  scanInstallers: false,
   largeFileThresholdBytes: 500 * MB,
   largeFileRoots: ["~/Downloads", "~/Desktop"],
   excludedPaths: [],
@@ -56,6 +58,7 @@ export function scanOptionsFromSettings(values: CleanerSettings): ScanOptions {
     worktreeGraceMs: values.worktreeGraceMinutes * 60 * 1000,
     scanPluginLeftovers: values.scanPluginLeftovers,
     scanCaches: values.scanCaches,
+    scanInstallers: values.scanInstallers,
     largeFileThresholdBytes: values.largeFileThresholdMB * MB,
     largeFileRoots: values.largeFileRoots
       .split(/[\n,]/)

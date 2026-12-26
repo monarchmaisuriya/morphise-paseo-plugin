@@ -64,6 +64,7 @@ export function CleanUp({ t, client, view, hostId, workspaceId, busy, act, keep,
   const others = useAgents({ hosts: hostIds, where: (agent) => agent.workspaceId === workspaceId && agent.id !== chatId && !(agent.parentAgentId && here.has(agent.parentAgentId)) }).length;
   // What git answers takes longer than the brief, so it follows; each new reading of the brief asks again.
   const offered = offersCleanUp(view);
+  const [choice, choose] = useState<{ plan: string; review: boolean } | null>(null);
   const [git, setGit] = useState<{ items: CloseOutItem[]; error: string | null }>({ items: [], error: null });
   useEffect(() => {
     if (!offered || !chatId) return;
@@ -77,6 +78,21 @@ export function CleanUp({ t, client, view, hostId, workspaceId, busy, act, keep,
   const worktree = removeWorktree(info, others);
   const name = info && info !== "loading" ? info.name : "this worktree";
   if (!files.length && !worktree && !git.items.length && !git.error) return null;
+  const plan = JSON.stringify(view.brief.steps.map(step => step.text));
+  const actionable = git.items.filter(item => !item.running && !item.blocked && item.kind !== "forward");
+  const count = files.length + actionable.length + (worktree && !worktree.blocked ? 1 : 0);
+  if (view.brief.steps.length && count && choice?.plan !== plan) {
+    return (
+      <Section t={t} icon="Eraser" title="Review cleanup?" gap={t.space.sm}>
+        <Text style={t.text.meta}>{count === 1 ? files[0]?.name ?? actionable[0]?.name ?? name : `${count} items from this plan`}</Text>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.space.xs }}>
+          <CardButton t={t} label="Review" onPress={() => choose({ plan, review: true })} />
+          <CardButton t={t} variant="ghost" label="Not now" onPress={() => choose({ plan, review: false })} />
+        </View>
+      </Section>
+    );
+  }
+  if (choice?.plan === plan && !choice.review) return <CardButton t={t} variant="ghost" icon="Eraser" label="Review cleanup" onPress={() => choose({ plan, review: true })} />;
   const remove = () => act("worktree", async () => {
     const outcome = archiveOutcome(await client.paseo.workspaces.ref(workspaceId).archive());
     if (outcome.kind === "blocked") throw new Error(blockedMessage(name, outcome.reasons));
@@ -89,7 +105,7 @@ export function CleanUp({ t, client, view, hostId, workspaceId, busy, act, keep,
   return (
     <Section t={t} icon="Sparkles" title="Close out" gap={t.space.sm}>
       {files.map((file) => (
-        <CloseOutRow key={file.id} t={t} icon="FileText" name={file.name} onKeep={() => keep(file.id)} disabled={!!busy}>
+        <CloseOutRow key={file.id + file.identity} t={t} icon="FileText" name={file.name} notes={file.path} onKeep={() => keep(file.id)} disabled={!!busy}>
           <ConfirmButton t={t} icon="Trash2" label="Move to Trash" confirmLabel="Press again to move it" disabled={!!busy} onConfirm={() => trash(file)} />
         </CloseOutRow>
       ))}

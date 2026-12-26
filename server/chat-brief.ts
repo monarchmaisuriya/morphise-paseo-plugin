@@ -42,7 +42,7 @@ export interface BriefPaseo {
       timeline: { refetch(options: { direction: "tail" | "before"; cursor?: Cursor; limit: number; wholeTurns?: boolean }): Promise<TimelinePage> };
       refresh(): Promise<{ agent: FoundAgent } | null>;
     };
-    list(options: { filter: { labels?: Record<string, string>; includeArchived?: boolean; includeBackground?: boolean }; page?: { limit: number; cursor?: string } }): Promise<{ entries: readonly { agent: { id: string; title?: string | null; archivedAt?: string | null; background?: boolean; cwd?: string; status?: string; labels?: Record<string, string> } }[]; pageInfo?: { hasMore: boolean; nextCursor: string | null } }>;
+    list(options: { filter: { labels?: Record<string, string>; includeArchived?: boolean; includeBackground?: boolean }; page?: { limit: number; cursor?: string } }): Promise<{ entries: readonly { agent: { id: string; title?: string | null; archivedAt?: string | null; background?: boolean; cwd?: string; status?: string; pendingPermissions?: readonly unknown[]; labels?: Record<string, string> } }[]; pageInfo?: { hasMore: boolean; nextCursor: string | null } }>;
     create(options: { config: { provider: string; modeId?: string; options?: Record<string, unknown>; mcpServers?: Record<string, never> }; env?: Record<string, string>; cwd: string; prompt: string; background: boolean; title: string; metadata: Record<string, true> }): Promise<HelperHandle>;
   };
   config: { get(): Promise<{ config: { providers?: unknown } }> };
@@ -286,23 +286,38 @@ export function createBriefStore(deps: BriefDeps) {
     void readWhenOpened(id, brief);
     const dismissed = await readDismissed(id);
     const members: BriefView["members"] = [];
+    let cleanupBlocked = !paseo;
     if (paseo) {
-      const { entries } = await paseo.agents.list({ filter: { labels: { "paseo.parent-agent-id": id }, includeArchived: false }, page: { limit: 50 } }).catch(() => ({ entries: [] as const }));
-      for (const { agent } of entries) {
-        if (agent.archivedAt || agent.background) continue;
-        const child = await settle(agent.id, await readBrief(agent.id));
-        if (child) members.push(memberOf({ ...child, title: agent.title ?? child.title }, await readDismissed(agent.id)));
-        else members.push({ agentId: agent.id, title: agent.title ?? null, state: agent.status === "running" || agent.status === "initializing" ? "working" : agent.status === "error" ? "failed" : "idle", goal: null, needsYou: 0 });
-      }
+      const seen = new Set<string>();
+      let cursor: string | undefined;
+      do {
+        const page = await paseo.agents.list({ filter: { labels: { "paseo.parent-agent-id": id }, includeArchived: false, includeBackground: true }, page: { limit: 50, ...(cursor ? { cursor } : {}) } }).catch(() => null);
+        if (!page) { cleanupBlocked = true; break; }
+        for (const { agent } of page.entries) {
+          if (agent.archivedAt) continue;
+          const active = agent.status === "running" || agent.status === "initializing";
+          if (active || !agent.status || agent.pendingPermissions?.length) cleanupBlocked = true;
+          if (agent.background) continue;
+          const child = await settle(agent.id, await readBrief(agent.id));
+          if (child) members.push(memberOf({ ...child, title: agent.title ?? child.title }, await readDismissed(agent.id)));
+          else members.push({ agentId: agent.id, title: agent.title ?? null, state: active ? "working" : agent.status === "error" ? "failed" : "idle", goal: null, needsYou: 0 });
+        }
+        if (!page.pageInfo?.hasMore) break;
+        cursor = page.pageInfo.nextCursor ?? undefined;
+        if (!cursor || seen.has(cursor) || seen.size >= 9) { cleanupBlocked = true; break; }
+        seen.add(cursor);
+      } while (cursor);
     }
     if (!brief) return { brief: null, members, helper };
     // A chat renamed since the last rebuild shows its new title.
-    const title = (await paseo?.agents.ref(id).refresh().catch(() => null))?.agent.title ?? brief.title;
+    const parent = (await paseo?.agents.ref(id).refresh().catch(() => null))?.agent;
+    if (!parent || parent.status === "running" || parent.status === "initializing" || parent.pendingPermissions?.length) cleanupBlocked = true;
+    const title = parent?.title ?? brief.title;
     const shown = { ...visibleBrief(brief, dismissed), title };
     // The brief is shown at once; a status GitHub has yet to give follows as a change.
-    const listed = { ...shown, prs: prs.attach(shown.prs), files: offersCleanUp({ brief: shown, members, helper }) ? (await planFiles(id, shown)).slice(-FILES_OFFERED) : [] };
+    const listed = { ...shown, prs: prs.attach(shown.prs), files: offersCleanUp({ brief: shown, members, helper, cleanupBlocked }) ? (await planFiles(id, shown)).slice(-FILES_OFFERED) : [] };
     refreshPrs(id, shown.prs, "auto");
-    return { brief: withoutOldReplies(listed), members, helper };
+    return { brief: withoutOldReplies(listed), members, helper, ...(cleanupBlocked ? { cleanupBlocked } : {}) };
   }
 
   async function planFiles(id: string, brief: Brief) {
@@ -430,10 +445,11 @@ export function createBriefStore(deps: BriefDeps) {
     dismiss,
     /** One turn's reply, by when it was asked. */
     async reply(id: string, at: string) { return (await readBrief(id))?.activity.find((turn) => turn.at === at)?.reply ?? null; },
-    async trashFile(id: string, itemId: string) {
+    async trashFile(id: string, itemId: string, identity?: string) {
       // Only what the panel would be offered now: the chat may have started again since it was drawn.
       const found = (await view(id)).brief?.files.find((entry) => entry.id === itemId);
       if (!found) throw new Error("This plan file is no longer offered: it is gone, git tracks it now, or the chat is working again");
+      if (!identity || identity !== found.identity) throw new Error("The plan file changed. Refresh Activities and review it again.");
       const outcome = await deps.trash(found.path);
       if (!outcome.ok) throw new Error(outcome.message ?? "The file could not be moved to the Trash");
       await dismiss(id, itemId);

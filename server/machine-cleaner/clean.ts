@@ -3,10 +3,11 @@ import { lstat, readdir, rm, rmdir, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import type { Artifact, CleanItemResult } from "../../shared/machine-cleaner/cleanup";
-import { expandHome, hasSymlinkBelow, isExcluded, isInside, realpathOr, run } from "./fs";
+import { expandHome, fileIdentity, hasSymlinkBelow, isExcluded, isInside, realpathOr, run } from "./fs";
 import { inspectWorktree, worktreeRisk } from "./git";
 import type { CleanerPaseo, ScanOptions } from "./options";
 import { collectReferencedDirectories, isReferenced, missingVolumeReason, workspaceDirectory, type WorkspaceLike } from "./projects";
+import { installerCandidate } from "./large-files";
 import { moveToTrash } from "./trash";
 
 async function exists(path: string): Promise<boolean> {
@@ -174,11 +175,15 @@ async function removeLargeFile(item: Artifact, options: ScanOptions): Promise<Re
   if (!path) return { bytes: 0, message: "Missing path" };
   const roots = await resolvedLargeRoots(options);
   const real = await realpathOr(path);
-  if (!roots.some((root) => isInside(real, root))) {
+  if (isExcluded(real, options.excludedPaths) || !roots.some((root) => isInside(real, root))) {
     return { bytes: 0, message: `Refusing to delete a file outside the configured roots: ${path}` };
   }
   const info = await lstat(real);
   if (!info.isFile()) return { bytes: 0, message: "Not a regular file; nothing was deleted." };
+  if (item.meta.identity !== fileIdentity(info) || (await lstat(path)).isSymbolicLink() ||
+      (info.size < options.largeFileThresholdBytes && !(options.scanInstallers && installerCandidate(path, info.mtimeMs, Date.now())))) {
+    return { bytes: 0, message: "File or scan settings changed. Rescan before moving it to the Trash." };
+  }
   // Large files are user data: they go to the Trash so a wrong pick can be put back.
   const trashed = await moveToTrash(real);
   if (!trashed.ok) return { bytes: 0, message: trashed.message ?? "Could not move the file to the Trash." };

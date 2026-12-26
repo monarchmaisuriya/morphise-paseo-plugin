@@ -16,7 +16,7 @@ export const SETTINGS_DIRECTORY = [
   { id: "add-project", title: "Add project", scope: "Device: Morphise's Add project dialog; host: independent projects", topics: "add project dialog open folder clone new folder independent project multi repo repository repositories worktree task folder git url orca" },
   { id: "islands", title: "Islands", scope: "Device: the floating layout and the New workspace dialog", topics: "floating islands layout rounded panels spacing custom gap new workspace dialog popup command center theme night day" },
   { id: "branch-cleanup", title: "Branch cleanup", scope: "Host: explicit local Git branch deletion", topics: "git branch plus cleanup stale merged unpushed delete worktree" },
-  { id: "machine-cleaner", title: "Machine cleaner", scope: "Host: what the machine cleaner scans and protects", topics: "disk space cleanup cache caches orphaned worktrees broken workspaces plugin leftovers logs backups large files excluded paths" },
+  { id: "machine-cleaner", title: "Cleaner", scope: "Host: what Cleaner scans and protects", topics: "disk space cleanup cache caches orphaned worktrees broken workspaces plugin leftovers logs backups large files excluded paths" },
 ] as const;
 
 /**
