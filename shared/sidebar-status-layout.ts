@@ -5,9 +5,14 @@ import { type StatusSection, STATUS_SECTION_TITLES } from "./sidebar-sections";
 /** The states each Status section holds, for its rows and for the chats listed under them. */
 export const STATUS_SECTION_STATES: Record<StatusSection, readonly Indicator[]> = { awaiting: ["needs_input", "failed", "attention"], ongoing: ["running", "waiting"], completed: ["done"] };
 
-export function statusLayoutKey(indicator: Indicator) {
+function statusSection(indicator: Indicator): StatusSection {
   // Awaiting holds everything that needs you: a permission request, a failure, or a finished result you have not read.
-  return `status-layout:${indicator === "needs_input" || indicator === "failed" || indicator === "attention" ? "awaiting" : indicator === "running" || indicator === "waiting" ? "ongoing" : "completed"}`;
+  if (STATUS_SECTION_STATES.awaiting.includes(indicator)) return "awaiting";
+  return STATUS_SECTION_STATES.ongoing.includes(indicator) ? "ongoing" : "completed";
+}
+
+export function statusLayoutKey(indicator: Indicator) {
+  return `status-layout:${statusSection(indicator)}`;
 }
 
 export interface NestedAgent {
@@ -22,16 +27,11 @@ export interface NestedAgent {
 
 /**
  * The Status section each chat and sub-agent belongs in, by its own state. A finished chat whose background work or
- * sub-agent still runs is ongoing, as Paseo counts it for the workspace. A sub-agent's unread result reports to its chat,
- * not to the user, so it is completed, not awaiting.
+ * sub-agent still runs is ongoing unless it needs attention. Unread results always wait for the reader.
  */
 export function nestedSections(agents: readonly NestedAgent[]): Map<string, StatusSection> {
-  const sectionOf = (agent: NestedAgent): StatusSection => {
-    if (agent.indicator === "needs_input" || agent.indicator === "failed") return "awaiting";
-    if (agent.indicator === "running" || agent.indicator === "waiting") return "ongoing";
-    if (agent.indicator === "attention" && agent.parentId === null) return "awaiting";
-    return agent.background ? "ongoing" : "completed";
-  };
+  const sectionOf = (agent: NestedAgent): StatusSection =>
+    statusSection(agent.indicator === "done" && agent.background ? "waiting" : agent.indicator);
   const placeOf = (workspaceKey: string, id: string) => `${workspaceKey}\u0000${id}`;
   const byPlace = new Map(agents.map((agent) => [placeOf(agent.workspaceKey, agent.id), agent]));
   const sections = new Map(agents.map((agent) => [agent.key, sectionOf(agent)]));

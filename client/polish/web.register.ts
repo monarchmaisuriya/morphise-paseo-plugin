@@ -35,9 +35,9 @@ import type { WebDocument } from "./web/dom";
 declare const document: WebDocument;
 
 // Morphise's restyle of Paseo's own page (ported code, credits in NOTICE.md), wired
-// as the original index.client.tsx wired it. Unlike the original, everything that changes Paseo's own look
-// (the restyle, the sidebar colour, the icon set, the control font fix) runs only while `nativeStyle`
-// is "design"; the plugin views' transitions and the prompt keys run regardless.
+// as the original index.client.tsx wired it. The broad appearance changes
+// (the restyle, the sidebar colour, the icon set, the control font fix) run only while `nativeStyle`
+// is "design"; quick replies follow their own switch.
 
 // Prefs that Paseo's own rows follow reach the restyle's CSS as data-cp-rt-* attributes on <html>.
 // The image stack attributes are read by the image stacks part (client/polish/media).
@@ -46,6 +46,7 @@ export function rootChoices(p: Prefs): Record<string, string> {
   // Restyle-only options write nothing at their unchanged value, so the restyle keeps 0.16's look (OPTION_VARIABLES in web/restyle-css.ts).
   const restyled = (key: keyof Prefs & keyof typeof FIXED_LOOK) => (design && p[key] !== FIXED_LOOK[key] ? String(p[key]) : "a");
   return {
+    replies: p.quickReplies ? "on" : "a",
     width: restyled("replyWidth"),
     "float-radius": restyled("floatingRadius"),
     "float-gap": restyled("floatingGap"),

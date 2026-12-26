@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.221.4 - 2026-12-26
+
+- Finished unread chats and sub-agents stay in Awaiting until read, including in workspaces with running chats.
+- Quick Replies are on by default on web and desktop. The Messages switch works independently of Restyle Paseo.
+- Activities gives the Swarm board title its own line. Worker rows show names and status without repeating coordinator instructions.
+
 ## 0.221.3 - 2026-12-26
 
 - Removed the instruction below the expanded Subagent calls list in Activities.

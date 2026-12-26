@@ -147,6 +147,7 @@ exports[`draws the owner's current setup exactly as recorded 1`] = `
     "previewLineNumbers": true,
     "previewStripes": false,
     "previewWrap": true,
+    "quickReplies": true,
     "reasoning": "collapsed",
     "recap": "on",
     "replyWidth": "paseo",
