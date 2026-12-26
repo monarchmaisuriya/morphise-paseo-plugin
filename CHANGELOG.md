@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.223.8 - 2026-12-26
+
+- Sub-agents now show their provider icon with the status indicator at the bottom-right. Regular chat and workspace row icons are unchanged.
+
 ## 0.223.7 - 2026-12-26
 
 - Completed now orders projects and workspaces by the time shown on their rows when sorting by activity. A new completion moves its project immediately. Running chats no longer push older finished work ahead of newer results.
