@@ -556,7 +556,7 @@ function SubAgentIcon({ provider, hostId, indicator, reason, shared }: { provide
   const explanation = `Provider: ${provider}. ${statusTooltip(indicator, reason, undefined, +shared.now)}`;
   const tooltip = useTooltip(explanation, colors);
   return <View ref={tooltip} testID="morphise-subagent-icon" accessibilityLabel={explanation} style={{ width: TILE_SIZE, height: TILE_SIZE, alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-    <MutedMark><ProviderIcon provider={provider} hostId={hostId} size={16} color={providerIconColor(provider, colors.foreground)} /></MutedMark>
+    <MutedMark><ProviderIcon provider={provider} hostId={hostId} size={12} color={providerIconColor(provider, colors.foreground)} /></MutedMark>
     {dot ? <View pointerEvents="none" style={{ position: "absolute", right: 0, bottom: 0 }}><MutedMark status><StatusSpinner dot={dot.dot} spin={dot.spin} colors={colors} size={TILE_BADGE_SIZE} stroke={1.5} halo={{ width: 2, color: colors.surface2 }} testID={`morphise-status-dot-${dot.dot}`} /></MutedMark></View> : null}
   </View>;
 }

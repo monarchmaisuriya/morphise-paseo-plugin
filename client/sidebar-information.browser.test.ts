@@ -119,6 +119,7 @@ await page.getByTestId('morphise-status-section-ongoing').getByRole('button',{na
  const helperRow=page.getByRole('button',{name:/^Open chat Running helper,/});
  await helperRow.waitFor();
  assert.equal(await helperRow.locator('[data-provider="fake"]').count(),1,'A sub-agent shows its own provider icon, not only status');
+ assert.deepEqual(await helperRow.locator('[data-provider="fake"]').evaluate(e=>{const r=e.getBoundingClientRect();return[r.width,r.height]}),[12,12],'Sub-agent provider artwork is 12px');
  const helperGeometry=await helperRow.evaluate(row=>{const icon=row.querySelector('[data-provider]').getBoundingClientRect(),dot=row.querySelector('[data-status-dot]').getBoundingClientRect();return{right:dot.left+dot.width/2>icon.left+icon.width/2,bottom:dot.top+dot.height/2>icon.top+icon.height/2}});
  assert.deepEqual(helperGeometry,{right:true,bottom:true},'Sub-agent status overlays the provider at its lower-right');
  assert.match(await helperRow.getByTestId('morphise-subagent-icon').getAttribute('aria-label'),/^Provider: fake\./,'Provider identity is accessible');

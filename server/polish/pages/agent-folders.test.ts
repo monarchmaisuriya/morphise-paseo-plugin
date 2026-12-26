@@ -78,21 +78,29 @@ describe("per-agent tokens for the html tools", () => {
     await writeFile(storeFile(), "{not json", { mode: 0o600 });
     const { issueAgentToken, folderOfToken } = await fresh();
     expect(await folderOfToken("1".repeat(48))).toBeUndefined();
-    const aside = (await readdir(cache)).filter((name) => /^agent-folders\.json\.corrupt-\d+$/.test(name));
+    const aside = (await readdir(cache)).filter((name) => /^agent-folders\.json\.corrupt-\d+-/.test(name));
     expect(aside).toHaveLength(1);
-    expect(await readFile(join(cache, aside[0]!), "utf8")).toBe("{not json");
+    expect(await readFile(join(cache, aside[0]!, "agent-folders.json"), "utf8")).toBe("{not json");
     expect(logged.some((line) => line.includes(aside[0]!))).toBe(true);
     const token = await issueAgentToken("/work/a");
     expect(await (await fresh()).folderOfToken(token)).toBe(resolve("/work/a"));
   });
 
   it("sets aside a store that is not a map of token hashes to folders, or that cannot be read", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(1798299513861);
     await mkdir(cache, { recursive: true });
     await writeFile(storeFile(), JSON.stringify({ [hashOf("x")]: 7 }), { mode: 0o600 });
     expect(await (await fresh()).folderOfToken("x")).toBeUndefined();
     // A folder where the file should be: a read error other than "missing".
     await mkdir(storeFile());
     await (await fresh()).loadAgentFolders();
-    expect((await readdir(cache)).filter((name) => name.startsWith("agent-folders.json.corrupt-"))).toHaveLength(2);
+    const preserved = (await readdir(cache)).filter((name) => name.startsWith("agent-folders.json.corrupt-"));
+    expect(preserved).toHaveLength(2);
+    const copies = await Promise.all(preserved.map(async (name) => {
+      const path = join(cache, name, "agent-folders.json");
+      return (await stat(path)).isDirectory() ? "directory" : await readFile(path, "utf8");
+    }));
+    expect(copies).toContain(JSON.stringify({ [hashOf("x")]: 7 }));
+    expect(copies).toContain("directory");
   });
 });

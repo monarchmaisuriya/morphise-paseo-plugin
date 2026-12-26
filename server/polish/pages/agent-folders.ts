@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { mkdir, open, readFile, rename, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, open, readFile, rename, rm } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { pagesCacheDir } from "./cache";
 
@@ -22,7 +22,8 @@ async function load() {
   const saved = typeof text === "string" ? parse(text) : undefined;
   if (saved) return saved;
   // Kept for a person to look at rather than overwritten by the next write; chats whose tokens it held need a new chat.
-  const aside = `${file}.corrupt-${Date.now()}`;
+  const backup = await mkdtemp(`${file}.corrupt-${Date.now()}-`);
+  const aside = join(backup, "agent-folders.json");
   await rename(file, aside);
   console.warn(`[morphise] html tools: the agent folder store could not be read, set aside as ${aside}:`, typeof text === "string" ? "not a map of token hashes to folders" : text);
   return new Map<string, string>();

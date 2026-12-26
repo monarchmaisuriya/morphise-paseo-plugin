@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.223.9 - 2026-12-26
+
+- Sub-agent provider icons now measure 12 px. Status indicators and other row icons keep their existing sizes.
+- Invalid agent-folder stores are preserved in unique backup directories, avoiding collisions when two stores are rejected within one millisecond.
+
 ## 0.223.8 - 2026-12-26
 
 - Sub-agents now show their provider icon with the status indicator at the bottom-right. Regular chat and workspace row icons are unchanged.
