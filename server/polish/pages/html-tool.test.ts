@@ -568,7 +568,7 @@ describe("an agent folder store that cannot be read at start", () => {
         (await fetch(tool.url, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" }) })).status;
       expect(await ping("1".repeat(tool.token.length))).toBe(403);
       expect(await ping(tool.token)).toBe(200);
-      expect((await readdir(pages)).filter((name) => /^agent-folders\.json\.corrupt-\d+$/.test(name))).toHaveLength(1);
+      expect((await readdir(pages)).filter((name) => /^agent-folders\.json\.corrupt-\d+-/.test(name))).toHaveLength(1);
       expect(warn.mock.calls.some(([line]) => String(line).includes("set aside"))).toBe(true);
     } finally {
       await closeLocalServer();
