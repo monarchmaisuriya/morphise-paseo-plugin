@@ -74,6 +74,8 @@ const PARTS: Array<[string, (el: DomElement) => DomElement | null | undefined, s
   ['[data-testid="workspace-hover-card"]', (el) => el, "ws-card"],
   // The timeline item around each reply block, which holds Paseo's gap between blocks.
   ['[data-testid="assistant-message"]', (el) => el.parentElement, "msg-item"],
+  // Completed plugin replies sit inside Paseo's display:contents text wrapper.
+  ['[data-cp-answer]', (el) => el.parentElement?.parentElement, "msg-item"],
   // Paseo's dropdown menus share no marker; the nearest testID above an item is the menu's surface.
   ['[role="menuitem"]', (el) => el.closest('[role="menu"]') ?? el.parentElement?.closest("[data-testid]"), "menu"],
   ['[data-testid="turn-working-indicator"] > div > div:first-child > div > div', (el) => el, "loader"],

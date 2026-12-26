@@ -10,7 +10,7 @@ import { usePrefs } from "../prefs";
 import { readHostAppearance } from "../web/host";
 import { useRowSetup } from "./look";
 import type { thoughtSchema } from "./model";
-import { FadeIn, Row, useDisclosure, useEnter, useIndent, useSpacing, useStyles } from "./row";
+import { FadeIn, Row, useDisclosure, useEnter, useIndent, STEP_ROW, useStepSpacing, useStyles } from "./row";
 import type { Nestable } from "./tool-row";
 
 export function ThoughtItem({ item, theme, layout, timestamp, nested }: PluginTimelineItemProps<z.output<typeof thoughtSchema>> & Nestable) {
@@ -20,7 +20,7 @@ export function ThoughtItem({ item, theme, layout, timestamp, nested }: PluginTi
   const streaming = item.data.phase === "streaming";
   const [open, toggle] = useDisclosure(thinkingStartsOpen(look, streaming, readHostAppearance().autoExpandReasoning));
   const enter = useEnter(streaming);
-  const spacing = useSpacing(nested);
+  const spacing = useStepSpacing(nested);
   const text = useRevealedText(item.data.text, item.data.phase);
   const inset = useIndent("thought") ? 9 : 0;
   const firstLine = usePrefs().thoughtFirstLine && !open && !streaming ? thoughtFirstLine(text) : "";
@@ -37,7 +37,7 @@ export function ThoughtItem({ item, theme, layout, timestamp, nested }: PluginTi
     </View>
   );
   return (
-    <Animated.View style={[spacing, enter]}>
+    <Animated.View {...(nested ? {} : STEP_ROW)} style={[spacing, enter]}>
       <Row
         theme={theme}
         compact={layout.compact}

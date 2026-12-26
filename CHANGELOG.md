@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.219.6 - 2026-12-26
+
+- Single commands, command groups and thoughts use the same spacing. Expanding a group keeps its nested steps together.
+- Text replies keep their padding when streaming finishes, so the surrounding command rows stay in place.
+
 ## 0.219.5 - 2026-12-26
 
 - Activities shows the chat status and time on one quiet line. The Next card is gone. Needs you and Failed commands remain available.

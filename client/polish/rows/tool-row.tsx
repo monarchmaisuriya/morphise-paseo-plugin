@@ -18,7 +18,7 @@ import { useRowSetup } from "./look";
 import { detailBody, shownTarget, type ToolData, type ToolDetailData } from "./model";
 import { numberedLines, striped } from "./preview-lines";
 import { Prose } from "./prose";
-import { alpha, CodeLine, Expand, PMONO, Row, Scroll, type Styles, toneColor, useDisclosure, useEnter, useIndent, useSpacing, useStyles } from "./row";
+import { alpha, CodeLine, Expand, PMONO, Row, Scroll, type Styles, toneColor, useDisclosure, useEnter, useIndent, STEP_ROW, useStepSpacing, useStyles } from "./row";
 import { radius } from "../../../shared/design/tokens";
 
 /** Rows inside an open merged run sit flush in its list, without the timeline spacing. */
@@ -293,14 +293,14 @@ export function ToolItem({ item, theme, layout, agentId, timestamp, nested }: Pl
   const opens = !!d.detail || picture;
   const [open, toggle] = useDisclosure(opens && rowStartsOpen(look, d.kind, d.status, detailLines(d.detail), failedOpen));
   const enter = useEnter(d.status === "running");
-  const spacing = useSpacing(nested);
+  const spacing = useStepSpacing(nested);
   const indent = useIndent("tool");
   const c = theme.colors;
   const target = shownTarget(d, look.paths, d.path ? actions?.workspaceFolder(agentId) ?? null : null);
   const body = (preview: boolean) =>
     picture && actions ? <ImagePreview s={s} path={d.path!} actions={actions} theme={theme} /> : d.detail ? <ToolDetail data={d.detail} theme={theme} preview={preview} /> : null;
   return (
-    <Animated.View style={[spacing, enter, d.status === "canceled" ? { opacity: 0.55 } : null]}>
+    <Animated.View {...(nested ? {} : STEP_ROW)} style={[spacing, enter, d.status === "canceled" ? { opacity: 0.55 } : null]}>
       <Row
         theme={theme}
         compact={layout.compact}

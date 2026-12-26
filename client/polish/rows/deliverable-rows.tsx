@@ -10,6 +10,7 @@ import { createDeliverableStore } from "./deliverable-store";
 import { deliverableKey, finalDeliverables, outputImages, type DeliverableEntry } from "./deliverables";
 import { Prose } from "./prose";
 
+const ANSWER_MARK = { dataSet: { cpAnswer: "" } } as object;
 export const ANSWER_ROW_KIND = "polish-answer";
 export const answerSchema = z.object({ text: z.string(), messageId: z.string().optional(), pages: z.boolean().optional() });
 export function createDeliverableRows(actions: PageActions) {
@@ -66,7 +67,8 @@ export function createDeliverableRows(actions: PageActions) {
     if (sourceClaimed(props.agentId, entries, key, { activeTurn, running })) return null;
     const ownImages = outputImages(source.text);
     const images = data?.images ?? ownImages;
-    return <View style={{ minWidth: 0, gap: 12 }}>
+    // Match Paseo's streaming reply until web density styling sets the padding for both.
+    return <View {...ANSWER_MARK} style={{ minWidth: 0, gap: 12, paddingVertical: ownImages ? 0 : 12 }}>
       {!ownImages ? <Prose text={source.text} /> : null}
       {props.item.data.pages !== false ? data?.pages.map((page, index) => <Page key={page.id ?? index} {...props} item={{ ...props.item, data: page }} />) : null}
       {images?.length ? <ImagesItem {...props} item={{ ...props.item, data: { images } }} /> : null}
