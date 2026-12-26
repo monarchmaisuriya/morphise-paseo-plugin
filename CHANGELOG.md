@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.221.8 - 2026-12-26
+
+- Messages adds optional smooth scrolling for new replies and keeps your place when you send with Enter while reading earlier messages.
+- General → Extras adds browser audio control for inactive workspaces or inactive workspaces and tabs on Paseo Desktop. Playback continues.
+- Both features start off and can be changed independently without a reload.
+- Activities now calls the team card and its controls Swarm.
+
 ## 0.221.7 - 2026-12-26
 
 - Swarm uses quieter tabs, controls and cards across Overview, Board, Members, Graph and Raw.

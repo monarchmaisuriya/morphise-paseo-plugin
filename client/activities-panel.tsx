@@ -164,12 +164,12 @@ export function createActivitiesPanel(client: PluginClientContext, { artifacts =
           onBoard={team && (!teamStatus?.hasSwarm || teamStatus.state === "stopped") ? () => act("swarm:board", async () => {
             await client.rpc(swarmStartBoard, swarm);
             team.open(client, { workspaceId, agentId });
-          }, "Morphise Swarm started") : undefined}
+          }, "Swarm started") : undefined}
           onStart={() => act("swarm:start", () => client.rpc(swarmStart, { leadId: agentId, ownWorktrees }), "Swarm started")}
           onDiscard={() => act("swarm:discard", () => client.rpc(swarmDiscard, { leadId: agentId }), "Split discarded")}
           onFinish={() => act("swarm:finish", () => client.rpc(swarmFinish, { leadId: agentId }), "Sent what has come in")}
           openAgent={navigation ? (id) => navigation.openAgent({ agentId: id }) : undefined} /> : null;
-      const title = board ? "Morphise Swarm" : split ? "Swarm" : "Linked chats";
+      const title = board || split ? "Swarm" : "Linked chats";
       const details = <>
         {board && team ? <Row t={t} label="Open board" onPress={() => team.open(client, { workspaceId, agentId })}>
           <View style={{ flex: 1, minWidth: 0, gap: t.space.xs }}>
@@ -586,7 +586,7 @@ function SwarmBlock({ t, live, swarm, ownWorktrees, setOwnWorktrees, busy, onBoa
       {clash.length ? <Text accessibilityRole="alert" style={{ color: t.c.statusWarning, fontSize: t.text.meta.fontSize }}>Overlap: {clash.map((entry) => `${entry.file} is in ${entry.parts.join(" and ")}`).join("; ")}. Two agents editing one file can undo each other's work.</Text> : null}
       {onBoard ? <>
         <Text style={t.text.meta}>The coordinator assigns work to up to five workers. They share this workspace and can edit the same files.</Text>
-        <Button t={t} variant="primary" icon="Network" label={busy === "swarm:board" ? "Starting…" : "Start Morphise Swarm"} disabled={!!busy} onPress={onBoard} />
+        <Button t={t} variant="primary" icon="Network" label={busy === "swarm:board" ? "Starting…" : "Start Swarm"} disabled={!!busy} onPress={onBoard} />
         <Text style={t.text.meta}>Or run a fixed split without a board</Text>
       </> : null}
       <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: ownWorktrees }} aria-checked={ownWorktrees} onPress={() => setOwnWorktrees(!ownWorktrees)} style={{ flexDirection: "row", alignItems: "center", gap: t.space.sm, minHeight: t.compact ? 44 : 28 }}>

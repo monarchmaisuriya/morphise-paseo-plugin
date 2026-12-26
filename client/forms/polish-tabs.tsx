@@ -48,6 +48,11 @@ export function MessagesTab(form: Form): ReactNode {
           <PreviewWidth theme={form.theme} compact={form.compact}>{(compact) => <MessagesPreview theme={form.theme} prefs={prefs} chat={form.profile.chat} compact={compact} />}</PreviewWidth>
         </SettingsCard>
       </SettingsSection>
+      <SettingsSection title="Scrolling" info="Desktop and web. Follows new replies with a short glide unless reduced motion is on.">
+        <SettingsCard>
+          <SwitchField label="Smooth scroll" hint="While reading earlier messages, Enter sends without moving you. Press Enter again to jump to the latest reply." value={prefs.smoothScroll} onChange={(value) => set("smoothScroll", value)} />
+        </SettingsCard>
+      </SettingsSection>
       <SettingsSection title="Quick replies" info="Desktop and web. Questions with descriptions, previews or multiple selections keep their full layout.">
         <SettingsCard>
           <SwitchField label="Show compact choices for simple questions" value={prefs.quickReplies} onChange={(value) => set("quickReplies", value)} />

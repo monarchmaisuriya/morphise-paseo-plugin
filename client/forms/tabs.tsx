@@ -302,7 +302,7 @@ function ThemeSection({ form }: { form: Form }) {
 
 // Features ported from other plugins, each with its own switch (shared/extras.ts).
 function ExtrasSection({ form }: { form: Form }) {
-  const { set } = polishEditor(form);
+  const { prefs, set } = polishEditor(form);
   const prefsOn = (key: "phoneNotifySubagents" | "phoneNotifyCanceled") => form.profile.chat?.polish?.[key] === true;
   const test = useRpc(phoneNotifyTest);
   const [result, setResult] = useState<{ busy: boolean; text?: string; error?: string }>({ busy: false });
@@ -316,6 +316,13 @@ function ExtrasSection({ form }: { form: Form }) {
   return (
     <SettingsSection title="Extras" info="Features from other Paseo plugins, built into Morphise. Each one can be turned off.">
       <SettingsCard>
+        <SelectField
+          label="Mute browser audio"
+          hint="Paseo Desktop only. Keep playback running. Choose whether to mute other workspaces or also inactive tabs in each pane."
+          value={prefs.browserAudio}
+          options={[{ value: "never", label: "Never" }, { value: "workspaces", label: "Workspaces only" }, { value: "workspaces-and-tabs", label: "Workspaces and tabs" }]}
+          onChange={(value) => set("browserAudio", value)}
+        />
         {EXTRAS.map((extra) => <SwitchField key={extra.key} label={extra.title} hint={extra.info} value={extraOn(form.profile.chat, extra.key)} onChange={(value) => set(extra.key, value)} />)}
         {extraOn(form.profile.chat, "phoneNotify") ? (
           <>
@@ -331,6 +338,8 @@ function ExtrasSection({ form }: { form: Form }) {
 
 // Plugins Morphise ports code from (each file names its source; NOTICE.md holds the licences).
 const CREDITS: readonly { name: string; author: string; uses: string }[] = [
+  { name: "Smooth Scroll", author: "joonheeu", uses: "following replies and keeping your reading position" },
+  { name: "Mute inactive browsers", author: "kueronya", uses: "browser audio in inactive workspaces and tabs" },
   { name: "Chat Polish", author: "Hieu Le", uses: "chat rows, merged steps, pictures, pages, diagrams and the restyle" },
   { name: "Shell Yeah", author: "Steve Castaneda", uses: "the command runner behind /run and the Run buttons" },
   { name: "Quote", author: "Chechulin Serhii", uses: "the bar over selected text" },
