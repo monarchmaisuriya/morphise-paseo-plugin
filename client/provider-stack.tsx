@@ -10,7 +10,7 @@ export { PROVIDER_STACK_CHATS };
 // colours and overlapping left to right, with nothing behind them. Three stack tighter than two: on the web each icon behind
 // gets a round notch where the one in front sits, cut with a mask rather than painted in the row's colour, so it matches the row
 // in every state (hovered, selected) and theme. Native has no mask and keeps the plain overlap.
-export const PROVIDER_ICON_SIZE = 10;
+const PROVIDER_ICON_SIZE = 10;
 const BOX = PROVIDER_ICON_SIZE + 2;
 function notch(step: number) {
   const r = BOX / 2, gradient = `radial-gradient(circle ${r + 0.5}px at ${r - step}px ${r}px, transparent ${r}px, #000 ${r + 0.5}px)`;

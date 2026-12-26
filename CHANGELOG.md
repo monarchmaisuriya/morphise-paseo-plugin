@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.223.3 - 2026-12-26
+
+- Nested chat providers now match the 8 px status ring and line up with it on the opposite corner. The workspace provider stack stays at 10 px.
+
 ## 0.223.2 - 2026-12-26
 
 - Nested chats show the provider on the lower-left of the source tile, opposite the status indicator. Selecting a chat expands it to show its latest message.

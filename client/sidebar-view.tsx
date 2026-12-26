@@ -83,8 +83,8 @@ import { Button, Dropdown, Field, Icon as KitIcon, IconButton, MenuItem, Popover
 import { isDarkSurface, PURPLE, REMINDER_DUE, statusColor, tileColor, withAlpha } from "./ui/hues";
 import { usePulse } from "./ui/pulse";
 import { SidebarStatusMark } from "./sidebar-status-mark";
-import { SourceTile, TILE_SIZE, useChatSource } from "./source-tile";
-import { PROVIDER_ICON_SIZE, PROVIDER_STACK_CHATS, ProviderStack } from "./provider-stack";
+import { SourceTile, TILE_BADGE_RING, TILE_BADGE_SIZE, TILE_SIZE, useChatSource } from "./source-tile";
+import { PROVIDER_STACK_CHATS, ProviderStack } from "./provider-stack";
 import { providerIconColor } from "./provider-icons";
 // A chat row's tile, sized to its smaller text.
 import { isBotChat } from "../shared/chat-source";
@@ -585,10 +585,10 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
           <>
             {sub ? <StatusMark indicator={indicator} branch shared={shared} reason={attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title} /> : (
               <View style={{ width: TILE_SIZE, height: TILE_SIZE, flexShrink: 0 }}>
-                <MutedMark status><SourceTile source={source} status={{ indicator, reason: attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title, now: +now }} colors={props.theme.colors} /></MutedMark>
+                <MutedMark status><SourceTile paired source={source} status={{ indicator, reason: attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title, now: +now }} colors={props.theme.colors} /></MutedMark>
                 <View pointerEvents="none" testID={`morphise-chat-provider-${chat.provider}`} accessibilityLabel={`Provider: ${chat.provider}`}
-                  style={{ position: "absolute", left: -4, bottom: -4, padding: 2, borderRadius: 7, backgroundColor: props.theme.colors.surface2 }}>
-                  <MutedMark><ProviderIcon provider={chat.provider} hostId={reference.hostId} size={PROVIDER_ICON_SIZE} color={providerIconColor(chat.provider, props.theme.colors.foreground)} /></MutedMark>
+                  style={{ position: "absolute", left: 0, bottom: 0, padding: TILE_BADGE_RING, borderRadius: TILE_BADGE_SIZE / 2 + TILE_BADGE_RING, backgroundColor: props.theme.colors.surface2 }}>
+                  <MutedMark><ProviderIcon provider={chat.provider} hostId={reference.hostId} size={TILE_BADGE_SIZE} color={providerIconColor(chat.provider, props.theme.colors.foreground)} /></MutedMark>
                 </View>
               </View>
             )}
