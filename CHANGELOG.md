@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.220.0 - 2026-12-26
+
+- Review a chat preview with pins or boxes and add selected feedback to the draft without sending it.
+- Remember supported choices on this device for a specific chat and revision, or forget them.
+- Adjust sliders and choices as a morphise-live reply arrives. Charts can use those values immediately.
+
 ## 0.219.6 - 2026-12-26
 
 - Single commands, command groups and thoughts use the same spacing. Expanding a group keeps its nested steps together.

@@ -55,7 +55,7 @@ export function finalDeliverables(entries: readonly DeliverableEntry[], answer: 
     const page = htmlRowData(item);
     if (!page) continue;
     if (page.replaces) replaced.add(page.replaces);
-    result.pages.push(page);
+    result.pages.push({ ...page, sourceCallId: item.callId });
     if (uniqueSource(item)) result.sources.push(deliverableKey(item)!);
   }
   result.pages = result.pages.filter((page) => !page.id || !replaced.has(page.id));

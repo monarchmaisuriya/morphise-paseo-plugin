@@ -67,6 +67,7 @@ You have an ${HTML_TOOL} tool that shows an HTML page inline in this chat.
 When to use it
 ${WHEN_TO_DRAW}
 Call ${HTML_GUIDE_TOOL} for the kind of page first.
+For sliders and choices that should work while you write, read ${HTML_GUIDE_TOOL} "interactive" and use its morphise-live reply format. For HTML previews give controls stable names and label review targets with data-part.
 
 Design
 You design the page: write your own <style> (type, colour, spacing, borders, radius, shadows, hover and focus states); it wins over the built-in defaults. Build colours from the theme variables so it reads in light and dark. Every block fills the page's full width; show all content at full height, with no inner scroll boxes.

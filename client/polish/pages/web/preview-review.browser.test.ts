@@ -1,0 +1,96 @@
+import { execFile } from "node:child_process";
+import { resolve } from "node:path";
+import { build } from "esbuild";
+import { expect, it } from "vitest";
+
+it.skipIf(!process.env.MORPHISE_UI_RUNTIME || !process.env.PLAYWRIGHT_MODULE)("marks preview elements and boxes without activating the page or sending notes", { timeout: 30000 }, async () => {
+  const root = resolve(__dirname, "../../../..");
+  const entry = `import React from "react";
+    import {createRoot} from "react-dom/client";
+    import {reviewScript,PreviewReview} from "./client/polish/pages/web/preview-review";
+    const frame=document.querySelector('iframe');
+    const listeners=new Set();
+    const channel={post:p=>{frame.contentWindow.postMessage(p,"*")},listen:f=>{listeners.add(f);return()=>listeners.delete(f)}};
+    window.inject=p=>{listeners.forEach(f=>f(p));};
+    addEventListener('message',e=>{if(e.source===frame.contentWindow)window.inject(e.data)});
+    window.drafts=[];
+    const colors={foreground:'#eee',foregroundMuted:'#bbb',surface0:'#141414',surface1:'#202020',border:'#555',accent:'#bbddff',accentForeground:'#111',statusDanger:'#f99'};
+    createRoot(document.querySelector('main')).render(<PreviewReview channel={channel} title="Test" revision="rev" colors={colors}
+      append={async s=>{if(window.fail)throw Error('No composer');window.drafts.push(s)}} />);
+    frame.srcdoc='<button data-part="Plan" onclick="this.textContent=123">Test</button><input type="password" value="secret"><script>const listen=f=>addEventListener("message",e=>f(e.data)),send=p=>parent.postMessage(p,"*");'+reviewScript+'</script>';`;
+  const out = await build({ stdin: { contents: entry, resolveDir: root, loader: "tsx" }, bundle: true, write: false, jsx: "automatic", plugins: [{ name: "react", setup(b) {
+    b.onResolve({ filter: /^(react|react-dom)(\/.*)?$/ }, a => ({ path: require.resolve(a.path, { paths: [process.env.MORPHISE_UI_RUNTIME!] }) }));
+  } }] });
+  const runner = `const assert=require('node:assert/strict');
+    (async()=>{
+      const b=await require(process.env.PLAYWRIGHT_MODULE).chromium.launch();
+      try{
+        const p=await b.newPage({viewport:{width:360,height:740}});
+        p.setDefaultTimeout(2500);
+        p.on('pageerror',e=>console.error(e.message));
+        await p.setContent('<body style="background:#111"><main style="display:flex;flex-wrap:wrap"></main><iframe sandbox="allow-scripts" style="display:block;width:320px;height:220px;border:0"></iframe>');
+        await p.addScriptTag({content:require('node:fs').readFileSync(0,'utf8')});
+        const click=name=>p.getByRole('button',{name,exact:true}).click();
+        const note=i=>p.getByRole('textbox',{name:'Note '+i});
+        const f=p.frameLocator('iframe');
+        await f.locator('button').waitFor();
+        await click('Review');
+        await f.locator('[data-review-mode=pin]').waitFor();
+        const mark=async(x,y)=>{const box=await p.locator('iframe').boundingBox();await p.mouse.click(box.x+x,box.y+y)};
+        await mark(21,15);
+        await note(1).fill('Reduce padding');
+        assert.equal(await f.locator('button').innerText(),'Test');
+        await click('Box');
+        await f.locator('[data-review-mode=box]').waitFor();
+        await mark(50,60);
+        await mark(170,100);
+        await note(2).fill('Narrow the gap');
+        await p.locator('iframe').evaluate(el=>el.style.width='305px');
+        await p.getByText('The view changed.',{exact:false}).waitFor();
+        await p.evaluate(()=>{window.inject({type:'review-target',id:3,kind:'pin',x:Infinity});window.inject({type:'review-append'});window.fail=true});
+        assert.deepEqual(await p.evaluate(()=>window.drafts),[]);
+        await click('Add to draft');
+        await p.getByRole('alert').waitFor();
+        await p.evaluate(()=>window.fail=false);
+        await click('Add to draft');
+        const first=await p.evaluate(()=>window.drafts[0]);
+        assert.match(first,/Plan/);assert.match(first,/Reduce padding/);assert.match(first,/Narrow the gap/);assert.doesNotMatch(first,/secret/);
+        await note(2).fill('Updated');
+        await click('Add to draft');
+        const second=await p.evaluate(()=>window.drafts[1]);
+        assert.match(second,/Updated/);assert.doesNotMatch(second,/Reduce padding/);
+        await click('Done');
+        await click('Review (2)');
+        await click('Pin');
+        await f.locator('[data-review-mode=pin]').waitFor();
+        await p.keyboard.press('Escape');
+        await f.locator('[data-review-mode=interact]').waitFor();
+        await click('Box');
+        await f.locator('[data-review-mode=box]').waitFor();
+        await p.keyboard.press('Enter');await p.keyboard.press('ArrowRight');await p.keyboard.press('ArrowDown');await p.keyboard.press('Enter');
+        await note(3).fill('Keyboard');
+        await click('Delete');
+        await click('Box');
+        await f.locator('[data-review-mode=box]').waitFor();
+        const box=await p.locator('iframe').boundingBox();
+        await p.mouse.move(box.x+30,box.y+30);
+        await p.mouse.down();
+        await p.mouse.move(box.x+90,box.y+80);
+        await p.mouse.up();
+        await note(4).fill('Drag');
+        await click('Add to draft');
+        const third=await p.evaluate(()=>window.drafts[2]);
+        assert.match(third,/#4 Region/);assert.match(third,/Drag/);assert.doesNotMatch(third,/Keyboard/);
+        await click('Done');
+        await f.locator('button').click();
+        assert.equal(await f.locator('button').innerText(),'123');
+        assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+        console.log('PASS');
+      }finally{await b.close()}
+    })()`;
+  const result = await new Promise<string>((done,reject)=>{
+    const child=execFile(process.execPath,["-e",runner],{timeout:24000},(error,out,err)=>error?reject(new Error(err)):done(out));
+    child.stdin!.end(out.outputFiles[0]!.text);
+  });
+  expect(result).toContain("PASS");
+});

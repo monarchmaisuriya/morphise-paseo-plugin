@@ -191,13 +191,13 @@ export const SELF_CONTAINED_POLICY = "default-src 'none'; script-src 'unsafe-inl
  * after all of it. The parser still files the page's own <meta>, <style>, <title> and <link> into this head, folds its <html> attributes onto
  * the root and drops its doctype and <head> tag.
  */
-export function htmlPage(html: string, theme: string, standalone = false, session?: string) {
+export function htmlPage(html: string, theme: string, standalone = false, session?: string, tools?: string) {
   if (session !== undefined && !/^[a-zA-Z0-9-]{1,100}$/.test(session)) throw new Error("Expected a bounded alphanumeric HTML session ID");
   const mockup = pageMode(html) === "mockup";
   const policy = resourcePolicy(html) === "self-contained" ? SELF_CONTAINED_POLICY : PAGE_POLICY;
   const envelope = (script: string) => session === undefined ? script : script.replace(/parent\.postMessage\(\{/g, `parent.postMessage({version:1,session:${JSON.stringify(session)},`).replace('e.source===parent&&d&&', `e.source===parent&&d&&d.session===${JSON.stringify(session)}&&d.version===1&&`).replace('e.source === parent && d &&', `e.source === parent && d && d.session === ${JSON.stringify(session)} && d.version === 1 &&`);
   const readiness = session === undefined ? "" : `<script>(function(){function post(state){parent.postMessage({type:"morphise-page-status",version:1,session:${JSON.stringify(session)},state:state},"*");}addEventListener("error",function(){post("error");});addEventListener("unhandledrejection",function(){post("error");});document.addEventListener("DOMContentLoaded",function(){post("ready");});})();</script>`;
-  const head = `<meta http-equiv="Content-Security-Policy" content="${policy}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style id="cp-theme">${theme}</style><style>@layer kit-base,page;@layer kit-base{${KIT_BASE}${KIT_CSS_BASE}${KIT_LOOK}${KIT_CSS_LOOK}}${KIT_WIDGETS}${standalone ? STANDALONE : ""}</style>${readiness}<script>${envelope(BOOT)}</script><script>${envelope(KIT_SCRIPT)}</script>`;
+  const head = `<meta http-equiv="Content-Security-Policy" content="${policy}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style id="cp-theme">${theme}</style><style>@layer kit-base,page;@layer kit-base{${KIT_BASE}${KIT_CSS_BASE}${KIT_LOOK}${KIT_CSS_LOOK}}${KIT_WIDGETS}${standalone ? STANDALONE : ""}</style>${readiness}<script>${envelope(BOOT)}</script><script>${envelope(KIT_SCRIPT)}</script>${session && tools && !standalone ? `<script>${tools}</script>` : ""}`;
   return `<!doctype html><html><head>${head}</head>${mockup ? html : layerPageStyles(html)}`;
 }
 

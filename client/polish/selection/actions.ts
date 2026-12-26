@@ -41,13 +41,18 @@ export function hasComposer(composers: Composers, agentId: string): boolean {
  * The chat is named by id, so the text lands in the chat it came from with any number of tabs and
  * split panes; Paseo brings that chat's tab forward when it is not on screen.
  */
-export async function appendToComposer(composers: Composers, agentId: string, snippet: string): Promise<void> {
+export async function appendToComposer(composers: Composers, agentId: string, snippet: string, onFocusFailure?: () => void): Promise<void> {
   const composer = composers({ agentId })[0];
   if (!composer) throw new Error(say("noComposer"));
   const before = composer.prompt;
   const next = before + joinParagraph(before, snippet);
   composer.setPrompt(next);
-  await composer.focus({ selection: { start: next.length, end: next.length } });
+  try {
+    await composer.focus({ selection: { start: next.length, end: next.length } });
+  } catch (error) {
+    if (!onFocusFailure) throw error;
+    onFocusFailure();
+  }
 }
 
 /**
