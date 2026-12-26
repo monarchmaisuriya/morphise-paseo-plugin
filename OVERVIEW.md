@@ -1,6 +1,12 @@
 Morphise reshapes Paseo's interface from settings forms, adds a status-aware sidebar, and gives you a kanban task board with reminders that bring you back to the right chat at the right time. Change something under Settings, Plugins, Morphise and it saves on its own; every connected Paseo app updates within a moment, without a reload.
 
-Morphise's interface is English-only, regardless of the Paseo app language. User content and provider output retain their original language. No translation service is included.
+Morphise uses English. The Swarm Team panel also supports Simplified Chinese. User content and provider output keep their original language.
+
+**Quick replies.** Simple questions use compact quick replies on the web and desktop. Longer answers wrap. Detailed options and previews keep their full layout. Paseo still handles selection, custom answers and submission.
+
+**Swarm Team.** Use `/morphise-swarm <task>` to start a shared team. In a draft, choose a setup first. Starting authorizes the coordinator to run up to five workers at once in the same workspace. Workers consume provider quota and can edit shared files. The existing proposal and worktree flow remains available.
+
+Open the swarm board from Activities or Open Swarm Board. Search posts, reply, inspect workers, replay activity and stop the team. Stopping archives workers and retains local history. Mixed providers and discovery of external Antigravity history are off by default.
 
 ## What you can change
 
@@ -95,7 +101,7 @@ On desktop and browser web, color fields in Look (all theme roles and optional S
 
 ## Setup and limits
 
-Requires Paseo 0.22.0 or later, on both the daemon and the app.
+Requires Paseo 0.22.3 or later, on both the daemon and the app.
 
 - Agents uses Filter and Display panels like Tasks: Filter keeps all six filter categories and the conversation-search toggle; Display contains List/Board and the nine sort choices. Conversation search shows pending work, unavailable logs and failures instead of silently returning no results. The quick-add syntax example is in its placeholder; task-editor reminder and checklist saving is unchanged.
 - Session stats and "Search conversations" read the chats' log files on the daemon's computer: `~/.claude/projects` (or `CLAUDE_CONFIG_DIR`) and `~/.codex/sessions` (or `CODEX_HOME`). They never change those files, and they read a chat through Paseo's stored record only, so a finished agent is not started again. A log line that is not valid JSON makes the reading say so instead of showing smaller numbers.

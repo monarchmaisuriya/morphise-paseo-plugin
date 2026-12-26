@@ -1,3 +1,5 @@
+import { optionalTeam } from "./shared/team/register";
+import registerSwarmTeam from "./client/team/index.client";
 import { settingsRpc } from "@getpaseo/plugin";
 import { registerBranches } from "./client/branches/register";
 import { registerMachineCleanerClient } from "./client/machine-cleaner/register";
@@ -81,6 +83,7 @@ interface ListSubscription<Snapshot> {
 }
 
 export default function contribute(client: PluginClientContext) {
+  const stopSwarmTeam = optionalTeam(() => registerSwarmTeam(client));
   const stopMcpManager = registerMcpManagerClient(client);
   const stopSettingsTabs = registerSettingsTabs(client);
   sidebarViewControl.set(sidebarViewOf(client));
@@ -505,6 +508,7 @@ export default function contribute(client: PluginClientContext) {
   }, () => attentionReady.set(true));
 
   return () => {
+    stopSwarmTeam();
     stopMcpManager();
     stopAutoFix();
     stopSettingsTabs();

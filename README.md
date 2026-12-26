@@ -1,8 +1,8 @@
 # morphise
 
-Requires Paseo 0.22.0 or later. Provider artwork follows the selected host; Morphise keeps its own accent colours. Tab colours follow provider changes and reconnects, with directory observations released when the last agent tab closes. Existing selected-text queue behavior is unchanged.
+Requires Paseo 0.22.3 or later. Provider artwork follows the selected host; Morphise keeps its own accent colours. Tab colours follow provider changes and reconnects, with directory observations released when the last agent tab closes. Existing selected-text queue behavior is unchanged.
 
-Morphise's interface is English-only, independent of Paseo's app language. Translation services and full localization are not included. User-written text, filenames and provider output keep their original language.
+Morphise uses English. The Swarm Team panel also supports Simplified Chinese. User content and provider output keep their original language.
 
 ## Media inspection
 
@@ -138,7 +138,7 @@ Paseo's Files panel and its file tabs show the [Material Icon Theme](https://git
 
 ## Auto-fix pull requests
 
-Auto-fix is opt-in per agent. In a Git workspace, each chat has an **Auto-fix** pill under its message box; it shows the chat's Auto-fix status and opens an agent panel with status, the bound GitHub pull request, recent activity, an enable switch and Check now. `/autofix` enables the branch's PR, `/autofix <GitHub PR URL>` selects one, `/autofix now` checks, and `/autofix off` disables and revokes consent. The Command Center also has Toggle Auto-fix. Requires Paseo 0.22.0 or later on the daemon and app, plus an authenticated GitHub CLI on the daemon.
+Auto-fix is opt-in per agent. In a Git workspace, each chat has an **Auto-fix** pill under its message box; it shows the chat's Auto-fix status and opens an agent panel with status, the bound GitHub pull request, recent activity, an enable switch and Check now. `/autofix` enables the branch's PR, `/autofix <GitHub PR URL>` selects one, `/autofix now` checks, and `/autofix off` disables and revokes consent. The Command Center also has Toggle Auto-fix. Requires Paseo 0.22.3 or later on the daemon and app, plus an authenticated GitHub CLI on the daemon.
 
 The watcher reads settled CI failures, requested changes, unresolved review threads, optional PR conversation comments and merge conflicts. It batches actionable facts while the agent works and submits a follow-up after observing idle. If a new turn starts during delivery, host queue admission waits rather than interrupting or steering that turn. Each problem has a bounded attempt budget (three by default), then pauses. Merged/closed PRs stop polling. Settings control polling (15-3600 seconds, default 60), triggers, attempts (1-10), review-handling requests, notifications, bot filtering and extra prompt text. Automatic PR detection is off by default and cannot opt in a never-consented agent.
 
@@ -255,7 +255,7 @@ The Workbench Calendar was removed in v0.193.0.
 
 ## Install
 
-Requires Paseo 0.22.0 or later.
+Requires Paseo 0.22.3 or later.
 
 ```bash
 paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.191.0
@@ -362,6 +362,12 @@ When a chat has nothing left to do, **Close out** lists what it left behind. Eac
 In the Morphise sidebar, a workspace's second line says "Permission needed" or "Failed" instead of the latest message. With the helper on, it also says "Waiting on you" with the question, and "Ready to paste" until you open the result. Those two show only for workspaces of the host whose Morphise you use, not for other connected hosts.
 
 Everything except the goal, questions and text to paste comes from the chat's own history. Those three come from the **Activities helper** (Settings, Chat; off by default): after each turn of a top-level chat, a hidden helper agent on the chat's own provider and model reads the chat's first message (up to 2,000 characters) and its latest reply (up to 8,000), with key-shaped text hidden first, and answers in JSON. Its questions go when you answer one, send the chat any message or turn the helper off. Text shaped like a key or token (`sk-`, `ghp_`, `xox`, `AKIA`, private keys, long base64) is hidden. Briefs live on the daemon in `$PASEO_HOME/plugin-data/morphise/activities/`, one file per chat plus one for its dismissals, deleted when the chat is archived.
+
+**Quick replies.** Simple questions use compact quick replies on the web and desktop. Longer answers wrap. Detailed options and previews keep their full layout. Paseo still handles selection, custom answers and submission.
+
+**Swarm Team.** Use `/morphise-swarm <task>` to start a shared team. In a draft, choose a setup first. Starting authorizes the coordinator to run up to five workers at once in the same workspace. Workers consume provider quota and can edit shared files. The existing proposal and worktree flow remains available.
+
+Open the swarm board from Activities or Open Swarm Board. Search posts, reply, inspect workers, replay activity and stop the team. Stopping archives workers and retains local history. Mixed providers and discovery of external Antigravity history are off by default. Team records live under `$PASEO_HOME/plugin-data/morphise/teams` (default `~/.paseo/plugin-data/morphise/teams`). Use the Swarm settings to change board location or enable optional data sources. See [third-party notices](NOTICE.md) for attribution.
 
 **Swarm.** Ask a chat for a swarm (or parallel agents). It calls `swarm_propose` with 2 to 5 parts, each with a goal, its files and a done condition; nothing starts yet. Activities shows the split, warns when two parts name the same file, and offers each part its own worktree. **Start** creates each part as a sub-agent of the chat, with its model and mode; a part counts as done when a turn completes without ending in a question; when every part is done (or archived), Morphise sends all their results to the chat in one message (after its current turn), marked as the agents' reports rather than instructions. **Finish now** sends what has come in and stops waiting. The proposal shows the model and mode the parts will run with, and warns when that mode runs tools without asking. Worktrees branch from the repository's default branch, so the parts do not get the chat's uncommitted changes. Swarms cost about one agent's tokens per part, on your provider quota. Only top-level chats get the tool.
 

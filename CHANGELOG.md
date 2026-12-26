@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.221.0 - 2026-12-26
+
+Requires Paseo 0.22.3 or later on both the app and daemon.
+
+- Simple questions use compact quick replies on the web and desktop. Longer answers wrap. Detailed options and previews keep their full layout. Paseo still handles selection, custom answers and submission.
+- Use `/morphise-swarm <task>` to start a shared team. In a draft, choose a setup first. Starting authorizes the coordinator to run up to five workers at once in the same workspace. Workers consume provider quota and can edit shared files. The existing proposal and worktree flow remains available.
+- Open the swarm board from Activities or Open Swarm Board. Search posts, reply, inspect workers, replay activity and stop the team. Stopping archives workers and retains local history. Mixed providers and discovery of external Antigravity history are off by default.
+- Expanded workspace cards leave 4 px below the last nested highlight, matching the side inset.
+
 ## 0.220.0 - 2026-12-26
 
 - Review a chat preview with pins or boxes and add selected feedback to the draft without sending it.

@@ -1,6 +1,10 @@
 # Third-party notices
 
-Morphise includes code ported from the following MIT-licensed Paseo plugins. Each ported file says where it came from in its first comment.
+Morphise includes code ported from the following MIT-licensed Paseo plugins. The Swarm Team port is attributed by directory.
+
+## Swarm Team
+
+The code under `client/team/`, `server/team/`, `shared/team/` and `tests/team/` adapts [Paseo Swarm Team 0.3.0](https://github.com/JerryLiu369/paseo-swarm-team/tree/b3af43aa76d7429cf43689420863717b969b4876). The [MIT notice](third-party/swarm-team/LICENSE) and its [Antigravity Swarm notice](third-party/swarm-team/paseo-antigravity-swarm.txt) cover these directories. Morphise isolates team data, limits worker launches, and makes external discovery optional.
 
 ## Feature inspiration (not incorporated code)
 

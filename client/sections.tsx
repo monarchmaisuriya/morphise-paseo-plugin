@@ -1,3 +1,4 @@
+import { getAgentSwarmStatus, openSwarmPanel, subscribeSwarmStatus } from "./team/chrome";
 import type { PluginButton, PluginButtonIconProps, PluginClientContext } from "@getpaseo/plugin/client";
 import { SidebarRow, useToast } from "@getpaseo/plugin/client/ui";
 import type { Prompt } from "../shared/document";
@@ -383,7 +384,10 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
       name: "notes",
       key: ({ profile, stats }) => json([extraOn(profile.chat, "artifacts"), stats.enabled]),
       register({ profile, stats }, track) {
-        const cards = { artifacts: extraOn(profile.chat, "artifacts"), stats: stats.enabled };
+        const cards = {
+          artifacts: extraOn(profile.chat, "artifacts"), stats: stats.enabled,
+          team: { subscribe: subscribeSwarmStatus, read: getAgentSwarmStatus, open: openSwarmPanel },
+        };
         track(client.addAgentPanel({ id: "notes", title: "Notes", icon: "NotebookPen", Component: NotesPanel }));
         track(client.addAgentPanel({ id: "activities", title: "Activities", icon: "Activity", Component: createActivitiesPanel(client, cards) }));
         // The right sidebar's "+" menu lists only workspace panels, so Activities there is a workspace panel that follows
