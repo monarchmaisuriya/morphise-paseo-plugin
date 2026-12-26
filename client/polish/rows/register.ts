@@ -20,7 +20,7 @@ import { openAgentIds, subagentPaneShown, watchDom } from "../web/dom";
 import { readHostAppearance } from "../web/host";
 import { liveBlock } from "./live-block";
 import { setRowSetup } from "./look";
-import { agentEventData, noticeData, noticeSchema, planSchema, stepsSchema, thoughtSchema, todoData, todoSchema, toolData, toolSchema } from "./model";
+import { imageOnly, agentEventData, noticeData, noticeSchema, planSchema, stepsSchema, thoughtSchema, todoData, todoSchema, toolData, toolSchema } from "./model";
 import { NoticeItem } from "./notice-row";
 import { PlanItem } from "./plan-row";
 import { followAgent, forgetFrozenAgents, onShownAgent, onStaleSteps, onUnplacedStep, placeStep, resetMade, setMergeMin, setReplyFolding, setStepSkip, stepKey, type Phase } from "./steps";
@@ -149,12 +149,15 @@ export function registerChatRows(client: PluginClientContext, actions: RowAction
         return ownTodo(item);
       case "step": {
         if (item.type === "assistant_message" && live(item, phase)) {
-          return one("polish-answer", { text: item.text, pages: view.pages, streaming: phase === "streaming", ...(item.messageId && { messageId: item.messageId }) }, { staysVisibleWhenCollapsed: true });
+          return one("polish-answer", { text: item.text, streaming: phase === "streaming", ...(item.messageId && { messageId: item.messageId }) }, { staysVisibleWhenCollapsed: true });
         }
         const merged = stepRow(item, phase);
         if (merged) return merged;
         if (item.type === "assistant_message") {
-          if ((view.pages || view.images) && phase === "complete") return one("polish-answer", { text: item.text, pages: view.pages, ...(item.messageId && { messageId: item.messageId }) });
+          if ((view.pages || view.images) && phase === "complete") {
+            return one("polish-answer", { text: item.text, ...(item.messageId && { messageId: item.messageId }) },
+              imageOnly(item.text) ? { staysVisibleWhenCollapsed: true } : {});
+          }
           const images = view.images ? imageRowData(item.text) : undefined;
           return images ? one(IMAGES_ROW_KIND, images) : undefined;
         }

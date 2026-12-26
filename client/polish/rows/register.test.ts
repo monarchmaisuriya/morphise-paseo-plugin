@@ -137,7 +137,7 @@ describe("chat rows in the timeline", () => {
     const { run, transformers, stop } = register(undefined);
     expect(transformers.has("user_message")).toBe(false);
     expect(run("assistant_message", { type: "assistant_message", text: "Here you go" })?.items[0]).toMatchObject({ kind: "polish-answer", data: { text: "Here you go" } });
-    expect(run("assistant_message", { type: "assistant_message", text: "![shot](file:///a.png)" })?.items[0]?.kind).toBe("polish-answer");
+    expect(run("assistant_message", { type: "assistant_message", text: "![shot](file:///a.png)" })?.items[0]).toMatchObject({ kind: "polish-answer", staysVisibleWhenCollapsed: true });
     expect(run("assistant_message", { type: "assistant_message", text: "Still writing" }, "streaming")).toBeUndefined();
     stop();
   });
