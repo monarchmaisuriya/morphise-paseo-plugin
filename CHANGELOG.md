@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.223.5 - 2026-12-26
+
+- Nested chat titles now use 13 px at the default text scale and sit 1 px higher. Sidebar New badges use 10 px. Workspace titles, timestamps and row heights stay unchanged.
+
 ## 0.223.4 - 2026-12-26
 
 - Nested chats stay on one line when selected. The provider sits just below the bare source icon and moves left to make room for a status ring.
