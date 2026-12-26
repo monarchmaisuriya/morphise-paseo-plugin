@@ -477,3 +477,16 @@ test("a recent setup offers only visible choices even when the newest session ra
   })) as unknown as Parameters<typeof recentSetups>[0];
   assert.deepEqual(recentSetups(agents, null), [{ provider: "opencode", model: "m", mode: "build", thinking: "low" }]);
 });
+
+test("an approval is claimed only on an idle lead without an active coordinator", async () => {
+  const s = setup({ status: "running" });
+  let claims = 0;
+  const claim = async () => { claims++; };
+  await assert.rejects(s.runtime.start("lead", "go", claim), /busy/);
+  assert.equal(claims, 0);
+  s.agents.get("lead").status = "idle";
+  await s.runtime.start("lead", "go", claim);
+  await assert.rejects(s.runtime.start("lead", "go", claim), /already has a team/);
+  assert.equal(claims, 1);
+  assert.equal(s.sent.length, 1);
+});

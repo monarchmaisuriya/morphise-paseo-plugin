@@ -163,7 +163,7 @@ export class SwarmRuntime {
 
   // --- Start and stop -----------------------------------------------------------------------
 
-  async start(agentId: string, task: string) {
+  async start(agentId: string, task: string, consume?: (lead: PaseoAgent) => Promise<void>) {
     if (!validSessionId(agentId)) throw new Error("Invalid team session id.");
     if (!task.trim()) throw new Error("A team needs a task.");
     if (this.stopping.has(agentId)) throw new Error("The team is stopping. Try again after Stop completes.");
@@ -171,7 +171,7 @@ export class SwarmRuntime {
     const start = new AbortController();
     this.starting.set(agentId, start);
     try {
-      await this.startExisting(agentId, task);
+      await this.startExisting(agentId, task, consume);
     } finally {
       this.starting.delete(agentId);
     }
@@ -181,7 +181,7 @@ export class SwarmRuntime {
     if (this.disposed || this.starting.get(id)?.signal.aborted) throw new Error("The team was stopped.");
   }
 
-  private async startExisting(agentId: string, task: string) {
+  private async startExisting(agentId: string, task: string, consume?: (lead: PaseoAgent) => Promise<void>) {
     const handle = this.sdk.agents.ref(agentId);
     const agent = await this.agent(agentId);
     this.checkStart(agentId);
@@ -190,6 +190,7 @@ export class SwarmRuntime {
       throw new Error(`This session is ${current.name}, a worker in a swarm. Start a swarm from another session.`);
     }
     if (current) {
+      if (consume) throw new Error("This chat already has a team. Open its board.");
       await handle.send(task, { activeTurnBehavior: "queue" });
       return;
     }
@@ -206,6 +207,10 @@ export class SwarmRuntime {
     const existing = this.swarm(agentId);
     if (existing && (existing.running || existing.live().length > 1 || [...this.adding.keys()].some((key) => key.startsWith(`${agentId}/`)))) {
       throw new Error("Retry Stop before starting this team again.");
+    }
+    if (consume) {
+      await consume(agent);
+      this.checkStart(agentId);
     }
     const swarm =
       existing ??

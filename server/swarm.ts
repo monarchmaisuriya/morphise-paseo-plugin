@@ -2,6 +2,7 @@
 // The daemon side of a swarm: the lead's `swarm_propose` tool saves a split (nothing starts), the person starts it from
 // Activities, Morphise creates each part as a child agent of the lead, and once every child's turn has ended it sends
 // their results to the lead in one message. One swarm per lead at a time, at most SWARM_MAX_PARTS members.
+import { isDeepStrictEqual } from "node:util";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -15,11 +16,12 @@ import { TITLE_HELPER } from "./titles";
 const SAFE_ID = /^[A-Za-z0-9._:-]{1,200}$/;
 export const swarmDir = () => join(process.env.PASEO_HOME || join(homedir(), ".paseo"), "plugin-data", "morphise", "swarms");
 
+interface LeadSettings { provider: string; model?: string | null; currentModeId?: string | null; options?: Record<string, unknown> | null }
 interface ChildHandle { id: string }
 export interface SwarmPaseo {
   agents: {
     ref(id: string): {
-      refresh(): Promise<{ agent: { id: string; provider: string; model?: string | null; cwd: string; workspaceId?: string | null; currentModeId?: string | null; labels?: Record<string, string>; background?: boolean } } | null>;
+      refresh(): Promise<{ agent: LeadSettings & { id: string; cwd: string; workspaceId?: string | null; labels?: Record<string, string>; background?: boolean } } | null>;
       send(text: string, options?: { activeTurnBehavior?: "queue" | "steer" | "interrupt" }): Promise<void>;
       timeline: { refetch(options: { direction: "tail"; limit: number; wholeTurns?: boolean }): Promise<{ entries: readonly unknown[] }> };
     };
@@ -34,8 +36,11 @@ export function createSwarms(deps: SwarmDeps) {
   const api = () => { if (!paseo) throw new Error("Paseo is not connected yet"); return paseo; };
   const file = (id: string) => { if (!SAFE_ID.test(id)) throw new Error("Not an agent id"); return join(deps.dir(), `${id}.json`); };
   async function read(leadId: string): Promise<Swarm | null> {
-    try { const parsed = swarmSchema.safeParse(JSON.parse(await readFile(file(leadId), "utf8"))); return parsed.success ? parsed.data : null; }
-    catch { return null; }
+    try { return swarmSchema.parse(JSON.parse(await readFile(file(leadId), "utf8"))); }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+      throw new Error("Cannot read the saved swarm. Check the proposal before starting work.", { cause: error });
+    }
   }
   async function save(swarm: Swarm) {
     await mkdir(deps.dir(), { recursive: true, mode: 0o700 });
@@ -74,12 +79,37 @@ export function createSwarms(deps: SwarmDeps) {
   return {
     use(next: SwarmPaseo) { paseo ??= next; },
     read,
+    async launchTeam(leadId: string, approved: Swarm | null, start: (task: string, consume?: (lead: LeadSettings) => Promise<void>) => Promise<void>) {
+      if (!approved && locks.has(leadId)) throw new Error("A swarm action is in progress. Check Activities.");
+      return exclusive(leadId, async () => {
+        const current = await read(leadId);
+        if (!approved) {
+          if (current?.status === "proposed") throw new Error("Review or discard the pending proposal in Activities first.");
+          if (current?.status === "running" && !current.resultsSentAt) throw new Error("A split is already running in Activities.");
+          return start("");
+        }
+        if (current?.status !== "proposed" || !isDeepStrictEqual(current, approved)) throw new Error("The proposal changed or was already used. Review Activities.");
+        const task = ["Coordinate this approved split using the Morphise swarm board. Use one worker per part. Keep to these goals, file boundaries and done conditions.", JSON.stringify({ summary: current.summary, parts: current.parts })].join("\n");
+        let used = false;
+        try {
+          await start(task, async lead => {
+            if (current.model !== modelOf(lead) || current.mode !== (lead.currentModeId ?? null) || current.autoAccept !== (lead.options?.auto_accept === true)) throw new Error("The chat model or permissions changed. Request a fresh proposal.");
+            // Claim before dispatch. A lost response must never replay a paid launch.
+            await save({ ...current, status: "discarded" });
+            used = true;
+          });
+        } catch (error) {
+          if (!used) throw error;
+          throw new Error(String(error) + " Check the board before requesting a new proposal.");
+        }
+      });
+    },
     propose(leadId: string, input: { summary: string; parts: Swarm["parts"] }) {
       return exclusive(leadId, async () => {
         const current = await read(leadId);
         if (current?.status === "running" && !current.resultsSentAt) throw new Error("A swarm is already running for this chat. Its results come back when every part has reported; Finish now in Activities sends what has come in.");
         const lead = (await api().agents.ref(leadId).refresh().catch(() => null))?.agent;
-        return save({ version: 1, leadId, status: "proposed", summary: input.summary, parts: input.parts, ownWorktrees: true, members: [], proposedAt: new Date(deps.now()).toISOString(), startedAt: null, resultsSentAt: null, error: null, model: lead ? modelOf(lead) : null, mode: lead?.currentModeId ?? null });
+        return save({ version: 1, leadId, status: "proposed", summary: input.summary, parts: input.parts, ownWorktrees: true, members: [], proposedAt: new Date(deps.now()).toISOString(), startedAt: null, resultsSentAt: null, error: null, model: lead ? modelOf(lead) : null, mode: lead?.currentModeId ?? null, autoAccept: lead?.options?.auto_accept === true });
       });
     },
     discard(leadId: string) {
@@ -165,7 +195,7 @@ export function createSwarmTool(swarms: Swarms) {
   return defineAgentTool({
     name: SWARM_TOOL,
     title: "Propose a swarm",
-    description: `Propose splitting the user's task into ${2}-${SWARM_MAX_PARTS} independent parts, each done by its own agent in parallel. Use it only when the user asks for a swarm, parallel agents or a split. Nothing starts until the user approves the split in the chat's Activities tab. Give each part its own files so no two parts edit the same file, and a concrete done condition. After calling it, tell the user to review and start it in Activities; the results will come back to you in one message.`,
+    description: `Prefer this Morphise tool over native subagents when the user requests a swarm. Propose splitting the user's task into ${2}-${SWARM_MAX_PARTS} independent parts, each done by its own agent in parallel. Use it only when the user asks for a swarm, parallel agents or a split. Nothing starts until the user approves the split in the chat's Activities tab. Give each part its own files so no two parts edit the same file, and a concrete done condition. After calling it, tell the user to review and start it in Activities; the results will come back to you in one message.`,
     input: proposalInput,
     async execute(input, { agent }) {
       if (agent.metadata?.[TEAM_ID] || agent.parentAgentId || (agent as { background?: boolean }).background || agent.metadata?.[TITLE_HELPER] === true) return { text: "Only the user's own top-level chat can propose a swarm.", isError: true };
@@ -180,8 +210,10 @@ export function createSwarmTool(swarms: Swarms) {
 
 /** For `agent.open.before`: top-level interactive chats get the tool. */
 export function swarmToolHook(tool: ReturnType<typeof createSwarmTool>) {
-  return async <Request extends { purpose: string; background?: boolean; labels?: Readonly<Record<string, string>>; metadata?: Readonly<Record<string, unknown>>; capabilities?: Parameters<typeof deliverableTools>[0]; tools: AgentToolDefinition[] }>({ request }: { request: Request }): Promise<Request | undefined> => {
+  return async <Request extends { purpose: string; appendSystemPrompt?: string[]; background?: boolean; labels?: Readonly<Record<string, string>>; metadata?: Readonly<Record<string, unknown>>; capabilities?: Parameters<typeof deliverableTools>[0]; tools: AgentToolDefinition[] }>({ request }: { request: Request }): Promise<Request | undefined> => {
     if (request.metadata?.[TEAM_ID] || request.purpose === "history" || request.background === true || request.labels?.["paseo.parent-agent-id"] || request.metadata?.[TITLE_HELPER] === true) return undefined;
-    return deliverableTools(request.capabilities, [tool]).length ? { ...request, tools: [...request.tools, tool] } : undefined;
+    if (!deliverableTools(request.capabilities, [tool]).length) return undefined;
+    const preference = `When the user asks for a swarm or parallel agents, prefer Morphise: call ${SWARM_TOOL} before any native delegation. Wait for approval in Activities. Do not also start native subagents. Respect an explicit request for native agents instead. If the tool is unavailable, explain how to use /morphise-swarm <task>.`;
+    return { ...request, tools: [...request.tools, tool], ...(request.capabilities?.appendSystemPrompt ? { appendSystemPrompt: [...(request.appendSystemPrompt ?? []), preference] } : {}) };
   };
 }

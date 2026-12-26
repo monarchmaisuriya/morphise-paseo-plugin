@@ -78,7 +78,7 @@ export default function contribute(server: PluginServerContext) {
   const stopWorkspacePr = registerWorkspacePr(server);
   // Activities: each chat's brief beside the chat, and swarms a lead chat proposes and the person starts there.
   const stopActivities = registerActivities(server);
-  const stopSwarmTeam = optionalTeam(() => registerSwarmTeam(server));
+  const stopSwarmTeam = optionalTeam(() => registerSwarmTeam(server, stopActivities.swarms));
   // The File item: the workspace's files, and a new empty file inside its folder.
   registerFileTab(server);
   registerFileIcons(server);

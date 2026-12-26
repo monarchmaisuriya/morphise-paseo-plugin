@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.221.1 - 2026-12-26
+
+- Eligible main chats now ask the model to use Morphise's proposal tool first for swarm requests. Free-text routing depends on provider support and model behavior. Use `/morphise-swarm <task>` for a direct start in an idle chat without a pending proposal.
+- Review a proposal in Activities and choose **Start Morphise Swarm** to send it to a coordinator. Up to five workers share your workspace and consume provider quota. The fixed split with separate worktrees remains available.
+- Activities groups recent native subagent calls, linked child chats and the shared board under Swarm. Native rows show the latest reported call status. Use the subagents menu above the message box for provider details. Existing work stays where it started.
+- Shared starts reject stale proposals, changed permissions and duplicate approvals. If dispatch fails after approval, check the board before requesting a new proposal.
+
 ## 0.221.0 - 2026-12-26
 
 Requires Paseo 0.22.3 or later on both the app and daemon.

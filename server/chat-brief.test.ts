@@ -299,3 +299,9 @@ it("shows the latest turns when the older messages cannot be read, and tries aga
   await settleSoon();
   expect((await store.view("chat")).brief).toMatchObject({ whole: true, activity: { length: 60 } });
 });
+
+it("shows a running child before its first brief, excluding background and archived sessions", async () => {
+  const { paseo } = fakePaseo({});
+  paseo.agents.list = async () => ({ entries: [{ agent: { id: "kid", status: "running", title: "Check" } }, { agent: { id: "hidden", background: true } }, { agent: { id: "old", archivedAt: "now" } }] });
+  expect((await storeWith(paseo).view("lead")).members).toEqual([{ agentId: "kid", title: "Check", state: "working", goal: null, needsYou: 0 }]);
+});

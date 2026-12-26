@@ -19,7 +19,7 @@ it("registers distinct team and approved-split endpoints on the same host", () =
     },
   } as unknown as PluginServerContext;
   const off = registerActivities(server);
-  const stop = registerTeam(server);
+  const stop = registerTeam(server, off.swarms);
   try {
     expect(names.has("swarm.start")).toBe(true);
     expect(names.has("team.start")).toBe(true);
@@ -54,11 +54,66 @@ it("unwinds partial team registration and leaves the rest of Morphise available"
     addHook: () => { throw new Error("hook unavailable"); },
   } as unknown as PluginServerContext;
   try {
-    const stop = optionalTeam(() => registerTeam(host));
+    const stop = optionalTeam(() => registerTeam(host, { launchTeam: async () => { throw new Error("unexpected start"); } }));
     expect(log).toHaveBeenCalledWith("[morphise] Swarm team unavailable", expect.objectContaining({ message: "hook unavailable" }));
     await expect(start!()).rejects.toThrow("Team runtime is closed.");
     stop();
   } finally {
     log.mockRestore();
+  }
+});
+
+it("the real board handler keeps busy approvals and consumes an exact approval before dispatch", async () => {
+  const { vi } = await import("vitest");
+  const { mkdtemp, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const dir = await mkdtemp(join(tmpdir(), "morphise-board-approval-"));
+  vi.stubEnv("PASEO_HOME", dir);
+  vi.resetModules();
+  const { default: contribute } = await import("../../server/team/index.server");
+  const { createSwarms } = await import("../../server/swarm");
+  const swarms = createSwarms({ dir: () => dir, now: Date.now, log: () => {}, changed: () => {} });
+  const handlers = new Map<string, (...args: any[]) => Promise<unknown>>();
+  const host = {
+    registerSettings: () => ({ read: async () => ({ status: "ready", values: {} }) }),
+    handle: ({ name }: { name: string }, fn: any) => handlers.set(name, fn),
+    addHook: (name: string, fn: any) => { handlers.set(name, fn); return () => handlers.delete(name); },
+  } as unknown as PluginServerContext;
+  const off = contribute(host, swarms);
+  try {
+    const agent = { id: "testlead", provider: "claude", model: "opus", currentModeId: "auto", cwd: dir, status: "idle", metadata: {}, options: { auto_accept: false } };
+    const sends: string[] = [];
+    const handle = {
+      id: agent.id,
+      refresh: async () => ({ agent }),
+      setMetadata: async (patch: object) => Object.assign(agent.metadata, patch),
+      reload: async () => handlers.get("agent.open.before")!({ request: { agentId: agent.id, metadata: agent.metadata, purpose: "interactive", tools: [], capabilities: { tools: true, disabledTools: [], appendSystemPrompt: true } } }, { paseo }),
+      send: async (text: string) => {
+        expect((await swarms.read(agent.id))?.status).toBe("discarded");
+        sends.push(text);
+      },
+    };
+    const paseo = { agents: { ref: () => handle } };
+    swarms.use(paseo as never);
+    const approval = await swarms.propose(agent.id, { summary: "Release", parts: ["Server", "Client"].map(title => ({ title, goal: "Review", files: [title], done: "Verified" })) });
+    const start = () => handlers.get("swarm.start-board")!(approval, { paseo });
+    agent.status = "running";
+    await expect(start()).rejects.toThrow(/busy/);
+    agent.status = "idle";
+    agent.options.auto_accept = true;
+    await expect(start()).rejects.toThrow(/permissions changed/);
+    agent.options.auto_accept = false;
+    expect(await swarms.read(agent.id)).toEqual(approval);
+    const race = await Promise.allSettled([start(), handlers.get("team.start")!({ agentId: agent.id, task: "competing" }, { paseo })]);
+    expect(race.map(result => result.status)).toEqual(["fulfilled", "rejected"]);
+    expect(sends).toHaveLength(1);
+    expect(sends[0]).toContain("Verified");
+    await expect(start()).rejects.toThrow(/already used/);
+  } finally {
+    off();
+    vi.unstubAllEnvs();
+    vi.resetModules();
+    await rm(dir, { recursive: true, force: true });
   }
 });

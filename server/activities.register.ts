@@ -25,7 +25,7 @@ export function registerActivities(server: PluginServerContext) {
     }),
     server.addHook("agent.permission.before", async ({ agent, request }, { paseo }) => { connect(paseo); await store.permissionOpened(asAgent(agent), request); }),
     server.addHook("agent.permission.after", async ({ agent, requestId }, { paseo }) => { connect(paseo); await store.permissionClosed(asAgent(agent), requestId); }),
-    server.addHook("agent.archive.after", async ({ agent }) => { await store.archived(agent.id); const lead = agent.metadata[SWARM_MEMBER]; await swarms.archived(agent.id, agent.parentAgentId, typeof lead === "string" ? lead : null); }),
+    server.addHook("agent.archive.after", async ({ agent }) => { await store.archived(agent.id); if (agent.parentAgentId) store.notify(agent.parentAgentId); const lead = agent.metadata[SWARM_MEMBER]; await swarms.archived(agent.id, agent.parentAgentId, typeof lead === "string" ? lead : null); }),
     server.addHook("agent.open.before", async (payload, { paseo }) => { connect(paseo); return swarmHook(payload); }),
   ];
   server.handle(briefRead, async ({ agentId }, { paseo }) => { connect(paseo); return store.view(agentId); });
@@ -57,5 +57,5 @@ export function registerActivities(server: PluginServerContext) {
   server.handle(swarmStart, async ({ leadId, ownWorktrees }, { paseo }) => { connect(paseo); return swarms.start(leadId, ownWorktrees); });
   server.handle(swarmDiscard, async ({ leadId }) => swarms.discard(leadId));
   server.handle(swarmFinish, async ({ leadId }, { paseo }) => { connect(paseo); return swarms.finish(leadId); });
-  return () => { stops.forEach((stop) => stop()); store.stop(); };
+  return Object.assign(() => { stops.forEach((stop) => stop()); store.stop(); }, { swarms });
 }

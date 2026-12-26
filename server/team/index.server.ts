@@ -1,3 +1,5 @@
+import type { Swarms } from "../swarm";
+import { swarmStartBoard } from "../../shared/swarm";
 import { registerTeamParts } from "../../shared/team/register";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { canonicalBrainFile, brainPrefix, isValidId } from "./agy-resolve";
@@ -39,7 +41,7 @@ const NO_SWARM: SwarmStatusSummary = {
   member: null,
 };
 
-export default function contribute(server: PluginServerContext) {
+export default function contribute(server: PluginServerContext, proposals: Pick<Swarms, "launchTeam">) {
   const settings = server.registerSettings(SWARM_SETTINGS);
   const enabled = async (key: "mixedProviders" | "externalHistory") => {
     const state = await settings.read();
@@ -61,7 +63,12 @@ export default function contribute(server: PluginServerContext) {
 
     server.handle(startSwarmRpc, async ({ agentId, task }, { paseo }) => {
       runtime.attach(paseo);
-      await runtime.start(agentId, task);
+      await proposals.launchTeam(agentId, null, () => runtime.start(agentId, task));
+      return { started: true };
+    });
+    server.handle(swarmStartBoard, async (approved, { paseo }) => {
+      runtime.attach(paseo);
+      await proposals.launchTeam(approved.leadId, approved, (task, consume) => runtime.start(approved.leadId, task, consume));
       return { started: true };
     });
     server.handle(startNewSwarmRpc, async (input, { paseo }) => {

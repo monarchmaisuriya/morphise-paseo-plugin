@@ -155,3 +155,45 @@ it("sends when the last open member is archived", async () => {
   await swarms.archived("kid-2", "lead", "lead");
   expect(sent).toHaveLength(1);
 });
+
+it("prefers an approved Morphise swarm, preserving earlier guidance and provider limits", async () => {
+  const hook = swarmToolHook(createSwarmTool(swarmsWith(fake().paseo).swarms));
+  const request = { purpose: "interactive", tools: [], appendSystemPrompt: ["existing"], capabilities: { tools: true, disabledTools: [], appendSystemPrompt: true, mcpServers: true } };
+  expect((await hook({ request }))?.appendSystemPrompt).toEqual(["existing", expect.stringMatching(/swarm_propose.*native/)]);
+  expect((await hook({ request: { ...request, capabilities: { ...request.capabilities, appendSystemPrompt: false } } }))?.appendSystemPrompt).toEqual(["existing"]);
+});
+
+it("serializes the shared board with split starts and rejects unreviewed replacements", async () => {
+  const { paseo, created } = fake();
+  const { swarms } = swarmsWith(paseo);
+  const proposal = await swarms.propose("lead", { summary: "Add export", parts });
+  const calls: string[] = [];
+  const launch = async (task: string, consume?: (lead: { provider: string; model: string; currentModeId: string }) => Promise<void>) => { await consume?.({ provider: "claude", model: "opus", currentModeId: "acceptEdits" }); calls.push(task); };
+  await expect(swarms.launchTeam("lead", null, launch)).rejects.toThrow(/proposal/);
+  await expect(swarms.launchTeam("lead", { ...proposal, summary: "changed" }, launch)).rejects.toThrow(/changed/);
+  const starts = await Promise.allSettled([swarms.launchTeam("lead", proposal, launch), swarms.start("lead", false), swarms.launchTeam("lead", proposal, launch)]);
+  expect(starts.map(result => result.status)).toEqual(["fulfilled", "rejected", "rejected"]);
+  expect(calls).toHaveLength(1);
+  expect(calls[0]).toContain("server/api.ts");
+  expect(calls[0]).toContain("button shows");
+  expect(created).toEqual([]);
+});
+
+it("does not replay a failed shared launch", async () => {
+  const { swarms } = swarmsWith(fake().paseo);
+  const proposal = await swarms.propose("lead", { summary: "Export", parts });
+  await expect(swarms.launchTeam("lead", proposal, async (_, consume) => { await consume!({ provider: "claude", model: "opus", currentModeId: "acceptEdits" }); throw new Error("offline"); })).rejects.toThrow("offline");
+  await expect(swarms.launchTeam("lead", proposal, async () => {})).rejects.toThrow(/changed/);
+});
+
+it("rejects unreadable proposals and changes to unattended permissions", async () => {
+  const { swarms } = swarmsWith(fake().paseo);
+  const approved = await swarms.propose("lead", { summary: "Export", parts });
+  await expect(swarms.launchTeam("lead", approved, async (_, consume) => {
+    const lead = { provider: "claude", model: "opus", currentModeId: "acceptEdits", options: { auto_accept: true } };
+    await consume!(lead);
+  })).rejects.toThrow(/permissions changed/);
+  const { writeFile } = await import("node:fs/promises");
+  await writeFile(join(dir, "lead.json"), "{");
+  await expect(swarms.launchTeam("lead", null, async () => {})).rejects.toThrow();
+});
