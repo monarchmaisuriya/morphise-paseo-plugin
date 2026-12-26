@@ -110,19 +110,19 @@ const byId: Compare = (left, right) => left.id.localeCompare(right.id);
 // Newest first; missing times last.
 const newest = (pick: (workspace: ArrangeWorkspace) => string | null): Compare => (left, right) => (pick(right) ?? "").localeCompare(pick(left) ?? "");
 
-export function compareWorkspaces(config: View): Compare {
+export function compareWorkspaces<W extends ArrangeWorkspace = ArrangeWorkspace>(config: View, activity: (left: W, right: W) => number = byActivity): (left: W, right: W) => number {
   const rank = new Map(config.statusOrder.map((indicator, index) => [indicator, index]));
   const byStatus: Compare = (left, right) => (rank.get(left.indicator) ?? 0) - (rank.get(right.indicator) ?? 0);
   const byPin: Compare = (left, right) => Number(right.pinnedAt !== null) - Number(left.pinnedAt !== null);
   const primary = {
     status: byStatus,
-    activity: byActivity,
+    activity,
     name: byName,
     created: newest((workspace) => workspace.createdAt),
     statusChanged: newest((workspace) => workspace.statusEnteredAt),
     changes: (left: ArrangeWorkspace, right: ArrangeWorkspace) => changedLines(right) - changedLines(left),
   }[config.orderBy];
-  const secondary = config.thenBy === "name" ? byName : byActivity;
+  const secondary = config.thenBy === "name" ? byName : activity;
   // Ties fall back to the newest workspace, as Paseo's own list orders them, then the name.
   const rules = [byPin, primary, secondary, newest((workspace) => workspace.createdAt), byName, byId];
   return (left, right) => {
