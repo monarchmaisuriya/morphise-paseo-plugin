@@ -44,6 +44,8 @@ export function useChatSource(agent: { key: string; id: string } | null, input: 
 }
 
 export const TILE_SIZE = 24;
+export const TILE_BADGE_SIZE = 8;
+export const TILE_BADGE_RING = 2;
 
 const DOT_OVERLAP = 2;
 
@@ -52,17 +54,19 @@ const DOT_OVERLAP = 2;
  * corner (the same dot, colours and pulse as everywhere else). The source icon is monochrome, in the theme's main text colour; only the dot
  * carries colour. The sidebar's mute setting fades a whole inactive row.
  */
-export function SourceTile({ source, status, colors, size = TILE_SIZE }: { source: ChatSource; status?: { indicator: Indicator; reason?: string | null; enteredAt?: string | null; now?: number } | null; colors: Tokens["c"]; size?: number }) {
+export function SourceTile({ source, status, colors, size = TILE_SIZE, paired = false }: { paired?: boolean; source: ChatSource; status?: { indicator: Indicator; reason?: string | null; enteredAt?: string | null; now?: number } | null; colors: Tokens["c"]; size?: number }) {
   const dot = status ? statusDot(status.indicator) : null;
   const explanation = `${CHAT_SOURCE_LABELS[source]}${status ? `. ${dot ? `${STATUS_DOT_LABELS[dot.dot]}. ` : ""}${statusTooltip(status.indicator, status.reason, status.enteredAt, status.now ?? Date.now())}` : ""}`;
   const tooltip = useTooltip(explanation, colors);
-  const dotSize = size < TILE_SIZE ? 7 : 8, ring = 2;
+  const dotSize = size < TILE_SIZE ? 7 : TILE_BADGE_SIZE, ring = TILE_BADGE_RING;
   // The dot overlaps the source icon's lower-right corner by DOT_OVERLAP px (the tab's dot sits centred on its icon's corner;
   // this one overlaps less), ringed in the tile's colour so it reads as cut out of the icon, and kept inside the tile.
   const glyph = Math.round(size * 0.58), inset = (size - glyph) / 2;
   const dotOffset = Math.max(0, inset - (dotSize - DOT_OVERLAP) - ring);
   return <View ref={tooltip} testID={`morphise-source-tile-${source}`} accessibilityLabel={explanation} style={{ width: size, height: size, borderRadius: 6, backgroundColor: colors.surface2, alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-    <Icon name={CHAT_SOURCE_ICONS[source]} size={glyph} color={colors.foreground} />
+    <View style={paired ? { bottom: 2 } : undefined}>
+      <Icon name={CHAT_SOURCE_ICONS[source]} size={glyph} color={colors.foreground} />
+    </View>
     {dot ? <View style={{ position: "absolute", right: dotOffset, bottom: dotOffset }}><StatusSpinner dot={dot.dot} spin={dot.spin} colors={colors} size={dotSize} stroke={1.5} halo={{ width: ring, color: colors.surface2 }} testID={`morphise-status-dot-${dot.dot}`} /></View> : null}
   </View>;
 }
