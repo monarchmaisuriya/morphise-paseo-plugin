@@ -11,6 +11,7 @@ import { resourcePolicy } from "../../../shared/polish/page-policy";
 import { Icon, IconButton, type Tokens, useTokens, tokens } from "../../ui/kit";
 import { cannotHover, downloadFile } from "../../web";
 import type { PolishContext } from "../context";
+import { choiceScope } from "./web/preview-channel";
 import { appendToComposer } from "../selection/actions";
 import { useReplaced } from "./replaced";
 import { useT } from "../i18n";
@@ -31,6 +32,7 @@ export interface PageActions {
 // The actions with the chat's workspace, for Save. Looked up only by the chat's own row (ChatHtmlItem): plugin state hooks
 // (useAgent) run only inside a plugin host, and Settings' preview draws the same row outside one.
 interface ChatPageActions extends PageActions {
+  hostId?: string;
   workspaceId: string | null;
 }
 
@@ -41,7 +43,7 @@ const fileName = (title: string, extension: string) => `${title.replace(/[^\p{L}
 export function createHtmlItem(actions: PageActions) {
   return function ChatHtmlItem(props: PluginTimelineItemProps<HtmlData>) {
     const workspaceId = useAgent(props.agentId, (agent) => agent.workspaceId ?? null) ?? null;
-    return <HtmlItem {...props} actions={{ ...actions, workspaceId }} />;
+    return <HtmlItem {...props} actions={{ ...actions, workspaceId, hostId: props.host?.id }} />;
   };
 }
 
@@ -181,8 +183,8 @@ function HostHtmlPage(props: PageProps) {
   const read = useRpc(readPageImage), open = useRpc(openHtml), keep = useRpc(keepPage);
   return <HtmlPage {...props} services={{ read, open, keep }} />;
 }
-function HtmlPage({ html, title, heights, agentId, theme, compact, id, actions, services, checkStatus }: PageProps & { services: PageServices }) {
-  const owner = useMemo(() => ({ agentId, id, read: services.read, open: services.open, keep: services.keep }), [agentId, id, services.read, services.open, services.keep]);
+function HtmlPage({ html, title, heights, agentId, theme, compact, id, sourceCallId, actions, services, checkStatus }: PageProps & { services: PageServices }) {
+  const owner = useMemo(() => ({ agentId, id, sourceCallId, hostId: actions?.hostId, read: services.read, open: services.open, keep: services.keep }), [agentId, id, sourceCallId, actions?.hostId, services.read, services.open, services.keep]);
   const page = useInlinedImages(html, agentId, services.read);
   const c = theme.colors;
   const tk = useTokens(theme, compact);
@@ -234,6 +236,11 @@ function HtmlPage({ html, title, heights, agentId, theme, compact, id, actions, 
     if (!actions) return toast.show(t("chat.toast.askInChat"));
     void appendToComposer(actions.composers, agentId, text).catch((error: unknown) => toast.error(error instanceof Error ? error.message : String(error)));
   };
+  const tools = actions && agentId ? {
+    scope: choiceScope({ hostId: actions.hostId, workspaceId: actions.workspaceId, agentId, sourceCallId, id, html }),
+    revision: id ?? sourceCallId ?? title,
+    append: (text: string) => appendToComposer(actions.composers, agentId, text, () => toast.error("Notes added. Open the message box to review them.")),
+  } : undefined;
   const button = (icon: string, label: string, onPress: () => void) => <IconButton key={label === t("chat.fullScreen") || label === t("chat.closeFullScreen") ? "page-fullscreen-toggle" : icon} t={tk} icon={icon} label={label} onPress={onPress} size="sm" />;
   const shared = [
     ...(actions && id ? [button("BookmarkPlus", t("chat.savePage"), () => savePage(id, actions))] : []),
@@ -268,7 +275,7 @@ function HtmlPage({ html, title, heights, agentId, theme, compact, id, actions, 
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 2, opacity: full || hovered || cannotHover() ? 1 : 0 }}>{[button(full ? "X" : "Maximize2", t(full ? "chat.closeFullScreen" : "chat.fullScreen"), toggleFull), ...shared]}</View>
       </View>
       {/* A stand-in at the frame's last size (or the daemon's measured height) while images load, so the chat doesn't move when the page arrives. */}
-      {page === undefined ? <PageLoading color={c.foregroundMuted} height={limitFrameHeight(lastFrameHeight(html, heights), limit)} /> : <HtmlFrame html={page} id={html} owner={owner} title={title} colors={c} compact={compact} heights={heights} fill={full} onEscape={() => setFull(false)} onAsk={onAsk} exporter={exporter} />}
+      {page === undefined ? <PageLoading color={c.foregroundMuted} height={limitFrameHeight(lastFrameHeight(html, heights), limit)} /> : <HtmlFrame html={page} id={html} owner={owner} tools={tools} title={title} colors={c} compact={compact} heights={heights} fill={full} onEscape={() => setFull(false)} onAsk={onAsk} exporter={exporter} />}
     </View>
     </View>
   );

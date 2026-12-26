@@ -120,6 +120,19 @@ describe("chat rows in the timeline", () => {
     expect(fake.renderers).toEqual([]);
   });
 
+  it("projects live controls before completion and keeps normal and native streaming replies unchanged", () => {
+    const { run, stop } = register(undefined);
+    const start = 'Hello\n```morphise-live\n{"type":"range","id":"n","label":"Seats","min":1,"max":8,"step":1,"value":3}';
+    const reply = (text: string) => ({ type: "assistant_message", messageId: "one", text });
+    expect(run("assistant_message", reply(start), "streaming")).toBeUndefined();
+    const live = reply(start + "\n");
+    expect(run("assistant_message", live, "streaming")?.items[0]).toMatchObject({ kind: "polish-answer", data: { messageId: "one", streaming: true } });
+    expect(run("assistant_message", reply(start + "\n```"), "complete")?.items[0]).toMatchObject({ kind: "polish-answer", data: { messageId: "one" } });
+    platform.OS = "ios";
+    expect(run("assistant_message", live, "streaming")).toBeUndefined();
+    stop();
+  });
+
   it("never redraws prompts, and replies only as image rows", () => {
     const { run, transformers, stop } = register(undefined);
     expect(transformers.has("user_message")).toBe(false);

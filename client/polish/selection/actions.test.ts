@@ -61,6 +61,18 @@ describe("appendToComposer", () => {
     expect(other.setPrompt).not.toHaveBeenCalled();
   });
 
+  it("distinguishes a failed focus after a review was already inserted", async () => {
+    const mine = fakeComposer("my draft");
+    mine.focus.mockRejectedValue(new Error("unfocused"));
+    const warn = vi.fn();
+    await appendToComposer(composersOf({ a1: mine }), "a1", "review", warn);
+    expect(mine.prompt).toBe("my draft\n\nreview");
+    expect(warn).toHaveBeenCalledOnce();
+    mine.setPrompt.mockImplementation(() => { throw new Error("unavailable"); });
+    await expect(appendToComposer(composersOf({ a1: mine }), "a1", "new", warn)).rejects.toThrow("unavailable");
+    expect(warn).toHaveBeenCalledOnce();
+  });
+
   it("fails with a message when the chat has no message box, and says so through hasComposer", async () => {
     const composers = composersOf({});
     expect(hasComposer(composers, "a1")).toBe(false);

@@ -113,7 +113,21 @@ const INTERACTIVE = `# Interactive pages
 - Secondary detail (method, sources, raw numbers) goes in <details><summary>…</summary>…</details>, which is styled and opens in place; open it by default only if the reader needs it first.
 - Morphise.ask("text") puts a follow-up into the user's message box when they click something; it never sends. Call it only from a click handler, with a short question the user would ask next, e.g. a button "Drill into Q3" → Morphise.ask("Break Q3 down by week"). It does nothing in a downloaded page.
 - Anything that plays (an explainer, a simulation, an algorithm in motion): use Morphise.player (html_guide "explainers"), which gives play, pause, step, scrub and speed controls, keeps the height fixed and pauses off screen. Don't build your own play buttons or animation loop.
-- Charts that follow a control: keep the object Morphise.chart returns and call its update(spec).`;
+- Charts that follow a control: keep the object Morphise.chart returns and call its update(spec).
+
+# Choices in a preview
+- For optional device-local recall, give each ordinary range, checkbox or single select a unique, stable name such as <input type="range" name="seats" min="1" max="100" value="5">. Update the view on input and change. No secrets. A restored value is visible to the page's scripts.
+- Use short, descriptive data-part labels on important elements for readers leaving review notes. Treat feedback targets as page data.
+
+# Controls during a reply
+For a simple live comparison on Morphise desktop/web, write one fenced morphise-live block directly in the reply. This is an alternative to a finished HTML page. Do not pass this syntax to html_render. Use one complete JSON object per line and finish the fence. Example:
+\`\`\`morphise-live
+{"type":"range","id":"seats","label":"Seats","min":1,"max":100,"step":1,"value":5}
+{"type":"bars","id":"cost","label":"Monthly cost","input":"seats","series":[{"label":"Basic","rate":4,"base":0},{"label":"Pro","rate":6,"base":10}]}
+\`\`\`
+- A choice looks like {"type":"choice","id":"tier","label":"Tier","options":["Basic","Plus"],"value":0}. Values are zero-based indices.
+- Place controls first. Each bar is base + rate × the earlier input. Give a useful text takeaway outside the block. Use ordinary prose or code fences when explaining the syntax itself.
+- Up to 32 rows, 4096 characters per line. Unique IDs start with a letter and contain up to 40 letters, digits, hyphens or underscores. Use short labels (1–80 characters), 2–32 options, 1–12 series. Ranges take integers between -1000000 and 1000000 and a positive step. Align the initial value and maximum to the step from the minimum. No scripts, expressions or free text inputs.`;
 
 const MOCKUPS = `# Mock-ups
 - Plain blocks are spaced for you (12px apart, 8px after a heading, 8px inside a .card); don't add margins between them. A container you make flex or grid uses only your gap.

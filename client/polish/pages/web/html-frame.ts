@@ -8,6 +8,9 @@ import { showAsPopover } from "../../web/popover";
 export { presentPage, pageFootprint, useEscapeKey } from "../../web/presentation";
 import { usePrefs } from "../../prefs";
 import { askAllowed, FRAME_SANDBOX, fitFrame, frameMessage, heightAt, limitFrameHeight, recentPages } from "../frame";
+import { previewChannel, previewScript } from "./preview-channel";
+import { PreviewReview, reviewScript } from "./preview-review";
+import { PreviewMemory, memoryScript } from "./preview-memory";
 import { openLink } from "../../../open-link";
 
 // Web only (html-item.tsx checks Platform.OS); just the DOM this module touches.
@@ -86,6 +89,7 @@ export function HtmlFrame({
   onEscape,
   onAsk,
   exporter,
+  tools,
 }: {
   html: string;
   owner?: unknown;
@@ -100,6 +104,7 @@ export function HtmlFrame({
   // A follow-up the page asked for (Morphise.ask) after a click in it; it goes into the message box, never sent.
   onAsk?: (text: string) => void;
   exporter?: SvgExporter;
+  tools?: { revision: string; scope?: string; append(text: string): Promise<void> };
 }) {
   const ref = useRef<Frame | null>(null);
   const escape = useRef(onEscape);
@@ -113,10 +118,13 @@ export function HtmlFrame({
   const latest = useRef(css);
   latest.current = css;
   // The page starts in the theme of its first render; later themes are posted, since a new srcdoc would reload it.
-  const session = useMemo(() => `page-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`, [html, id, owner]);
+  const interactive = !!tools;
+  const session = useMemo(() => `page-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`, [html, id, owner, interactive]);
   const currentSession = useRef(session);
   currentSession.current = session;
-  const srcDoc = useMemo(() => htmlPage(html, latest.current, false, session), [html, session]);
+  const channel = useMemo(() => previewChannel(session, () => ref.current?.contentWindow), [session]);
+  const srcDoc = useMemo(() => htmlPage(html, latest.current, false, session,
+    interactive ? previewScript(session, [reviewScript, memoryScript]) : undefined), [html, session, interactive]);
   // Width -1 until the page reports one, so its first report always sets the frame: up at once, down after SHRINK_AFTER_MS (fitFrame).
   // A remounted row starts at its last height, but the page reloads in its first state (sections closed), so that report decides.
   const shown = useRef({ height: lastFrameHeight(id, heights), width: -1 });
@@ -145,6 +153,7 @@ export function HtmlFrame({
     const onMessage: MessageListener = ({ source, data }) => {
       const frame = ref.current;
       if (!frame) return;
+      channel.receive(source, data);
       const activated = typeof navigator !== "undefined" && navigator.userActivation?.isActive === true;
       const message = frameMessage(data, { own: source === frame.contentWindow, focused: document.activeElement === frame, mac: isMac(), activated, session: currentSession.current });
       if (message?.kind === "status") return setPageStatus((value) => value.session === session && value.state === "error" ? value : { session, state: message.state });
@@ -207,6 +216,11 @@ export function HtmlFrame({
   });
   return createElement(View, { style: { ...(fill ? { flex: 1, minHeight: 0 } : {}), width: "100%" } },
     status !== "ready" ? createElement(Text, { accessibilityRole: status === "error" || status === "timeout" ? "alert" : undefined, style: { color: status === "error" ? colors.statusDanger : colors.foregroundMuted, fontSize: 12, paddingVertical: 4 } }, status === "error" ? "Page script reported an error. Original source remains available." : status === "timeout" ? "Page readiness was not confirmed within 15 seconds. Source and export controls remain available." : "Loading page document…") : null,
+    tools && status === "ready" ? createElement(View, {
+      key: `tools-${session}`, style: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6, paddingVertical: 4 },
+    },
+    createElement(PreviewReview, { channel, colors, title, revision: tools.revision, append: tools.append }),
+    tools.scope ? createElement(PreviewMemory, { key: tools.scope, channel, colors, scope: tools.scope }) : null) : null,
     frame);
 }
 

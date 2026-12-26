@@ -7,7 +7,7 @@ const page = { item: { type: "tool_call", callId: "page", name: "mcp__morphise_p
 const answer = { item: { type: "assistant_message", messageId: "answer", text: "Done" } as AgentTimelineItem, turnId: "one" };
 
 it("places published HTML with the final answer in its own turn", () => {
-  expect(finalDeliverables([prompt, page, answer], answer.item)?.pages).toEqual([{ title: "Result", html: "<p>Result</p>" }]);
+  expect(finalDeliverables([prompt, page, answer], answer.item)?.pages).toEqual([{ sourceCallId: "page", title: "Result", html: "<p>Result</p>" }]);
 });
 
 it("does not collect a page across a disjoint history window without turn IDs", () => {
@@ -27,7 +27,7 @@ it("does not treat a history gap as completion of an unknown running turn", () =
 
 it("preserves a complete earlier window without appending media beyond its gap", () => {
   const gapImage = { item: { type: "assistant_message", messageId: "unrelated-image", text: "![Unrelated](file:///other.png)" } as AgentTimelineItem, contiguous: false };
-  expect(finalDeliverables([{ item: prompt.item }, { item: page.item }, { item: answer.item }, gapImage], answer.item)?.pages).toEqual([{ title: "Result", html: "<p>Result</p>" }]);
+  expect(finalDeliverables([{ item: prompt.item }, { item: page.item }, { item: answer.item }, gapImage], answer.item)?.pages).toEqual([{ sourceCallId: "page", title: "Result", html: "<p>Result</p>" }]);
   expect(finalDeliverables([{ item: prompt.item }, { item: page.item }, { item: answer.item }, gapImage], answer.item)?.images).toEqual([]);
 });
 
@@ -37,17 +37,17 @@ it("does not claim media for a completed assistant row while its own turn is run
 
 it("keeps a closed turn's media while a later turn is running", () => {
   const next = { item: { type: "user_message", text: "Continue" } as AgentTimelineItem, turnId: "two" };
-  expect(finalDeliverables([prompt, page, answer, next], answer.item, { running: true })?.pages).toEqual([{ title: "Result", html: "<p>Result</p>" }]);
+  expect(finalDeliverables([prompt, page, answer, next], answer.item, { running: true })?.pages).toEqual([{ sourceCallId: "page", title: "Result", html: "<p>Result</p>" }]);
 });
 
 it("keeps media across a later turn ID even without another user prompt", () => {
   const next = { item: { type: "assistant_message", messageId: "later", text: "Working" } as AgentTimelineItem, turnId: "two" };
-  expect(finalDeliverables([prompt, page, answer, next], answer.item, { running: true })?.pages).toEqual([{ title: "Result", html: "<p>Result</p>" }]);
+  expect(finalDeliverables([prompt, page, answer, next], answer.item, { running: true })?.pages).toEqual([{ sourceCallId: "page", title: "Result", html: "<p>Result</p>" }]);
 });
 
 it("keeps media across a later autonomous turn trigger without turn IDs", () => {
   const next = { item: { type: "tool_call", name: "heartbeat", callId: "next-heartbeat", status: "completed", error: null, detail: { type: "plain_text", text: "Continue" } } as AgentTimelineItem };
-  expect(finalDeliverables([{ item: prompt.item }, { item: page.item }, { item: answer.item }, next], answer.item, { running: true })?.pages).toEqual([{ title: "Result", html: "<p>Result</p>" }]);
+  expect(finalDeliverables([{ item: prompt.item }, { item: page.item }, { item: answer.item }, next], answer.item, { running: true })?.pages).toEqual([{ sourceCallId: "page", title: "Result", html: "<p>Result</p>" }]);
 });
 
 it("does not promote an intermediate answer belonging to the exact active turn", () => {
@@ -55,11 +55,11 @@ it("does not promote an intermediate answer belonging to the exact active turn",
 });
 
 it("retains the latest loaded answer when a different exact turn is active", () => {
-  expect(finalDeliverables([prompt, page, answer], answer.item, { activeTurn: "two", running: true })?.pages).toEqual([{ title: "Result", html: "<p>Result</p>" }]);
+  expect(finalDeliverables([prompt, page, answer], answer.item, { activeTurn: "two", running: true })?.pages).toEqual([{ sourceCallId: "page", title: "Result", html: "<p>Result</p>" }]);
 });
 
 it("retains completed media when idle metadata arrives before the status hook", () => {
-  expect(finalDeliverables([prompt, page, answer], answer.item, { activeTurn: null, running: true })?.pages).toEqual([{ title: "Result", html: "<p>Result</p>" }]);
+  expect(finalDeliverables([prompt, page, answer], answer.item, { activeTurn: null, running: true })?.pages).toEqual([{ sourceCallId: "page", title: "Result", html: "<p>Result</p>" }]);
 });
 
 it("does not publish rejected or running pages", () => {
@@ -93,7 +93,7 @@ it("does not attach pages to an intermediate reply", () => {
 it("does not treat a trailing preview screenshot as the final deliverable", () => {
   const preview = { ...page, item: { ...page.item, callId: "preview", name: "morphise_pages.html_preview" } as AgentTimelineItem };
   const shot = { item: { type: "assistant_message", messageId: "preview-shot", text: "![Image](file:///preview.png)" } as AgentTimelineItem, turnId: "one" };
-  expect(finalDeliverables([prompt, page, answer, preview, shot], answer.item)?.pages).toEqual([{ title: "Result", html: "<p>Result</p>" }]);
+  expect(finalDeliverables([prompt, page, answer, preview, shot], answer.item)?.pages).toEqual([{ sourceCallId: "page", title: "Result", html: "<p>Result</p>" }]);
   expect(finalDeliverables([prompt, page, answer, preview, shot], shot.item)).toBeUndefined();
 });
 

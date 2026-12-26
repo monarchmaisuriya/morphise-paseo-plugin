@@ -19,7 +19,8 @@ const image = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAw
 const answer = { type: 'assistant_message', text: 'Your finished deliverables are ready.', messageId: 'same-answer' };
 const tool = (name, callId, input) => ({ type: 'tool_call', name, callId, status: 'completed', detail: { input, output: {} } });
 const makeAgent = (label) => {
-  const page = tool('mcp__morphise_pages__html_render', 'same-page-call', { title: label + ' page', html: '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0;padding:16px;overflow-wrap:anywhere}button,input{max-width:100%}</style></head><body><h1>' + label + ' content</h1><input aria-label="Page notes"><button>Local action</button></body></html>' });
+  const page = tool('mcp__morphise_pages__html_render', 'same-page-call', { title: label + ' page', html: '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0;padding:16px;overflow-wrap:anywhere}button,input{max-width:100%}</style></head><body><h1>' + label + ' content</h1><input name="seats" type="range" min="1" max="100" value="5"><input aria-label="Page notes"><button>Local action</button></body></html>' });
+  page.detail.output = { text: 'Page id: ' + 'a'.repeat(64) + ' Page resource policy: self-contained-v1' };
   const items = [
     { type: 'user_message', text: 'Make a page and an image.' },
     page,
@@ -31,7 +32,7 @@ const makeAgent = (label) => {
   let ready;
   const readiness = new Promise(resolve => { ready = resolve; });
   const listeners = new Set();
-  const agent = { status: 'idle', activeTurn: null, workspaceId: null, showAnswer: false, reads: 0, ready,
+  const agent = { status: 'idle', activeTurn: null, workspaceId: 'shared', showAnswer: false, reads: 0, ready,
     page: { ...htmlRowData(page), sourceCallId: page.callId },
     image: items[4],
     followup: null,
@@ -52,7 +53,12 @@ const paseo = { agents: { ref: agentId => {
 } } };
 window.fixture.paseo = paseo;
 const colors = ${JSON.stringify(mode === "dark" ? { surface0: "#141414", surface1: "#242424", surface2: "#333333", foreground: "#eeeeee", foregroundMuted: "#bbbbbb", border: "#666666", accent: "#88bbff", accentForeground: "#111111", statusSuccess: "#77cc99", statusWarning: "#ffcc66", statusDanger: "#ff8888" } : { surface0: "#ffffff", surface1: "#f5f5f5", surface2: "#eeeeee", foreground: "#111111", foregroundMuted: "#555555", border: "#cccccc", accent: "#2255aa", accentForeground: "#ffffff", statusSuccess: "#227744", statusWarning: "#996600", statusDanger: "#aa2222" })};
-const { Answer, PageSource } = createDeliverableRows({ composers: {}, bookmarkPage: async () => {} });
+const composers = ({agentId}) => [{
+  prompt: 'Existing draft',
+  setPrompt: text => {window.fixture.draft={agentId,text}},
+  focus: async () => {},
+}];
+const { Answer, PageSource } = createDeliverableRows({ composers, bookmarkPage: async () => {} });
 const app = createRoot(document.getElementById('root'));
 const props = agentId => ({ agentId, timestamp: new Date(0), host: { id: 'synthetic', label: 'Synthetic' }, theme: { colors }, layout: { compact: innerWidth < 600, platform: 'web' } });
 window.render = () => app.render(<main style={{ background: colors.surface0, color: colors.foreground, padding: 12, minWidth: 0 }}>
@@ -84,7 +90,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE), assert = require('n
     const errors = [], requests = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.route(/^https?:/, route => { requests.push(route.request().url()); return route.abort(); });
-    await page.setContent('<style>body{margin:0}*{box-sizing:border-box}</style><div id="root"></div>');
+    await page.route('https://chat.test/', route => route.fulfill({ contentType: 'text/html', body: '<style>body{margin:0}*{box-sizing:border-box}</style><div id="root"></div>' }));
+    await page.goto('https://chat.test/');
     await page.addScriptTag({ content: fs.readFileSync(0, 'utf8') });
     const a = page.locator('[data-agent="agent-a"]'), b = page.locator('[data-agent="agent-b"]');
     await a.locator('[data-source] iframe').waitFor();
@@ -94,6 +101,14 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE), assert = require('n
     await page.waitForFunction(() => window.fixture.agents['agent-a'].reads === 1 && window.fixture.agents['agent-b'].reads === 1);
     assert.equal(await a.locator('[data-source] iframe').count(), 1, 'loaded history alone must not hide Alpha source');
     assert.equal(await b.locator('[data-source] iframe').count(), 1, 'loaded history alone must not hide Beta source');
+    const action = (root, name) => root.getByRole('button', { name, exact: true });
+    await a.frameLocator('iframe').locator('[name=seats]').press('ArrowRight');
+    await action(a, 'Remember choices').waitFor();
+    const reviewBox = await action(a, 'Review').boundingBox();
+    const memoryBox = await action(a, 'Remember choices').boundingBox();
+    assert.equal(reviewBox.y, memoryBox.y, 'preview actions share a row');
+    await action(a, 'Remember choices').click();
+    await action(a, 'Forget choices').waitFor();
     await page.evaluate(() => { window.fixture.agents['agent-a'].showAnswer = true; window.render(); });
     await a.locator('[data-answer] iframe').waitFor();
     await page.waitForFunction(() => document.querySelector('[data-agent="agent-a"] [data-source]').childElementCount === 0);
@@ -112,6 +127,26 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE), assert = require('n
     await b.frameLocator('iframe').getByRole('heading', { name: 'Beta content', exact: true }).waitFor();
     assert.equal(await a.locator('iframe').count(), 1, 'mounting identical Beta answer leaves one Alpha page');
     assert.equal(await b.locator('iframe').count(), 1, 'Beta owns exactly one page');
+    await action(a, 'Forget choices').waitFor();
+    await action(b, 'Remember choices').waitFor();
+    const seats = root => root.frameLocator('iframe').locator('[name=seats]');
+    const content = await (await a.locator('iframe').elementHandle()).contentFrame();
+    await content.waitForFunction(() => document.querySelector('[name=seats]').value === '6');
+    assert.equal(await seats(a).inputValue(), '6', 'chosen value survives handoff into the completed reply');
+    assert.equal(await seats(b).inputValue(), '5', 'the same page and call in a different chat remain separate');
+    await action(a, 'Review').click();
+    const preview = a.frameLocator('iframe');
+    await preview.locator('[data-review-mode=pin]').waitFor();
+    const heading = await preview.getByRole('heading').boundingBox();
+    await page.mouse.click(heading.x+10, heading.y+10);
+    await a.getByRole('textbox', {name:'Note 1'}).fill('Tighten heading');
+    assert.equal(await page.evaluate(() => window.fixture.draft), undefined);
+    await action(a,'Add to draft').click();
+    const draft = await page.evaluate(() => window.fixture.draft);
+    assert.equal(draft.agentId,'agent-a');
+    assert.match(draft.text,/^Existing draft/);
+    assert.match(draft.text,/Tighten heading/);
+    await action(a,'Done').click();
     const bounds = await page.evaluate(() => ({ viewport: innerWidth, document: document.documentElement.scrollWidth, frames: [...document.querySelectorAll('iframe')].map(frame => ({ left: frame.getBoundingClientRect().left, right: frame.getBoundingClientRect().right })) }));
     assert.ok(bounds.document <= bounds.viewport, 'deliverable rows must not cause horizontal document overflow at ${width}px in ${mode} mode: ' + JSON.stringify(bounds));
     assert.ok(bounds.frames.every(frame => frame.left >= 0 && frame.right <= bounds.viewport + 1), 'real HTML viewers fit the viewport');

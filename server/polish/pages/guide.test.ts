@@ -32,3 +32,11 @@ describe("report authoring guidance", () => {
     expect(guideText("poems").text).toMatch(/^Pick a topic: reports, charts, tables,/);
   });
 });
+
+it("teaches agents how to put a control before the chart that reads it and preserve HTML choices", () => {
+  const guide = guideText("interactive").text;
+  expect(guide).toContain("morphise-live");
+  expect(guide).toContain('name="seats"');
+  expect(guide.indexOf('"type":"range"')).toBeGreaterThan(0);
+  expect(guide.indexOf('"type":"bars"')).toBeGreaterThan(guide.indexOf('"type":"range"'));
+});

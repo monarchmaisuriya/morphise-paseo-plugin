@@ -18,6 +18,7 @@ import { HTML_ROW_KIND, htmlRowData } from "../pages/html-rows";
 import { currentPrefs, subscribePrefs } from "../prefs";
 import { openAgentIds, subagentPaneShown, watchDom } from "../web/dom";
 import { readHostAppearance } from "../web/host";
+import { liveBlock } from "./live-block";
 import { setRowSetup } from "./look";
 import { agentEventData, noticeData, noticeSchema, planSchema, stepsSchema, thoughtSchema, todoData, todoSchema, toolData, toolSchema } from "./model";
 import { NoticeItem } from "./notice-row";
@@ -97,6 +98,7 @@ export function registerChatRows(client: PluginClientContext, actions: RowAction
     setReplyFolding(merging() && readHostAppearance().chatDisplay === "collapseTurns");
     setMergeMin(currentPrefs().mergeMin);
   };
+  const live = (item: AgentTimelineItem, phase: Phase) => Platform.OS === "web" && item.type === "assistant_message" && !!liveBlock(item.text, phase === "streaming");
   const stepRow = (item: AgentTimelineItem, phase: Phase) => {
     if (!merging()) return undefined;
     const placed = placeStep(item, phase);
@@ -146,6 +148,9 @@ export function registerChatRows(client: PluginClientContext, actions: RowAction
         if (item.type !== "todo" || (merging() && placeStep(item, phase)?.as === "none")) return NONE;
         return ownTodo(item);
       case "step": {
+        if (item.type === "assistant_message" && live(item, phase)) {
+          return one("polish-answer", { text: item.text, pages: view.pages, streaming: phase === "streaming", ...(item.messageId && { messageId: item.messageId }) }, { staysVisibleWhenCollapsed: true });
+        }
         const merged = stepRow(item, phase);
         if (merged) return merged;
         if (item.type === "assistant_message") {
@@ -195,7 +200,7 @@ export function registerChatRows(client: PluginClientContext, actions: RowAction
   });
   setStepSkip(
     (item) => skippedStep(item, view),
-    (item) => breaksSteps(item, view),
+    (item) => breaksSteps(item, view) || live(item, "complete"),
   );
 
   // Follows the timelines of agents with an open tab, plus the last few whose merged rows rendered (native can't read tabs); none when merging is off.
