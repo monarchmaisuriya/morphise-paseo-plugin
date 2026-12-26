@@ -118,6 +118,9 @@ for(const [width,compact] of [[390,true],[300,false],[1280,false]]){
   await p.getByText('Release checks',{exact:true}).waitFor();
   const worker=p.getByRole('button',{name:/^Open verify/});
   await worker.waitFor();
+  assert.equal(await p.getByText('Board · 4 working · 2 waiting',{exact:true}).count(),1,'counts describe the board separately from linked chats');
+  assert.equal(await p.getByRole('button',{name:'Open memory, Done'}).count(),1);
+  assert.equal(await worker.getByText('Working',{exact:true}).evaluate(el=>el.getBoundingClientRect().left>el.closest('[role=button]').getBoundingClientRect().left+el.closest('[role=button]').clientWidth/2),true);
   assert.equal(await p.getByText(/Your brief from coordinator/).count(),0);
   const positions=await Promise.all(['verify','Working'].map(text=>worker.getByText(text,{exact:true}).evaluate(el=>{const r=el.getBoundingClientRect();return r.y+r.height/2})));
   assert.ok(Math.abs(positions[0]-positions[1])<3,'worker and status share a row');

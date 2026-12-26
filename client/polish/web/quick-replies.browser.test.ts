@@ -2,7 +2,8 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { expect, it, vi } from "vitest";
 vi.mock("react-native", () => ({ Platform: { OS: "web" } }));
-import { NATIVE_CSS, QUICK_REPLIES_CSS } from "./restyle-css";
+import { installQuestionAdvance } from "./question-advance";
+import { QUICK, NATIVE_CSS, QUICK_REPLIES_CSS } from "./restyle-css";
 
 // Paseo 0.22.4 QuestionFormCard: two nested flex:1 Views inside each Pressable,
 // with the optional FormTextInput frame beside the radiogroup.
@@ -46,6 +47,42 @@ const assert = require("node:assert/strict");
     const box = el => el.boundingBox();
     assert.ok((await box(last)).y > (await box(first)).y, "opt-out keeps the host layout");
     await page.evaluate(()=>document.documentElement.setAttribute("data-cp-rt-replies","on"));
+    const tabs = page.getByRole("tab");
+    const settle = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(()=>resolve(null))));
+    await page.evaluate(() => {
+      const tabs = [...document.querySelectorAll('[role=tab]')];
+      window.submissions = 0;
+      document.querySelector('[data-testid=question-form-primary-action]').onclick = () => window.submissions++;
+      tabs.forEach(tab => tab.onclick = () => {
+        tabs.forEach(t => t.setAttribute('aria-selected',String(t===tab)));
+        document.querySelectorAll('[role=radio]').forEach(r=>r.setAttribute('aria-checked','false'));
+      });
+      tabs[0].click();
+      for(const radio of document.querySelectorAll('[role=radio]')) {
+        radio.onclick = () => radio.setAttribute('aria-checked',String(radio.getAttribute('aria-checked')!=='true'));
+        radio.onkeyup = e => { if(e.key==='Enter') radio.onclick(); };
+      }
+    });
+    await page.evaluate(() => {window.stopReplies=(${installQuestionAdvance.toString()})(${JSON.stringify(QUICK)});});
+    const active = () => tabs.first().getAttribute('aria-selected');
+    await first.click();
+    await settle();
+    assert.equal(await active(),'false','choosing an option advances to the next tab');
+    await page.getByTestId('question-form-primary-action').evaluate(el=>{el.textContent='Submit';el.setAttribute('aria-disabled','false')});
+    await last.click();
+    await settle();
+    assert.equal(await active(),'false');
+    assert.equal(await page.evaluate(()=>window.submissions),0,'last choice never invokes the primary action');
+    await tabs.first().click();
+    await first.evaluate(el=>el.setAttribute('aria-checked','true'));
+    await first.click();
+    await settle();
+    assert.equal(await active(),'true','clearing a choice stays put');
+    await first.press("Enter");
+    await settle();
+    assert.equal(await active(),'false','keyboard selection advances');
+    await tabs.first().click();
+    assert.match(await page.getByTestId("question-form-card").evaluate(el=>getComputedStyle(el,"::before").content),/Question for you/);
     assert.equal((await box(first)).y, (await box(last)).y, "short replies share a row");
     assert.ok((await box(other)).x > (await box(last)).x, "custom answer sits beside short replies");
     await page.getByRole("tab").last().focus();
@@ -66,6 +103,8 @@ const assert = require("node:assert/strict");
     await page.emulateMedia({forcedColors:"none"});
     await other.fill("A custom answer");
     await other.press("Tab");
+    await settle();
+    assert.equal(await active(),'true','typing does not advance');
     assert.ok((await box(other)).width > 400,"typed answer stays expanded after blur");
     await page.setViewportSize({width:360,height:600});
     await first.locator("p").evaluate(el => el.textContent = "Long".repeat(40));
@@ -94,6 +133,14 @@ const assert = require("node:assert/strict");
     assert.equal((await box(first)).y,(await box(last)).y,"reply layout also works with restyle");
     await page.evaluate(()=>document.documentElement.removeAttribute("data-cp-rt-replies"));
     assert.ok((await box(last)).y > (await box(first)).y,"restyle alone does not force quick replies");
+    await first.click();
+    await settle();
+    assert.equal(await active(),'true','opt-out leaves navigation manual');
+    await page.evaluate(()=>{window.stopReplies();document.documentElement.setAttribute("data-cp-rt-replies","on")});
+    await tabs.first().click();
+    await first.click();
+    await settle();
+    assert.equal(await active(),'true','unmount removes the handler');
     console.log("PASS quick replies");
   } finally { await browser.close(); }
 })()`;
