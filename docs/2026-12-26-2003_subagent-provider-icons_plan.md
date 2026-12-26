@@ -48,7 +48,7 @@ One part: assumed best 0.25 hours, likely 0.5 hours, worst 1 hour. Total 0.25-1 
 
 ## Design
 
-SubAgentIcon uses a 24px icon slot and host provider artwork at 16px. One 8px StatusSpinner sits in an absolute lower-right wrapper with the existing 2px surface halo. A seen completion keeps the provider but has no status badge. Its tooltip and accessible label name provider and status. The row remains the only click target.
+SubAgentIcon uses a 24px icon slot and host provider artwork at 12px. One 8px StatusSpinner sits in an absolute lower-right wrapper with the existing 2px surface halo. A seen completion keeps the provider but has no status badge. Its tooltip and accessible label name provider and status. The row remains the only click target.
 
 Use theme colors and existing provider accents. Match current MutedMark behavior: the icon may become monochrome, the status must retain its status color. No new motion. Native primitives only.
 
