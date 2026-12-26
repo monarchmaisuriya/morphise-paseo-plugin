@@ -49,331 +49,28 @@ type ReplaySpeed = 0.5 | 1 | 2 | 4 | 8;
 
 const REPLAY_SPEEDS: readonly ReplaySpeed[] = [0.5, 1, 2, 4, 8];
 
-// ===========================================================================
-// Pixel Bees (faithful port of Antigravity swarm_board/hive.js drawBee)
-// ===========================================================================
+type MemberPosition = { x: number; y: number; size: "q" | "m" | "xs"; cell?: boolean };
+const MARK_SIZE = { q: 44, m: 30, xs: 18 };
 
-const BEE_HUES = [12, 150, 262, 330, 196, 228, 96, 28, 290, 175, 350, 60] as const;
-
-function hashName(s: string): number {
-  let acc = 7;
-  for (let i = 0; i < s.length; i += 1) {
-    acc = (Math.imul(acc, 31) + s.charCodeAt(i)) >>> 0;
-  }
-  return acc;
+function linkInset(p: MemberPosition, radius: number, showNames: boolean, downward: number) {
+  if (p.cell) return radius * 0.5;
+  const label = showNames && p.size === "m" && downward > 0.4;
+  return MARK_SIZE[p.size] / 2 + (label ? 19 : 4);
 }
 
-function hueOfName(name: string): number {
-  if (name === "coordinator") return 46;
-  return BEE_HUES[hashName(name) % BEE_HUES.length];
-}
-
-function hsl2hex(h: number, s: number, l: number): string {
-  const hh = ((h % 360) + 360) % 360;
-  const ss = s / 100;
-  const ll = l / 100;
-  const a = ss * Math.min(ll, 1 - ll);
-  const f = (n: number) => {
-    const k = (n + hh / 30) % 12;
-    return ll - a * Math.max(-1, Math.min(k - 3, Math.min(9 - k, 1)));
-  };
-  return (
-    "#" +
-    [f(0), f(8), f(4)]
-      .map((x) => Math.round(x * 255).toString(16).padStart(2, "0"))
-      .join("")
-  );
-}
-
-function shiftHue(h: number, target: number, amt: number): number {
-  const d = ((target - h + 540) % 360) - 180;
-  return h + d * amt;
-}
-
-function beeRamp(name: string) {
-  const h = hueOfName(name);
+function memberMark(name: string, size: MemberPosition["size"], lead: boolean, state: MapMemberStatus, st: SwarmTheme) {
+  const diameter = MARK_SIZE[size];
   return {
-    spec: hsl2hex(shiftHue(h, 55, 0.28), 96, 90),
-    hi: hsl2hex(shiftHue(h, 55, 0.18), 90, 74),
-    mid: hsl2hex(h, 78, 60),
-    sh: hsl2hex(shiftHue(h, 265, 0.22), 58, 44),
-    ol: hsl2hex(shiftHue(h, 265, 0.35), 42, 19),
-    skh: hsl2hex(shiftHue(h, 265, 0.15), 20, 30),
-    sk: hsl2hex(shiftHue(h, 265, 0.3), 24, 18),
-    skd: hsl2hex(shiftHue(h, 265, 0.45), 32, 10),
+    diameter,
+    status: state === "working" ? st.colors.accent
+      : state === "wait" || state === "needs" ? st.colors.statusWarning
+      : state === "issue" ? st.colors.statusDanger
+      : state === "done" ? st.colors.statusSuccess : null,
+    letter: Array.from(name)[0]?.toUpperCase() ?? "",
+    fontSize: Math.round(diameter * 0.45),
+    background: lead ? st.accentTint : st.fillHover,
+    color: lead ? st.colors.accent : st.colors.foreground,
   };
-}
-
-type BeeArtState = "working" | "waiting_on" | "landed" | "parked";
-
-const beeCanvasCache = new Map<string, HTMLCanvasElement>();
-const beeUrlCache = new Map<string, string>();
-
-function getBeeCanvas(
-  name: string,
-  artState: BeeArtState,
-  frame: 0 | 1,
-  isQueen = false,
-): HTMLCanvasElement | null {
-  if (Platform.OS !== "web" || typeof document === "undefined") return null;
-  const queen = isQueen || name === "coordinator";
-  const key = `${name}\0${artState}\0${frame}\0${queen ? 1 : 0}`;
-  const cached = beeCanvasCache.get(key);
-  if (cached) return cached;
-  if (beeCanvasCache.size > 1024) beeCanvasCache.clear();
-
-  const W = 22;
-  const H = 18;
-  const cv = document.createElement("canvas");
-  cv.width = W;
-  cv.height = H;
-  const ctx = cv.getContext("2d");
-  if (!ctx) return null;
-
-  ctx.imageSmoothingEnabled = false;
-  ctx.clearRect(0, 0, W, H);
-
-  const R = beeRamp(queen ? "coordinator" : name);
-  const landed = artState === "parked" || artState === "landed";
-  const asleep = artState === "parked";
-
-  const px = (x: number, y: number, col: string) => {
-    if (x < 0 || y < 0 || x >= W || y >= H) return;
-    ctx.fillStyle = col;
-    ctx.fillRect(x, y, 1, 1);
-  };
-
-  const cx = 11;
-  const cy = 10.5;
-  const rx = 7.3;
-  const ry = 4.8;
-  const inside = (x: number, y: number) => {
-    const nx = (x + 0.5 - cx) / rx;
-    const ny = (y + 0.5 - cy) / ry;
-    return nx * nx + ny * ny <= 1;
-  };
-
-  const rawL = [-0.42, -0.62, 0.66];
-  const ln = Math.hypot(rawL[0], rawL[1], rawL[2]);
-  const L = [rawL[0] / ln, rawL[1] / ln, rawL[2] / ln];
-  const N4: ReadonlyArray<readonly [number, number]> = [
-    [1, 0],
-    [-1, 0],
-    [0, 1],
-    [0, -1],
-  ];
-
-  const rows = (spec: ReadonlyArray<readonly [number, number, number]>) => {
-    const pts: Array<[number, number]> = [];
-    for (const [y, x0, x1] of spec) {
-      for (let x = x0; x <= x1; x += 1) pts.push([x, y]);
-    }
-    return pts;
-  };
-
-  const drawWing = (pts: ReadonlyArray<readonly [number, number]>, glint: boolean) => {
-    const set = new Set(pts.map((p) => `${p[0]},${p[1]}`));
-    for (const [x, y] of pts) {
-      const edge = N4.some(([dx, dy]) => !set.has(`${x + dx},${y + dy}`));
-      px(x, y, edge ? "rgba(140,160,192,0.9)" : "rgba(255,255,255,0.72)");
-    }
-    if (glint) {
-      const inner = pts
-        .filter(([x, y]) => !N4.some(([dx, dy]) => !set.has(`${x + dx},${y + dy}`)))
-        .sort((a, b) => a[1] - b[1] || a[0] - b[0]);
-      if (inner[0]) px(inner[0][0], inner[0][1], "#FFFFFF");
-    }
-  };
-
-  let back: Array<[number, number]> | null = null;
-  let front: Array<[number, number]>;
-  if (landed) {
-    front = rows([
-      [5, 14, 17],
-      [6, 13, 18],
-    ]);
-  } else if (frame === 0) {
-    back = rows([
-      [1, 16, 17],
-      [2, 16, 18],
-      [3, 15, 18],
-      [4, 15, 17],
-      [5, 15, 16],
-    ]);
-    front = rows([
-      [0, 13, 14],
-      [1, 12, 15],
-      [2, 11, 15],
-      [3, 11, 14],
-      [4, 11, 13],
-      [5, 11, 12],
-    ]);
-  } else {
-    back = rows([
-      [3, 16, 18],
-      [4, 15, 19],
-      [5, 16, 18],
-    ]);
-    front = rows([
-      [3, 13, 16],
-      [4, 12, 17],
-      [5, 12, 17],
-      [6, 13, 15],
-    ]);
-  }
-
-  if (back) drawWing(back, false);
-
-  const stripe = (x: number, y: number) => {
-    const ny = (y + 0.5 - cy) / ry;
-    const u = x + 0.5 + 1.15 * ny * ny;
-    return (u > 10.6 && u < 12.5) || (u > 14.3 && u < 16.1) || u > 17.9;
-  };
-
-  for (let y = 0; y < H; y += 1) {
-    for (let x = 0; x < W; x += 1) {
-      if (!inside(x, y)) continue;
-      const nx = (x + 0.5 - cx) / rx;
-      const ny = (y + 0.5 - cy) / ry;
-      const rr = Math.min(1, nx * nx + ny * ny);
-      const nz = Math.sqrt(1 - rr);
-      const I = nx * L[0] + ny * L[1] + nz * L[2];
-      px(
-        x,
-        y,
-        stripe(x, y)
-          ? I > 0.8
-            ? R.skh
-            : I > 0.3
-              ? R.sk
-              : R.skd
-          : I > 0.965
-            ? R.spec
-            : I > 0.78
-              ? R.hi
-              : I > 0.26
-                ? R.mid
-                : R.sh,
-      );
-    }
-  }
-
-  for (let y = 0; y < H; y += 1) {
-    for (let x = 0; x < W; x += 1) {
-      if (inside(x, y)) continue;
-      const nbs = N4.filter(([dx, dy]) => inside(x + dx, y + dy));
-      if (!nbs.length) continue;
-      const nx = (x + 0.5 - cx) / rx;
-      const ny = (y + 0.5 - cy) / ry;
-      const n = Math.hypot(nx, ny) || 1;
-      const d = (nx / n) * L[0] + (ny / n) * L[1];
-      const nextToStripe = nbs.some(([dx, dy]) => stripe(x + dx, y + dy));
-      px(x, y, d > 0.5 && !nextToStripe ? R.sh : R.ol);
-    }
-  }
-
-  // Stinger
-  px(19, 10, R.ol);
-  px(20, 10, R.ol);
-
-  // Face
-  if (asleep) {
-    px(6, 10, R.ol);
-    px(7, 10, R.ol);
-  } else {
-    px(6, 9, "#FFFFFF");
-    px(7, 9, R.skd);
-    px(6, 10, R.skd);
-    px(7, 10, R.skd);
-  }
-  px(5, 11, "rgba(255,128,150,0.55)");
-  px(4, 11, "rgba(255,128,150,0.35)");
-
-  // Queen crown or worker antennae
-  if (queen) {
-    const g1 = "#F7CE5B";
-    const g2 = "#FFE9A6";
-    const g3 = "#C98A2B";
-    for (const [x, y] of [
-      [5, 5],
-      [6, 5],
-      [7, 5],
-      [8, 5],
-      [9, 5],
-    ]) {
-      px(x, y, g1);
-    }
-    px(5, 4, g2);
-    px(7, 4, g2);
-    px(9, 4, g2);
-    px(7, 3, g2);
-    px(5, 5, g3);
-    px(9, 5, g3);
-    px(7, 5, "#E4566A");
-  } else {
-    for (const [x, y] of [
-      [7, 5],
-      [6, 4],
-      [5, 3],
-    ]) {
-      px(x, y, R.ol);
-    }
-    px(4, 3, R.sk);
-    for (const [x, y] of [
-      [9, 5],
-      [9, 4],
-      [9, 3],
-    ]) {
-      px(x, y, R.ol);
-    }
-    px(8, 2, R.sk);
-  }
-
-  drawWing(front, true);
-
-  if (asleep) {
-    const z = "#8C90A6";
-    for (const [x, y] of [
-      [0, 0],
-      [1, 0],
-      [2, 0],
-      [3, 0],
-      [2, 1],
-      [1, 2],
-      [0, 3],
-      [1, 3],
-      [2, 3],
-      [3, 3],
-    ]) {
-      px(x, y, z);
-    }
-  }
-
-  beeCanvasCache.set(key, cv);
-  return cv;
-}
-
-function getBeeDataUrl(
-  name: string,
-  artState: BeeArtState,
-  frame: 0 | 1,
-  isQueen = false,
-): string | null {
-  if (Platform.OS !== "web" || typeof document === "undefined") return null;
-  const queen = isQueen || name === "coordinator";
-  const key = `${name}\0${artState}\0${frame}\0${queen ? 1 : 0}`;
-  const cached = beeUrlCache.get(key);
-  if (cached) return cached;
-  if (beeUrlCache.size > 1024) beeUrlCache.clear();
-  const cv = getBeeCanvas(name, artState, frame, queen);
-  if (!cv) return null;
-  try {
-    const url = cv.toDataURL();
-    beeUrlCache.set(key, url);
-    return url;
-  } catch {
-    return null;
-  }
 }
 
 // ===========================================================================
@@ -1082,8 +779,8 @@ function computeGraphModel(
   };
 }
 
-function pillWidth(id: string, maxW: number, withBee: boolean): number {
-  const base = withBee ? 54 : 34;
+function pillWidth(id: string, maxW: number): number {
+  const base = 34;
   const full = Math.max(72, base + Math.ceil(id.length * 6.8));
   return id === "coordinator" ? full : Math.min(maxW, full);
 }
@@ -1091,7 +788,6 @@ function pillWidth(id: string, maxW: number, withBee: boolean): number {
 function computeMentionLayout(
   nodes: readonly GraphNode[],
   width: number,
-  withBee: boolean,
 ): { pos: Map<string, NodeBox>; height: number } {
   const nodeH = 28;
   const pos = new Map<string, NodeBox>();
@@ -1103,7 +799,7 @@ function computeMentionLayout(
     pos.set(only.id, {
       x: width / 2,
       y: 66,
-      w: pillWidth(only.id, Math.min(180, width - 32), withBee),
+      w: pillWidth(only.id, Math.min(180, width - 32)),
       h: nodeH,
     });
     return { pos, height: 132 };
@@ -1122,7 +818,7 @@ function computeMentionLayout(
       pos.set(node.id, {
         x: cx + rx * Math.cos(a),
         y: cy + ry * Math.sin(a),
-        w: pillWidth(node.id, maxW, withBee),
+        w: pillWidth(node.id, maxW),
         h: nodeH,
       });
     });
@@ -1153,7 +849,7 @@ function computeMentionLayout(
         pos.set(node.id, {
           x: gap * (j + 1),
           y: y + (line.length > 3 && j % 2 ? 14 : 0),
-          w: pillWidth(node.id, Math.min(w, gap - 8), withBee),
+          w: pillWidth(node.id, Math.min(w, gap - 8)),
           h: nodeH,
         });
       });
@@ -1216,10 +912,10 @@ function computeEdgeGeometry(a: NodeBox, b: NodeBox): EdgeGeomResult {
 }
 
 // ===========================================================================
-// Honeycomb Hive Map Model (faithful port of Antigravity swarm_board/hive.js)
+// Task map model (faithful port of Antigravity swarm_board/hive.js)
 // ===========================================================================
 
-type HiveBeeStatus =
+type MapMemberStatus =
   | "working"
   | "wait"
   | "needs"
@@ -1229,8 +925,8 @@ type HiveBeeStatus =
   | "retired"
   | "unborn";
 
-interface HiveBeeState {
-  st: HiveBeeStatus;
+interface MapMemberState {
+  st: MapMemberStatus;
   who: string | null;
 }
 
@@ -1245,7 +941,7 @@ interface HiveCell {
   id: string;
   title: string;
   goal: string;
-  bees: string[];
+  workers: string[];
   total: number;
   done: number;
   count?: number;
@@ -1450,7 +1146,7 @@ function computeHiveData(
   t: Translate,
 ): {
   leadName: string;
-  states: Map<string, HiveBeeState>;
+  states: Map<string, MapMemberState>;
   cells: HiveCell[];
   beam: SwarmMessage | null;
   allDone: number;
@@ -1533,7 +1229,7 @@ function computeHiveData(
   );
   const wsById = new Map(workstreams.map((w) => [w.id, w]));
 
-  const states = new Map<string, HiveBeeState>();
+  const states = new Map<string, MapMemberState>();
   let doneFn: ((name: string) => boolean) | null = null;
   let beam: SwarmMessage | null = null;
 
@@ -1546,7 +1242,7 @@ function computeHiveData(
     );
 
     for (const m of team) {
-      let st: HiveBeeStatus = "idle";
+      let st: MapMemberStatus = "idle";
       let who: string | null = null;
 
       if (m.status === "killed") {
@@ -1623,7 +1319,7 @@ function computeHiveData(
       const lp = lastPost.get(n) ?? -1;
       const li = lastIn.get(n) ?? -1;
       const finIdx = fin.get(n);
-      let st: HiveBeeStatus = "idle";
+      let st: MapMemberStatus = "idle";
       let who: string | null = null;
 
       if (!born.has(n)) {
@@ -1663,7 +1359,7 @@ function computeHiveData(
     beam = i >= 0 ? posts[i] : null;
   }
 
-  // Build honeycomb cells
+  // Build task group cells
   const workers = names.filter((n) => n !== leadName && states.has(n));
   const wsDone = (w: HiveWorkstream) =>
     doneFn
@@ -1685,7 +1381,7 @@ function computeHiveData(
         id: t.id,
         title: t.title,
         goal: t.goal,
-        bees: [],
+        workers: [],
         total: ws.length,
         done: ws.filter(wsDone).length,
       };
@@ -1703,7 +1399,7 @@ function computeHiveData(
         mine.find((c) =>
           (cellWs.get(c.id) ?? []).some((w) => w.owners.includes(n) && !wsDone(w)),
         ) ?? mine[0];
-      openCell.bees.push(n);
+      openCell.workers.push(n);
       homed.add(n);
     }
     const rest = workers.filter((n) => !homed.has(n));
@@ -1712,7 +1408,7 @@ function computeHiveData(
         id: "_other",
         title: t("graph.other"),
         goal: "",
-        bees: rest,
+        workers: rest,
         total: rest.length,
         done: rest.filter(settled).length,
       });
@@ -1731,16 +1427,16 @@ function computeHiveData(
       ["done", settled],
     ];
     for (const [bucket, pick] of buckets) {
-      const bees = workers.filter(pick);
-      if (bees.length > 0) {
+      const matching = workers.filter(pick);
+      if (matching.length > 0) {
         cells.push({
           id: `_${bucket}`,
           title: t(`graph.${bucket}`),
           goal: "",
-          bees,
-          total: bees.length,
-          done: bucket === "done" ? bees.length : 0,
-          count: bees.length,
+          workers: matching,
+          total: matching.length,
+          done: bucket === "done" ? matching.length : 0,
+          count: matching.length,
         });
       }
     }
@@ -1762,7 +1458,7 @@ function computeHiveData(
   };
 }
 
-function hiveStateLabel(t: Translate, s: HiveBeeState | undefined): string {
+function hiveStateLabel(t: Translate, s: MapMemberState | undefined): string {
   if (!s) return "";
   switch (s.st) {
     case "working":
@@ -1788,13 +1484,16 @@ function edgeText(t: Translate, { from, to, direct, viaAll }: { from: string; to
   return viaAll > 0 ? t("graph.edgeViaAll", { from, to, direct, viaAll }) : t("graph.edge", { from, to, direct });
 }
 
-function hexPath(x: number, y: number, r: number, a0Deg: number): string {
-  let d = "";
-  for (let k = 0; k < 6; k += 1) {
-    const a = ((a0Deg + 60 * k) * Math.PI) / 180;
-    d += `${k ? "L" : "M"}${(x + r * Math.cos(a)).toFixed(1)} ${(y + r * Math.sin(a)).toFixed(1)}`;
-  }
-  return `${d}Z`;
+// SVG and exported frames use the same rounded task groups and progress tracks.
+const groupX = (q: number) => 1.86 * q;
+
+function groupPath(x: number, y: number, r: number): string {
+  const w = r * 0.88, h = r * 0.84, c = Math.min(14, r * 0.22);
+  return `M${x-w+c} ${y-h} H${x+w-c} q${c} 0 ${c} ${c} V${y+h-c} q0 ${c} -${c} ${c} H${x-w+c} q-${c} 0 -${c} -${c} V${y-h+c} q0 -${c} ${c} -${c} Z`;
+}
+
+function progressPath(x: number, y: number, r: number, fraction: number): string {
+  return `M${x-r*0.68} ${y+r*0.76} h${r*1.36*fraction}`;
 }
 
 function computeReplayDelayMs(
@@ -2182,64 +1881,10 @@ function drawExportGraphFrame(
 
 type HiveDataResult = ReturnType<typeof computeHiveData>;
 
-function traceHexCanvas(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  r: number,
-  a0Deg = 0,
-) {
-  ctx.beginPath();
-  for (let k = 0; k < 6; k += 1) {
-    const a = ((a0Deg + 60 * k) * Math.PI) / 180;
-    const x = cx + r * Math.cos(a);
-    const y = cy + r * Math.sin(a);
-    if (k === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  }
-  ctx.closePath();
-}
-
-function strokeHexProgressCanvas(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  r: number,
-  frac: number,
-  color: string,
-  lineWidth = 2.5,
-) {
-  const clamped = Math.max(0, Math.min(1, frac));
-  if (clamped <= 0) return;
-  const pts: Array<[number, number]> = [];
-  for (let k = 0; k <= 6; k += 1) {
-    const a = ((-120 + 60 * k) * Math.PI) / 180;
-    pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
-  }
-  const totalSegs = 6 * clamped;
-  ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(pts[0][0], pts[0][1]);
-  for (let i = 0; i < 6; i += 1) {
-    const segFrac = Math.max(0, Math.min(1, totalSegs - i));
-    if (segFrac <= 0) break;
-    const [x0, y0] = pts[i];
-    const [x1, y1] = pts[i + 1];
-    ctx.lineTo(x0 + (x1 - x0) * segFrac, y0 + (y1 - y0) * segFrac);
-  }
-  if (clamped >= 1) ctx.closePath();
-  ctx.strokeStyle = color;
-  ctx.lineWidth = lineWidth;
-  ctx.lineJoin = "round";
-  ctx.lineCap = "round";
-  ctx.stroke();
-  ctx.restore();
-}
-
 function computeHiveCanvasMetrics(cellCount: number, width: number) {
   const K = Math.sqrt(3) / 2;
   const slots = hiveSlots(cellCount);
-  const ux = (q: number) => 1.5 * q;
+  const ux = groupX;
   const uy = (q: number, r: number) => 2 * K * (r + q / 2);
   const xs = [0, ...slots.map(([q]) => ux(q))];
   const ys = [0, ...slots.map(([q, r]) => uy(q, r))];
@@ -2315,10 +1960,10 @@ function drawExportHiveFrame(
   const font = 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
   const bg = st.colors.surface0;
   const cardFill = st.colors.surface1;
-  const hubFill = st.isDark ? "#1c1b22" : st.colors.surface1;
+  const hubFill = st.colors.surface1;
   const fg = st.colors.foreground;
   const muted = st.colors.foregroundMuted;
-  const borderCol = st.colors.border;
+  const borderCol = st.line;
   const okCol = st.colors.statusSuccess;
   const warnCol = st.colors.statusWarning;
   const badCol = st.colors.statusDanger;
@@ -2353,7 +1998,7 @@ function drawExportHiveFrame(
   ctx.lineTo(width, headerH - 0.5);
   ctx.stroke();
 
-  // 2. Hive honeycomb stage
+  // 2. Hive task group stage
   const { leadName, cells, states, beam, allDone, allTot, memberMap } = hive;
   const metrics = computeHiveCanvasMetrics(cells.length, width);
   const { K, slots, ux, uy, R, G, mode, showNames, ox, oy, graphH } = metrics;
@@ -2362,12 +2007,11 @@ function drawExportHiveFrame(
   ctx.save();
   ctx.translate(0, stageOffsetY);
 
-  type CanvasBeePos = { x: number; y: number; size: "q" | "m" | "xs"; cell?: boolean };
-  const beePos = new Map<string, CanvasBeePos>();
+  const memberPositions = new Map<string, MemberPosition>();
   const tucked = new Set<string>();
 
   const aggOf = (c: HiveCell): "" | "bad" | "warn" | "busy" => {
-    const sts = c.bees.map((n) => states.get(n)?.st);
+    const sts = c.workers.map((n) => states.get(n)?.st);
     if (sts.includes("issue")) return "bad";
     if (sts.includes("wait")) return "warn";
     if (sts.includes("working")) return "busy";
@@ -2400,31 +2044,22 @@ function drawExportHiveFrame(
       ? `${allDone}/${allTot}`
       : `${memberMap.size}`;
 
-  traceHexCanvas(ctx, ox, oy, R, 0);
+  const hub = new Path2D(groupPath(ox, oy, R));
   ctx.fillStyle = hubFrac >= 1 ? withAlpha(okCol, st.isDark ? 0.14 : 0.08) : hubFill;
-  ctx.fill();
-  if (st.isDark) {
-    // Subtle translucent base overlay on dark coordinator hex
-    ctx.save();
-    ctx.globalAlpha = 0.05;
-    traceHexCanvas(ctx, ox, oy, R * 0.72, 0);
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    ctx.restore();
-  }
-  traceHexCanvas(ctx, ox, oy, R, 0);
+  ctx.fill(hub);
   ctx.strokeStyle = mode === "tiny" ? muted : borderCol;
   ctx.lineWidth = 1;
-  ctx.stroke();
+  ctx.stroke(hub);
   if (hubFrac > 0 && (hubFrac < 1 || mode !== "tiny")) {
-    strokeHexProgressCanvas(ctx, ox, oy, R - 2, hubFrac, okCol, 2.5);
+    ctx.strokeStyle = okCol;
+    ctx.lineWidth = 2.5;
+    ctx.stroke(new Path2D(progressPath(ox, oy, R, hubFrac)));
   }
 
-  // Defer text labels so bees sit beneath labels cleanly where expected
+  // Defer text labels so workers sit beneath labels cleanly where expected
   const textDraws: Array<() => void> = [];
   if (mode === "full") {
-    beePos.set(leadName, { x: ox, y: oy - R * 0.12, size: "q" });
+    memberPositions.set(leadName, { x: ox, y: oy - R * 0.12, size: "q" });
     textDraws.push(() => {
       ctx.textAlign = "center";
       ctx.textBaseline = "alphabetic";
@@ -2436,7 +2071,7 @@ function drawExportHiveFrame(
       ctx.fillText(hubSubLabel, ox, oy + R * 0.44 + 15);
     });
   } else if (mode === "mid") {
-    beePos.set(leadName, { x: ox, y: oy - 6, size: "m" });
+    memberPositions.set(leadName, { x: ox, y: oy - 6, size: "m" });
     textDraws.push(() => {
       ctx.textAlign = "center";
       ctx.textBaseline = "alphabetic";
@@ -2445,10 +2080,10 @@ function drawExportHiveFrame(
       ctx.fillText(hubSubShort, ox, oy + R * 0.62);
     });
   } else {
-    beePos.set(leadName, { x: ox, y: oy, size: R >= 26 ? "m" : "xs" });
+    memberPositions.set(leadName, { x: ox, y: oy, size: R >= 26 ? "m" : "xs" });
   }
 
-  // Surrounding honeycomb cells
+  // Surrounding task group cells
   cells.forEach((c, idx) => {
     const [q, r] = slots[idx];
     const x = ox + ux(q) * G;
@@ -2456,28 +2091,30 @@ function drawExportHiveFrame(
     const frac = c.total > 0 ? Math.min(1, c.done / c.total) : c.done > 0 ? 1 : 0;
     const agg = aggOf(c);
 
-    traceHexCanvas(ctx, x, y, R, 0);
+    const group = new Path2D(groupPath(x, y, R));
     ctx.fillStyle = cellFillFor(frac, agg);
-    ctx.fill();
+    ctx.fill(group);
     ctx.strokeStyle = borderCol;
     ctx.lineWidth = 1;
-    ctx.stroke();
+    ctx.stroke(group);
 
     if (frac > 0 && (frac < 1 || mode !== "tiny")) {
-      strokeHexProgressCanvas(ctx, x, y, R - 2, frac, okCol, 2.5);
+      ctx.strokeStyle = okCol;
+      ctx.lineWidth = 2.5;
+      ctx.stroke(new Path2D(progressPath(x, y, R, frac)));
     }
 
     if (mode === "tiny") {
       const pick =
         R >= 18
-          ? c.bees.find((n) => states.get(n)?.st === "issue") ??
-            c.bees.find((n) => states.get(n)?.st === "wait") ??
-            c.bees.find((n) => states.get(n)?.st === "working")
+          ? c.workers.find((n) => states.get(n)?.st === "issue") ??
+            c.workers.find((n) => states.get(n)?.st === "wait") ??
+            c.workers.find((n) => states.get(n)?.st === "working")
           : undefined;
-      for (const n of c.bees) {
-        if (n === pick) beePos.set(n, { x, y, size: "xs" });
+      for (const n of c.workers) {
+        if (n === pick) memberPositions.set(n, { x, y, size: "xs" });
         else {
-          beePos.set(n, { x, y, size: "xs", cell: true });
+          memberPositions.set(n, { x, y, size: "xs", cell: true });
           tucked.add(n);
         }
       }
@@ -2491,12 +2128,12 @@ function drawExportHiveFrame(
       if (s === "working") return 2;
       return 3;
     };
-    const born = c.bees
+    const born = c.workers
       .filter((n) => states.get(n)?.st !== "unborn")
       .sort((a, b) => rank(a) - rank(b));
 
-    for (const n of c.bees) {
-      if (!born.includes(n)) beePos.set(n, { x, y, size: "xs" });
+    for (const n of c.workers) {
+      if (!born.includes(n)) memberPositions.set(n, { x, y, size: "xs" });
     }
 
     if (mode === "mid") {
@@ -2517,7 +2154,7 @@ function drawExportHiveFrame(
       const by = y + R * 0.34;
       show.forEach((n, j) => {
         const span = show.length - 1 + (show.length < born.length ? 1 : 0);
-        beePos.set(n, { x: x + (j - span / 2) * 24, y: by, size: "xs" });
+        memberPositions.set(n, { x: x + (j - span / 2) * 24, y: by, size: "xs" });
       });
       if (show.length < born.length) {
         const moreText = `+${born.length - show.length}`;
@@ -2529,7 +2166,7 @@ function drawExportHiveFrame(
           ctx.fillText(moreText, x + 24, by + 4);
         });
         for (const extra of born.slice(show.length)) {
-          beePos.set(extra, { x: x + 24, y: by, size: "xs" });
+          memberPositions.set(extra, { x: x + 24, y: by, size: "xs" });
           tucked.add(extra);
         }
       }
@@ -2557,14 +2194,14 @@ function drawExportHiveFrame(
     const cap = per * 2;
     const show = born.length > cap ? born.slice(0, cap - 1) : born;
     const sw = Math.min(58, (1.66 * R) / per);
-    const beeRows = show.length > per ? [show.slice(0, per), show.slice(per)] : [show];
+    const memberRows = show.length > per ? [show.slice(0, per), show.slice(per)] : [show];
     const rg = showNames ? 50 : 38;
     const top = ty + lines.length * 14 + 8;
     const bot = y + K * R - (showNames ? 16 : 6);
-    const y0 = (top + bot) / 2 - ((beeRows.length - 1) * rg) / 2 - (showNames ? 6 : 0);
-    beeRows.forEach((rw, ri) => {
+    const y0 = (top + bot) / 2 - ((memberRows.length - 1) * rg) / 2 - (showNames ? 6 : 0);
+    memberRows.forEach((rw, ri) => {
       rw.forEach((n, j) => {
-        beePos.set(n, {
+        memberPositions.set(n, {
           x: x + (j - (rw.length - 1) / 2) * sw,
           y: y0 + ri * rg,
           size: "m",
@@ -2572,9 +2209,9 @@ function drawExportHiveFrame(
       });
     });
     if (show.length < born.length) {
-      const lr = beeRows[beeRows.length - 1];
+      const lr = memberRows[memberRows.length - 1];
       const px = x + ((lr.length + 1) / 2) * sw - sw / 2 + 4;
-      const py = y0 + (beeRows.length - 1) * rg;
+      const py = y0 + (memberRows.length - 1) * rg;
       const moreText = `+${born.length - show.length}`;
       textDraws.push(() => {
         ctx.textAlign = "center";
@@ -2584,7 +2221,7 @@ function drawExportHiveFrame(
         ctx.fillText(moreText, px, py + 4);
       });
       for (const extra of born.slice(show.length)) {
-        beePos.set(extra, { x: px, y: py, size: "xs" });
+        memberPositions.set(extra, { x: px, y: py, size: "xs" });
         tucked.add(extra);
       }
     }
@@ -2594,10 +2231,8 @@ function drawExportHiveFrame(
   for (const draw of textDraws) draw();
 
   // Waiting dashed amber arrows + Message beam curves
-  const PAD = { q: 36, m: 24, xs: 13 } as const;
-  const padOf = (p: CanvasBeePos) => (p.cell ? R * 0.5 : PAD[p.size]);
-  const seenBee = (n: string) =>
-    beePos.has(n) && states.has(n) && states.get(n)?.st !== "unborn";
+  const visibleMember = (n: string) =>
+    memberPositions.has(n) && states.has(n) && states.get(n)?.st !== "unborn";
   const drawnLinks = new Set<string>();
   const movingDots: Array<{
     x1: number;
@@ -2608,12 +2243,12 @@ function drawExportHiveFrame(
     y2: number;
   }> = [];
 
-  const drawLink = (a: CanvasBeePos, b: CanvasBeePos, kind: "wait" | "beam") => {
+  const drawLink = (a: MemberPosition, b: MemberPosition, kind: "wait" | "beam") => {
     const dx = b.x - a.x;
     const dy = b.y - a.y;
     const len = Math.hypot(dx, dy) || 1;
-    const pa = padOf(a);
-    const pb = padOf(b);
+    const pa = linkInset(a, R, showNames, dy / len);
+    const pb = linkInset(b, R, showNames, -dy / len);
     if (len < pa + pb + 6) return;
     const sig = `${kind}|${a.x.toFixed(0)},${a.y.toFixed(0)}|${b.x.toFixed(0)},${b.y.toFixed(0)}`;
     if (drawnLinks.has(sig)) return;
@@ -2677,21 +2312,21 @@ function drawExportHiveFrame(
 
   if (cells.length <= 18) {
     for (const [n, s] of states.entries()) {
-      if (s.st === "wait" && s.who && seenBee(n) && seenBee(s.who)) {
-        drawLink(beePos.get(n)!, beePos.get(s.who)!, "wait");
+      if (s.st === "wait" && s.who && visibleMember(n) && visibleMember(s.who)) {
+        drawLink(memberPositions.get(n)!, memberPositions.get(s.who)!, "wait");
       }
     }
   }
 
-  if (beam && seenBee(beam.agent)) {
-    const targets = beam.mentions.filter((t) => t !== beam.agent && seenBee(t));
+  if (beam && visibleMember(beam.agent)) {
+    const targets = beam.mentions.filter((t) => t !== beam.agent && visibleMember(t));
     if (targets.length > 0) {
       for (const t of targets) {
-        drawLink(beePos.get(beam.agent)!, beePos.get(t)!, "beam");
+        drawLink(memberPositions.get(beam.agent)!, memberPositions.get(t)!, "beam");
       }
     } else if (beam.all && dotT !== null) {
       // Subtle broadcast ring around sender on @all posts with no direct mentions
-      const sp = beePos.get(beam.agent)!;
+      const sp = memberPositions.get(beam.agent)!;
       const baseR = sp.size === "q" ? 32 : sp.size === "m" ? 22 : 12;
       ctx.save();
       ctx.beginPath();
@@ -2704,53 +2339,29 @@ function drawExportHiveFrame(
     }
   }
 
-  // Draw pixel bees (sharp integer scaling with imageSmoothingEnabled = false!)
-  for (const [n, p] of beePos.entries()) {
+  for (const [n, p] of memberPositions.entries()) {
     const m = memberMap.get(n);
     const s = states.get(n);
     if (!m || !s || s.st === "unborn" || tucked.has(n)) continue;
-    const queen = n === leadName || n === "coordinator";
-    const art: BeeArtState =
-      s.st === "working"
-        ? "working"
-        : s.st === "wait"
-          ? "waiting_on"
-          : s.st === "idle" && !queen
-            ? "parked"
-            : "landed";
-    const wingFrame: 0 | 1 =
-      art === "working"
-        ? ((animTick % 2) as 0 | 1)
-        : art === "waiting_on"
-          ? (((animTick >> 1) % 2) as 0 | 1)
-          : 0;
-    const beeCv = getBeeCanvas(n, art, wingFrame, queen);
-    const [bw, bh] = p.size === "q" ? [66, 54] : p.size === "m" ? [44, 36] : [22, 18];
-    const bobY = s.st === "working" && animTick % 2 === 1 ? -2.5 : 0;
-
+    const isLead = n === leadName || n === "coordinator";
+    const mark = memberMark(n, p.size, isLead, s.st, st);
+    const bw = mark.diameter, bh = bw;
     ctx.save();
     if (s.st === "retired") ctx.globalAlpha = 0.35;
-    if (beeCv) {
-      ctx.save();
-      ctx.imageSmoothingEnabled = false;
-      ctx.translate(Math.round(p.x), Math.round(p.y + bobY));
-      if (s.st === "wait") ctx.rotate((-14 * Math.PI) / 180);
-      ctx.drawImage(beeCv, Math.round(-bw / 2), Math.round(-bh / 2), bw, bh);
-      ctx.restore();
-    }
-
-    const dotBg =
-      s.st === "wait" || s.st === "needs"
-        ? warnCol
-        : s.st === "issue"
-          ? badCol
-          : s.st === "done"
-            ? okCol
-            : null;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, bw / 2, 0, Math.PI * 2);
+    ctx.fillStyle = mark.background;
+    ctx.fill();
+    ctx.fillStyle = mark.color;
+    ctx.font = `600 ${mark.fontSize}px ${font}`;
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "center";
+    ctx.fillText(mark.letter, p.x, p.y);
+    const dotBg = mark.status;
     if (dotBg) {
       const dr = p.size === "xs" ? 3 : 4.5;
       const dx = p.x + bw / 2 - 2;
-      const dy = p.y + bobY - bh / 2 + 2;
+      const dy = p.y - bh / 2 + 2;
       ctx.beginPath();
       ctx.arc(dx, dy, dr, 0, Math.PI * 2);
       ctx.fillStyle = dotBg;
@@ -2760,17 +2371,17 @@ function drawExportHiveFrame(
       ctx.stroke();
     }
 
-    if (showNames && !queen) {
+    if (showNames && !isLead) {
       ctx.font = `400 10px ${font}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "top";
       ctx.fillStyle = muted;
-      ctx.fillText(clipText(n, 11), p.x, p.y + bh / 2 + 2);
+      ctx.fillText(fitCanvasText(ctx, n, 49), p.x, p.y + bh / 2 + 2);
     }
     ctx.restore();
   }
 
-  // Draw travelling beam dots on top of bees so they're crisp and visible
+  // Draw travelling beam dots on top of workers so they're crisp and visible
   for (const seg of movingDots) {
     const t = dotT ?? 1;
     const u = 1 - t;
@@ -3383,10 +2994,10 @@ export function GraphTab({
                   hk.states.get(t)?.st !== "unborn",
               ) ||
                 hk.beam.all);
-            const anyBuzzing = Array.from(hk.states.values()).some(
-              (s) => s.st === "working" || s.st === "wait",
+            const hasWaitingLink = Array.from(hk.states.values()).some(
+              (s) => s.st === "wait",
             );
-            const ts = hasBeamTarget ? dotTs : anyBuzzing ? [0, 1] : [1];
+            const ts = hasBeamTarget ? dotTs : hasWaitingLink ? [0, 1] : [1];
             const subDelay = Math.max(
               90,
               Math.round((stepDelay * 0.5) / Math.max(1, ts.length - 1)),
@@ -3409,12 +3020,12 @@ export function GraphTab({
             });
           }
 
-          // Final hold frames on Live state (clearly shows `5 of 5 done` and full green hexes!)
+          // Final hold frames on Live state (clearly shows `5 of 5 done`)
           const finalLabel = `${t("graph.hive")} · ${liveHive.allTot > 0 ? t("doneOf", { done: liveHive.allDone, total: liveHive.allTot }) : `${allMessages.length}/${allMessages.length}`}`;
-          const finalBuzzing = Array.from(liveHive.states.values()).some(
-            (s) => s.st === "working" || s.st === "wait",
+          const finalWaitingLink = Array.from(liveHive.states.values()).some(
+            (s) => s.st === "wait",
           );
-          if (finalBuzzing) {
+          if (finalWaitingLink) {
             for (let b = 0; b < 4; b += 1) {
               frames.push({
                 upto: allMessages.length,
@@ -3499,7 +3110,7 @@ export function GraphTab({
         if (!mountedRef.current) return;
         const gifBytes = encoder.finish();
         const blob = new Blob([gifBytes.buffer as ArrayBuffer], { type: "image/gif" });
-        const filename = `${slug}-hive.gif`;
+        const filename = `${slug}-map.gif`;
         const url = URL.createObjectURL(blob);
         if (!mountedRef.current) {
           URL.revokeObjectURL(url);
@@ -3542,7 +3153,7 @@ export function GraphTab({
           toast.show(t("graph.nothingToExport"), { variant: "info" });
           return;
         }
-        const lay = computeMentionLayout(m.nodes, logicalW, false);
+        const lay = computeMentionLayout(m.nodes, logicalW);
         maxGraphH = Math.max(maxGraphH, lay.height);
         frames.push({
           k: 0,
@@ -3561,7 +3172,7 @@ export function GraphTab({
           expandBroadcast,
           hideInactive,
         });
-        const l0 = computeMentionLayout(m0.nodes, logicalW, false);
+        const l0 = computeMentionLayout(m0.nodes, logicalW);
         maxGraphH = Math.max(maxGraphH, l0.height);
         frames.push({
           k: 0,
@@ -3580,7 +3191,7 @@ export function GraphTab({
             expandBroadcast,
             hideInactive,
           });
-          const lk = computeMentionLayout(mk.nodes, logicalW, false);
+          const lk = computeMentionLayout(mk.nodes, logicalW);
           maxGraphH = Math.max(maxGraphH, lk.height);
           const stepDelay = computeReplayDelayMs(allMessages, k - 1, speed, pacing);
           const hasCurEdge =
@@ -3610,7 +3221,7 @@ export function GraphTab({
           expandBroadcast,
           hideInactive,
         });
-        const lEnd = computeMentionLayout(mEnd.nodes, logicalW, false);
+        const lEnd = computeMentionLayout(mEnd.nodes, logicalW);
         maxGraphH = Math.max(maxGraphH, lEnd.height);
         frames.push({
           k: allMessages.length,
@@ -3745,7 +3356,7 @@ export function GraphTab({
 
   const layoutWidth = Math.max(300, canvasWidth);
   const mentionLayout = useMemo(
-    () => computeMentionLayout(model.nodes, layoutWidth, Platform.OS === "web"),
+    () => computeMentionLayout(model.nodes, layoutWidth),
     [model.nodes, layoutWidth],
   );
 
@@ -3769,7 +3380,7 @@ export function GraphTab({
   );
 
   // =========================================================================
-  // Web Honeycomb Hive Renderer (faithful port of swarm_board/hive.js + hive.css)
+  // Interactive task map
   // =========================================================================
 
   const renderWebHive = () => {
@@ -3779,7 +3390,7 @@ export function GraphTab({
     const slots = hiveSlots(cells.length);
     const selCell = cells.find((c) => c.id === selectedCellId) ?? null;
 
-    const ux = (q: number) => 1.5 * q;
+    const ux = groupX;
     const uy = (q: number, r: number) => 2 * K * (r + q / 2);
     const xs = [0, ...slots.map(([q]) => ux(q))];
     const ys = [0, ...slots.map(([q, r]) => uy(q, r))];
@@ -3799,19 +3410,18 @@ export function GraphTab({
     const R = Math.min(104, Rfit * clampedZoom);
     const G = R + gap / 2;
     const mode: "full" | "mid" | "tiny" = R >= 74 ? "full" : R >= 40 ? "mid" : "tiny";
-    const showNames = R >= 88;
+    const showNames = R >= 82;
 
     const CW = Math.max(availW, Math.ceil(spanX * G + 8));
     const ox = CW / 2 - ((maxX + minX) / 2) * G;
     const oy = 6 + K * R - minY * G;
     const H = Math.ceil(spanY * G + 12);
 
-    type BeePos = { x: number; y: number; size: "q" | "m" | "xs"; cell?: boolean };
-    const beePos = new Map<string, BeePos>();
+    const memberPositions = new Map<string, MemberPosition>();
     const tucked = new Set<string>();
 
     const aggOf = (c: HiveCell): "" | "bad" | "warn" | "busy" => {
-      const sts = c.bees.map((n) => states.get(n)?.st);
+      const sts = c.workers.map((n) => states.get(n)?.st);
       if (sts.includes("issue")) return "bad";
       if (sts.includes("wait")) return "warn";
       if (sts.includes("working")) return "busy";
@@ -3863,23 +3473,22 @@ export function GraphTab({
         createElement(
           "path",
           {
-            d: hexPath(ox, oy, R, 0),
+            d: groupPath(ox, oy, R),
             fill: cellFillFor(hubFrac, "", false),
-            stroke: mode === "tiny" ? st.colors.foregroundMuted : st.colors.border,
+            stroke: mode === "tiny" ? st.colors.foregroundMuted : st.line,
             strokeWidth: 1,
           },
           createElement("title", null, hubTip),
         ),
         hubFrac > 0 && (hubFrac < 1 || mode !== "tiny")
           ? createElement("path", {
-              d: hexPath(ox, oy, R - 2, -120),
+              d: progressPath(ox, oy, R, hubFrac),
               fill: "none",
               stroke: okCol,
               strokeWidth: 2.5,
               strokeLinejoin: "round",
               strokeLinecap: "round",
-              pathLength: 1,
-              strokeDasharray: `${hubFrac.toFixed(3)} 1`,
+
               pointerEvents: "none",
             })
           : null,
@@ -3887,7 +3496,7 @@ export function GraphTab({
     );
 
     if (mode === "full") {
-      beePos.set(leadName, { x: ox, y: oy - R * 0.12, size: "q" });
+      memberPositions.set(leadName, { x: ox, y: oy - R * 0.12, size: "q" });
       textSvgs.push(
         createElement(
           "text",
@@ -3919,7 +3528,7 @@ export function GraphTab({
         ),
       );
     } else if (mode === "mid") {
-      beePos.set(leadName, { x: ox, y: oy - 6, size: "m" });
+      memberPositions.set(leadName, { x: ox, y: oy - 6, size: "m" });
       textSvgs.push(
         createElement(
           "text",
@@ -3936,10 +3545,10 @@ export function GraphTab({
         ),
       );
     } else {
-      beePos.set(leadName, { x: ox, y: oy, size: R >= 26 ? "m" : "xs" });
+      memberPositions.set(leadName, { x: ox, y: oy, size: R >= 26 ? "m" : "xs" });
     }
 
-    // Surrounding honeycomb cells
+    // Surrounding task group cells
     cells.forEach((c, idx) => {
       const [q, r] = slots[idx];
       const x = ox + ux(q) * G;
@@ -3948,11 +3557,11 @@ export function GraphTab({
       const agg = aggOf(c);
       const isSelected = selCell?.id === c.id;
       const tip = `${c.title} · ${c.count ?? (c.total ? t("done", { done: c.done, total: c.total }) : t("graph.noTasks"))}${
-        c.bees.length
-          ? ` · ${c.bees
+        c.workers.length
+          ? ` · ${c.workers
               .slice(0, 6)
               .map((n) => `@${n}`)
-              .join(", ")}${c.bees.length > 6 ? ` +${c.bees.length - 6}` : ""}`
+              .join(", ")}${c.workers.length > 6 ? ` +${c.workers.length - 6}` : ""}`
           : ""
       }`;
 
@@ -3973,23 +3582,22 @@ export function GraphTab({
           createElement(
             "path",
             {
-              d: hexPath(x, y, R, 0),
+              d: groupPath(x, y, R),
               fill: cellFillFor(frac, agg, isSelected),
-              stroke: st.colors.border,
+              stroke: st.line,
               strokeWidth: 1,
             },
             createElement("title", null, tip),
           ),
           frac > 0 && (frac < 1 || mode !== "tiny")
             ? createElement("path", {
-                d: hexPath(x, y, R - 2, -120),
+                d: progressPath(x, y, R, frac),
                 fill: "none",
                 stroke: okCol,
                 strokeWidth: 2.5,
                 strokeLinejoin: "round",
                 strokeLinecap: "round",
-                pathLength: 1,
-                strokeDasharray: `${frac.toFixed(3)} 1`,
+
                 pointerEvents: "none",
               })
             : null,
@@ -3999,7 +3607,7 @@ export function GraphTab({
       if (isSelected) {
         selRingSvg = createElement("path", {
           key: "sel-ring",
-          d: hexPath(x, y, R + 1.5, 0),
+          d: groupPath(x, y, R + 1.5),
           fill: "none",
           stroke: infoCol,
           strokeWidth: 2.5,
@@ -4011,14 +3619,14 @@ export function GraphTab({
       if (mode === "tiny") {
         const pick =
           R >= 18
-            ? c.bees.find((n) => states.get(n)?.st === "issue") ??
-              c.bees.find((n) => states.get(n)?.st === "wait") ??
-              c.bees.find((n) => states.get(n)?.st === "working")
+            ? c.workers.find((n) => states.get(n)?.st === "issue") ??
+              c.workers.find((n) => states.get(n)?.st === "wait") ??
+              c.workers.find((n) => states.get(n)?.st === "working")
             : undefined;
-        for (const n of c.bees) {
-          if (n === pick) beePos.set(n, { x, y, size: "xs" });
+        for (const n of c.workers) {
+          if (n === pick) memberPositions.set(n, { x, y, size: "xs" });
           else {
-            beePos.set(n, { x, y, size: "xs", cell: true });
+            memberPositions.set(n, { x, y, size: "xs", cell: true });
             tucked.add(n);
           }
         }
@@ -4032,12 +3640,12 @@ export function GraphTab({
         if (s === "working") return 2;
         return 3;
       };
-      const born = c.bees
+      const born = c.workers
         .filter((n) => states.get(n)?.st !== "unborn")
         .sort((a, b) => rank(a) - rank(b));
 
-      for (const n of c.bees) {
-        if (!born.includes(n)) beePos.set(n, { x, y, size: "xs" });
+      for (const n of c.workers) {
+        if (!born.includes(n)) memberPositions.set(n, { x, y, size: "xs" });
       }
 
       if (mode === "mid") {
@@ -4075,7 +3683,7 @@ export function GraphTab({
         const by = y + R * 0.34;
         show.forEach((n, j) => {
           const span = show.length - 1 + (show.length < born.length ? 1 : 0);
-          beePos.set(n, { x: x + (j - span / 2) * 24, y: by, size: "xs" });
+          memberPositions.set(n, { x: x + (j - span / 2) * 24, y: by, size: "xs" });
         });
         if (show.length < born.length) {
           textSvgs.push(
@@ -4094,7 +3702,7 @@ export function GraphTab({
             ),
           );
           for (const extra of born.slice(show.length)) {
-            beePos.set(extra, { x: x + 24, y: by, size: "xs" });
+            memberPositions.set(extra, { x: x + 24, y: by, size: "xs" });
             tucked.add(extra);
           }
         }
@@ -4142,14 +3750,14 @@ export function GraphTab({
       const cap = per * 2;
       const show = born.length > cap ? born.slice(0, cap - 1) : born;
       const sw = Math.min(58, (1.66 * R) / per);
-      const beeRows = show.length > per ? [show.slice(0, per), show.slice(per)] : [show];
-      const rg = showNames ? 52 : 40;
+      const memberRows = show.length > per ? [show.slice(0, per), show.slice(per)] : [show];
+      const rg = showNames ? 50 : 38;
       const top = ty + lines.length * 14 + 8;
       const bot = y + K * R - (showNames ? 16 : 6);
-      const y0 = (top + bot) / 2 - ((beeRows.length - 1) * rg) / 2 - (showNames ? 6 : 0);
-      beeRows.forEach((rw, ri) => {
+      const y0 = (top + bot) / 2 - ((memberRows.length - 1) * rg) / 2 - (showNames ? 6 : 0);
+      memberRows.forEach((rw, ri) => {
         rw.forEach((n, j) => {
-          beePos.set(n, {
+          memberPositions.set(n, {
             x: x + (j - (rw.length - 1) / 2) * sw,
             y: y0 + ri * rg,
             size: "m",
@@ -4157,9 +3765,9 @@ export function GraphTab({
         });
       });
       if (show.length < born.length) {
-        const lr = beeRows[beeRows.length - 1];
+        const lr = memberRows[memberRows.length - 1];
         const px = x + ((lr.length + 1) / 2) * sw - sw / 2 + 4;
-        const py = y0 + (beeRows.length - 1) * rg;
+        const py = y0 + (memberRows.length - 1) * rg;
         textSvgs.push(
           createElement(
             "text",
@@ -4176,26 +3784,24 @@ export function GraphTab({
           ),
         );
         for (const extra of born.slice(show.length)) {
-          beePos.set(extra, { x: px, y: py, size: "xs" });
+          memberPositions.set(extra, { x: px, y: py, size: "xs" });
           tucked.add(extra);
         }
       }
     });
 
     // Waiting dashed arrows & message beam
-    const PAD = { q: 36, m: 24, xs: 13 } as const;
-    const padOf = (p: BeePos) => (p.cell ? R * 0.5 : PAD[p.size]);
     const drawnLinks = new Set<string>();
     const lineSvgs: ReturnType<typeof createElement>[] = [];
-    const seenBee = (n: string) =>
-      beePos.has(n) && states.has(n) && states.get(n)?.st !== "unborn";
+    const visibleMember = (n: string) =>
+      memberPositions.has(n) && states.has(n) && states.get(n)?.st !== "unborn";
 
-    const addHiveLink = (a: BeePos, b: BeePos, kind: "wait" | "beam", linkKey: string) => {
+    const addHiveLink = (a: MemberPosition, b: MemberPosition, kind: "wait" | "beam", linkKey: string) => {
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const len = Math.hypot(dx, dy) || 1;
-      const pa = padOf(a);
-      const pb = padOf(b);
+      const pa = linkInset(a, R, showNames, dy / len);
+      const pb = linkInset(b, R, showNames, -dy / len);
       if (len < pa + pb + 6) return;
       const sig = `${kind}|${a.x.toFixed(0)},${a.y.toFixed(0)}|${b.x.toFixed(0)},${b.y.toFixed(0)}`;
       if (drawnLinks.has(sig)) return;
@@ -4300,59 +3906,41 @@ export function GraphTab({
       if (
         s.st === "wait" &&
         s.who &&
-        seenBee(n) &&
-        seenBee(s.who) &&
+        visibleMember(n) &&
+        visibleMember(s.who) &&
         (selCell
-          ? selCell.bees.includes(n) || selCell.bees.includes(s.who)
+          ? selCell.workers.includes(n) || selCell.workers.includes(s.who)
           : cells.length <= 18)
       ) {
-        addHiveLink(beePos.get(n)!, beePos.get(s.who)!, "wait", `w-${n}-${s.who}`);
+        addHiveLink(memberPositions.get(n)!, memberPositions.get(s.who)!, "wait", `w-${n}-${s.who}`);
       }
     }
 
-    if (beam && seenBee(beam.agent)) {
-      const targets = beam.mentions.filter((t) => t !== beam.agent && seenBee(t));
+    if (beam && visibleMember(beam.agent)) {
+      const targets = beam.mentions.filter((t) => t !== beam.agent && visibleMember(t));
       for (const t of targets) {
-        addHiveLink(beePos.get(beam.agent)!, beePos.get(t)!, "beam", `b-${beam.agent}-${t}`);
+        addHiveLink(memberPositions.get(beam.agent)!, memberPositions.get(t)!, "beam", `b-${beam.agent}-${t}`);
       }
     }
 
-    // Animated pixel bee overlay buttons
-    const beeButtons: ReturnType<typeof createElement>[] = [];
-    for (const [n, p] of beePos.entries()) {
+    const memberButtons: ReturnType<typeof createElement>[] = [];
+    for (const [n, p] of memberPositions.entries()) {
       const m = memberMap.get(n);
       const s = states.get(n);
       if (!m || !s || tucked.has(n)) continue;
-      const queen = n === leadName || n === "coordinator";
-      const art: BeeArtState =
-        s.st === "working"
-          ? "working"
-          : s.st === "wait"
-            ? "waiting_on"
-            : s.st === "idle" && !queen
-              ? "parked"
-              : "landed";
-      const url0 = getBeeDataUrl(n, art, 0);
-      const url1 = art === "working" || art === "waiting_on" ? getBeeDataUrl(n, art, 1) : null;
-      const [bw, bh] =
-        p.size === "q" ? [66, 54] : p.size === "m" ? [44, 36] : [22, 18];
+      const isLead = n === leadName || n === "coordinator";
+      const mark = memberMark(n, p.size, isLead, s.st, st);
+      const bw = mark.diameter, bh = bw;
 
-      const dotBg =
-        s.st === "wait" || s.st === "needs"
-          ? warnCol
-          : s.st === "issue"
-            ? badCol
-            : s.st === "done"
-              ? okCol
-              : null;
+      const dotBg = mark.status;
 
-      const tip = `@${n}${m.role && !queen ? ` · ${roleText(t, m.role)}` : ""} · ${hiveStateLabel(t, s)}${m.activity && s.st === "working" ? `\n${activityText(t, m)}` : ""}\n${t("graph.clickBee")}`;
+      const tip = `@${n}${m.role && !isLead ? ` · ${roleText(t, m.role)}` : ""} · ${hiveStateLabel(t, s)}${m.activity && s.st === "working" ? `\n${activityText(t, m)}` : ""}\n${t("graph.inspectMember")}`;
 
-      beeButtons.push(
+      memberButtons.push(
         createElement(
           "button",
           {
-            key: `bee-${n}`,
+            key: `member-${n}`,
             type: "button",
             title: tip,
             "aria-label": tip,
@@ -4361,7 +3949,7 @@ export function GraphTab({
               ev.stopPropagation();
               onSelectMember(n);
             },
-            className: `${uid}-hvbee ${s.st === "working" ? `${uid}-bob` : ""}`,
+            className: `${uid}-member`,
             style: {
               all: "unset",
               boxSizing: "border-box",
@@ -4378,59 +3966,19 @@ export function GraphTab({
               pointerEvents: s.st === "unborn" ? "none" : "auto",
             },
           },
-          createElement(
-            "span",
-            {
-              style: {
-                position: "relative",
-                display: "block",
-                width: "100%",
-                height: "100%",
-                transform: s.st === "wait" ? "rotate(-14deg)" : undefined,
-              },
+          createElement("span", {
+            style: {
+              display: "grid", placeItems: "center", width: "100%", height: "100%",
+              borderRadius: "50%", background: mark.background, color: mark.color,
+              fontSize: mark.fontSize, fontWeight: 600,
             },
-            url0
-              ? createElement("img", {
-                  src: url0,
-                  alt: "",
-                  width: bw,
-                  height: bh,
-                  draggable: false,
-                  style: {
-                    position: "absolute",
-                    inset: 0,
-                    width: "100%",
-                    height: "100%",
-                    imageRendering: "pixelated",
-                    display: "block",
-                  },
-                })
-              : null,
-            url1
-              ? createElement("img", {
-                  src: url1,
-                  alt: "",
-                  width: bw,
-                  height: bh,
-                  draggable: false,
-                  className: s.st === "working" ? `${uid}-flap-fast` : `${uid}-flap-slow`,
-                  style: {
-                    position: "absolute",
-                    inset: 0,
-                    width: "100%",
-                    height: "100%",
-                    imageRendering: "pixelated",
-                    display: "block",
-                  },
-                })
-              : null,
-          ),
+          }, mark.letter),
           dotBg
             ? createElement("i", {
                 style: {
                   position: "absolute",
-                  right: p.size === "xs" ? "-3px" : "-2px",
-                  top: p.size === "xs" ? "-3px" : "-2px",
+                  right: "-1px",
+                  top: "-1px",
                   width: p.size === "xs" ? "6px" : "9px",
                   height: p.size === "xs" ? "6px" : "9px",
                   borderRadius: "999px",
@@ -4440,7 +3988,7 @@ export function GraphTab({
                 },
               })
             : null,
-          showNames && !queen
+          showNames && !isLead
             ? createElement(
                 "span",
                 {
@@ -4450,7 +3998,7 @@ export function GraphTab({
                     left: "50%",
                     transform: "translateX(-50%)",
                     marginTop: "1px",
-                    maxWidth: "60px",
+                    maxWidth: "49px",
                     overflow: "hidden",
                     textOverflow: "ellipsis",
                     whiteSpace: "nowrap",
@@ -4470,23 +4018,19 @@ export function GraphTab({
     const hiveCss = `
       @keyframes ${uid}_march { to { stroke-dashoffset: -8; } }
       @keyframes ${uid}_beamfade { from { opacity: 0; } }
-      @keyframes ${uid}_bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -3px; } }
-      @keyframes ${uid}_flap { 0% { opacity: 0; } 50% { opacity: 1; } 100% { opacity: 0; } }
       .${uid}-march { animation: ${uid}_march 1s linear infinite; }
       .${uid}-beam-fade { animation: ${uid}_beamfade 0.35s ease-out; }
-      .${uid}-bob > span { animation: ${uid}_bob 1.1s ease-in-out infinite; }
-      .${uid}-flap-fast { animation: ${uid}_flap 0.2s steps(1, end) infinite; }
-      .${uid}-flap-slow { animation: ${uid}_flap 0.9s steps(1, end) infinite; }
-      .${uid}-hvbee:hover { filter: brightness(1.08); }
+      .${uid}-member:hover { filter: brightness(1.16); }
+      .${uid}-member:focus-visible { outline: 2px solid ${infoCol}; border-radius: 50%; }
       @media (prefers-reduced-motion: reduce) {
-        .${uid}-march, .${uid}-beam-fade, .${uid}-bob > span, .${uid}-flap-fast, .${uid}-flap-slow { animation: none !important; }
-        .${uid}-hvbee { transition: none !important; }
+        .${uid}-march, .${uid}-beam-fade { animation: none !important; }
+        .${uid}-member { transition: none !important; }
       }
     `;
 
     return createElement(
       "div",
-      { style: { width: "100%", position: "relative" } },
+      { style: { width: "100%", position: "relative", fontFamily: "system-ui, sans-serif" } },
       createElement("style", null, hiveCss),
       // Zoom controls (only when swarm is large enough to zoom)
       zmax >= 1.15
@@ -4619,7 +4163,7 @@ export function GraphTab({
                 pointerEvents: "none",
               },
             },
-            ...beeButtons,
+            ...memberButtons,
           ),
         ),
       ),
@@ -4672,7 +4216,7 @@ export function GraphTab({
           t("graph.legendWaiting"),
         ),
       ),
-      // Selected honeycomb thread card
+      // Selected task group thread card
       selCell
         ? createElement(
             "div",
@@ -4681,7 +4225,7 @@ export function GraphTab({
                 marginTop: "12px",
                 padding: "12px 14px",
                 borderRadius: "10px",
-                border: `1px solid ${st.colors.border}`,
+                border: `1px solid ${st.line}`,
                 background: st.colors.surface1,
               },
             },
@@ -4737,7 +4281,7 @@ export function GraphTab({
                   },
                   selCell.count == null && selCell.total
                     ? t("doneOf", { done: selCell.done, total: selCell.total })
-                    : t("graph.bees", { count: selCell.bees.length }),
+                    : t("graph.workers", { count: selCell.workers.length }),
                 ),
                 createElement(
                   "button",
@@ -4762,7 +4306,7 @@ export function GraphTab({
                 ),
               ),
             ),
-            selCell.bees.length > 0
+            selCell.workers.length > 0
               ? createElement(
                   "div",
                   {
@@ -4773,10 +4317,9 @@ export function GraphTab({
                       marginTop: "10px",
                     },
                   },
-                  ...selCell.bees.map((n) => {
+                  ...selCell.workers.map((n) => {
                     const m = memberMap.get(n);
                     const s = states.get(n);
-                    const beeSrc = getBeeDataUrl(n, "landed", 0);
                     const lp = latestPostByAgent.get(n);
                     const line =
                       m?.activity && s?.st === "working"
@@ -4813,15 +4356,6 @@ export function GraphTab({
                           background: st.fill,
                         },
                       },
-                      beeSrc
-                        ? createElement("img", {
-                            src: beeSrc,
-                            alt: "",
-                            width: 33,
-                            height: 27,
-                            style: { imageRendering: "pixelated", flexShrink: 0 },
-                          })
-                        : null,
                       createElement(
                         "div",
                         { style: { flex: 1, minWidth: 0 } },
@@ -4885,7 +4419,7 @@ export function GraphTab({
   };
 
   // =========================================================================
-  // Web Mentions SVG Renderer (faithful low-chrome port + pixel bees + hover)
+  // Web Mentions SVG Renderer (faithful low-chrome port + hover)
   // =========================================================================
 
   const renderWebMentionsSvg = () => {
@@ -5085,11 +4619,9 @@ export function GraphTab({
       const bcastCount = expandBroadcast ? 0 : (model.broadcasts.get(node.id) ?? 0);
       const bw = 30 + 6 * String(bcastCount).length;
 
-      const beeSrc = getBeeDataUrl(node.id, "landed", 0);
-      const beeX = p.x - p.w / 2 + 8;
-      const dotX = beeSrc ? beeX + 22 : p.x - p.w / 2 + 14;
-      const dotY = beeSrc ? p.y - 7 : p.y;
-      const labelX = beeSrc ? beeX + 28 : status ? dotX + 9 : p.x - p.w / 2 + 12;
+      const dotX = p.x - p.w / 2 + 14;
+      const dotY = p.y;
+      const labelX = status ? dotX + 9 : p.x - p.w / 2 + 12;
       const maxChars = Math.max(4, Math.floor((p.x + p.w / 2 - 10 - labelX) / 6.8));
       const label = node.id.length > maxChars ? `${node.id.slice(0, maxChars - 1)}…` : node.id;
 
@@ -5154,25 +4686,11 @@ export function GraphTab({
           strokeDasharray: !node.member ? "3 2" : isKilled ? "2 2" : undefined,
           style: { transition: "stroke 0.18s ease" },
         }),
-        beeSrc
-          ? createElement("image", {
-              href: beeSrc,
-              x: beeX,
-              y: p.y - 9,
-              width: 22,
-              height: 18,
-              style: {
-                imageRendering: "pixelated",
-                filter: isKilled ? "grayscale(1)" : undefined,
-                opacity: isKilled ? 0.5 : 1,
-              },
-            })
-          : null,
         status
           ? createElement("circle", {
               cx: dotX,
               cy: dotY,
-              r: beeSrc ? 3 : 3.25,
+              r: 3.25,
               fill:
                 status === "working"
                   ? st.colors.statusSuccess
@@ -5249,6 +4767,7 @@ export function GraphTab({
           height,
           preserveAspectRatio: "xMidYMin meet",
           role: "img",
+          fontFamily: "system-ui, sans-serif",
           "aria-label": t("graph.mentionsLabel"),
           style: {
             display: "block",
@@ -5469,9 +4988,9 @@ export function GraphTab({
                     ]}
                   />
                 </View>
-                {cell.bees.length > 0 ? (
+                {cell.workers.length > 0 ? (
                   <View style={styles.nodePillWrap}>
-                    {cell.bees.map((n) => {
+                    {cell.workers.map((n) => {
                       const m = hiveData.memberMap.get(n);
                       const s = hiveData.states.get(n);
                       return (
@@ -5759,7 +5278,7 @@ export function GraphTab({
                 },
                 style: {
                   width: "100%",
-                  accentColor: st.colors.foreground,
+                  accentColor: st.colors.accent,
                   cursor: total > 0 ? "pointer" : "default",
                   margin: 0,
                   height: "18px",
@@ -5828,11 +5347,11 @@ export function GraphTab({
           <Text
             style={[
               styles.replayLabel,
-              { color: st.colors.foregroundMuted, fontFamily: st.monoFont },
+              { color: st.colors.foregroundMuted },
             ]}
             numberOfLines={1}
           >
-            <Text style={{ color: st.colors.foreground, fontWeight: "600" }}>{progressBold}</Text>
+            <Text style={{ color: st.colors.foreground, fontWeight: "500" }}>{progressBold}</Text>
             {progressRest}
           </Text>
 
@@ -5935,10 +5454,10 @@ export function GraphTab({
                     if (REPLAY_SPEEDS.includes(parsed)) setSpeed(parsed);
                   },
                   style: {
-                    height: "24px",
-                    padding: "0 6px",
-                    borderRadius: "6px",
-                    border: `1px solid ${st.line}`,
+                    height: "28px",
+                    padding: "0 4px",
+                    borderRadius: "8px",
+                    border: "none",
                     background: st.fill,
                     color: st.colors.foreground,
                     fontSize: "11px",
@@ -5975,6 +5494,7 @@ export function GraphTab({
                 onPress={() => {
                   void handleExportGif();
                 }}
+                accessibilityRole="button"
                 disabled={exportingGif}
                 accessibilityLabel={t(viewMode === "hive" ? "graph.exportHive" : "graph.exportMentions")}
                 style={({ pressed }) => [
@@ -6251,7 +5771,7 @@ const styles = StyleSheet.create({
   },
   player: {
     width: "100%",
-    gap: 6,
+    gap: 10,
   },
   playerRow: {
     width: "100%",
@@ -6262,8 +5782,8 @@ const styles = StyleSheet.create({
   btnGroup: {
     flexDirection: "row",
     alignItems: "center",
-    borderRadius: 6,
-    borderWidth: 1,
+    borderRadius: 8,
+    borderWidth: 0,
     overflow: "hidden",
     flexShrink: 0,
   },
@@ -6299,7 +5819,7 @@ const styles = StyleSheet.create({
     height: 26,
     paddingHorizontal: 10,
     borderRadius: 999,
-    borderWidth: 1,
+    borderWidth: 0,
     flexShrink: 0,
   },
   liveDot: {
@@ -6324,22 +5844,23 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   subControlsRight: {
+    maxWidth: "100%",
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
-    gap: 8,
+    gap: 6,
   },
   segmented: {
     flexDirection: "row",
     alignItems: "center",
     padding: 2,
     borderRadius: 7,
-    borderWidth: 1,
+    borderWidth: 0,
     gap: 2,
   },
   segBtn: {
-    paddingHorizontal: 9,
-    paddingVertical: 3,
+    paddingHorizontal: 7,
+    paddingVertical: 5,
     borderRadius: 5,
   },
   segLabel: {
@@ -6354,10 +5875,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    height: 24,
-    paddingHorizontal: 8,
-    borderRadius: 6,
-    borderWidth: 1,
+    height: 28,
+    paddingHorizontal: 6,
+    borderRadius: 8,
+    borderWidth: 0,
   },
   compactChipText: {
     fontSize: 11,

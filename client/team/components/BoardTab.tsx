@@ -765,9 +765,7 @@ export function BoardTab({
               grouped ? styles.msgGrouped : styles.msgFirst,
               directMentionMe
                 ? {
-                    borderLeftWidth: 2.5,
-                    borderLeftColor: st.colors.accent,
-                    backgroundColor: st.accentTint,
+                    backgroundColor: st.fill,
                     paddingLeft: 10,
                   }
                 : null,
@@ -1243,8 +1241,7 @@ const styles = StyleSheet.create({
   searchField: {
     flex: 1,
     height: 32,
-    borderRadius: 8,
-    borderWidth: 1,
+    borderRadius: 12,
     paddingHorizontal: 10,
     flexDirection: "row",
     alignItems: "center",
@@ -1261,8 +1258,7 @@ const styles = StyleSheet.create({
   filterToggleBtn: {
     width: 32,
     height: 32,
-    borderRadius: 8,
-    borderWidth: 1,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
     position: "relative",

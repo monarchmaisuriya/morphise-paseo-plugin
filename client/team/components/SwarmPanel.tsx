@@ -551,7 +551,7 @@ export function SwarmPanel(props: PluginAgentPanelProps & SwarmPanelExtraProps) 
                 <Text style={[styles.title, { color: st.colors.foreground }]} numberOfLines={1}>
                   {t("swarm")}
                 </Text>
-                <View style={[styles.livePill, { backgroundColor: st.fill }]}>
+                <View style={styles.livePill}>
                   <View style={[styles.liveDot, { backgroundColor: liveColor }]} />
                   <Text style={[styles.liveText, { color: st.colors.foregroundMuted }]}>
                     {liveLabel}
@@ -564,8 +564,7 @@ export function SwarmPanel(props: PluginAgentPanelProps & SwarmPanelExtraProps) 
                 style={({ pressed }) => [
                   styles.refreshBtn,
                   {
-                    backgroundColor: pressed ? st.fillHover : st.fill,
-                    borderColor: st.line,
+                    backgroundColor: pressed ? st.fillHover : "transparent",
                   },
                 ]}
               >
@@ -600,7 +599,7 @@ export function SwarmPanel(props: PluginAgentPanelProps & SwarmPanelExtraProps) 
                 <Text style={[styles.title, { color: st.colors.foreground }]} numberOfLines={1}>
                   {mergedSnapshot.title || t("swarm")}
                 </Text>
-                <View style={[styles.livePill, { backgroundColor: st.fill }]}>
+                <View style={styles.livePill}>
                   <View style={[styles.liveDot, { backgroundColor: liveColor }]} />
                   <Text style={[styles.liveText, { color: st.colors.foregroundMuted }]}>
                     {liveLabel}
@@ -617,8 +616,7 @@ export function SwarmPanel(props: PluginAgentPanelProps & SwarmPanelExtraProps) 
                 style={({ pressed }) => [
                   styles.refreshBtn,
                   {
-                    backgroundColor: pressed ? st.fillHover : st.fill,
-                    borderColor: st.line,
+                    backgroundColor: pressed ? st.fillHover : "transparent",
                   },
                 ]}
               >
@@ -635,7 +633,7 @@ export function SwarmPanel(props: PluginAgentPanelProps & SwarmPanelExtraProps) 
               </Text>
             ) : null}
 
-            {/* Underline Tab Bar */}
+            {/* Section navigation */}
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -652,7 +650,7 @@ export function SwarmPanel(props: PluginAgentPanelProps & SwarmPanelExtraProps) 
                     style={[
                       styles.tabItem,
                       {
-                        borderBottomColor: selected ? st.colors.accent : "transparent",
+                        backgroundColor: selected ? st.fillHover : "transparent",
                       },
                     ]}
                   >
@@ -685,7 +683,7 @@ export function SwarmPanel(props: PluginAgentPanelProps & SwarmPanelExtraProps) 
                         </Text>
                       </View>
                     ) : typeof item.count === "number" ? (
-                      <View style={[styles.countBadge, { backgroundColor: st.fill }]}>
+                      <View style={styles.countBadge}>
                         <Text
                           style={[
                             styles.countBadgeText,
@@ -828,16 +826,14 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 15,
-    fontWeight: "700",
+    fontWeight: "600",
     flexShrink: 1,
   },
   livePill: {
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 999,
+    paddingHorizontal: 2,
     flexShrink: 0,
   },
   liveDot: {
@@ -853,7 +849,6 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 6,
-    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
     flexShrink: 0,
@@ -865,23 +860,22 @@ const styles = StyleSheet.create({
   tabRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 14,
-    paddingTop: 4,
+    gap: 2,
+    paddingVertical: 6,
   },
   tabItem: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    paddingVertical: 8,
-    borderBottomWidth: 2,
+    paddingVertical: 6,
+    paddingHorizontal: 9,
+    borderRadius: 8,
   },
   tabLabel: {
     fontSize: 13,
   },
   countBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: 999,
+    paddingHorizontal: 1,
   },
   countBadgeText: {
     fontSize: 11,

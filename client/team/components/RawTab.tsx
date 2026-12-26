@@ -329,8 +329,7 @@ const styles = StyleSheet.create({
   subTabButton: {
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: 6,
-    borderWidth: 1,
+    borderRadius: 8,
   },
   subTabLabel: {
     fontSize: 11,
@@ -383,8 +382,7 @@ const styles = StyleSheet.create({
   },
   codeBox: {
     width: "100%",
-    borderRadius: 8,
-    borderWidth: 1,
+    borderRadius: 12,
     padding: 12,
   },
   codeText: {

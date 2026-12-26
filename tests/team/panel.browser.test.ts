@@ -12,7 +12,7 @@ import {useEffect} from "react";
 export const defineTranslations=({resources})=>({message:key=>key, en:resources.en});
 export const useTranslation=({en})=>({locale:"en", t:(key,args={})=>{
   const get=k=>k.split(".").reduce((v,part)=>v?.[part],en);
-  return (get(key)??get(key+(args.count===1?"_one":"_other"))??key).replace(/{{(.*?)}}/g,(_,k)=>args[k]);
+  return (get(key+(args.count===1?"_one":"_other"))??get(key)??key).replace(/{{(.*?)}}/g,(_,k)=>args[k]);
 }});
 const live={status:"live"}, settings={status:"loading"}, paseo={agents:{list:async()=>({entries:[]})}};
 export const useSettings=()=>window.settings??settings, useComposers=()=>[], useComposer=()=>window.mockComposer, usePaseo=()=>paseo;
@@ -20,7 +20,8 @@ export const useSubscription=(contract,input,receive)=>{
   useEffect(()=>{ if(contract.name==="team.watch"){window.update=receive;queueMicrotask(()=>receive(window.snapshot))} },[contract.name]);
   return live;
 };
-export const useRpc=contract=>async input=>{window.calls.push([contract.name,input]);return {archived:["author"]}};
+const raw=async()=>({members:"sample roster",board:"",plan:"",view:""});
+export const useRpc=contract=>contract.name==="team.raw"?raw:async input=>{window.calls.push([contract.name,input]);return {archived:["author"]}};
 `;
 
 const ui = `
@@ -101,7 +102,22 @@ await p.evaluate(()=>window.submit({args:"Check task",workspace:{id:"target"},wo
 assert.equal(await p.evaluate(()=>window.screenId),"morphise-swarm-start");
 await p.getByPlaceholder(/Search board posts/).fill("release notes");
 await post.waitFor({state:"hidden"});
+await p.getByText("Raw",{exact:true}).click();
+await p.getByText("sample roster",{exact:true}).waitFor();
 await p.getByText("Graph",{exact:true}).click();
+const member=p.getByRole("button",{name:/@author/}).first();
+await member.waitFor();
+assert.equal(await member.locator("img").count(),0,"task map uses initials");
+assert.match(await member.innerText(),/^A/);
+await p.getByText("Mentions",{exact:true}).click();
+assert.equal(await p.locator("svg image").count(),0,"mentions use text and status marks");
+await p.getByText("Map",{exact:true}).click();
+const exportMap=p.getByRole("button",{name:/Export task map/});
+assert.ok(await exportMap.evaluate(el=>el.getBoundingClientRect().right<=innerWidth),"export fits narrow pane");
+await exportMap.click();
+const preview=p.getByAltText("Exported swarm graph replay");
+await preview.waitFor({timeout:15000});
+assert.ok(await preview.evaluate(async el=>{await el.decode();return el.naturalWidth>0 && (await fetch(el.src)).headers.get("content-type")==="image/gif"}));
 await p.getByRole("button",{name:"Play replay"}).click();
 await p.evaluate(()=>window.update({...window.snapshot,state:"stopped"}));
 const retry=p.getByRole("button",{name:"Retry stop"});
