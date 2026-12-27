@@ -125,10 +125,10 @@ const REPLY_WIDTH_CSS = `:root[data-cp-rt-width] :is([data-testid="agent-chat-sc
 // The composer's pill bar: the chat rail lane that holds the pills' scroller.
 const TRACK_BAR = '[data-chat-rail-lane="true"]:has(> * > [data-testid="composer-track-scroll"], > * > * > [data-testid="composer-track-scroll"])';
 
-// Every question gets the same surface. Only plain single-select labels use chips
-// and auto-advance; descriptions, previews and multiple choice stay stacked.
+// Layout depends on content; navigation depends only on single-selection semantics.
 const QUESTION_SURFACE = `:root[data-cp-rt-replies="on"] ${QUESTION}`;
-export const QUICK = `${QUESTION_SURFACE}:has([role="radiogroup"]):not(:has([data-testid="question-form-option-description"], [data-testid="question-form-option-preview"]))`;
+export const SINGLE_CHOICE = `${QUESTION_SURFACE}:has([role="radiogroup"])`;
+export const QUICK = `${SINGLE_CHOICE}:not(:has([data-testid="question-form-option-description"], [data-testid="question-form-option-preview"]))`;
 const STACKED = `${QUESTION_SURFACE}:not(:is(${QUICK}))`;
 const CHOICE = `${STACKED} :is([role="radio"], [role="checkbox"])`;
 const NAV = `${QUESTION_SURFACE} [data-testid="question-form-question-nav"]:has([role="tab"][aria-selected="true"][aria-label])`;
@@ -159,8 +159,8 @@ ${TAB}[aria-selected="true"]::after { opacity: 1; }
 @media (forced-colors: active) {
   ${TAB}::after { forced-color-adjust: none; background-color: ButtonText; }
 }
-${QUICK}:has([role="tab"][aria-selected="true"] + [role="tab"]) [data-testid="question-form-primary-action"][aria-disabled="true"] { display: none !important; }
-${QUICK}:has([role="tab"][aria-selected="true"] + [role="tab"]) > div:last-child:has([data-testid="question-form-primary-action"][aria-disabled="true"])::after { content: "Select to continue"; align-self: center; color: var(--cp-muted, var(--colors-foreground-muted)); font: 400 12px/18px system-ui; }
+${SINGLE_CHOICE}:has([role="tab"][aria-selected="true"] + [role="tab"]) [data-testid="question-form-primary-action"][aria-disabled="true"] { display: none !important; }
+${SINGLE_CHOICE}:has([role="tab"][aria-selected="true"] + [role="tab"]) > div:last-child:has([data-testid="question-form-primary-action"][aria-disabled="true"])::after { content: "Select to continue"; align-self: center; color: var(--cp-muted, var(--colors-foreground-muted)); font: 400 12px/18px system-ui; }
 ${QUICK} div:has(> [role="radiogroup"]), ${REPLIES} { flex-direction: row !important; align-items: center !important; flex-wrap: wrap !important; gap: 8px !important; }
 ${REPLIES}, ${REPLY} { max-width: 100% !important; }
 ${REPLIES}[data-cp-question-rows="true"] { width: 100% !important; flex-direction: column !important; align-items: stretch !important; }

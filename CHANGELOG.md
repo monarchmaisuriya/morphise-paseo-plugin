@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.226.12 - 2026-12-27
+
+- Restore auto-advance for single-choice questions with descriptions or previews. Multiple selections, custom text and final submission remain manual.
+- Guide agents to choose multi-select for independent options and single-select for mutually exclusive alternatives, using their available question tool schema.
+
 ## 0.226.11 - 2026-12-27
 
 - Control Bots and Quick Chats visibility from Morphise's Sidebar settings. Choices apply immediately on this device and keep the existing Quick Chat preference synchronized.
