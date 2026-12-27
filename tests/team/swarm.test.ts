@@ -7,6 +7,7 @@ import { parseMentions } from "../../server/team/mentions";
 import { recentSetups } from "../../client/team/setups";
 import { buildSwarmSnapshot } from "../../server/team/swarm-engine";
 import { SwarmRuntime } from "../../server/team/runtime";
+import { swarmTools } from "../../server/team/tools";
 
 const MODES = {
   claude: { defaultModeId: "auto", modes: [{ id: "auto" }, { id: "bypass", isUnattended: true }] },
@@ -22,7 +23,9 @@ function setup(coordinator: Record<string, unknown> = {}, mixedProviders = false
   const sent: { to: string; text: string; options: any }[] = [];
   const capabilities = { tools: true, disabledTools: [] as string[], appendSystemPrompt: true, mcpServers: true };
   const open = (id: string) => {
-    if (runtime.identify(id, agents.get(id).metadata)) runtime.noteOpen(id, capabilities);
+    const caller = runtime.identify(id, agents.get(id).metadata);
+    agents.get(id).loadedProtocol = caller ? runtime.protocolFor(caller.name, id) : "";
+    if (caller) runtime.noteOpen(id, capabilities);
   };
   const ref = (id: string) => ({
     id,
@@ -204,6 +207,39 @@ test("stop archives the workers, clears the coordinator, and a restart keeps the
   await s.runtime.start("lead", "again");
   assert.match(s.sent.at(-1)!.text, /ran a swarm in this session before/);
   assert.equal(s.who("coordinator").swarm.head, 2);
+});
+
+test("a retained coordinator tool releases the role after Stop without reloading or sending work", async () => {
+  const s = await team();
+  try {
+    assert.match(s.agents.get("lead").loadedProtocol, /Do not do the work/);
+    assert.match(s.agents.get("lead").loadedProtocol, /role applies only while your legacy swarm is running/);
+    const manage = swarmTools(s.runtime)[0];
+    const context = { agent: s.agents.get("lead"), paseo: (s.runtime as any).paseo } as any;
+    await s.runtime.stop("lead");
+    assert.deepEqual(s.agents.get("lead").metadata, {});
+    const result = JSON.parse((await manage.execute({ action: "status" }, context)).text!);
+    assert.equal(result.state, "stopped");
+    assert.match(result.instruction, /coordinator-only and delegation-only instructions no longer apply/);
+    assert.deepEqual(result.cleanupPending, []);
+    await assert.rejects(async () => manage.execute({ action: "add", name: "new", brief: "work" }, context), /not in a running swarm/);
+    assert.equal(s.runtime.find("lead")?.running, false);
+    assert.equal(s.sent.length, 0, "ending coordination must not send another work prompt");
+    assert.equal(s.runtime.stoppedCoordinator("id-author", {}), null);
+    assert.equal(s.runtime.stoppedCoordinator("lead", { "morphise.goal.id": "other" }), null);
+    assert.equal(s.runtime.stoppedCoordinator("lead", { "morphise.team.id": "other" }), null);
+    const worker = swarmTools(s.runtime, true)[0];
+    await assert.rejects(async () => worker.execute({ action: "status" }, { ...context, agent: s.agents.get("id-author") }), /not in a running swarm/);
+    const restored = new SwarmRuntime(s.root);
+    try {
+      restored.attach((s.runtime as any).paseo);
+      const own = restored.stoppedCoordinator("lead", {});
+      assert.ok(own);
+      assert.equal((await restored.status(own)).state, "stopped");
+    } finally { restored.dispose(); }
+    s.runtime.dispose();
+    assert.equal(s.runtime.stoppedCoordinator("lead", {}), null);
+  } finally { s.runtime.dispose(); }
 });
 
 test("start refuses a busy session and undoes itself without tools", async () => {
@@ -394,6 +430,9 @@ test("partial stop keeps the failed worker visible and retryable after reload", 
   const s = await team();
   s.agents.get("id-verifier").archiveFails = true;
   await assert.rejects(s.runtime.stop("lead"), /verifier/);
+  const stopped = s.runtime.stoppedCoordinator("lead", s.agents.get("lead").metadata);
+  assert.ok(stopped);
+  assert.deepEqual((await s.runtime.status(stopped)).cleanupPending, ["verifier"]);
   const again = new SwarmRuntime(s.root);
   again.attach((s.runtime as any).paseo);
   assert.equal(again.find("lead")?.members.verifier.killed, false);

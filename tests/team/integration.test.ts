@@ -70,6 +70,29 @@ it("injects exact role tools and applies disabled policies at the real opening h
     expect((await open(false, ["paseo_swarm_status"])).tools[0].name).toBe("paseo_swarm");
     expect(await open(false, ["paseo_swarm_read_board"])).toBeUndefined();
     expect(await open(true, ["paseo_swarm_read_board"])).toBeUndefined();
+    swarm.info.status = "stopped";
+    swarm.saveInfo();
+    // Use a fresh plugin runtime, as after a plugin update, with the metadata already cleared.
+    off();
+    const stopAgain = register(server, {} as never);
+    try {
+      const request = { agentId: "lead", metadata: {}, purpose: "interactive", tools: [], appendSystemPrompt: ["Keep user instructions"], capabilities: { tools: true, appendSystemPrompt: true, disabledTools: [] } };
+      const stopped = await hooks.get("agent.open.before")({ request }, { paseo });
+      expect(stopped.tools.map((tool: any) => tool.name)).toEqual(["paseo_swarm"]);
+      expect(stopped.appendSystemPrompt[0]).toBe("Keep user instructions");
+      expect(stopped.appendSystemPrompt[1]).toContain("coordinator-only and delegation-only instructions no longer apply");
+      const result = await stopped.tools[0].execute({ action: "status" }, { agent: { id: "lead", metadata: {} }, paseo });
+      expect(JSON.parse(result.text).state).toBe("stopped");
+      const blocked = await hooks.get("agent.open.before")({ request: { ...request, capabilities: { ...request.capabilities, disabledTools: ["paseo_swarm"] } } }, { paseo });
+      expect(blocked.tools).toEqual([]);
+      expect(blocked.appendSystemPrompt[1]).toContain("ordinary chat");
+      const messageOnly = await hooks.get("agent.open.before")({ request: { ...request, capabilities: { ...request.capabilities, appendSystemPrompt: false } } }, { paseo });
+      expect(messageOnly.appendSystemPrompt).toEqual(["Keep user instructions"]);
+      expect(messageOnly.tools[0].description).toContain("Read status before each new request");
+      expect(messageOnly.tools[0].description).toContain("stopped result ends only Morphise's");
+      expect(await open(true)).toBeUndefined();
+      expect(await hooks.get("agent.open.before")({ request: { ...request, agentId: "copy", metadata: { [ID_KEY]: "lead", [NAME_KEY]: COORDINATOR } } }, { paseo })).toBeUndefined();
+    } finally { stopAgain(); }
   } finally {
     off(); vi.unstubAllEnvs(); vi.resetModules();
     await rm(root, { recursive: true, force: true });

@@ -7,7 +7,7 @@ import type { PaseoAgent, PaseoAgentConfig, PaseoAgentCreateOptions, PaseoAgentH
 import { isBusy, modelLabel } from "./activity";
 import { resolveLaunch } from "./launch";
 import { parseMentions } from "./mentions";
-import { coordinatorProtocol, usageReminder, workerProtocol } from "./protocol";
+import { coordinatorProtocol, STOPPED_COORDINATOR, usageReminder, workerProtocol } from "./protocol";
 import { diagnoseStall, MAX_REMINDERS, MONITOR, reminders, STALL_MS } from "./stall";
 import { COORDINATOR, DATA_ROOT, validSessionId, newMember, type Plan, type Post, Swarm, type SwarmPhase } from "./store";
 
@@ -146,6 +146,16 @@ export class SwarmRuntime {
     // A worker opens before it joins the roster. A copy of a member's session is not that member.
     if (member ? member.killed || member.conversation_id !== agentId : this.adding.get(`${id}/${name}`) !== agentId) return null;
     return { swarm, name };
+  }
+
+  /** Only the original coordinator may read its stopped legacy role after metadata is cleared. */
+  stoppedCoordinator(agentId: string, metadata: Readonly<Record<string, unknown>> = {}): Caller | null {
+    if (this.disposed || this.goalDriven || !validSessionId(agentId) || metadata[GOAL_KEY]) return null;
+    if ((metadata[ID_KEY] && metadata[ID_KEY] !== agentId) || (metadata[NAME_KEY] && metadata[NAME_KEY] !== COORDINATOR)) return null;
+    const swarm = this.swarm(agentId);
+    const member = swarm?.members[COORDINATOR];
+    if (!swarm || swarm.running || swarm.id !== agentId || !member || member.killed || member.conversation_id !== agentId) return null;
+    return { swarm, name: COORDINATOR };
   }
 
   // --- Sessions -----------------------------------------------------------------------------
@@ -512,7 +522,7 @@ export class SwarmRuntime {
         };
       }),
     );
-    return { title: swarm.title, phase: swarm.info.phase, boardHead: swarm.head, members: rows };
+    return { state: swarm.running ? "running" : "stopped", title: swarm.title, phase: swarm.info.phase, boardHead: swarm.head, members: rows, ...(!swarm.running ? { instruction: STOPPED_COORDINATOR, cleanupPending: swarm.live().filter(([name]) => name !== COORDINATOR).map(([name]) => name) } : {}) };
   }
 
   // --- Board --------------------------------------------------------------------------------

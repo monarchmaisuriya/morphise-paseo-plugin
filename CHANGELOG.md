@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.226.4 - 2026-12-27
+
+- Legacy swarm coordination rules now apply only while the swarm is running. The original coordinator can read stopped status and continue ordinary user-requested work without restarting workers.
+- Reopened historical coordinators receive a stopped-role instruction, preserving existing user permissions. Worker actions and swarm mutations still require active membership.
+- Stopped status reports incomplete worker cleanup separately. Goal-driven Stop/Resume is unchanged.
+
 ## 0.226.3 - 2026-12-27
 
 - Steps reads recover the latest recorded list across follow-up requests and long turns, returning its source and whether reconciliation is needed. Agents receive explicit recovery instructions after stale updates; completion still requires evidence and a current-request publication.

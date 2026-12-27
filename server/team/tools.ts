@@ -2,6 +2,7 @@ import { type AgentToolContext, type AgentToolDefinition, defineAgentTool } from
 import { z } from "zod";
 import type { Caller, SwarmRuntime } from "./runtime";
 import { COORDINATOR } from "./store";
+import { STOPPED_COORDINATOR } from "./protocol";
 import { SWARM_MANAGE_TOOL, SWARM_STATUS_TOOL, SWARM_POST_TOOL, SWARM_READ_TOOL } from "../../shared/team/tool-names";
 
 const need = <T>(value: T | undefined, field: string, action: string): T => {
@@ -31,7 +32,7 @@ export function swarmTools(runtime: SwarmRuntime, worker = false): AgentToolDefi
       name: SWARM_MANAGE_TOOL,
       title: "Swarm",
       description:
-        "Manage this Paseo swarm. add: start a worker from name and brief. status: every member's state, model, and agentId. kill: remove one worker for good. plan: set the title, phase, and plan shown to the user (coordinator only). stop: end the swarm and archive every worker (coordinator only).",
+        "Manage this Paseo swarm. Read status before each new request to check whether the coordinator role still applies. A stopped result ends only Morphise's coordinator/delegation restriction; ordinary work follows the user's request and existing permissions. add: start a worker from name and brief. status: swarm lifecycle and every member's state, model, and agentId, including this coordinator's stopped swarm. kill: remove one worker for good. plan: set the title, phase, and plan shown to the user (coordinator only). stop: end the swarm and archive every worker (coordinator only).",
       input: z.object({
         action: z.enum(["add", "status", "kill", "plan", "stop"]),
         name: z.string().optional().describe("add, kill: the worker's name. Short, lowercase, named for its job."),
@@ -53,6 +54,11 @@ export function swarmTools(runtime: SwarmRuntime, worker = false): AgentToolDefi
           .describe("plan: 1 to 6 groups by outcome. tasks lists worker names; every worker sits in one."),
       }),
       async execute(input, context) {
+        if (input.action === "status") {
+          runtime.attach(context.paseo);
+          const stopped = runtime.stoppedCoordinator(context.agent.id, context.agent.metadata);
+          if (stopped) return json(await runtime.status(stopped));
+        }
         const who = caller(context);
         switch (input.action) {
           case "add":
@@ -76,7 +82,7 @@ export function swarmTools(runtime: SwarmRuntime, worker = false): AgentToolDefi
           case "stop": {
             if (who.name !== COORDINATOR) throw new Error("Only the coordinator can stop the swarm.");
             const archived = await runtime.stop(who.swarm.id);
-            return { text: `The swarm is stopped. Archived: ${archived.join(", ") || "nobody"}. The board and all files are kept.` };
+            return { text: `${STOPPED_COORDINATOR} Archived: ${archived.join(", ") || "nobody"}. The board and all files are kept.` };
           }
         }
       },
