@@ -19,7 +19,7 @@ import { bindPromptKeys } from "./web/prompts";
 import { restyleNative } from "./web/restyle";
 import { installQuestionAdvance } from "./web/question-advance";
 import { installQuestionLayout } from "./web/question-layout";
-import { QUICK } from "./web/restyle-css";
+import { QUICK, SINGLE_CHOICE } from "./web/restyle-css";
 import { setLanguage, setRichText } from "./web/rich-text";
 import { paintSidebar } from "./web/sidebar";
 import { watchTables } from "./web/tables";
@@ -146,7 +146,7 @@ export const registerWeb: PolishPart = ({ client }) => {
     }
   };
   syncScrollAndAudio();
-  const stopQuestionAdvance = installQuestionAdvance(QUICK);
+  const stopQuestionAdvance = installQuestionAdvance(SINGLE_CHOICE);
   const stopQuestionLayout = installQuestionLayout(QUICK);
   // Lifting button text changes Paseo's own controls, so it runs only with the restyle on
   // (Morphise leaves Paseo's look alone by default).

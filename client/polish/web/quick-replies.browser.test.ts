@@ -4,7 +4,7 @@ import { expect, it, vi } from "vitest";
 vi.mock("react-native", () => ({ Platform: { OS: "web" } }));
 import { installQuestionAdvance } from "./question-advance";
 import { installQuestionLayout } from "./question-layout";
-import { QUICK, NATIVE_CSS, QUICK_REPLIES_CSS } from "./restyle-css";
+import { QUICK, SINGLE_CHOICE, NATIVE_CSS, QUICK_REPLIES_CSS } from "./restyle-css";
 
 // Paseo 0.22.4 QuestionFormCard: two nested flex:1 Views inside each Pressable,
 // with the optional FormTextInput frame beside the radiogroup.
@@ -64,7 +64,7 @@ const assert = require("node:assert/strict");
         radio.onkeyup = e => { if(e.key==='Enter') radio.onclick(); };
       }
     });
-    await page.evaluate(() => {window.stopReplies=(${installQuestionAdvance.toString()})(${JSON.stringify(QUICK)});});
+    await page.evaluate(() => {window.stopReplies=(${installQuestionAdvance.toString()})(${JSON.stringify(SINGLE_CHOICE)});});
     await page.evaluate(() => {window.stopLayout=(${installQuestionLayout.toString()})(${JSON.stringify(QUICK)});});
     const heading = () => page.locator('[role=tab][aria-selected=true]').evaluate(el=>getComputedStyle(el,"::before").content);
     const card = page.getByTestId("question-form-card");
@@ -134,10 +134,23 @@ const assert = require("node:assert/strict");
     assert.equal(await last.evaluate(el=>getComputedStyle(el).borderRadius),"9px","detailed options retain the redesigned choice surface");
     assert.equal(await page.getByTestId('question-form-primary-action').evaluate(el=>getComputedStyle(el).backgroundColor),"rgba(0, 0, 0, 0)","detailed questions retain quiet actions");
     await tabs.first().click();await last.click();await settle();
-    assert.equal(await active(),'true','detailed choices keep manual navigation');
+    assert.equal(await active(),'false','detailed single choices advance like plain choices');
     assert.equal(await page.evaluate(()=>window.submissions),0,'detailed choice never submits');
     await page.getByTestId("question-form-option-description").evaluate(el => el.dataset.testid="question-form-option-preview");
     assert.ok((await box(last)).y > (await box(first)).y, "previews keep the whole list vertical");
+    await tabs.first().click();await first.click();await settle();
+    assert.equal(await active(),'false','preview single choices advance');
+    await tabs.first().click();
+    await tabs.last().evaluate(el=>el.setAttribute('aria-disabled','true'));
+    await last.click();await settle();
+    assert.equal(await active(),'true','disabled next question is not activated');
+    await tabs.last().evaluate(el=>el.removeAttribute('aria-disabled'));
+    await tabs.first().click();
+    await first.locator('p').evaluate(el=>el.insertAdjacentHTML('beforeend','<a href="#details">Details link</a>'));
+    await page.getByRole('link',{name:'Details link'}).click();await settle();
+    assert.equal(await active(),'true','links within an option do not navigate questions');
+    await page.getByRole('link',{name:'Details link'}).evaluate(el=>el.remove());
+    await tabs.first().click();
     await page.getByTestId("question-form-option-preview").evaluate(el => el.remove());
     await page.addStyleTag({ content: ":root { --colors-surface2:#eee; --colors-foreground:#222; --colors-accent:#075 } body { background:white }" });
     assert.equal(await last.locator("p").evaluate(el => getComputedStyle(el).color),"rgb(34, 34, 34)","light theme uses the foreground for unselected labels");
@@ -147,6 +160,10 @@ const assert = require("node:assert/strict");
     });
     const checks = page.getByRole("checkbox");
     assert.ok((await box(checks.last())).y > (await box(checks.first())).y, "multiple choice remains stacked");
+    await checks.first().click();await checks.last().click();await settle();
+    assert.equal(await active(),'true','multiple choices wait for manual Next');
+    assert.deepEqual(await checks.evaluateAll(es=>es.map(e=>e.getAttribute('aria-checked'))),['true','true'],'multiple choices remain selected together');
+    assert.equal(await page.evaluate(()=>window.submissions),0,'checkbox selection never submits');
     await page.getByRole("checkbox").first().evaluate(el=>{
       el.parentElement.setAttribute("role","radiogroup");
       el.parentElement.querySelectorAll("[role=checkbox]").forEach(o=>o.setAttribute("role","radio"));
