@@ -62,7 +62,7 @@ import { INDICATORS, type Indicator, type Profile } from "../shared/profile";
 import { stepsOptions } from "../shared/steps";
 import { type AttentionList, waitingChildren, withPermission } from "./attention";
 import { useChatLine, type ChatLines } from "./chat-lines";
-import { type ChatListing, chatTree, DEFAULT_CHAT_ROWS, DEFAULT_REMINDER_ROWS, SUB_AGENT_ROWS, effectiveIndicator, listedSubAgents, listedTopChats, listsChats, matchingTree, MARK_KEY, markApplies, owningRowKey, type RowShows, rowShows, rowTitle, sectionTree } from "../shared/row-meta";
+import { type ChatListing, chatTree, DEFAULT_CHAT_ROWS, DEFAULT_REMINDER_ROWS, SUB_AGENT_ROWS, effectiveIndicator, listedChatKeys, listedSubAgents, listedTopChats, listsChats, matchingTree, MARK_KEY, markApplies, owningRowKey, type RowShows, rowShows, rowTitle, sectionTree, workingShownOnActiveRow } from "../shared/row-meta";
 import { newTaskId } from "./board/card-editor";
 import { isDue, type Reminder } from "../shared/reminders";
 import { formatDue, formatElapsed } from "../shared/time-text";
@@ -1322,12 +1322,13 @@ function WorkspaceRow({ reference, visiting = false, completedActivity, shared }
     </Text>
   );
   const checkoutMark = workspace.mainCheckout ? <MainCheckoutMark testID={`workspace-main-checkout-${reference.key}`} shared={shared} /> : null;
+  const hideWorkingMark = chatsShown && workingShownOnActiveRow(indicator, running, listedChatKeys(reference.key, listedTree, shared.listing), props.active.agent?.key ?? null);
   const stateMark = selecting ? (
     <View style={[styles.slot, { height: 20 }]}>
       <Icon name={picked ? "SquareCheck" : "Square"} size={14} color={picked ? c.accent : c.foregroundMuted} />
     </View>
   ) : (
-    <MutedMark status><SourceTile source={source} status={{ indicator, reason: applies ? "User-marked workspace state" : reason, enteredAt: applies || visiting ? null : workspace.since, now: +shared.now }} colors={c} /></MutedMark>
+    <MutedMark status><SourceTile source={source} status={hideWorkingMark ? null : { indicator, reason: applies ? "User-marked workspace state" : reason, enteredAt: applies || visiting ? null : workspace.since, now: +shared.now }} colors={c} /></MutedMark>
   );
   const runtimeTotal = shared.runtime.status === "ready" && shared.runtime.hostId === reference.hostId ? shared.runtime.workspaces.get(reference.id)?.total : 0;
   const runtime = <RuntimeStrip value={shared.runtime} hostId={reference.hostId} workspaceId={reference.id} t={workspaceText ? { ...t, text: { ...t.text, meta: { ...t.text.meta, color: workspaceText } } } : t} />;

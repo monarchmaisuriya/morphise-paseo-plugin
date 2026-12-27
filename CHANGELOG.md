@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.226.7 - 2026-12-27
+
+- Hide the workspace's duplicate working ring when its sole working chat is selected and visible as a nested row. Restore the ring when selection moves away or another chat works in the background.
+- Keep child indicators, permission/error/unread marks, status sorting and elapsed time unchanged.
+
 ## 0.226.6 - 2026-12-27
 
 - Activities titles have a full-width, lighter two-line header, with status and controls below rather than beside the title.
