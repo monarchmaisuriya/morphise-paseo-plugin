@@ -3,9 +3,9 @@ import { swarmStartBoard } from "../../shared/swarm";
 import { registerTeamParts } from "../../shared/team/register";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { canonicalBrainFile, brainPrefix, isValidId } from "./agy-resolve";
-import { sep } from "node:path";
+import { sep, join } from "node:path";
 import { boardResolver } from "./board";
-import { COORDINATOR, validSessionId } from "./store";
+import { COORDINATOR, DATA_ROOT, validSessionId } from "./store";
 import { SwarmRuntime } from "./runtime";
 import {
   buildSwarmSnapshot,
@@ -27,6 +27,8 @@ import {
 } from "../../shared/team/contracts";
 import { startNewSwarmRpc, startSwarmRpc, stopSwarmRpc } from "../../shared/team/control";
 import { SWARM_SETTINGS } from "../../shared/team/settings";
+import { GOAL_KEY, goalSummary, startGoal, stopGoal, resumeGoal } from "../../shared/team/goal";
+import { goalTools } from "./goal-tools";
 
 const NO_SWARM: SwarmStatusSummary = {
   hasSwarm: false,
@@ -48,10 +50,13 @@ export default function contribute(server: PluginServerContext, proposals: Pick<
     return state.status === "ready" && state.values[key] === true;
   };
   const runtime = new SwarmRuntime(undefined, server.notifications, () => enabled("mixedProviders"));
+  const goals = new SwarmRuntime(join(DATA_ROOT, "goals"), server.notifications, () => enabled("mixedProviders"), undefined, true);
   return registerTeamParts((track) => {
     track(() => runtime.dispose());
+    track(() => goals.dispose());
     const tools = swarmTools(runtime);
     const workerTools = swarmTools(runtime, true);
+    const goalCoordinatorTools = goalTools(goals, false), goalWorkerTools = goalTools(goals, true);
     const board = boardResolver(runtime, () => enabled("externalHistory"));
     const resolve: typeof board = (paseo, ...rest) => {
       if (!validSessionId(rest[0])) throw new Error("Invalid team session id.");
@@ -60,6 +65,34 @@ export default function contribute(server: PluginServerContext, proposals: Pick<
     };
 
     // Control
+
+    server.handle(startGoal, async ({ agentId, goal, criteria }, { paseo }) => {
+      goals.attach(paseo);
+      await proposals.launchTeam(agentId, null, () => goals.start(agentId, goal, undefined, criteria));
+      return { started: true };
+    });
+    server.handle(goalSummary, async ({ agentId }, { paseo }) => {
+      try {
+        goals.attach(paseo);
+        const found = await paseo.agents.ref(agentId).refresh();
+        if (!found) throw new Error("Agent lookup unavailable. Goal status is unknown.");
+        const id = found.agent.metadata?.[GOAL_KEY];
+        if (typeof id !== "string") {
+          const incomplete = goals.swarm(agentId);
+          if (incomplete) return { status: "error" as const, error: "Goal enrollment is incomplete. Resume restores goal tools and authorizes reconciliation; it does not replay work.", goal: goals.goalState(incomplete).read() };
+          return { status: "absent" as const, error: "", goal: null };
+        }
+        const swarm = goals.find(agentId);
+        if (!swarm) throw new Error("Goal membership/state missing; work is preserved and blocked.");
+        return { status: "ready" as const, error: "", goal: goals.goalState(swarm).read() };
+      } catch (error) { return { status: "error" as const, error: error instanceof Error ? error.message : String(error), goal: null }; }
+    });
+    server.handle(stopGoal, async ({ agentId }, { paseo }) => { goals.attach(paseo); await goals.stop(agentId); return { stopped: true }; });
+    server.handle(resumeGoal, async ({ agentId }, { paseo }) => {
+      goals.attach(paseo);
+      await goals.resumeGoal(agentId);
+      return { resumed: true };
+    });
 
     server.handle(startSwarmRpc, async ({ agentId, task }, { paseo }) => {
       runtime.attach(paseo);
@@ -128,31 +161,35 @@ export default function contribute(server: PluginServerContext, proposals: Pick<
     // Members' sessions
 
     track(server.addHook("agent.open.before", async ({ request }, { paseo }) => {
-      runtime.attach(paseo);
-      const caller = runtime.identify(request.agentId, request.metadata);
+      const owner = request.metadata?.[GOAL_KEY] ? goals : runtime;
+      owner.attach(paseo);
+      const caller = owner.identify(request.agentId, request.metadata);
       if (!caller || request.purpose !== "interactive") return;
-      runtime.noteOpen(request.agentId, request.capabilities);
-      const allowed = caller.name === COORDINATOR ? tools : workerTools;
+      owner.noteOpen(request.agentId, request.capabilities);
+      const allowed = owner.goalDriven ? caller.name === COORDINATOR ? goalCoordinatorTools : goalWorkerTools : caller.name === COORDINATOR ? tools : workerTools;
       if (!request.capabilities.tools || !Array.isArray(request.capabilities.disabledTools) || allowed.some(tool => request.capabilities.disabledTools.includes(tool.name))) return;
       return {
         ...request,
         tools: [...request.tools, ...allowed],
         ...(request.capabilities.appendSystemPrompt
-          ? { appendSystemPrompt: [...(request.appendSystemPrompt ?? []), runtime.protocolFor(caller.name, request.agentId)] }
+          ? { appendSystemPrompt: [...(request.appendSystemPrompt ?? []), owner.protocolFor(caller.name, request.agentId)] }
           : {}),
       };
     }));
-    track(server.addHook("agent.turn.before", async ({ agent }, { paseo }) => {
-      runtime.attach(paseo);
-      runtime.turnStarted(agent.id, agent.metadata);
+    track(server.addHook("agent.turn.before", async ({ agent, turnId }, { paseo }) => {
+      const owner = agent.metadata?.[GOAL_KEY] ? goals : runtime;
+      owner.attach(paseo);
+      owner.turnStarted(agent.id, agent.metadata, turnId);
     }));
-    track(server.addHook("agent.turn.after", async ({ agent, outcome }, { paseo }) => {
-      runtime.attach(paseo);
-      runtime.turnEnded(agent.id, agent.metadata, outcome);
+    track(server.addHook("agent.turn.after", async ({ agent, outcome, turnId }, { paseo }) => {
+      const owner = agent.metadata?.[GOAL_KEY] ? goals : runtime;
+      owner.attach(paseo);
+      owner.turnEnded(agent.id, agent.metadata, outcome, turnId);
     }));
     track(server.addHook("agent.archive.after", async ({ agent }, { paseo }) => {
-      runtime.attach(paseo);
-      runtime.archived(agent.id, agent.metadata);
+      const owner = agent.metadata?.[GOAL_KEY] ? goals : runtime;
+      owner.attach(paseo);
+      owner.archived(agent.id, agent.metadata);
     }));
   });
 }

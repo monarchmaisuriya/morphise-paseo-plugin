@@ -1,7 +1,7 @@
 // Activities: the whole chat beside it. What it is for, what needs you, what happens now, its steps, pull requests, failed
 // commands, text to paste, the project's artifacts, every turn, where it started and its members. A swarm the chat
 // proposed is reviewed and started here.
-import { openExternalUrl, type PluginAgentPanelProps, type PluginClientContext, type PluginWorkspacePanelProps, useSettings, useSubscription, useWorkspaceLayout } from "@getpaseo/plugin/client";
+import { openExternalUrl, type PluginAgentPanelProps, type PluginClientContext, type PluginWorkspacePanelProps, useAgent, useSettings, useSubscription, useWorkspaceLayout } from "@getpaseo/plugin/client";
 import { copyText, useToast } from "@getpaseo/plugin/client/ui";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
@@ -26,6 +26,8 @@ import { useDeviceValue } from "./device-choices";
 import { ago, History, NowCard } from "./activities-history";
 import { ChangedFiles, TimelineCard } from "./activities-insights";
 import { callHistory, providerCall, recentCalls, type ProviderCall, actionLine, activitiesChat, activitiesCount, latestAction, shownPrs, shownSteps, STEPS_SHOWN } from "./activities-target";
+import { GoalWorkPanel } from "./team/GoalWork";
+import { GOAL_KEY } from "../shared/team/goal";
 
 // A little longer than a status is good for, so each read finds it due.
 const PR_REFRESH_MS = PR_STATUS_AGE_MS + 10_000;
@@ -50,6 +52,7 @@ const noTeamSubscription = () => () => {};
 
 export function createActivitiesPanel(client: PluginClientContext, { artifacts = false, stats = false, team }: OptionalCards = {}) {
   function Body({ agentId, theme, layout, navigation, tab, workspaceId, host }: { agentId: string } & Pick<PluginAgentPanelProps, "theme" | "layout" | "navigation" | "tab" | "workspaceId" | "host">) {
+    const goalDriven = useAgent(agentId, agent => typeof agent.metadata?.[GOAL_KEY] === "string");
     const t = useTokens(theme, layout.compact, ACTIVITIES_TEXT_STEP);
     const toast = useToast();
     const [view, setView] = useState<BriefView | null>(null);
@@ -217,6 +220,7 @@ export function createActivitiesPanel(client: PluginClientContext, { artifacts =
         </View>
       );
     };
+    if (goalDriven) return <GoalWorkPanel {...({ agentId, params: { agentId }, theme, layout, navigation, tab, workspaceId, host } as PluginAgentPanelProps)} />;
     return <WithArtifacts on={artifacts} theme={theme} layout={layout} workspaceId={workspaceId} tab={tab} agentId={agentId}>{content}</WithArtifacts>;
   }
   return function ActivitiesPanel(props: PluginAgentPanelProps) {

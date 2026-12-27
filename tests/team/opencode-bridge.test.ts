@@ -5,6 +5,7 @@ import { afterEach, expect, it } from "vitest";
 import { z } from "zod";
 import { swarmTools } from "../../server/team/tools";
 import { SwarmRuntime } from "../../server/team/runtime";
+import { goalTools } from "../../server/team/goal-tools";
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => { while (cleanups.length) await cleanups.pop()!(); });
@@ -12,6 +13,7 @@ afterEach(async () => { while (cleanups.length) await cleanups.pop()!(); });
 it.skipIf(!process.env.MORPHISE_OPENCODE_BRIDGE).each([false, true])("binds real bridge contracts in both orders and across reload, worker first %s", async workerFirst => {
   const definitions = (worker: boolean) => swarmTools(new SwarmRuntime(), worker).map(tool => ({ name: tool.name, description: tool.description, inputSchema: z.toJSONSchema(tool.input) }));
   const coordinator = definitions(false), worker = definitions(true);
+  const goalDefinitions = (worker: boolean) => goalTools(new SwarmRuntime(), worker).map(tool => ({ name: tool.name, description: tool.description, inputSchema: z.toJSONSchema(tool.input) }));
   const manifests = new Map([["lead", coordinator], ["worker", worker]]);
   const server = createServer((request, response) => {
     const url = new URL(request.url!, "http://localhost");
@@ -43,6 +45,17 @@ it.skipIf(!process.env.MORPHISE_OPENCODE_BRIDGE).each([false, true])("binds real
   await methods.bind(binding(workerFirst ? "worker" : "lead"));
   await methods.bind(binding(workerFirst ? "lead" : "worker"));
   await methods.bind(binding("worker"));
+  manifests.set("goal-lead", goalDefinitions(false));
+  manifests.set("goal-worker", goalDefinitions(true));
+  await methods.bind(binding("goal-lead"));
+  await methods.bind(binding("goal-worker"));
+  expect(registrations.has("paseo_paseo_goal_manage")).toBe(true);
+  const goalContext = { sessionID: "goal-worker", tools: Object.fromEntries(registrations), system: [] };
+  await hooks.get("context")!(goalContext);
+  expect(goalContext.tools).not.toHaveProperty("paseo_paseo_goal_manage");
+  expect(goalContext.tools).toHaveProperty("paseo_paseo_goal_work");
+  await methods.unbind(binding("goal-worker"));
+  await methods.unbind(binding("goal-lead"));
   expect(registrations.has("paseo_paseo_swarm_status")).toBe(true);
   expect(registrations.has("paseo_paseo_swarm")).toBe(true);
   const workerContext = { sessionID: "worker", tools: Object.fromEntries(registrations), system: [] };

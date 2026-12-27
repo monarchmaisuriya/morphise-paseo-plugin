@@ -1,5 +1,15 @@
 # morphise
 
+## Goal-driven autonomous work (opt-in)
+
+In an existing idle project-backed chat, use `/morphise-goal outcome | acceptance criteria`. Open **Goal Work** in the agent panels, or Activities for that chat. Existing board swarms remain unchanged; this does not migrate or restart them.
+
+The coordinator can do short work inline, delegate independent work, reuse workers, verify results and recover known-safe failures without repeatedly asking you to continue. Task IDs, current attempts, results, acceptance and user interruption are saved. A worker must claim its exact assignment before executing. Submission is not acceptance, and source acceptance is not release or installation. Criteria are immutable for a run; material scope changes need a new goal. The coordinator still has to judge evidence against those criteria; the plugin does not prove arbitrary software correctness or grant human permission.
+
+Unknown delivery or effects stay unresolved rather than being blindly replayed. Stop fences unresolved attempts and archives workers; Resume restores coordinator tools and authorizes reconciliation, not execution of an old assignment. Goal state is in a separate local namespace. Keep a goal-capable release when rolling back: an older binary is not a safe controller for these sessions.
+
+Initial limits: five workers, 30 tasks, three attempts per task, 120 recorded work transitions, and three automatic coordinator continuation nudges without a recorded work transition. Budgets survive restart. Work summaries expose blockers, owner, attempt and evidence; detailed history remains in chats and saved state. Declared file resources prevent ordinary coordination conflicts, not arbitrary filesystem access. Existing provider permissions remain authoritative. There is no exactly-once external-effect guarantee and no hard financial cap. Power-loss durability, native-device UI and measured token savings have not been established.
+
 Swarm workers use `paseo_swarm_status` for status. Coordinators keep `paseo_swarm` for management. Board tools are shared unchanged. Each name has one stable contract, so OpenCode sessions can share a working directory. Workers still cannot add or remove workers, change the plan, or stop the swarm. When upgrading an active swarm from an older release, old worker bindings must close normally before new coordinator bindings start; a bridge reload alone does not retire them.
 
 Requires Paseo 0.22.3 or later. Provider artwork follows the selected host; Morphise keeps its own accent colours. Tab colours follow provider changes and reconnects, with directory observations released when the last agent tab closes. Existing selected-text queue behavior is unchanged.

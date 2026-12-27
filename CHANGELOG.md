@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.224.0 - 2026-12-27
+
+- Add opt-in `/morphise-goal outcome | acceptance criteria` for autonomous goal-driven work, with durable assignments, claim-before-work, explicit submitted versus accepted results, bounded recovery and a concise Goal Work view.
+- User interruptions and Stop remain recorded across restart. Resume restores tools and requests reconciliation rather than replaying old work. Unknown delivery and damaged state stay visible as unresolved.
+- Keep existing board swarms, sessions, provider permissions and tool contracts unchanged. New goal tools use distinct stable names.
+
 ## 0.223.10 - 2026-12-26
 
 - Swarm workers use a distinct status-only tool contract, preventing OpenCode tool-definition conflicts with coordinators in the same working directory. Worker management restrictions stay enforced.

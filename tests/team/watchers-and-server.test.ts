@@ -257,6 +257,10 @@ describe("watchers & index.server integration", () => {
     assert.deepEqual([...handlers.keys()].sort(), [
       "swarm.start-board",
       "team.frame-image",
+      "team.goal-resume",
+      "team.goal-start",
+      "team.goal-stop",
+      "team.goal-summary",
       "team.member-transcript",
       "team.messages-page",
       "team.raw",

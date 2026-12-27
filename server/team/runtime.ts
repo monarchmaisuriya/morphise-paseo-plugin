@@ -13,6 +13,9 @@ import { COORDINATOR, DATA_ROOT, validSessionId, newMember, type Plan, type Post
 
 import { ID_KEY, NAME_KEY } from "../../shared/team/identity";
 import { swarmToolNames } from "../../shared/team/tool-names";
+import { GOAL_KEY, GOAL_MEMBER_KEY, type GoalAssignment } from "../../shared/team/goal";
+import { GoalState } from "./goal-state";
+import { goalProtocol } from "./goal-tools";
 export { ID_KEY, NAME_KEY };
 const START_PROMPT = "Run this as a swarm. You are the coordinator.";
 const RESERVED = ["all", COORDINATOR, MONITOR, "narrator"];
@@ -56,7 +59,15 @@ export class SwarmRuntime {
     private readonly notifications?: PluginNotifications,
     private readonly mixedProviders = async () => false,
     private readonly workerId: (name: string) => string = () => randomUUID(),
+    readonly goalDriven = false,
   ) {}
+
+  private get idKey() { return this.goalDriven ? GOAL_KEY : ID_KEY; }
+  private get nameKey() { return this.goalDriven ? GOAL_MEMBER_KEY : NAME_KEY; }
+  goalState(swarm: Swarm) {
+    if (!this.goalDriven) throw new Error("This is a legacy swarm, not a goal-driven run.");
+    return GoalState.open(path.join(swarm.dir, "goal.json"));
+  }
 
   /** The host hands the SDK to hooks, tools, and RPCs, not to the entry point. */
   attach(paseo: PaseoApi) {
@@ -66,7 +77,7 @@ export class SwarmRuntime {
     if (!first) return;
     this.stallTimer = setInterval(() => void this.checkStalls(), STALL_CHECK_MS);
     if (typeof this.stallTimer !== "number") (this.stallTimer as NodeJS.Timeout).unref();
-    void this.restore();
+    if (!this.goalDriven) void this.restore();
   }
 
   dispose() {
@@ -126,8 +137,8 @@ export class SwarmRuntime {
 
   /** Who an agent is, from its metadata. Null for ordinary sessions and for swarms that ended. */
   identify(agentId: string, metadata: Readonly<Record<string, unknown>> = {}): Caller | null {
-    const id = metadata[ID_KEY];
-    const name = metadata[NAME_KEY];
+    const id = metadata[this.idKey];
+    const name = metadata[this.nameKey];
     if (this.disposed || !validSessionId(id) || !validSessionId(agentId) || typeof name !== "string") return null;
     const swarm = this.swarm(id);
     if (!swarm?.running) return null;
@@ -144,12 +155,14 @@ export class SwarmRuntime {
   }
 
   protocolFor(name: string, agentId: string) {
+    if (this.goalDriven) return goalProtocol(name);
     return name === COORDINATOR ? coordinatorProtocol() : workerProtocol(name, `${this.root}/brain/${agentId}/`);
   }
 
   private requireTools(agentId: string, provider: string, worker = false) {
     const capabilities = this.capabilities.get(agentId);
-    if (capabilities?.tools && Array.isArray(capabilities.disabledTools) && !swarmToolNames(worker).some((name) => capabilities.disabledTools.includes(name))) return capabilities;
+    const required = this.goalDriven ? worker ? ["paseo_goal_work", "paseo_goal_status"] : ["paseo_goal_manage", "paseo_goal_work", "paseo_goal_status"] : swarmToolNames(worker);
+    if (capabilities?.tools && Array.isArray(capabilities.disabledTools) && !required.some((name) => capabilities.disabledTools.includes(name))) return capabilities;
     throw new Error(
       `This ${provider} session cannot use Paseo tools, which a swarm needs. Turn on Paseo tools for the host and for ${provider} in Settings. The provider must also support HTTP MCP servers.`,
     );
@@ -163,7 +176,7 @@ export class SwarmRuntime {
 
   // --- Start and stop -----------------------------------------------------------------------
 
-  async start(agentId: string, task: string, consume?: (lead: PaseoAgent) => Promise<void>) {
+  async start(agentId: string, task: string, consume?: (lead: PaseoAgent) => Promise<void>, criteria?: string) {
     if (!validSessionId(agentId)) throw new Error("Invalid team session id.");
     if (!task.trim()) throw new Error("A team needs a task.");
     if (this.stopping.has(agentId)) throw new Error("The team is stopping. Try again after Stop completes.");
@@ -171,7 +184,7 @@ export class SwarmRuntime {
     const start = new AbortController();
     this.starting.set(agentId, start);
     try {
-      await this.startExisting(agentId, task, consume);
+      await this.startExisting(agentId, task, consume, criteria);
     } finally {
       this.starting.delete(agentId);
     }
@@ -181,15 +194,17 @@ export class SwarmRuntime {
     if (this.disposed || this.starting.get(id)?.signal.aborted) throw new Error("The team was stopped.");
   }
 
-  private async startExisting(agentId: string, task: string, consume?: (lead: PaseoAgent) => Promise<void>) {
+  private async startExisting(agentId: string, task: string, consume?: (lead: PaseoAgent) => Promise<void>, criteria?: string) {
     const handle = this.sdk.agents.ref(agentId);
     const agent = await this.agent(agentId);
+    if (agent.metadata?.[this.goalDriven ? ID_KEY : GOAL_KEY]) throw new Error("This session belongs to another swarm runtime. Do not take over an existing run.");
     this.checkStart(agentId);
     const current = this.identify(agentId, agent.metadata ?? {});
     if (current && current.name !== COORDINATOR) {
       throw new Error(`This session is ${current.name}, a worker in a swarm. Start a swarm from another session.`);
     }
     if (current) {
+      if (this.goalDriven) throw new Error("This goal already exists. Open Work; do not replay start.");
       if (consume) throw new Error("This chat already has a team. Open its board.");
       await handle.send(task, { activeTurnBehavior: "queue" });
       return;
@@ -204,6 +219,7 @@ export class SwarmRuntime {
     }
 
     const label = modelLabel(agent);
+    if (this.goalDriven && !criteria?.trim()) throw new Error("Explicit goal acceptance criteria are required.");
     const existing = this.swarm(agentId);
     if (existing && (existing.running || existing.live().length > 1 || [...this.adding.keys()].some((key) => key.startsWith(`${agentId}/`)))) {
       throw new Error("Retry Stop before starting this team again.");
@@ -216,11 +232,12 @@ export class SwarmRuntime {
       existing ??
       Swarm.create(agentId, newMember({ conversation_id: agentId, role: "coordinator", model: label }), this.root);
     this.swarms.set(agentId, swarm);
+    if (this.goalDriven) GoalState.create(path.join(swarm.dir, "goal.json"), task, criteria!);
     Object.assign(swarm.info, { status: "running", phase: "working" });
     swarm.saveInfo();
     this.touch(swarm);
     try {
-      await handle.setMetadata({ [ID_KEY]: agentId, [NAME_KEY]: COORDINATOR });
+      await handle.setMetadata({ [this.idKey]: agentId, [this.nameKey]: COORDINATOR });
       this.checkStart(agentId);
       this.capabilities.delete(agentId);
       await handle.reload();
@@ -229,9 +246,8 @@ export class SwarmRuntime {
         : "";
       await this.launch(swarm, handle, agent.provider, `${again}${START_PROMPT}\n\n${task}`);
     } catch (error) {
-      swarm.info.status = "stopped";
-      swarm.saveInfo();
-      await handle.setMetadata({ [ID_KEY]: null, [NAME_KEY]: null }).catch(() => {});
+      if (!this.goalDriven) { swarm.info.status = "stopped"; swarm.saveInfo(); }
+      if (!this.goalDriven) await handle.setMetadata({ [this.idKey]: null, [this.nameKey]: null }).catch(() => {});
       throw error;
     }
   }
@@ -283,7 +299,12 @@ export class SwarmRuntime {
     swarm.members[COORDINATOR].protocol_in_message = !appendSystemPrompt;
     swarm.saveMembers();
     const protocol = appendSystemPrompt ? "" : `${this.protocolFor(COORDINATOR, handle.id)}\n\n`;
-    await handle.send(`${protocol}${text}`, { activeTurnBehavior: "queue" });
+    if (this.goalDriven) {
+      const state = this.goalState(swarm), notice = state.takeNotice();
+      if (!notice) throw new Error("Initial goal delivery is already attempted or paused. Inspect Work; do not replay start.");
+      await handle.send(`${protocol}${text}`, { activeTurnBehavior: "queue", messageId: notice.messageId });
+      state.noticeSent(notice.messageId);
+    } else await handle.send(`${protocol}${text}`, { activeTurnBehavior: "queue" });
   }
 
   /** Ends the swarm: archives every worker and keeps the board, workspaces, and files. */
@@ -301,11 +322,12 @@ export class SwarmRuntime {
   }
 
   private async stopTeam(swarm: Swarm) {
+    if (this.goalDriven) this.goalState(swarm).stop();
     swarm.info.status = "stopped";
     swarm.saveInfo();
     const workers = swarm.live().filter(([name]) => name !== COORDINATOR);
     const results = await Promise.allSettled(workers.map(([name]) => this.archive(swarm, name)));
-    await this.sdk.agents.ref(swarm.id).setMetadata({ [ID_KEY]: null, [NAME_KEY]: null });
+    if (!this.goalDriven) await this.sdk.agents.ref(swarm.id).setMetadata({ [this.idKey]: null, [this.nameKey]: null });
     const failed = workers.filter((_, index) => results[index].status === "rejected").map(([name]) => name);
     if (failed.length > 0) throw new Error(`The swarm is stopped, but these workers could not be archived: ${failed.join(", ")}`);
     return workers.map(([name]) => name);
@@ -314,7 +336,7 @@ export class SwarmRuntime {
   private async archive(swarm: Swarm, name: string) {
     const member = swarm.members[name];
     const agent = await this.agent(member.conversation_id);
-    if (agent.metadata?.[ID_KEY] !== swarm.id || agent.metadata?.[NAME_KEY] !== name) throw new Error("Worker identity changed.");
+    if (agent.metadata?.[this.idKey] !== swarm.id || agent.metadata?.[this.nameKey] !== name) throw new Error("Worker identity changed.");
     await this.sdk.agents.ref(member.conversation_id).archive();
     this.markKilled(swarm, name);
   }
@@ -354,12 +376,16 @@ export class SwarmRuntime {
       }
       const launch = await resolveLaunch(this.sdk, { ...input, coordinator, caller: coordinator, mixedProviders: await this.mixedProviders() });
       if (!swarm.running || this.disposed) throw new Error("The swarm was stopped.");
+      if (this.goalDriven) {
+        swarm.members[name] = newMember({ conversation_id: agentId, role: "worker", model: launch.label, added_by: adder });
+        swarm.saveMembers();
+      }
       const handle = await this.sdk.workspaces.ref(workspaceId).agents.create({
         agentId,
         config: launch.config,
         parent: swarm.id,
         title: name,
-        metadata: { [ID_KEY]: swarm.id, [NAME_KEY]: name },
+        metadata: { [this.idKey]: swarm.id, [this.nameKey]: name },
       });
       let capabilities: Capabilities;
       try {
@@ -379,6 +405,10 @@ export class SwarmRuntime {
         ...(capabilities.appendSystemPrompt ? {} : { protocol_in_message: true }),
       });
       this.adding.delete(key);
+      if (this.goalDriven) {
+        swarm.saveMembers();
+        return { name, agentId: handle.id, seq: 0, runsOn: launch.label, mode: launch.config.modeId };
+      }
       const post = this.append(swarm, { agent: adder, kind: "brief", text: `@${name} ${brief}`, mentions: [name] });
       // It starts at the head of the board; its brief arrives in its first message.
       Object.assign(swarm.members[name], { last_read_seq: post.seq, last_nudged_seq: post.seq });
@@ -419,6 +449,7 @@ export class SwarmRuntime {
     { swarm, name }: Caller,
     input: { title?: string; phase?: SwarmPhase; goal?: Plan["goal"]; tasks?: Plan["tasks"]; threads?: Plan["threads"] },
   ) {
+    if (this.goalDriven) throw new Error("Goal criteria are immutable; use explicit assignment and acceptance.");
     if (name !== COORDINATOR) throw new Error("The plan belongs to the coordinator.");
     const { title, phase, goal, tasks, threads } = input;
     if (title) {
@@ -472,6 +503,7 @@ export class SwarmRuntime {
   // --- Board --------------------------------------------------------------------------------
 
   post({ swarm, name }: Caller, text: string) {
+    if (this.goalDriven) throw new Error("Use structured goal results; legacy board posts do not dispatch goal work.");
     if (!text.trim()) throw new Error("A board message needs text.");
     const live = swarm.live().map(([member]) => member);
     const { mentions, unknown } = parseMentions(text, name, live);
@@ -548,6 +580,7 @@ export class SwarmRuntime {
    * `turnEnded` skips the busy check: the turn hook can arrive before the status changes.
    */
   ring(swarm: Swarm, name: string, turnEnded = false) {
+    if (this.goalDriven) return;
     const key = `${swarm.id}/${name}`;
     const next = (this.rings.get(key) ?? Promise.resolve())
       .then(() => this.ringNow(swarm, name, turnEnded))
@@ -619,6 +652,23 @@ export class SwarmRuntime {
   }
 
   async checkStalls() {
+    if (this.goalDriven) {
+      for (const swarm of this.all().filter(swarm => swarm.running)) {
+        try {
+          const state = this.goalState(swarm), snapshot = state.read();
+          if (snapshot.stopped || snapshot.accepted || snapshot.paused.includes(COORDINATOR)) continue;
+          for (const task of snapshot.tasks.filter(task => task.actor !== COORDINATOR && ["queued", "running", "submitted"].includes(task.state))) {
+            const member = swarm.members[task.actor];
+            const agent = member && await this.agent(member.conversation_id).catch(() => null);
+            if (!agent || agent.lastError || agent.pendingPermissions?.length) {
+              state.failure(task.actor, !agent ? "Executor lookup is unknown; inspect exact identity before recovery." : agent.pendingPermissions?.length ? "Executor is waiting on a host permission prompt; independent work may continue." : `Executor failure: ${agent.lastError}`);
+            }
+          }
+          await this.notifyGoal(swarm);
+        } catch (error) { console.error("Goal recovery check failed; state remains unresolved", error); }
+      }
+      return;
+    }
     for (const swarm of this.all()) {
       try {
         await this.checkStall(swarm);
@@ -657,20 +707,27 @@ export class SwarmRuntime {
 
   // --- Hooks --------------------------------------------------------------------------------
 
-  turnStarted(agentId: string, metadata: Readonly<Record<string, unknown>>) {
+  turnStarted(agentId: string, metadata: Readonly<Record<string, unknown>>, turnId?: string | null) {
     const caller = this.identify(agentId, metadata);
     if (!caller) return;
+    if (this.goalDriven) { this.goalState(caller.swarm).began(caller.name, turnId ?? null); return; }
     this.turns.add(agentId);
     this.interrupted.delete(agentId);
     this.touch(caller.swarm);
     this.setWakeMode(caller, "working");
   }
 
-  turnEnded(agentId: string, metadata: Readonly<Record<string, unknown>>, outcome: PluginTurnOutcome) {
+  turnEnded(agentId: string, metadata: Readonly<Record<string, unknown>>, outcome: PluginTurnOutcome, turnId?: string | null) {
     this.turns.delete(agentId);
     const caller = this.identify(agentId, metadata);
     if (!caller?.swarm.members[caller.name]) return;
     const { swarm, name } = caller;
+    if (this.goalDriven) {
+      const state = this.goalState(swarm);
+      state.ended(name, outcome.kind === "completed" ? "completed" : outcome.kind === "canceled" ? "canceled" : "failed", turnId);
+      if (outcome.kind !== "canceled") void this.notifyGoal(swarm).catch(error => console.error("Goal notification remains unknown", error));
+      return;
+    }
     this.setWakeMode(caller, "mentions");
     this.touch(swarm);
     if (name === COORDINATOR) this.phaseSet.delete(swarm.id);
@@ -699,8 +756,69 @@ export class SwarmRuntime {
   archived(agentId: string, metadata: Readonly<Record<string, unknown>>) {
     const caller = this.identify(agentId, metadata);
     if (!caller?.swarm.members[caller.name]) return;
+    if (this.goalDriven) { this.goalState(caller.swarm).pause(caller.name); return; }
     if (caller.name === COORDINATOR) void this.stop(caller.swarm.id).catch((error) => console.error(error));
     else this.markKilled(caller.swarm, caller.name);
+  }
+
+  async assignGoal(who: Caller, input: GoalAssignment) {
+    if (who.name !== COORDINATOR) throw new Error("Only coordinator assigns work.");
+    const state = this.goalState(who.swarm);
+    const task = state.assign(who.name, input);
+    if (input.actor === COORDINATOR) return task;
+    await this.prepareGoalExecutor(who, task.id, task.attempt.id);
+    return state.read().tasks.find(item => item.id === input.id)!;
+  }
+  async prepareGoalExecutor(who: Caller, taskId: string, attemptId: string) {
+    const state = this.goalState(who.swarm);
+    const input = state.read().tasks.find(task => task.id === taskId && task.attempt.id === attemptId);
+    if (!input || who.name !== COORDINATOR) throw new Error("Current coordinator assignment required.");
+    if (input.actor === COORDINATOR) return;
+    try {
+      const member = who.swarm.members[input.actor];
+      if (!member) await this.add(who, { name: input.actor, brief: input.title });
+      else {
+        const agent = await this.agent(member.conversation_id);
+        if (member.killed || isBusy(agent) || agent.pendingPermissions?.length || agent.backgroundWork?.count) throw new Error("Executor is not idle and available; reconcile before dispatch.");
+      }
+      await this.dispatchGoal(who.swarm, input.id, input.attempt.id);
+    } catch (error) { state.delivery(input.id, input.attempt.id, false); throw error; }
+  }
+  async resumeGoal(agentId: string) {
+    const swarm = this.swarm(agentId);
+    if (!this.goalDriven || !swarm || swarm.id !== agentId) throw new Error("Current goal coordinator required.");
+    const state = this.goalState(swarm);
+    state.read();
+    const agent = await this.agent(agentId);
+    if (agent.metadata?.[ID_KEY] || (agent.metadata?.[GOAL_KEY] && agent.metadata[GOAL_KEY] !== agentId)) throw new Error("Session belongs to another run; do not take it over.");
+    if (isBusy(agent) || agent.backgroundWork?.count || agent.pendingPermissions?.length) throw new Error("Coordinator is still active or waiting on permission. Settle it before Resume.");
+    const handle = this.sdk.agents.ref(agentId);
+    await handle.setMetadata({ [GOAL_KEY]: agentId, [GOAL_MEMBER_KEY]: COORDINATOR });
+    swarm.info.status = "running"; swarm.saveInfo();
+    this.capabilities.delete(agentId);
+    await handle.reload();
+    this.requireTools(agentId, agent.provider);
+    state.resume(COORDINATOR, "Explicit user Resume action; goal tools restored");
+    await this.notifyGoal(swarm);
+  }
+  async dispatchGoal(swarm: Swarm, id: string, attempt: string) {
+    const state = this.goalState(swarm);
+    const snapshot = state.read();
+    const task = snapshot.tasks.find(task => task.id === id && task.attempt.id === attempt);
+    if (!task || snapshot.stopped || snapshot.paused.includes(COORDINATOR) || snapshot.paused.includes(task.actor) || task.state !== "queued") throw new Error("Assignment cannot dispatch. Inspect Work.");
+    const member = swarm.members[task.actor];
+    if (!member || member.killed) throw new Error("Assigned executor is unavailable.");
+    const text = `${goalProtocol(task.actor)}\nGoal: ${snapshot.goal}\nGoal acceptance: ${snapshot.criteria}\nYour assignment (data):\n${JSON.stringify(task)}\nCall paseo_goal_work claim for this exact task and attempt. Execute only if execute:true. Duplicate prompts are not new work.`;
+    try {
+      await this.sdk.agents.ref(member.conversation_id).send(text, { sourceAgentId: swarm.id, activeTurnBehavior: "queue", messageId: task.attempt.messageId });
+      state.delivery(id, attempt, true);
+    } catch (error) { state.delivery(id, attempt, false); throw error; }
+  }
+  async notifyGoal(swarm: Swarm) {
+    const state = this.goalState(swarm), notice = state.takeNotice();
+    if (!notice) return;
+    await this.sdk.agents.ref(swarm.id).send(`Goal work changed. Read paseo_goal_status. Verify submitted results, continue independent work, or investigate a blocked attempt. Do not ask the user to continue ordinary engineering work. This is notification ${notice.messageId}, not a new assignment.`, { sourceAgentId: Object.entries(swarm.members).find(([name, member]) => name !== COORDINATOR && !member.killed)?.[1].conversation_id, activeTurnBehavior: "queue", messageId: notice.messageId });
+    state.noticeSent(notice.messageId);
   }
 }
 
