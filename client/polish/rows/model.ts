@@ -70,7 +70,7 @@ export const stepsSchema = z.object({
 });
 /** A todo update on its own row: the list at that point, and the task then in progress (its active form). */
 export const todoSchema = z.object({
-  items: z.array(z.object({ text: z.string(), status: z.enum(["pending", "in_progress", "completed"]) })),
+  items: z.array(z.object({ text: z.string(), status: z.enum(["pending", "in_progress", "completed", "cancelled"]) })),
   active: z.string().optional(),
 });
 export const noticeSchema = z.object({

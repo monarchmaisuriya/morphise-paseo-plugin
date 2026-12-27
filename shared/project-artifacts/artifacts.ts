@@ -35,7 +35,7 @@ export type ArtifactRecord = z.infer<typeof artifactRecord>;
 
 export const listArtifactsRpc = defineRpc({
   name: "artifacts.list",
-  input: z.object({ workspaceId }),
+  input: z.object({ workspaceId, scope: z.enum(["project", "workspace"]).optional() }),
   output: z.object({
     projectName: z.string(),
     storeDir: z.string(),

@@ -7,7 +7,8 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useS
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { startTitle, titleStatus } from "../shared/agent-titles";
 import { type ActivityCard, activityCardSettings, cardOrder } from "../shared/activities-cards";
-import { briefChanges, briefDismiss, briefRead, briefRebuild, briefReply, briefTrashFile, chatHeading, type Brief, type BriefState, type BriefView, type Member } from "../shared/chat-brief";
+import { briefChanges, briefDismiss, briefRead, briefRebuild, briefReply, briefTrashFile, chatHeading, stepsAreCurrent, type Brief, type BriefState, type BriefView, type Member } from "../shared/chat-brief";
+import { readSteps } from "../shared/steps";
 import { briefPills } from "../shared/brief-pills";
 import { PR_STATUS_AGE_MS, prStages, prStanding, type PrStage } from "../shared/pr-stages";
 import { overlaps, swarmDiscard, swarmFinish, swarmRead, swarmStart, swarmStartBoard, type Swarm } from "../shared/swarm";
@@ -89,6 +90,12 @@ export function createActivitiesPanel(client: PluginClientContext, { artifacts =
       let heard = false, closed = false;
       const unsubscribe = handle.timeline.subscribe((update) => {
         const event = (update as { event?: { type?: string; item?: { type?: string; status?: string } } })?.event;
+        if (event?.type === "replacement" || event?.type === "rewind" || event?.type === "subscription_restored") {
+          if (timer) { clearTimeout(timer); timer = null; }
+          const mine = ++generation.current;
+          void client.rpc(briefRebuild, { agentId, reset: true }).then(next => { if (!closed && mine === generation.current) { setView(next); setError(null); } }, cause => { if (!closed && mine === generation.current) setError(cause instanceof Error ? cause.message : String(cause)); });
+          return;
+        }
         if (event?.type !== "timeline") return;
         heard = true;
         if (event.item?.type === "user_message") setAction(null);
@@ -96,8 +103,8 @@ export function createActivitiesPanel(client: PluginClientContext, { artifacts =
         if (call) setCalls(previous => recentCalls(previous, [call]));
         const line = actionLine(event.item);
         if (line) setAction(line);
-        if (!(event.item?.type === "todo" || event.item?.type === "user_message" || (event.item?.type === "tool_call" && event.item.status === "failed"))) return;
-        timer ??= setTimeout(() => { timer = null; const mine = ++generation.current; void client.rpc(briefRebuild, { agentId }).then((next) => { if (mine === generation.current) setView(next); }, () => undefined); }, 3000);
+        if (!(readSteps(event.item) !== null || event.item?.type === "user_message" || (event.item?.type === "tool_call" && event.item.status === "failed"))) return;
+        timer ??= setTimeout(() => { timer = null; const mine = ++generation.current; void client.rpc(briefRebuild, { agentId }).then((next) => { if (!closed && mine === generation.current) { setView(next); setError(null); } }, cause => { if (!closed && mine === generation.current) setError(cause instanceof Error ? cause.message : String(cause)); }); }, 3000);
       });
       // What was already under way when the panel opened, unless something newer has come since.
       void handle.timeline.refetch({ direction: "tail", limit: ACTION_TAIL }).then((page) => {
@@ -211,6 +218,7 @@ export function createActivitiesPanel(client: PluginClientContext, { artifacts =
         {/* The header stays while the cards scroll under it, with a line between them once they do. */}
         <View style={{ paddingHorizontal: t.space.md, paddingTop: t.space.md, borderBottomWidth: 1, borderBottomColor: scrolled ? t.c.border : "transparent" }}>
           <Header t={t} brief={brief} now={now} onRebuild={() => act("rebuild", () => client.rpc(briefRebuild, { agentId, fresh: true }), "Rebuilt from the chat")} busy={busy === "rebuild"} naming={naming} onName={() => void nameChat()} arranging={arranging} onArrange={() => setArranging(!arranging)} />
+          {error ? <Text accessibilityRole="alert" style={t.text.danger}>Activities status is unconfirmed: {error}. Refresh to check current work.</Text> : null}
         </View>
         <CardScroller t={t} order={finishedPlan && !arranging && !savedOrder.length ? ["close-out", ...order.filter(card => card !== "close-out")] : order} onOrder={saveOrder} saveError={orderError} arranging={arranging} onArranged={() => setArranging(false)} onScrolled={setScrolled}>
           {brief?.goal?.source === "model" && chatHeading(brief).from !== "goal" ? <RichText t={t} selectable style={{ color: t.c.foregroundMuted, paddingHorizontal: t.space.xs, paddingBottom: t.space.xs }} text={brief.goal.text} /> : null}
@@ -420,12 +428,14 @@ function BriefBlocks({ t, brief, helper, busy, send, answer, dismiss, copy, now,
   const [allPrs, setAllPrs] = useState(false);
   const asks = brief.permissions.length + brief.questions.length;
   // A failure sits under the step it happened in; one whose step is not known, or gone, is listed on its own.
-  const ofStep = brief.failed.flatMap((failed) => (failed.stepIndex !== null && failed.stepIndex < brief.steps.length ? [{ failed, index: failed.stepIndex }] : []));
+  const currentSteps = stepsAreCurrent(brief);
+  const ofStep = brief.failed.flatMap((failed) => (currentSteps && failed.stepIndex !== null && failed.stepIndex < brief.steps.length ? [{ failed, index: failed.stepIndex }] : []));
   const loose = brief.failed.filter((failed) => !ofStep.some((entry) => entry.failed === failed));
   // A failure of the latest turn is about how the chat stands now; an older one waits behind its title.
   const isCurrent = (failed: Brief["failed"][number]) => brief.state === "failed" || (failed.turnId !== null && failed.turnId === brief.activity[0]?.turnId);
   const stepsFailed = ofStep.filter((entry) => isCurrent(entry.failed)).length;
   const stepsDone = brief.steps.filter((step) => step.status === "completed").length;
+  const stepsCancelled = brief.steps.filter(step => step.status === "cancelled").length;
   const prs = shownPrs(brief.prs, isFinished, allPrs);
   const prFacts = briefPills(brief).filter((pill) => PR_PILLS.includes(pill.key));
   const merged = prFacts.find((pill) => pill.key === "merged");
@@ -441,22 +451,25 @@ function BriefBlocks({ t, brief, helper, busy, send, answer, dismiss, copy, now,
       </Section>,
       now: <NowCard t={t} brief={brief} action={action} />,
       steps: brief.steps.length ? (
-        <Group t={t} icon="ListChecks" title="Steps" summary={`${stepsDone} of ${brief.steps.length} done${stepsFailed ? ` · ${stepsFailed} failed` : ""}`} defaultOpen={stepsDone < brief.steps.length || stepsFailed > 0}>
+        <Group key={`${brief.stepsSource?.requestAt ?? "unknown"}:${currentSteps}`} t={t} icon="ListChecks" title="Steps" summary={`${currentSteps ? "" : "Last recorded · "}${stepsDone} of ${brief.steps.length} done${stepsCancelled ? ` · ${stepsCancelled} cancelled` : ""}${stepsFailed ? ` · ${stepsFailed} failed` : ""}`} wrapSummary defaultOpen={currentSteps && (stepsDone + stepsCancelled < brief.steps.length || stepsFailed > 0)}>
+          {!currentSteps ? <Text style={t.text.body}>{brief.stepsSource ? "No task list was published for the latest request. These are the last recorded steps, not confirmed current work." : "The source of these saved steps is unknown. Refresh Activities to read their source."}</Text> : <Text style={t.text.meta}>Reported task status, not independently verified completion.</Text>}
+          {brief.stepsSource ? <Text selectable style={t.text.meta}>Recorded{brief.stepsSource.at ? ` ${brief.stepsSource.at}` : ""}{brief.stepsSource.request ? ` for: ${brief.stepsSource.request}` : ""}</Text> : null}
+          {!brief.whole ? <Text style={t.text.meta}>Only part of this chat's history has been read. Task context may be incomplete.</Text> : null}
           <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: brief.steps.length, now: stepsDone }} style={{ height: 4, marginBottom: t.space.sm, borderRadius: 2, backgroundColor: surface.mark(t), overflow: "hidden" }}>
             <Fill share={stepsDone / brief.steps.length} height={4} color={stepsColor} />
           </View>
           {shownSteps(brief.steps, stepsOpen, ofStep.map((entry) => entry.index)).map(({ step, index }) => (
             <View key={`${index}:${step.text}`}>
             <Row t={t}>
-              <StepMark t={t} state={step.status} running={brief.state === "working" || brief.state === "waiting"} size={ICON} />
-              <RichText t={t} style={[{ flex: 1 }, step.status === "completed" && { color: t.c.foregroundMuted }]} text={`${step.text}${step.status !== "in_progress" ? "" : brief.state === "working" || brief.state === "waiting" ? " (running)" : " (not finished)"}`} />
+              <StepMark t={t} state={step.status} running={false} size={ICON} />
+              <RichText t={t} style={[{ flex: 1 }, step.status === "completed" && { color: t.c.foregroundMuted }]} text={`${step.text}${step.status === "in_progress" ? " (reported in progress)" : step.status === "cancelled" ? " (cancelled)" : ""}`} />
             </Row>
             {ofStep.some((entry) => entry.index === index) ? <View style={{ paddingLeft: indent(t) }}>{ofStep.filter((entry) => entry.index === index).map((entry) => failedCommand(entry.failed))}</View> : null}
             </View>
           ))}
           {brief.steps.length > STEPS_SHOWN ? <TextButton t={t} icon={stepsOpen ? "ChevronUp" : "ChevronDown"} label={stepsOpen ? "Show fewer steps" : `Show all ${brief.steps.length} steps`} onPress={() => setStepsOpen(!stepsOpen)} /> : null}
         </Group>
-      ) : null,
+      ) : <Section t={t} icon="ListChecks" title="Steps"><Text style={t.text.body}>{!brief.whole ? "Task history is incomplete. A task list may exist in messages that have not been read yet." : brief.stepsSource ? "The latest recorded task list is empty." : "No task list has been published for this request."}</Text></Section>,
       "pull-requests": brief.prs.length ? (
         <Group t={t} icon="GitPullRequest" title="Pull requests" summary={prSummary}>
           {prs.map((pr) => <PullRequest key={pr.url} t={t} pr={pr} now={now} allMerged={merged?.tone === "success"} />)}

@@ -29,7 +29,7 @@ export function registerActivities(server: PluginServerContext) {
     server.addHook("agent.open.before", async (payload, { paseo }) => { connect(paseo); return swarmHook(payload); }),
   ];
   server.handle(briefRead, async ({ agentId }, { paseo }) => { connect(paseo); return store.view(agentId); });
-  server.handle(briefRebuild, async ({ agentId, fresh }, { paseo }) => { connect(paseo); return store.rebuildNow(agentId, fresh); });
+  server.handle(briefRebuild, async ({ agentId, fresh, reset }, { paseo }) => { connect(paseo); return store.rebuildNow(agentId, fresh, reset); });
   server.handle(briefDismiss, async ({ agentId, itemId }) => { await store.dismiss(agentId, itemId); return { ok: true as const }; });
   server.handle(briefReply, async ({ agentId, at }) => ({ reply: await store.reply(agentId, at) }));
   server.handle(briefTrashFile, async ({ agentId, itemId, identity }, { paseo }) => { connect(paseo); await store.trashFile(agentId, itemId, identity); return { ok: true as const }; });

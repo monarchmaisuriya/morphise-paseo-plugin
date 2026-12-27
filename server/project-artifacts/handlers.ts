@@ -29,14 +29,14 @@ const MAX_IMAGE_PREVIEW_BYTES = 8 * 1024 * 1024;
 const LAUNCH_GRACE_MS = 1500;
 
 export async function handleList(
-  { workspaceId }: RpcInput<typeof listArtifactsRpc>,
+  { workspaceId, scope }: RpcInput<typeof listArtifactsRpc>,
   { paseo }: PluginHandlerContext,
 ): Promise<RpcOutput<typeof listArtifactsRpc>> {
   const project = await resolveProject(paseo, workspaceId);
   return {
     projectName: project.name,
     storeDir: storeDir(project.slug),
-    artifacts: await listArtifacts(project.slug),
+    artifacts: (await listArtifacts(project.slug)).filter(record => scope !== "workspace" || record.workspaceId === workspaceId),
   };
 }
 

@@ -6,7 +6,7 @@ import { z } from "zod";
 import { chatName } from "../shared/chat-status";
 import { footerInset, footerTask, turnInProgress } from "../shared/chat-footer";
 import type { Reminder } from "../shared/reminders";
-import { cardMode, isLiveUpdate, latestPlan, listedSteps, planHeadline, readSteps, type Step, stepCounts, type StepsOptions, timeOf } from "../shared/steps";
+import { cardMode, isLiveUpdate, latestPlan, listedSteps, planHeadline, readSteps, type Step, stepCounts, stepIsTerminal, type StepsOptions, timeOf } from "../shared/steps";
 import { createValueStore, useValue, type ValueStore } from "./profile-store";
 import { useReminderClock } from "./reminder-clock";
 import { type TaskStore, tasksOf } from "./task-store";
@@ -78,8 +78,8 @@ function startFeed(paseo: Paseo, agentId: string): Feed {
   const apply = (steps: Step[] | null, latestAt: number | null, live: boolean) => {
     if (!alive) return;
     const current = store.get();
-    const wasOpen = current.steps?.some((step) => step.status !== "completed") ?? false;
-    const nowDone = !!steps && steps.length > 0 && steps.every((step) => step.status === "completed");
+    const wasOpen = current.steps?.some((step) => !stepIsTerminal(step)) ?? false;
+    const nowDone = !!steps && steps.length > 0 && steps.every(stepIsTerminal);
     store.set({ status: "ready", steps, latestAt, finishedAt: live && wasOpen && nowDone ? Date.now() : current.finishedAt });
   };
   const load = () => {
@@ -156,8 +156,8 @@ function StepRow({ step, t }: { step: Step; t: Tokens }) {
           <Icon name="Circle" size={13} color={c.foregroundMuted} />
         )}
       </View>
-      <Text style={{ flex: 1, fontSize: fontSize.sm, lineHeight: 18, color: step.status === "completed" ? c.foregroundMuted : c.foreground, textDecorationLine: step.status === "completed" ? "line-through" : "none" }} numberOfLines={2}>
-        {step.text}
+      <Text style={{ flex: 1, fontSize: fontSize.sm, lineHeight: 18, color: stepIsTerminal(step) ? c.foregroundMuted : c.foreground, textDecorationLine: step.status === "completed" ? "line-through" : "none" }}>
+        {step.text}{step.status === "cancelled" ? " (cancelled)" : ""}
       </Text>
     </View>
   );
@@ -217,8 +217,8 @@ function InlineStep({ step, theme, textStyle }: { step: Step; theme: PluginTheme
           <View style={{ width: 7, height: 7, borderRadius: 4, borderWidth: 1, borderColor: c.foregroundMuted }} />
         )}
       </View>
-      <Text style={[textStyle, { flex: 1, lineHeight: 18, color: now ? c.foreground : c.foregroundMuted, fontWeight: now ? "500" : "400", opacity: step.status === "completed" ? 0.75 : 1 }]} numberOfLines={2}>
-        {step.text}
+      <Text style={[textStyle, { flex: 1, lineHeight: 18, color: now ? c.foreground : c.foregroundMuted, fontWeight: now ? "500" : "400", opacity: step.status === "completed" ? 0.75 : 1 }]}>
+        {step.text}{step.status === "cancelled" ? " (cancelled)" : ""}
       </Text>
     </View>
   );
@@ -270,7 +270,7 @@ export function StepsCardView({ plan, t, options, title = null, inline = false, 
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
         <Pressable accessibilityRole="button" accessibilityState={{ expanded: listShown }} accessibilityLabel={folded ? "Show the steps" : "Hide the step list"} onPress={() => setFolded(!folded)} style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 6, minHeight: 22 }}>
           <Icon name={mode === "done" ? "CircleCheck" : "ListChecks"} size={13} color={mode === "done" ? t.c.statusSuccess : t.c.foregroundMuted} />
-          <Text style={{ fontSize: fontSize.sm, fontWeight: "600", color: t.c.foreground }}>{mode === "done" ? `All ${total} done` : "Steps"}</Text>
+          <Text style={{ fontSize: fontSize.sm, fontWeight: "600", color: t.c.foreground }}>{mode === "done" ? done === total ? `All ${total} done` : `${done} done · ${total - done} cancelled` : "Steps"}</Text>
           {mode === "plan" ? <Text style={{ fontSize: fontSize.sm, color: t.c.foregroundMuted }}>{`${done}/${total}`}</Text> : null}
           {mode === "plan" && folded && current ? (
             <Text style={{ flex: 1, fontSize: fontSize.sm, color: t.c.foregroundMuted }} numberOfLines={1}>
@@ -345,7 +345,7 @@ function NamedStepsCard({ chat, paseo, t, options, allowed, report }: { chat: Ag
 // Each plan update an agent posts (a `todo` timeline item) is drawn by Morphise instead of Paseo, as
 // one row saying what that update did; the newest is the live plan.
 export const CHAT_STEPS_KIND = "steps-card";
-export const chatStepsSchema = z.object({ steps: z.array(z.object({ text: z.string(), status: z.enum(["pending", "in_progress", "completed"]) })) });
+export const chatStepsSchema = z.object({ steps: z.array(z.object({ text: z.string(), status: z.enum(["pending", "in_progress", "completed", "cancelled"]) })) });
 type ChatSteps = z.output<typeof chatStepsSchema>;
 
 

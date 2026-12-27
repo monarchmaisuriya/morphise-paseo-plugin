@@ -99,6 +99,44 @@ it("refuses an id that is not an agent id", async () => {
   await expect(store.dismiss("../x", "item")).rejects.toThrow("Not an agent id");
 });
 
+it("reopening after a missed rewind does not trust a complete cached task list", async () => {
+  const timelines: Record<string, unknown[]> = { chat: [prompt("old", "Old request"), { turnId: "old", timestamp: "2026-12-25T09:00:30Z", item: { type: "todo", items: [{ text: "Retired task", status: "in_progress" }] } }] };
+  const fake = fakePaseo(timelines);
+  const store = storeWith(fake.paseo);
+  const leave = store.listen("chat", () => {});
+  await store.turnEnded(agentOf("chat"), "old", "completed");
+  expect((await store.view("chat")).brief?.steps).toHaveLength(1);
+  leave();
+  timelines.chat = [prompt("new", "Replacement request")];
+  const reopened = await store.view("chat");
+  expect(reopened.brief?.steps).toEqual([]);
+  expect(reopened.brief?.stepsSource).toBeNull();
+  const restarted = storeWith(fake.paseo);
+  expect((await restarted.view("chat")).brief?.steps).toEqual([]);
+});
+
+it("reset rebuild removes stored plan fallback when a rewind is observed", async () => {
+  const timelines: Record<string, unknown[]> = { chat: [prompt("old", "Old request"), { turnId: "old", item: { type: "todo", items: [{ text: "Retired task", status: "pending" }] } }] };
+  const fake = fakePaseo(timelines);
+  const store = storeWith(fake.paseo);
+  await store.turnEnded(agentOf("chat"), "old", "completed");
+  await store.view("chat");
+  timelines.chat = [prompt("new", "Replacement request")];
+  expect((await store.rebuildNow("chat", false, true)).brief?.steps).toEqual([]);
+});
+
+it("a hook before first view cannot validate retired tasks from a previous store", async () => {
+  const timelines: Record<string, unknown[]> = { chat: [prompt("old", "Old request"), { turnId: "old", item: { type: "todo", items: [{ text: "Retired task", status: "pending" }] } }] };
+  const fake = fakePaseo(timelines);
+  const first = storeWith(fake.paseo);
+  await first.turnEnded(agentOf("chat"), "old", "completed");
+  first.stop();
+  timelines.chat = [prompt("new", "Replacement request")];
+  const restarted = storeWith(fake.paseo);
+  await restarted.turnStarted(agentOf("chat"));
+  expect((await restarted.view("chat")).brief?.steps).toEqual([]);
+});
+
 const ANSWER = '{"goal":"Fix X","questions":[{"text":"Merge it?","answers":["Yes","No"]}]}';
 const settleSoon = () => new Promise((resolve) => setTimeout(resolve, 30));
 
