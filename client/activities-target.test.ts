@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { callHistory, providerCall, recentCalls, actionLine, activitiesChat, latestAction, pastTurns, shownPrs, shownSteps } from "./activities-target";
+import { callHistory, providerCall, recentCalls, actionLine, currentActivity, activitiesChat, latestAction, pastTurns, shownPrs, shownSteps } from "./activities-target";
 
 const tab = (id: string, paneId: string, panelId: string, agentId?: string) => ({ id, paneId, panelId, params: agentId ? { agentId } : {}, locations: ["workspace"] as const, title: id, modified: false });
 
@@ -48,6 +48,12 @@ it("says what a tool call does in one line, and nothing for other items", () => 
 it("leaves the running turn out of the history until it ends", () => {
   const activity = [{ turnId: "new" }, { turnId: "old" }] as never;
   expect((["working", "waiting", "done", "failed"] as const).map((state) => pastTurns({ state, activity }).length)).toEqual([1, 1, 2, 2]);
+});
+
+it("keeps the complete safe command and file path for expanded activity", () => {
+  const command = "cd /workspace/project && /opt/local/python3 -I -B licence-container.py";
+  expect(currentActivity({ type: "tool_call", name: "shell", status: "running", detail: { type: "shell", command } })).toMatchObject({ detail: command });
+  expect(currentActivity({ type: "tool_call", name: "read", status: "running", detail: { type: "read", filePath: "/workspace/project/config.json" } })).toEqual({ label: "Reading config.json", detail: "/workspace/project/config.json" });
 });
 
 it("shows every open pull request and the newest five finished ones, newest first", () => {

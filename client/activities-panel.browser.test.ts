@@ -10,6 +10,28 @@ const render=async(name,compact,scheme='dark',artifacts='none')=>{await p.evalua
 const noOverflow=async(label)=>assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'No sideways overflow: '+label);
 for(const [width,compact] of [[390,true],[300,false],[1280,false]]){
   await p.setViewportSize({width,height:1100});
+  await render('longHeader',compact);
+  const fullCommand='cd /workspace/project && /opt/local/python3 -I -B licence-container.py';
+  await p.waitForFunction(()=>!!window.fixture.emit);
+  await p.evaluate(command=>window.fixture.emit({event:{type:'timeline',item:{type:'tool_call',name:'shell',status:'running',detail:{type:'shell',command}}}}),fullCommand);
+  await p.getByTestId('activities-current-action').waitFor();
+  assert.equal(await p.getByTestId('activities-full-action').count(),0);
+  const disclosure=p.getByRole('button',{name:/^Show full title and activity:/});
+  await disclosure.focus();await p.keyboard.press('Enter');
+  assert.equal(await p.getByTestId('activities-full-action').innerText(),fullCommand,'full command retained beyond compact summary');
+  await p.getByRole('button',{name:/^Hide activity details:/}).click();
+  await disclosure.click();
+  await p.evaluate(()=>window.fixture.emit({event:{type:'timeline',item:{type:'user_message',text:'again'}}}));
+  await p.evaluate(command=>window.fixture.emit({event:{type:'timeline',item:{type:'tool_call',name:'shell',status:'running',detail:{type:'shell',command}}}}),fullCommand);
+  await disclosure.waitFor();assert.equal(await p.getByTestId('activities-full-action').count(),0,'same command in a new request does not reopen details');
+  const largeCommand=Array.from({length:80},(_,i)=>'echo line-'+i).join('\n');
+  await p.evaluate(command=>window.fixture.emit({event:{type:'timeline',item:{type:'tool_call',name:'shell',status:'running',detail:{type:'shell',command}}}}),largeCommand);
+  await disclosure.click();
+  assert.equal(await p.getByTestId('activities-full-action').innerText(),largeCommand);
+  assert.ok((await p.getByTestId('activities-header').boundingBox()).height<220,'expanded details do not enlarge the fixed header');
+  await noOverflow('expanded long command '+width);
+  await p.getByRole('button',{name:/^Hide activity details:/}).click();
+  await noOverflow('clean header '+width);
   await render('oldsteps',compact);
   await p.getByText('No current steps',{exact:true}).waitFor();
   const recorded=p.getByRole('button',{name:'View previous steps',exact:true});
