@@ -2,7 +2,7 @@
 // a pending permission request, an unseen failure, or a finished turn not yet seen. Answering or
 // opening clears it in Paseo, and this list follows. Archived and background agents never appear.
 
-import { chatIndicator, type ChatStatusFields, parentFromLabels } from "../shared/chat-status";
+import { askingIndicator, chatIndicator, type ChatStatusFields, parentFromLabels } from "../shared/chat-status";
 import type { Indicator } from "../shared/profile";
 import { type PermissionSummary, summarizePermission } from "../shared/inbox";
 import { visibleQuickChatAgent } from "../shared/quick-chat";
@@ -32,6 +32,11 @@ export type AttentionList = ReadonlyMap<string, AttentionItem>;
 // permission" comes from the attention store, read from the daemon's agent records.
 export function withPermission(indicator: Indicator, attention: AttentionList, agentId: string): Indicator {
   return attention.get(agentId)?.reason === "permission" ? "needs_input" : indicator;
+}
+
+/** Resolve the status used by chat rows, grouping and parent contributors together. */
+export function resolvedChatIndicator(indicator: Indicator, attention: AttentionList, agentId: string, asks: boolean): Indicator {
+  return askingIndicator(withPermission(indicator, attention, agentId), asks);
 }
 
 type Change = { snapshot: readonly { agent: unknown }[] } | { message: { type: string; payload?: unknown } };
