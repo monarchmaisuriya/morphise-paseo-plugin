@@ -36,7 +36,8 @@ it("says what a tool call does in one line, and nothing for other items", () => 
   const call = (status: string, detail: object, name = "Tool") => actionLine({ type: "tool_call", name, status, detail });
   expect(call("running", { type: "shell", command: "cd /w && npm test" })).toBe("Running npm test");
   expect(call("completed", { type: "read", filePath: "/w/server/api.ts" })).toBe("Read api.ts");
-  expect(call("running", { type: "unknown" }, "Lookup")).toBe("Lookup");
+  expect(call("running", { type: "unknown" }, "Lookup")).toBeNull();
+  expect(call("running", { type: "unknown" }, "paseo_morphise_steps_update")).toBeNull();
   // A call whose input is still being written has nothing to name yet.
   expect(call("running", { type: "shell", command: "" })).toBe("Running a command");
   expect(call("completed", { type: "read", filePath: "" })).toBe("Read a file");
@@ -62,6 +63,7 @@ it("finds the call under way in a chat that was already working, but not one fro
   const asked = { item: { type: "user_message", text: "Build it" } };
   expect(latestAction([asked, call, said])).toBe("Running npm run build");
   expect(latestAction([call, asked, said])).toBeNull();
+  expect(latestAction([asked, call, { item: { type: "tool_call", name: "paseo_morphise_steps_update", status: "running", detail: { type: "unknown" } } }])).toBeNull();
   expect(latestAction([])).toBeNull();
 });
 

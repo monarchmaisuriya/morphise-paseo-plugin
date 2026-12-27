@@ -14,6 +14,10 @@ describe("the order of the Activities cards", () => {
     const saved = ["history", "next", ...ACTIVITY_CARDS.filter((id) => id !== "history")];
     expect(cardOrder(saved)).toEqual(saved.filter((id) => id !== "next"));
   });
+  it("retires Now from saved card orders without moving remaining cards", () => {
+    const saved = ["history", "now", ...ACTIVITY_CARDS.filter(id => id !== "history")];
+    expect(cardOrder(saved)).toEqual(saved.filter(id => id !== "now"));
+  });
   it("drops unknown and repeated names from a saved order", () => {
     const saved = ["history", "calendar", ...ACTIVITY_CARDS.filter((id) => id !== "history"), "steps"];
     expect(cardOrder(saved)).toEqual(["history", ...ACTIVITY_CARDS.filter((id) => id !== "history")]);

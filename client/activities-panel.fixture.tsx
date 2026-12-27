@@ -117,6 +117,16 @@ const client = {
   paseo: { workspaces: { ref: (id: string) => ({ archive: async (options?: unknown) => { window.fixture.archives.push([id, options ?? null]); return window.fixture.answer ?? { archivedAt: at, error: null }; } }) }, agents: { ref: () => ({ send: async (text: string) => { if (window.fixture.sendFails) throw new Error("offline"); window.fixture.sent.push(text); }, timeline: { subscribe: (handler: (update: unknown) => void) => { window.fixture.emit = handler; return () => { window.fixture.emit = null; }; }, refetch: async () => window.fixture.situation === "offlineCalls" ? Promise.reject(new Error("offline")) : window.fixture.situation === "native" ? new Promise(resolve => { window.fixture.history = resolve; }) : ({ entries: ["successCalls", "team"].includes(window.fixture.situation) ? completedCalls : window.fixture.situation === "chat" ? [{ item: { type: "tool_call", name: "Bash", status: "running", detail: { type: "shell", command: "npm run build" } } }] : [] }) } }) } },
 };
 // What the daemon answers for the project's artifacts; `fixture.artifacts` is the list.
+const agentRef = client.paseo.agents.ref;
+client.paseo.agents.ref = () => {
+  const handle = agentRef(), refetch = handle.timeline.refetch;
+  handle.timeline.refetch = async () => {
+    if (window.fixture.delayActivity) return new Promise(resolve => { window.fixture.activityHistory = resolve; });
+    if (window.fixture.activityEntries) return { entries: window.fixture.activityEntries };
+    return refetch();
+  };
+  return handle;
+};
 const artifact = (id: string, given: Record<string, unknown>) => ({ id, title: id, description: null, filename: `${id}.md`, kind: "markdown", mime: "text/markdown", size: 2048, createdAt: at, updatedAt: at, agentId: "chat", agentTitle: "Fix login", provider: "claude", workspaceId: "w1", workspaceName: "fix-login", sourcePath: null, origin: "tool", ...given });
 window.fixture.artifactSets = {
   none: [],

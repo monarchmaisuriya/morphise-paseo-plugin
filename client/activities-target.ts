@@ -44,7 +44,7 @@ const UNNAMED: Partial<Record<string, string>> = { shell: "a command", read: "a 
 /** One line for a tool call, such as "Running npm test" or "Read api.ts"; null for anything else. */
 export function actionLine(item: unknown): string | null {
   const call = summarizeToolCall(item);
-  if (!call) return null;
+  if (!call || !call.detail || !["shell", "read", "edit", "write", "search", "fetch"].includes(call.detail)) return null;
   const command = (item as { detail?: { command?: unknown } }).detail?.command;
   const subject = call.path ? call.path.split("/").at(-1)! : call.detail === "shell" && typeof command === "string" ? commandTitle(command) : call.subject;
   // While the call's input is still being written there is no command or file to name.
@@ -55,8 +55,7 @@ export function actionLine(item: unknown): string | null {
 export function latestAction(entries: readonly { item: unknown }[]): string | null {
   for (const { item } of [...entries].reverse()) {
     if ((item as { type?: string } | null)?.type === "user_message") return null;
-    const line = actionLine(item);
-    if (line) return line;
+    if ((item as { type?: string } | null)?.type === "tool_call") return actionLine(item);
   }
   return null;
 }
