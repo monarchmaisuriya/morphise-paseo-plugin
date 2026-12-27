@@ -16,7 +16,7 @@ function minutes(ms: number): string {
   return total < 1 ? "<1m" : total < 60 ? `${total}m` : `${Math.floor(total / 60)}h ${String(total % 60).padStart(2, "0")}m`;
 }
 
-/** One thin bar across the chat, oldest time on the left, with what each colour is and how long it lasted under it. */
+/** Chronological activity, oldest on the left, followed by each state's recorded duration. */
 export function TimelineCard({ t, brief, now }: { t: Tokens; brief: Brief; now: Date }) {
   const working = useCardHue(t, "work");
   const found = timeline(brief, now.getTime());
@@ -26,15 +26,18 @@ export function TimelineCard({ t, brief, now }: { t: Tokens; brief: Brief; now: 
   // Every span stays visible while there are few; a long chat has too many for that.
   const least = found.spans.length <= 40 ? 2 : 0;
   return (
-    <Section t={t} icon="ChartNoAxesGantt" title="Timeline" gap={t.space.sm}>
-      <View accessible accessibilityRole="image" accessibilityLabel={`Timeline: ${shown.map((kind) => `${SPAN_LABEL[kind]} ${minutes(found.totals[kind])}`).join(", ")}`} style={{ flexDirection: "row", height: 6, borderRadius: 3, overflow: "hidden", gap: least ? 1 : 0 }}>
+    <Section t={t} icon="ChartNoAxesGantt" title="Timeline" gap={t.space.md}>
+      <View accessible accessibilityRole="image" accessibilityLabel={`Timeline, total recorded durations: ${shown.map((kind) => `${SPAN_LABEL[kind]} ${minutes(found.totals[kind])}`).join(", ")}`} style={{ flexDirection: "row", height: 10, borderRadius: 5, overflow: "hidden", gap: least ? 1 : 0 }}>
         {found.spans.map((span, index) => <View key={index} style={{ flexGrow: span.ms, flexBasis: 0, minWidth: least, backgroundColor: color[span.kind] }} />)}
       </View>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: t.space.md, rowGap: 2 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.space.md }}>
         {shown.map((kind) => (
-          <View key={kind} style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-            <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color[kind] }} />
-            <Text style={[t.text.meta, { fontVariant: ["tabular-nums"] }]}>{`${SPAN_LABEL[kind]} ${minutes(found.totals[kind])}`}</Text>
+          <View key={kind} accessible accessibilityLabel={`${SPAN_LABEL[kind]} ${minutes(found.totals[kind])}`} style={{ flexGrow: 1, flexBasis: 80, minWidth: 0, gap: t.space.xs }}>
+            <Text style={[t.text.body, { fontWeight: "600", fontVariant: ["tabular-nums"] }]}>{minutes(found.totals[kind])}</Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.xs }}>
+              <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color[kind] }} />
+              <Text style={[t.text.meta, { flexShrink: 1 }]}>{SPAN_LABEL[kind]}</Text>
+            </View>
           </View>
         ))}
       </View>

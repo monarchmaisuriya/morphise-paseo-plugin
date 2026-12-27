@@ -22,9 +22,12 @@ export function NowCard({ t, brief, action }: { t: Tokens; brief: Brief; action:
   const request = brief.state === "working" || brief.state === "waiting" ? brief.activity[0]?.request : undefined;
   if (request === undefined || (!request && !action)) return null;
   return (
-    <Section t={t} icon="Activity" title="Now" gap={t.space.xs}>
-      {request ? <RichText t={t} selectable numberOfLines={3} text={request} /> : null}
-      {action ? <Text numberOfLines={1} style={t.text.meta}>{action}</Text> : null}
+    <Section t={t} icon="Activity" title="Now" gap={t.space.md}>
+      {request ? <RichText t={t} selectable numberOfLines={3} style={{ fontWeight: "500", lineHeight: t.text.body.lineHeight + 2 }} text={request} /> : null}
+      {action ? <View style={{ flexDirection: "row", alignItems: "flex-start", gap: t.space.sm, padding: t.space.sm, borderRadius: t.radius.control, backgroundColor: surface.hover(t) }}>
+        <View style={{ paddingTop: 2 }}><Icon name="SquareTerminal" size={ICON} color={t.c.foregroundMuted} /></View>
+        <Text numberOfLines={2} ellipsizeMode="middle" style={[t.text.meta, { flex: 1, minWidth: 0, lineHeight: t.text.body.lineHeight }]}>{action}</Text>
+      </View> : null}
     </Section>
   );
 }

@@ -424,18 +424,18 @@ function Questions({ t, questions, busy, answer, dismiss }: { t: Tokens; questio
   );
 }
 
+function TaskListInfo({ t, open, onPress }: { t: Tokens; open: boolean; onPress(): void }) {
+  return <Button t={t} size="sm" variant="ghost" icon="Info" accessibilityLabel={open ? "Hide task list details" : "Task list details"} style={{ width: t.compact ? 44 : 24, height: t.compact ? 44 : 24 }} onPress={onPress} />;
+}
+
 function TaskListDetails({ t, brief }: { t: Tokens; brief: Brief }) {
-  const [open, setOpen] = useState(false);
   const source = brief.stepsSource;
   const date = source?.at ? new Date(source.at) : null;
   const when = date && Number.isFinite(date.getTime()) ? `${date.getDate()} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][date.getMonth()]} ${date.getFullYear()}` : null;
-  return <View style={{ gap: t.space.sm }}>
-    <Button t={t} size="sm" variant="ghost" style={{ alignSelf: "flex-start", height: t.compact ? 44 : 24 }} icon={open ? "ChevronUp" : "Info"} label={open ? "Hide task list details" : "Task list details"} onPress={() => setOpen(!open)} />
-    {open ? <View style={{ gap: t.space.xs }}>
+  return <View style={{ gap: t.space.xs }}>
       <Text style={t.text.meta}>{when ? `Last updated ${when}` : "Update date unknown"}</Text>
       {source?.request ? <><Text style={t.text.meta}>From this request</Text><RichText t={t} selectable text={source.request} /></> : <Text style={t.text.meta}>Original request unknown.</Text>}
       <Text style={t.text.meta}>Task status is reported by the agent, not independently checked.</Text>
-    </View> : null}
   </View>;
 }
 
@@ -445,10 +445,11 @@ function StepsSupportNote({ t, support }: { t: Tokens; support: StepsSupport | n
 
 function PreviousSteps({ t, brief, support }: { t: Tokens; brief: Brief; support: StepsSupport | null }) {
   const [open, setOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const known = Boolean(brief.stepsSource?.requestId && brief.latestRequestId);
   const done = brief.steps.filter(step => step.status === "completed").length;
   const cancelled = brief.steps.filter(step => step.status === "cancelled").length;
-  return <Section t={t} icon="ListChecks" title="Steps" gap={t.space.sm}>
+  return <Section t={t} icon="ListChecks" title="Steps" gap={t.space.sm} action={<TaskListInfo t={t} open={detailsOpen} onPress={() => setDetailsOpen(!detailsOpen)} />}>
     <Text style={t.text.heading}>{!brief.whole ? "Step history incomplete" : known ? "No current steps" : "Saved steps"}</Text>
     <Text style={t.text.meta}>{!brief.whole ? "Earlier messages are still missing." : known ? "The latest request has no updated task list." : "We cannot tell which request this list belongs to."}</Text>
     <StepsSupportNote t={t} support={support} />
@@ -456,14 +457,17 @@ function PreviousSteps({ t, brief, support }: { t: Tokens; brief: Brief; support
     {open ? <View style={{ gap: t.space.sm, borderTopWidth: 1, borderColor: surface.line(t), paddingTop: t.space.sm }}>
       <Text style={t.text.meta}>{done} of {brief.steps.length} completed{cancelled ? ` · ${cancelled} cancelled` : ""}</Text>
       {brief.steps.map((step, index) => <Row key={`${index}:${step.text}`} t={t}><StepMark t={t} state={step.status} running={false} size={ICON} /><RichText t={t} style={{ flex: 1, color: t.c.foregroundMuted }} text={`${step.text}${step.status === "in_progress" ? " (not finished)" : step.status === "cancelled" ? " (cancelled)" : ""}`} /></Row>)}
-      <TaskListDetails t={t} brief={brief} />
     </View> : null}
+    {detailsOpen ? <TaskListDetails t={t} brief={brief} /> : null}
   </Section>;
 }
 
 function BriefBlocks({ t, brief, stepSupport, helper, busy, send, answer, dismiss, copy, now, action, others, readReply }: { stepSupport: StepsSupport | null; action: string | null; others: Partial<Record<ActivityCard, ReactNode>>; readReply(at: string): Promise<string | null>; t: Tokens; brief: Brief; helper: boolean; busy: string | null; send(text: string): void; answer(text: string, ...ids: string[]): void; dismiss(...ids: string[]): void; copy(text: string): void; now: Date }) {
   const [expandedStepsFor, setExpandedStepsFor] = useState<string | null>(null);
+  const [detailsFor, setDetailsFor] = useState<string | null>(null);
   const stepsIdentity = JSON.stringify([brief.stepsSource?.requestId, brief.stepsSource?.request, brief.steps.map(step => step.text)]);
+  const detailsOpen = detailsFor === stepsIdentity;
+  useEffect(() => { setDetailsFor(null); }, [stepsIdentity]);
   const stepsOpen = expandedStepsFor === stepsIdentity;
   const stepsColor = useCardHue(t, "done");
   const [allPrs, setAllPrs] = useState(false);
@@ -492,7 +496,7 @@ function BriefBlocks({ t, brief, stepSupport, helper, busy, send, answer, dismis
       </Section>,
       now: <NowCard t={t} brief={brief} action={action} />,
       steps: brief.steps.length && !currentSteps ? <PreviousSteps key={stepsIdentity} t={t} brief={brief} support={stepSupport} /> : brief.steps.length ? (
-        <Group key={`${brief.stepsSource?.requestAt ?? "unknown"}:${currentSteps}`} t={t} icon="ListChecks" title="Steps" summary={`${currentSteps ? "" : "Last recorded · "}${stepsDone} of ${brief.steps.length} done${stepsCancelled ? ` · ${stepsCancelled} cancelled` : ""}${stepsFailed ? ` · ${stepsFailed} failed` : ""}`} wrapSummary defaultOpen={currentSteps && (stepsDone + stepsCancelled < brief.steps.length || stepsFailed > 0)}>
+        <Group key={`${brief.stepsSource?.requestAt ?? "unknown"}:${currentSteps}`} t={t} icon="ListChecks" title="Steps" summary={`${currentSteps ? "" : "Last recorded · "}${stepsDone} of ${brief.steps.length} done${stepsCancelled ? ` · ${stepsCancelled} cancelled` : ""}${stepsFailed ? ` · ${stepsFailed} failed` : ""}`} wrapSummary defaultOpen={currentSteps && (stepsDone + stepsCancelled < brief.steps.length || stepsFailed > 0)} action={<TaskListInfo t={t} open={detailsOpen} onPress={() => setDetailsFor(detailsOpen ? null : stepsIdentity)} />} detail={detailsOpen ? <TaskListDetails t={t} brief={brief} /> : null}>
           <StepsSupportNote t={t} support={stepSupport} />
           {!brief.whole ? <Text style={t.text.meta}>Only part of this chat's history has been read. Task context may be incomplete.</Text> : null}
           <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: brief.steps.length, now: stepsDone }} style={{ height: 4, marginBottom: t.space.sm, borderRadius: 2, backgroundColor: surface.mark(t), overflow: "hidden" }}>
@@ -508,7 +512,6 @@ function BriefBlocks({ t, brief, stepSupport, helper, busy, send, answer, dismis
             </View>
           ))}
           {brief.steps.length > STEPS_SHOWN ? <TextButton t={t} icon={stepsOpen ? "ChevronUp" : "ChevronDown"} label={stepsOpen ? "Show fewer steps" : `Show all ${brief.steps.length} steps`} onPress={() => setExpandedStepsFor(stepsOpen ? null : stepsIdentity)} /> : null}
-          <TaskListDetails key={stepsIdentity} t={t} brief={brief} />
         </Group>
       ) : <Section t={t} icon="ListChecks" title="Steps" gap={t.space.xs}><Text style={t.text.heading}>{!brief.whole ? "Step history incomplete" : "No current steps"}</Text><Text style={t.text.meta}>{!brief.whole ? "Some messages have not been read yet. Refresh to check again." : "Steps appear when the agent updates its task list. Not every request needs one."}</Text><StepsSupportNote t={t} support={stepSupport} /></Section>,
       "pull-requests": brief.prs.length ? (

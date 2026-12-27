@@ -99,7 +99,7 @@ export function GroupSummary({ t, title, summary }: { t: Tokens; title: string; 
 
 // A block with a header that folds it: a title and a short summary. It opens or folds by itself as the chat moves on,
 // until a person chooses.
-export function Group({ t, icon, title, summary, wrapSummary, defaultOpen = true, gap = 0, children }: { t: Tokens; icon: string; title: string; summary?: string | number | null; wrapSummary?: boolean; defaultOpen?: boolean; gap?: number; children: React.ReactNode }) {
+export function Group({ t, icon, title, summary, wrapSummary, defaultOpen = true, gap = 0, action, detail, children }: { t: Tokens; icon: string; title: string; summary?: string | number | null; wrapSummary?: boolean; defaultOpen?: boolean; gap?: number; action?: React.ReactNode; detail?: React.ReactNode; children: React.ReactNode }) {
   const [choice, setChoice] = useState<boolean | null>(null);
   const hover = useHover();
   const fade = useHoverFade();
@@ -107,9 +107,10 @@ export function Group({ t, icon, title, summary, wrapSummary, defaultOpen = true
   const card = useMovableCard({ icon, title });
   return (
     <Frame t={t} card={card}>
-      {card?.arranging ? <PlainHeader t={t} icon={icon} title={title} card={card} /> : <View accessibilityRole="header" {...card?.handlers}>
+      {card?.arranging ? <PlainHeader t={t} icon={icon} title={title} card={card} /> : <View accessibilityRole="header" style={{ flexDirection: "row", alignItems: "center" }}>
+        <View style={{ flex: 1, minWidth: 0 }} {...card?.handlers}>
         <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={[`${open ? "Hide" : "Show"} ${title}`, summary].filter(Boolean).join(", ")} onPress={() => setChoice(!open)} onLongPress={card?.arm} onHoverIn={hover.onHoverIn} onHoverOut={hover.onHoverOut}
-          style={({ pressed }) => [heading(t), RING_INSIDE, fade, { borderRadius: t.radius.panel - 1, backgroundColor: hover.hovered || pressed ? surface.hover(t) : "transparent" }]}>
+          style={({ pressed }) => [heading(t), RING_INSIDE, fade, { flex: 1, minWidth: 0, borderRadius: t.radius.panel - 1, backgroundColor: hover.hovered || pressed ? surface.hover(t) : "transparent" }]}>
           <Icon name={card && hover.hovered ? "GripVertical" : icon} size={ICON} color={t.c.foregroundMuted} />
           {wrapSummary ? <GroupSummary t={t} title={title} summary={summary} /> : <>
             <Text style={cardTitle(t)}>{title}</Text>
@@ -117,8 +118,11 @@ export function Group({ t, icon, title, summary, wrapSummary, defaultOpen = true
           </>}
           <FoldArrow t={t} open={open} size={ICON} />
         </Pressable>
+        </View>
+        {action ? <View style={{ paddingRight: t.space.sm }}>{action}</View> : null}
       </View>}
       {open ? <Reveal when={choice !== null}><View style={inside(t, gap, card)}>{children}</View></Reveal> : null}
+      {detail ? <View style={inside(t, t.space.sm, card)}>{detail}</View> : null}
     </Frame>
   );
 }

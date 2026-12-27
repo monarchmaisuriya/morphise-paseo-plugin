@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.226.1 - 2026-12-27
+
+- Steps details moves into a small header info button. The request and update date remain available without an extra text row, with keyboard access and compact touch targets.
+- Now gives the latest request clearer emphasis and puts the current action in a quieter inset row.
+- Timeline separates recorded durations into aligned labels beneath the activity bar, with wrapping for narrow panels.
+
 ## 0.226.0 - 2026-12-27
 
 - Tool-capable providers receive one shared Steps publisher at every interactive open, including provider changes, instead of relying on Claude-only task instructions. Native task history remains readable.

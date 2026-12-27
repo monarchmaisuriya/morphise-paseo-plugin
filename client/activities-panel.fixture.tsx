@@ -133,6 +133,11 @@ window.replaceStepContent = (unknown = false) => {
   const brief = situations[name]!.brief!;
   situations[name]!.brief = { ...brief, steps: brief.steps.map((step, index) => index === 0 ? { ...step, text: `${step.text} changed` } : step) };
 };
+const currentSteps = situations.working!.brief!.steps;
+window.replaceCurrentSteps = (clear: boolean) => {
+  situations.working!.brief = { ...situations.working!.brief!, steps: clear ? [] : currentSteps };
+  window.fixture.emit({ event: { type: "rewind" } });
+};
 window.host.rpc = async (name: string, input: Record<string, unknown>) => {
   if (name === "artifacts.list") { window.fixture.artifactsRequest = input; if (window.fixture.artifacts === "broken") throw new Error("The store is locked."); return { projectName: "web", storeDir: "/s", artifacts: window.fixture.artifactSets[window.fixture.artifacts].filter((record: { workspaceId: string }) => input.scope !== "workspace" || record.workspaceId === input.workspaceId) }; }
   if (name === "artifacts.preview") return { kind: "markdown", text: "# Export numbers", truncated: false };
