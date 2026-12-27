@@ -14,6 +14,7 @@ for(const [width,compact] of [[390,true],[300,false],[1280,false]]){
   await p.getByText('No current steps',{exact:true}).waitFor();
   const recorded=p.getByRole('button',{name:'View previous steps',exact:true});
   await recorded.waitFor();
+  assert.ok(await recorded.evaluate(node=>parseFloat(getComputedStyle(node.querySelector('[dir="auto"]')).fontSize)<16),'disclosure uses secondary text size');
   if(compact){const target=await recorded.boundingBox();assert.ok(target.height>=44&&target.width>=44,'history touch target is 44px');}
   assert.equal(await p.getByRole('progressbar').count(),0,'no previous progress in the default view');
   assert.equal(await p.getByText('Earlier project port',{exact:true}).count(),0,'source prompt is hidden by default');

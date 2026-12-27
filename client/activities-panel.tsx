@@ -453,7 +453,7 @@ function PreviousSteps({ t, brief, support }: { t: Tokens; brief: Brief; support
     <Text style={t.text.heading}>{!brief.whole ? "Step history incomplete" : known ? "No current steps" : "Saved steps"}</Text>
     <Text style={t.text.meta}>{!brief.whole ? "Earlier messages are still missing." : known ? "The latest request has no updated task list." : "We cannot tell which request this list belongs to."}</Text>
     <StepsSupportNote t={t} support={support} />
-    <Button t={t} size="sm" variant="ghost" style={{ alignSelf: "flex-start", height: t.compact ? 44 : 24 }} icon={open ? "ChevronUp" : "ChevronDown"} label={open ? "Hide previous steps" : known ? "View previous steps" : "View saved steps"} onPress={() => setOpen(!open)} />
+    <TextButton t={t} icon={open ? "ChevronUp" : "ChevronDown"} label={open ? "Hide previous steps" : known ? "View previous steps" : "View saved steps"} onPress={() => setOpen(!open)} />
     {open ? <View style={{ gap: t.space.sm, borderTopWidth: 1, borderColor: surface.line(t), paddingTop: t.space.sm }}>
       <Text style={t.text.meta}>{done} of {brief.steps.length} completed{cancelled ? ` · ${cancelled} cancelled` : ""}</Text>
       {brief.steps.map((step, index) => <Row key={`${index}:${step.text}`} t={t}><StepMark t={t} state={step.status} running={false} size={ICON} /><RichText t={t} style={{ flex: 1, color: t.c.foregroundMuted }} text={`${step.text}${step.status === "in_progress" ? " (not finished)" : step.status === "cancelled" ? " (cancelled)" : ""}`} /></Row>)}
@@ -574,7 +574,7 @@ function ProviderActivity({ t, history, inline = false }: { t: Tokens; history: 
         {!completed ? <Text style={[call.status === "failed" ? t.text.danger : t.text.meta, { maxWidth: "55%", textAlign: "right" }]}>{callLabel[call.status]}</Text> : null}
       </View>
     ))}
-    {rows.length > 5 ? <TextButton t={t} label={all ? "Show fewer calls" : `Show all ${rows.length} calls`} onPress={() => setAll(!all)} /> : null}
+    {rows.length > 5 ? <TextButton t={t} icon={all ? "ChevronUp" : "ChevronDown"} label={all ? "Show fewer calls" : `Show all ${rows.length} calls`} onPress={() => setAll(!all)} /> : null}
   </>;
   if (!inline) return <Group t={t} icon="History" title={title} summary={summary} defaultOpen={!completed} gap={t.space.xs} wrapSummary>{body}</Group>;
   return <View style={{ borderTopWidth: 1, borderTopColor: t.c.border, marginTop: t.space.xs, paddingTop: t.space.xs, gap: t.space.xs }}>

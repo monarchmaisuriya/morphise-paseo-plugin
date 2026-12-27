@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.226.2 - 2026-12-27
+
+- Activities expansion controls use smaller secondary text, subtle chevrons and consistent spacing across Steps, pull requests, files, history, artifacts and calls. Compact touch targets and keyboard activation remain available.
+- Now uses a lighter request line and a quiet divider above the latest action instead of a nested box.
+
 ## 0.226.1 - 2026-12-27
 
 - Steps details moves into a small header info button. The request and update date remain available without an extra text row, with keyboard access and compact touch targets.
