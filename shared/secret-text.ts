@@ -14,6 +14,10 @@ const SECRET = [
 ];
 // A value that only its name or its place gives away; what stands before it is kept.
 const NAMED = [
+  /((?:password|passwd|secret|api[_-]?key|access[_-]?key|[_-]token|\btoken)["']?\s{0,3}[=:]\s{0,3})"(?:\\[\s\S]|[^"\\])*(?:"|$)/gi,
+  /((?:password|passwd|secret|api[_-]?key|access[_-]?key|[_-]token|\btoken)["']?\s{0,3}[=:]\s{0,3})'(?:\\[\s\S]|[^'\\])*(?:'|$)/gi,
+  /(\s--?[\w-]{0,40}(?:password|secret|token|api-key)\s{1,3})"(?:\\[\s\S]|[^"\\])*(?:"|$)/gi,
+  /(\s--?[\w-]{0,40}(?:password|secret|token|api-key)\s{1,3})'(?:\\[\s\S]|[^'\\])*(?:'|$)/gi,
   /(\b[a-z][a-z0-9+.-]{0,20}:\/\/)[^\s/@:]{0,200}:[^\s/@]{1,300}(?=@)/gi,
   /((?:password|passwd|secret|api[_-]?key|access[_-]?key|[_-]token)["']?\s{0,3}[=:]\s{0,3}["']?|\btoken=["']?)[^\s"'&;,]{3,}/gi,
   /(\s--?[\w-]{0,40}(?:password|secret|token|api-key)\s{1,3}["']?)[^\s"'-][^\s"']{2,}/gi,
@@ -26,5 +30,5 @@ export function looksSecret(value: string): boolean {
 }
 /** The text with each key-shaped span, and each value named as a secret, replaced by "[hidden]". Hide before cutting: a cut key has no shape. */
 export function hideSecrets(value: string): string {
-  return NAMED.reduce((out, pattern) => out.replace(pattern, "$1[hidden]"), SECRET.reduce((out, pattern) => out.replace(pattern, "[hidden]"), value));
+  return NAMED.reduce((out, pattern, index) => out.replace(pattern, (_match, prefix: string) => index < 4 ? `${prefix}${index % 2 === 0 ? '"[hidden]"' : "'[hidden]'"}` : `${prefix}[hidden]`), SECRET.reduce((out, pattern) => out.replace(pattern, "[hidden]"), value));
 }

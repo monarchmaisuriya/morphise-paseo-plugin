@@ -7,6 +7,8 @@ describe("hideSecrets", () => {
     ["dial postgres://app:s3cret@db:5432/main failed", "dial postgres://[hidden]@db:5432/main failed"],
     ["error: password=hunter2 rejected", "error: password=[hidden] rejected"],
     ["PGPASSWORD=hunter2 psql", "PGPASSWORD=[hidden] psql"],
+    ['PASSWORD="alpha beta gamma" run', 'PASSWORD="[hidden]" run'],
+    ["run --password 'alpha beta gamma'", "run --password '[hidden]'"],
     ["mysql --password hunter2 -h db", "mysql --password [hidden] -h db"],
     ['{"client_secret": "hunter2", "a": 1}', '{"client_secret": "[hidden]", "a": 1}'],
     ["AUTH_TOKEN=abc123 npm publish", "AUTH_TOKEN=[hidden] npm publish"],

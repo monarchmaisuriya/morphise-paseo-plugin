@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.226.6 - 2026-12-27
+
+- Activities titles have a full-width, lighter two-line header, with status and controls below rather than beside the title.
+- Expand the title to read and select the full title, status facts and complete activity command or path. Details scroll with the panel and close when the request or activity changes.
+- Hide complete quoted secret values before showing expanded command details.
+
 ## 0.226.5 - 2026-12-27
 
 - Remove the Now card. Known tool activity appears as one quiet line beneath Working instead of repeating the latest prompt in a separate card.

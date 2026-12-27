@@ -2,6 +2,7 @@ import type { PluginWorkspaceLayoutState } from "@getpaseo/plugin/client";
 import type { Brief, BriefView, Turn } from "../shared/chat-brief";
 import { summarizeToolCall, toolVerb } from "../shared/chat-view";
 import { commandTitle } from "../shared/command-title";
+import { hideSecrets } from "../shared/secret-text";
 
 // What needs the person in a chat's Activities: prompts, questions and members waiting on them.
 export function activitiesCount(view: BriefView | null): number {
@@ -53,9 +54,25 @@ export function actionLine(item: unknown): string | null {
 
 /** The latest tool call since the last prompt, for a chat that was already working when its panel opened. */
 export function latestAction(entries: readonly { item: unknown }[]): string | null {
+  return latestActivity(entries)?.label ?? null;
+}
+
+export interface CurrentActivity { label: string; detail: string }
+
+/** Keep the full safe input beside the compact label so expansion never reconstructs a shortened command. */
+export function currentActivity(item: unknown): CurrentActivity | null {
+  const label = actionLine(item);
+  if (!label) return null;
+  const detail = (item as { detail?: { command?: unknown; filePath?: unknown; query?: unknown; url?: unknown } }).detail;
+  const raw = detail?.command ?? detail?.filePath ?? detail?.query ?? detail?.url;
+  return { label: hideSecrets(label), detail: hideSecrets(typeof raw === "string" && raw.trim() ? raw : label) };
+}
+
+export function latestActivity(entries: readonly { item: unknown }[]): CurrentActivity | null {
   for (const { item } of [...entries].reverse()) {
-    if ((item as { type?: string } | null)?.type === "user_message") return null;
-    if ((item as { type?: string } | null)?.type === "tool_call") return actionLine(item);
+    const type = (item as { type?: string } | null)?.type;
+    if (type === "user_message") return null;
+    if (type === "tool_call") return currentActivity(item);
   }
   return null;
 }
