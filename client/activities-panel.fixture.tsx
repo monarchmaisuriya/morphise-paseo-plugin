@@ -22,7 +22,8 @@ const unknown = { status: null };
 
 export const situations: Record<string, { brief: Brief | null; members?: BriefView["members"]; swarm?: Swarm; workspace?: Record<string, unknown> }> = {
   partialsteps: { brief: { ...base, whole: false, steps: [], stepsSource: null } },
-  oldsteps: { brief: { ...base, state: "working", stepsSource: { at, turnId: "old", requestAt: "2026-12-24T09:00:00Z", request: "Earlier project port" }, steps: [{ text: "Earlier project port", status: "in_progress" }, { text: "Dropped branch", status: "cancelled" }], activity: [turn({ turnId: "new", request: "Fix current steps" })] } },
+  oldsteps: { brief: { ...base, state: "working", latestRequestId: "new-request", stepsSource: { at, turnId: "old", requestAt: "2026-12-24T09:00:00Z", request: "Earlier project port", requestId: "old-request" }, steps: [{ text: "Earlier project port", status: "in_progress" }, { text: "Dropped branch", status: "cancelled" }], activity: [turn({ turnId: "new", request: "Fix current steps" })] } },
+  unknownsteps: { brief: { ...base, stepsSource: { at: null, turnId: null, requestAt: null, request: "" }, steps: [{ text: "Saved task", status: "pending" }] } },
   slack: { brief: { ...base, edits: 2, source: { ...base.source!, link: "https://acme.slack.com/archives/C1/p1" }, steps: [{ text: "Reproduce", status: "completed" }, { text: "Fix", status: "in_progress" }, { text: "Test", status: "pending" }], prs: [{ url: "https://github.com/acme/web/pull/42", number: 42, repo: "acme/web", at, ...unknown }], questions: [{ id: "q1", ...ref, text: "Remove worktrees after merge?", answers: ["Yes", "No"] }], paste: [{ id: "p1", ...ref, label: "Slack reply", text: "Fixed in #42." }] } },
   prompt: { brief: { ...base, steps: [{ text: "Fix", status: "completed" }] } },
   readonly: { brief: { ...base, readOnly: true, steps: [{ text: "Read logs", status: "completed" }], paste: [{ id: "p2", ...ref, label: "RCA", text: "Root cause: a stale cache." }] } },
@@ -122,6 +123,15 @@ window.fixture.artifactSets = {
   some: [artifact("other-notes", { title: "Queue notes", agentId: "other", agentTitle: "Look into the queue", workspaceName: "queue" }), artifact("report", { title: "Export report", origin: "auto" }), ...Array.from({ length: 5 }, (_, index) => artifact(`old-${index}`, { title: `Old report ${index}`, agentId: "gone", agentTitle: null, kind: "image", filename: `old-${index}.png` }))],
 };
 window.fixture.artifacts = "none";
+window.replacePreviousSteps = (requestId: string) => {
+  const brief = situations.oldsteps!.brief!;
+  situations.oldsteps!.brief = { ...brief, stepsSource: { ...brief.stepsSource!, requestId }, steps: brief.steps.map((step, index) => index === 0 ? { ...step, text: "Earlier project port" } : step) };
+};
+window.replaceStepContent = (unknown = false) => {
+  const name = unknown ? "unknownsteps" : "oldsteps";
+  const brief = situations[name]!.brief!;
+  situations[name]!.brief = { ...brief, steps: brief.steps.map((step, index) => index === 0 ? { ...step, text: `${step.text} changed` } : step) };
+};
 window.host.rpc = async (name: string, input: Record<string, unknown>) => {
   if (name === "artifacts.list") { window.fixture.artifactsRequest = input; if (window.fixture.artifacts === "broken") throw new Error("The store is locked."); return { projectName: "web", storeDir: "/s", artifacts: window.fixture.artifactSets[window.fixture.artifacts].filter((record: { workspaceId: string }) => input.scope !== "workspace" || record.workspaceId === input.workspaceId) }; }
   if (name === "artifacts.preview") return { kind: "markdown", text: "# Export numbers", truncated: false };
