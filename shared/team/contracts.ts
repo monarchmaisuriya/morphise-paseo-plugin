@@ -209,6 +209,12 @@ export const SwarmStatusSummarySchema = z.object({
   attentionCount: z.number().int().nonnegative(),
   head: z.number().int().nonnegative(),
   member: z.string().nullable(),
+  backend: z.enum(["legacy", "goal"]).optional(),
+  outcome: z.enum(["working", "blocked", "paused", "accepted", "stopped", "unknown"]).optional(),
+  acceptedTasks: z.number().int().nonnegative().optional(),
+  totalTasks: z.number().int().nonnegative().optional(),
+  nextAction: z.string().optional(),
+  error: z.string().optional(),
 });
 export type SwarmStatusSummary = z.infer<typeof SwarmStatusSummarySchema>;
 

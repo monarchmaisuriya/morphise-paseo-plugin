@@ -1,6 +1,6 @@
 import type { PluginNotifications, PluginSessionOpenRequest, PluginTurnOutcome } from "@getpaseo/plugin/server";
 import { setInterval, clearInterval, setTimeout, clearTimeout } from "node:timers";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import type { PaseoAgent, PaseoAgentConfig, PaseoAgentCreateOptions, PaseoAgentHandle, PaseoApi } from "./sdk";
@@ -198,6 +198,7 @@ export class SwarmRuntime {
     const handle = this.sdk.agents.ref(agentId);
     const agent = await this.agent(agentId);
     if (agent.metadata?.[this.goalDriven ? ID_KEY : GOAL_KEY]) throw new Error("This session belongs to another swarm runtime. Do not take over an existing run.");
+    if (this.goalDriven && agent.metadata?.[GOAL_KEY] && (agent.metadata[GOAL_KEY] !== agentId || agent.metadata[GOAL_MEMBER_KEY] !== COORDINATOR)) throw new Error("This session belongs to another swarm runtime. Do not take over existing goal membership.");
     this.checkStart(agentId);
     const current = this.identify(agentId, agent.metadata ?? {});
     if (current && current.name !== COORDINATOR) {
@@ -258,19 +259,31 @@ export class SwarmRuntime {
    */
   async startNew(input: {
     workspaceId: string;
+    requestId?: string;
     config: PaseoAgentConfig;
     metadata: NonNullable<PaseoAgentCreateOptions["metadata"]>;
     task: string;
+    criteria?: string;
   }): Promise<string> {
     const { workspaceId, config, metadata, task } = input;
     if (!task.trim() || !workspaceId.trim()) throw new Error("A team needs a task and workspace.");
-    const agentId = randomUUID();
+    const digest = input.requestId && this.goalDriven ? createHash("sha256").update(JSON.stringify([workspaceId, input.requestId])).digest("hex") : null;
+    const agentId = digest ? `${digest.slice(0, 8)}-${digest.slice(8, 12)}-4${digest.slice(13, 16)}-8${digest.slice(17, 20)}-${digest.slice(20, 32)}` : randomUUID();
+    if (digest) {
+      const existing = this.swarm(agentId);
+      if (existing) {
+        const goal = this.goalState(existing).summary();
+        if (goal.goal !== task || goal.criteria !== (input.criteria ?? task)) throw new Error("This draft already started a different goal. Open its existing Work panel.");
+        return agentId;
+      }
+    }
     const swarm = Swarm.create(
       agentId,
       newMember({ conversation_id: agentId, role: "coordinator", model: config.provider }),
       this.root,
     );
     this.swarms.set(agentId, swarm);
+    if (this.goalDriven) GoalState.create(path.join(swarm.dir, "goal.json"), task, input.criteria ?? task);
     this.touch(swarm);
     this.starting.set(agentId, new AbortController());
     let handle: PaseoAgentHandle | null = null;
@@ -278,14 +291,16 @@ export class SwarmRuntime {
       handle = await this.sdk.workspaces.ref(workspaceId).agents.create({
         agentId,
         config,
-        metadata: { ...metadata, [ID_KEY]: agentId, [NAME_KEY]: COORDINATOR },
+        metadata: { ...metadata, [this.idKey]: agentId, [this.nameKey]: COORDINATOR },
       });
       await this.launch(swarm, handle, config.provider, `${START_PROMPT}\n\n${task}`);
       return agentId;
     } catch (error) {
-      this.swarms.delete(agentId);
-      rmSync(path.join(this.root, "brain", agentId), { recursive: true, force: true });
-      await handle?.archive().catch(() => {});
+      if (!this.goalDriven) {
+        this.swarms.delete(agentId);
+        rmSync(path.join(this.root, "brain", agentId), { recursive: true, force: true });
+        await handle?.archive().catch(() => {});
+      }
       throw error;
     } finally {
       this.starting.delete(agentId);

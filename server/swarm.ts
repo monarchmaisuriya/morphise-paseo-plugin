@@ -33,6 +33,7 @@ export interface SwarmDeps { dir(): string; now(): number; log(message: string):
 
 export function createSwarms(deps: SwarmDeps) {
   let paseo: SwarmPaseo | null = null;
+  let goalStarter: ((approved: Swarm, paseo: SwarmPaseo) => Promise<void>) | null = null;
   const locks = new Map<string, Promise<unknown>>();
   const api = () => { if (!paseo) throw new Error("Paseo is not connected yet"); return paseo; };
   const file = (id: string) => { if (!SAFE_ID.test(id)) throw new Error("Not an agent id"); return join(deps.dir(), `${id}.json`); };
@@ -78,6 +79,18 @@ export function createSwarms(deps: SwarmDeps) {
   }
 
   return {
+    registerGoalStarter(start: (approved: Swarm, paseo: SwarmPaseo) => Promise<void>) {
+      if (goalStarter) throw new Error("Swarm admission already registered.");
+      goalStarter = start;
+      return () => { if (goalStarter === start) goalStarter = null; };
+    },
+    async startApproved(leadId: string) {
+      const approved = await read(leadId);
+      if (!approved || approved.status !== "proposed") throw new Error("No pending approved proposal. Check Swarm Work.");
+      if (!goalStarter) throw new Error("Goal-driven swarm admission is unavailable. No agents were started.");
+      await goalStarter(approved, api());
+      return (await read(leadId))!;
+    },
     use(next: SwarmPaseo) { paseo ??= next; },
     read,
     async launchTeam(leadId: string, approved: Swarm | null, start: (task: string, consume?: (lead: LeadSettings) => Promise<void>) => Promise<void>) {
@@ -90,7 +103,7 @@ export function createSwarms(deps: SwarmDeps) {
           return start("");
         }
         if (current?.status !== "proposed" || !isDeepStrictEqual(current, approved)) throw new Error("The proposal changed or was already used. Review Activities.");
-        const task = ["Coordinate this approved split using the Morphise swarm board. Use one worker per part. Keep to these goals, file boundaries and done conditions.", JSON.stringify({ summary: current.summary, parts: current.parts })].join("\n");
+        const task = ["Complete this approved goal using goal-driven work. Preserve every requested outcome, file boundary and done condition. Work inline or delegate independent work as useful; submitted results require checked acceptance. Existing user authority and permissions remain unchanged.", JSON.stringify({ summary: current.summary, parts: current.parts })].join("\n");
         let used = false;
         try {
           await start(task, async lead => {
@@ -101,7 +114,7 @@ export function createSwarms(deps: SwarmDeps) {
           });
         } catch (error) {
           if (!used) throw error;
-          throw new Error(String(error) + " Check the board before requesting a new proposal.");
+          throw new Error(String(error) + " Check Swarm Work before requesting a new proposal.");
         }
       });
     },

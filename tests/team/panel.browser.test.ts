@@ -16,6 +16,7 @@ export const useTranslation=({en})=>({locale:"en", t:(key,args={})=>{
 }});
 const live={status:"live"}, settings={status:"loading"}, paseo={agents:{list:async()=>({entries:[]})}};
 export const useSettings=()=>window.settings??settings, useComposers=()=>[], useComposer=()=>window.mockComposer, usePaseo=()=>paseo;
+export const useAgent=()=>false;
 export const useSubscription=(contract,input,receive)=>{
   useEffect(()=>{ if(contract.name==="team.watch"){window.update=receive;queueMicrotask(()=>receive(window.snapshot))} },[contract.name]);
   return live;

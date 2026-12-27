@@ -62,7 +62,6 @@ export function createActivitiesPanel(client: PluginClientContext, { artifacts =
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState<string | null>(null);
     const [naming, setNaming] = useState(false);
-    const [ownWorktrees, setOwnWorktrees] = useState(true);
     const [now, setNow] = useState(() => new Date());
     const [calls, setCalls] = useState<ProviderCall[]>([]);
     const [action, setAction] = useState<string | null>(null);
@@ -163,12 +162,12 @@ export function createActivitiesPanel(client: PluginClientContext, { artifacts =
       const history = calls.length ? callHistory(calls) : null;
       const needs = view.members.filter(member => member.needsYou).length;
       const alerts = [needs ? `${needs} need${needs === 1 ? "s" : ""} input` : null, history?.failed ? `${history.failed} call${history.failed === 1 ? "" : "s"} failed` : null].filter(Boolean).join(" · ");
-      const work = swarmError ? <Text accessibilityRole="alert" style={t.text.danger}>{swarmError}</Text> : swarm && swarm.status !== "discarded" ? <SwarmBlock live={view.members} t={t} swarm={swarm} ownWorktrees={ownWorktrees} setOwnWorktrees={setOwnWorktrees} busy={busy}
+      const work = swarmError ? <Text accessibilityRole="alert" style={t.text.danger}>{swarmError}</Text> : swarm && swarm.status !== "discarded" ? <SwarmBlock live={view.members} t={t} swarm={swarm} busy={busy}
           onBoard={team && (!teamStatus?.hasSwarm || teamStatus.state === "stopped") ? () => act("swarm:board", async () => {
             await client.rpc(swarmStartBoard, swarm);
             team.open(client, { workspaceId, agentId });
           }, "Swarm started") : undefined}
-          onStart={() => act("swarm:start", () => client.rpc(swarmStart, { leadId: agentId, ownWorktrees }), "Swarm started")}
+          onStart={() => act("swarm:start", () => client.rpc(swarmStart, { leadId: agentId, ownWorktrees: false }), "Swarm started")}
           onDiscard={() => act("swarm:discard", () => client.rpc(swarmDiscard, { leadId: agentId }), "Split discarded")}
           onFinish={() => act("swarm:finish", () => client.rpc(swarmFinish, { leadId: agentId }), "Sent what has come in")}
           openAgent={navigation ? (id) => navigation.openAgent({ agentId: id }) : undefined} /> : null;
@@ -551,7 +550,7 @@ function Members({ t, members, openAgent }: { t: Tokens; members: readonly Membe
   );
 }
 
-function SwarmBlock({ t, live, swarm, ownWorktrees, setOwnWorktrees, busy, onBoard, onStart, onDiscard, onFinish, openAgent }: { t: Tokens; live: readonly Member[]; swarm: Swarm; ownWorktrees: boolean; setOwnWorktrees(value: boolean): void; busy: string | null; onBoard?: () => void; onStart(): void; onDiscard(): void; onFinish(): void; openAgent?: (id: string) => void }) {
+function SwarmBlock({ t, live, swarm, busy, onBoard, onStart, onDiscard, onFinish, openAgent }: { t: Tokens; live: readonly Member[]; swarm: Swarm; busy: string | null; onBoard?: () => void; onStart(): void; onDiscard(): void; onFinish(): void; openAgent?: (id: string) => void }) {
   const clash = overlaps(swarm.parts);
   if (swarm.status === "running" || swarm.status === "stopped") {
     const reported = swarm.members.filter((member) => member.result !== null).length;
@@ -577,7 +576,7 @@ function SwarmBlock({ t, live, swarm, ownWorktrees, setOwnWorktrees, busy, onBoa
     );
   }
   return (
-    <Section t={t} icon="Network" title={`Proposed swarm · ${swarm.parts.length} agents`} tone={t.c.accent} gap={t.space.md}>
+    <Section t={t} icon="Network" title={`Proposed goal · ${swarm.parts.length} outcomes`} tone={t.c.accent} gap={t.space.md}>
       <RichText t={t} text={swarm.summary} />
       <Text style={t.text.meta}>Coordinator runs on {swarm.model ?? "this chat's model"}{swarm.mode ? ` in ${swarm.mode} mode` : ""}. Starting workers uses your provider quota.</Text>
       {swarm.autoAccept || (swarm.mode && /bypass|full|yolo|never/i.test(swarm.mode)) ? <Text accessibilityRole="alert" style={{ color: t.c.statusWarning, fontSize: t.text.meta.fontSize }}>This chat runs tools without asking. Workers can inherit that permission.</Text> : null}
@@ -589,18 +588,9 @@ function SwarmBlock({ t, live, swarm, ownWorktrees, setOwnWorktrees, busy, onBoa
         </View>
       ))}
       {clash.length ? <Text accessibilityRole="alert" style={{ color: t.c.statusWarning, fontSize: t.text.meta.fontSize }}>Overlap: {clash.map((entry) => `${entry.file} is in ${entry.parts.join(" and ")}`).join("; ")}. Two agents editing one file can undo each other's work.</Text> : null}
-      {onBoard ? <>
-        <Text style={t.text.meta}>The coordinator assigns work to up to five workers. They share this workspace and can edit the same files.</Text>
-        <Button t={t} variant="primary" icon="Network" label={busy === "swarm:board" ? "Starting…" : "Start Swarm"} disabled={!!busy} onPress={onBoard} />
-        <Text style={t.text.meta}>Or run a fixed split without a board</Text>
-      </> : null}
-      <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: ownWorktrees }} aria-checked={ownWorktrees} onPress={() => setOwnWorktrees(!ownWorktrees)} style={{ flexDirection: "row", alignItems: "center", gap: t.space.sm, minHeight: t.compact ? 44 : 28 }}>
-        <Icon name={ownWorktrees ? "SquareCheck" : "Square"} size={16} color={ownWorktrees ? t.c.accent : t.c.foregroundMuted} />
-        <Text style={[t.text.body, { flex: 1 }]}>Give each agent its own worktree (a separate copy of the code on its own branch)</Text>
-      </Pressable>
-      {ownWorktrees ? <Text style={t.text.meta}>Each worktree branches from the repository's default branch, so it does not have this chat's uncommitted changes. Commit or push them first if the parts need them.</Text> : null}
+      <Text style={t.text.meta}>One coordinator owns these outcomes, works inline or delegates independent work, and checks evidence before completion. Workers share this workspace; declared file ownership is a coordination guard, not a sandbox.</Text>
       <View style={{ flexDirection: "row", gap: t.space.sm, flexWrap: "wrap" }}>
-        <Button t={t} variant={onBoard ? "secondary" : "primary"} icon="Play" label={busy === "swarm:start" ? "Starting…" : `Start ${swarm.parts.length} agents`} disabled={!!busy} onPress={onStart} />
+        <Button t={t} variant="primary" icon="Play" label={busy === "swarm:start" || busy === "swarm:board" ? "Starting…" : "Start Swarm"} disabled={!!busy} onPress={onBoard ?? onStart} />
         <Button t={t} variant="ghost" icon="X" label="Discard" disabled={!!busy} onPress={onDiscard} />
       </View>
     </Section>

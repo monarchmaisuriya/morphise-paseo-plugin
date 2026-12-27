@@ -100,7 +100,10 @@ const client = {
     if (contract.name === "activities.reply") { if (window.fixture.replyFails) throw new Error("offline"); return { reply: input.at === "2026-12-24T03:00:00Z" ? null : `## Reply of ${input.at}` }; }
     if (contract.name === "titles.start") { window.fixture.naming = input.agentId; return { jobId: "job-1" }; }
     if (contract.name === "titles.status") { if (window.fixture.nameFails) return { state: "failed", error: "no answer" }; if (!window.fixture.nameReady) return { state: "running" }; window.fixture.named = "Export hangs"; return { state: "done", title: "Export hangs" }; }
-    if (contract.name === "swarm.read") return current.swarm ?? null;
+    if (contract.name === "swarm.read") {
+      if (window.fixture.legacyRunning && current.swarm?.status === "proposed") current.swarm = { ...current.swarm, status: "running", members: [{ agentId: "kid-1", title: "API part", result: null, latest: null, gone: false }, { agentId: "kid-2", title: "UI part", result: "done", latest: null, gone: false }] };
+      return current.swarm ?? null;
+    }
     if (contract.name === "swarm.start-board") { window.fixture.approved = input; return { started: true }; }
     if (contract.name === "swarm.start") { window.fixture.started.push(input); current.swarm = { ...current.swarm!, status: "running", members: [{ agentId: "kid-1", title: "API part", result: null, latest: null, gone: false }, { agentId: "kid-2", title: "UI part", result: "done", latest: null, gone: false }] }; return current.swarm; }
     if (contract.name === "swarm.finish") { window.fixture.finished = true; current.members = current.members?.filter(m => m.agentId !== "kid-1"); current.swarm = { ...current.swarm!, resultsSentAt: at }; return current.swarm; }
