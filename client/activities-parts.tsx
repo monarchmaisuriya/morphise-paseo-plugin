@@ -46,7 +46,12 @@ export function Excerpt({ t, text, name }: { t: Tokens; text: string; name: stri
 
 /** A quiet button whose words line up with the text above it, not its padding. */
 export function TextButton({ t, icon, label, accessibilityLabel, disabled, onPress }: { t: Tokens; icon?: string; label: string; accessibilityLabel?: string; disabled?: boolean; onPress(): void }) {
-  return <View style={{ flexDirection: "row", marginLeft: -t.space.sm - 1 }}><Button t={t} size="sm" variant="ghost" icon={icon} label={label} accessibilityLabel={accessibilityLabel} disabled={disabled} onPress={onPress} /></View>;
+  const hover = useHover();
+  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress} onHoverIn={hover.onHoverIn} onHoverOut={hover.onHoverOut}
+    style={({ pressed }) => ({ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: t.space.xs, minHeight: t.compact ? 44 : 24, minWidth: t.compact ? 44 : 24, paddingHorizontal: t.space.xs, marginLeft: -t.space.xs, borderRadius: t.radius.control, backgroundColor: hover.hovered || pressed ? surface.hover(t) : "transparent", opacity: disabled ? 0.4 : 1 })}>
+    {icon ? <Icon name={icon} size={12} color={t.c.foregroundMuted} /> : null}
+    <Text style={[t.text.meta, { flexShrink: 1, fontWeight: "400" }]}>{label}</Text>
+  </Pressable>;
 }
 
 /** A button on a card: its outline shows on the card's gray, where the plain one's does not. A picked one is brighter. */
