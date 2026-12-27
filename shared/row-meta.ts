@@ -118,6 +118,11 @@ export function runningShownBelow(running: readonly { key: string }[], listed: R
   return running.length > 0 && running.every((agent) => listed.has(agent.key));
 }
 
+/** Hide only duplicated work: the selected visible chat owns the sole working indicator. */
+export function workingShownOnActiveRow(indicator: Indicator, running: readonly { key: string }[], listed: ReadonlySet<string>, activeKey: string | null): boolean {
+  return (indicator === "running" || indicator === "waiting") && activeKey !== null && listed.has(activeKey) && running.length > 0 && running.every(agent => agent.key === activeKey);
+}
+
 // A workspace's chats as a tree: each sub-agent sits under its top-level ancestor (deeper
 // sub-agents too); a sub-agent whose parent is not listed here (archived, or in another workspace)
 // stands at the top level, so no open sub-agent goes missing. Both keep `latestFirst` order.

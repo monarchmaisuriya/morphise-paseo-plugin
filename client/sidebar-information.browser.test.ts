@@ -115,7 +115,15 @@ if(process.env.MORPHISE_SCREENSHOTS){await page.setViewportSize({width:520,heigh
 {await page.evaluate(()=>{const running=window.fixture.workspaces.find(w=>w.name==='Running task');const base=window.fixture.agents.find(a=>a.id==='sibling');const add=(id,title,status,parentAgentId=null)=>window.fixture.agents.push({...base,id,ref:{id,hostId:'local',key:'local:'+id},workspaceId:running.id??running.ref.id,workspace:running.ref,title,status,parentAgentId});add('n-run','Nested running','running');add('n-done','Nested finished','idle');window.fixture.agents.at(-1).provider='finished-provider';add('n-parent','Finished parent','idle');add('n-sub','Running helper','running','n-parent');add('n-subdone','Finished helper','idle','n-parent');window.fixture.activeWorkspace=running.ref;window.fixture.notify();window.fixture.refresh()});
 const nested=()=>page.getByTestId('morphise-status-section-ongoing').getByRole('button',{name:/^Open (chat|sub-agent) /}).evaluateAll(es=>es.map(e=>e.getAttribute('aria-label').replace(/^Open (chat|sub-agent) /,'').split(',')[0]));
 await page.getByTestId('morphise-status-section-ongoing').getByRole('button',{name:/^Open chat Nested running/}).waitFor();const listed=await nested();assert.ok(listed.includes('Finished parent'),'A finished chat stays while its sub-agent runs: '+listed);assert.ok(!listed.includes('Nested finished')&&!listed.includes('Finished helper'),'Ongoing lists no finished chat or sub-agent: '+listed);
- await page.evaluate(()=>{window.fixture.design='classic';window.fixture.notify()});
+  const parentWorking=()=>page.getByTestId('morphise-status-section-ongoing').getByRole('button',{name:/^Open workspace Running task,/}).getByTestId('morphise-status-dot-running');
+  await page.evaluate(()=>{window.fixture.activeAgent=window.fixture.agents.find(a=>a.id==='n-run').ref;window.fixture.notify();window.fixture.refresh()});
+  assert.equal(await parentWorking().count(),1,'Background working helper keeps parent status');
+  await page.evaluate(()=>{window.fixture.agents.find(a=>a.id==='n-sub').status='idle';window.fixture.notify()});
+  await parentWorking().waitFor({state:'detached'});
+  assert.equal(await page.getByRole('button',{name:/^Open chat Nested running,/}).getByTestId('morphise-status-dot-running').count(),1,'Selected nested row keeps its status');
+  await page.evaluate(()=>{window.fixture.activeAgent=null;window.fixture.notify();window.fixture.refresh()});
+  await parentWorking().waitFor();
+  await page.evaluate(()=>{window.fixture.agents.find(a=>a.id==='n-sub').status='running';window.fixture.design='classic';window.fixture.notify()});
  const helperRow=page.getByRole('button',{name:/^Open chat Running helper,/});
  await helperRow.waitFor();
  assert.equal(await helperRow.locator('[data-provider="fake"]').count(),1,'A sub-agent shows its own provider icon, not only status');

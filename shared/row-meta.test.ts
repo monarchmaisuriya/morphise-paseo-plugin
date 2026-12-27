@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { profileSchema } from "./profile";
-import { chatTree, effectiveIndicator, listedChatKeys, listsChats, matchingTree, owningRowKey, readMark, rowShows, rowTitle, runningShownBelow, sectionTree, statusLine, visibleChats } from "./row-meta";
+import { chatTree, effectiveIndicator, listedChatKeys, listsChats, matchingTree, owningRowKey, readMark, rowShows, rowTitle, runningShownBelow, sectionTree, statusLine, visibleChats, workingShownOnActiveRow } from "./row-meta";
 
 const view = (patch: Record<string, unknown> = {}) => profileSchema.parse({ sidebar: { view: patch } }).sidebar.view;
 
@@ -111,6 +111,24 @@ describe("listedChatKeys and runningShownBelow", () => {
     expect(runningShownBelow([ref("s1")], listed)).toBe(true);
     expect(runningShownBelow([ref("s1"), ref("c")], listed)).toBe(false);
     expect(runningShownBelow([], listed)).toBe(false);
+  });
+});
+
+describe("working shown on the active nested row", () => {
+  const a = { key: "local:a" }, b = { key: "local:b" };
+  const visible = new Set([a.key, b.key]);
+  it("hides duplicate work only while its sole working chat is selected and visible", () => {
+    expect(workingShownOnActiveRow("running", [a], visible, a.key)).toBe(true);
+    expect(workingShownOnActiveRow("waiting", [a], visible, a.key)).toBe(true);
+    expect(workingShownOnActiveRow("running", [a], visible, b.key)).toBe(false);
+    expect(workingShownOnActiveRow("running", [a], visible, null)).toBe(false);
+    expect(workingShownOnActiveRow("running", [a], new Set(), a.key)).toBe(false);
+    expect(workingShownOnActiveRow("running", [a, b], visible, a.key)).toBe(false);
+    expect(workingShownOnActiveRow("running", [], visible, a.key)).toBe(false);
+    expect(workingShownOnActiveRow("running", [a], visible, "remote:a")).toBe(false);
+  });
+  it("never hides permission, error, or unread status", () => {
+    for (const state of ["needs_input", "failed", "attention", "done"] as const) expect(workingShownOnActiveRow(state, [a], visible, a.key)).toBe(false);
   });
 });
 
