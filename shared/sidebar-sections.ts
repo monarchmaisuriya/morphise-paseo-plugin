@@ -11,24 +11,27 @@ const sectionOptions = z.object({
   filters: viewStateSettings.schema.pick({ focusTab: true, focusSelected: true, statusFilter: true, hideDone: true, projectFilter: true, changedOnly: true, pinnedOnly: true }).nullable().default(null),
 }).prefault({});
 // On this device: the sidebar's design (Status sections, or Classic's toolbar and groups) and the order of the three status
-// sections, which the user drags by their headers. How each design looks is fixed: the Status design has sticky headers and a
-// summary beside each count, and the list's scrollbar shows in Classic only. The sections after the main list are in the order
-// below.
+// sections, which the user drags by their headers. Auxiliary sections are ordered separately below the main list.
+export const AUXILIARY_SECTIONS = ["reminders", "bots", "quick-chats", "steps"] as const;
+export const AUXILIARY_SECTION_TITLES = { reminders: "Reminders", bots: "Bots", "quick-chats": "Quick Chats", steps: "Steps" } as const;
 export const bottomSectionSettings = defineSettings({ id: "sidebar-bottom-sections", scope: "device", version: 1, schema: z.object({
   design: z.enum(["classic", "status"]).default("status"),
+  botsVisible: z.boolean().default(true),
+  panelOrder: z.array(z.enum(AUXILIARY_SECTIONS)).max(4).nullable().default(null),
   statusOrder: z.array(z.enum(STATUS_SECTIONS)).length(3).refine((items) => new Set(items).size === 3, "Choose each status group once").default([...STATUS_SECTIONS]),
 }) });
 export const SIDEBAR_DESIGN = { stickyHeaders: true, headerDetails: true } as const;
-export const SIDEBAR_PANEL_ORDER: readonly string[] = ["main", "reminders", "bots", "quick-chats", "steps"];
+export const SIDEBAR_PANEL_ORDER: readonly string[] = ["main", ...AUXILIARY_SECTIONS];
 const sectionSettings = (id: StatusSection) => defineSettings({ id: `sidebar-section-${id}`, scope: "device", version: 1, schema: z.object({ options: sectionOptions }) });
 export const statusSectionSettings = { awaiting: sectionSettings("awaiting"), ongoing: sectionSettings("ongoing"), completed: sectionSettings("completed") };
 
 /** Sections a compact (phone-sized) sidebar leaves out: the chat list already fills a small screen, and both have their own pages. */
 export const WIDE_ONLY_BOTTOM_SECTIONS: readonly string[] = ["quick-chats", "bots"];
 
-/** The sidebar's sections in order; sections other plugins add (Botwise) follow. The arguments are kept for callers. */
-export function sidebarPanelOrder(_saved?: readonly string[] | null, _legacy?: readonly string[], external: readonly string[] = []) {
-  return [...new Set([...SIDEBAR_PANEL_ORDER, ...external])];
+/** Keep the main list first and append newly available sections after saved choices. */
+export function sidebarPanelOrder(saved?: readonly string[] | null, _legacy?: readonly string[], external: readonly string[] = []) {
+  const known = [...SIDEBAR_PANEL_ORDER, ...external];
+  return [...new Set(["main", ...(saved ?? []).filter((id) => known.includes(id)), ...known])];
 }
 
 // Paseo 0.21's phone sidebar floats its controls (Search, Settings, More, New workspace) over the bottom of the sidebar:

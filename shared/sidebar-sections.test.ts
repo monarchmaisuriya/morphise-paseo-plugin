@@ -4,8 +4,8 @@ import { bottomSectionSettings, SIDEBAR_DESIGN, sidebarBottomSpace, sidebarEndCl
 it("keeps the design (Status unless chosen) and the order of its three sections on this device; how each design looks is fixed", () => {
   expect(SIDEBAR_DESIGN).toEqual({ stickyHeaders: true, headerDetails: true });
   expect(bottomSectionSettings.scope).toBe("device");
-  expect(bottomSectionSettings.schema.parse({})).toEqual({ design: "status", statusOrder: ["awaiting", "ongoing", "completed"] });
-  expect(bottomSectionSettings.schema.parse({ design: "classic", order: ["bots"], scrollbar: true, statusOrder: ["completed", "awaiting", "ongoing"] })).toEqual({ design: "classic", statusOrder: ["completed", "awaiting", "ongoing"] });
+  expect(bottomSectionSettings.schema.parse({})).toEqual({ design: "status", botsVisible: true, panelOrder: null, statusOrder: ["awaiting", "ongoing", "completed"] });
+  expect(bottomSectionSettings.schema.parse({ design: "classic", order: ["bots"], scrollbar: true, statusOrder: ["completed", "awaiting", "ongoing"] })).toEqual({ design: "classic", botsVisible: true, panelOrder: null, statusOrder: ["completed", "awaiting", "ongoing"] });
   expect(bottomSectionSettings.schema.safeParse({ statusOrder: ["ongoing", "ongoing", "completed"] }).success).toBe(false);
 });
 
@@ -17,9 +17,16 @@ it("keeps independent validated section options and inherits unchanged preferenc
   expect(statusSectionSettings.awaiting.id).not.toBe(statusSectionSettings.ongoing.id);
 });
 
-it("lists the sections in one fixed order, Reminders first after the main list, then sections other plugins add", () => {
+it("keeps the default order and appends sections other plugins add", () => {
   expect(sidebarPanelOrder()).toEqual(["main", "reminders", "bots", "quick-chats", "steps"]);
-  expect(sidebarPanelOrder(["steps", "main"], ["quick-chats", "bots"], ["future"])).toEqual(["main", "reminders", "bots", "quick-chats", "steps", "future"]);
+  expect(sidebarPanelOrder(null, ["quick-chats", "bots"], ["future"])).toEqual(["main", "reminders", "bots", "quick-chats", "steps", "future"]);
+});
+
+it("uses saved auxiliary order once each, keeps the main list first and appends new sections", () => {
+  expect(sidebarPanelOrder(["quick-chats", "bots", "quick-chats", "unknown", "main"], [], ["future"])).toEqual(["main", "quick-chats", "bots", "reminders", "steps", "future"]);
+  const stored = bottomSectionSettings.schema.parse({ botsVisible: false, panelOrder: ["quick-chats", "bots"] });
+  expect(stored).toMatchObject({ botsVisible: false, panelOrder: ["quick-chats", "bots"] });
+  expect(bottomSectionSettings.schema.safeParse({ panelOrder: ["unknown"] }).success).toBe(false);
 });
 
 it("runs the native phone sidebar view under Paseo's floating controls, with room at its end; desktop and web unchanged", () => {
