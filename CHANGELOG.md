@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.226.8 - 2026-12-27
+
+- Extend focused nested-chat indicator suppression to permission, failed and unread states as well as working. The selected visible chat keeps its own indicator; its parent stops duplicating the same status.
+- Retain the parent indicator for other same-status chats, hidden rows and explicit workspace marks.
+
 ## 0.226.7 - 2026-12-27
 
 - Hide the workspace's duplicate working ring when its sole working chat is selected and visible as a nested row. Restore the ring when selection moves away or another chat works in the background.
