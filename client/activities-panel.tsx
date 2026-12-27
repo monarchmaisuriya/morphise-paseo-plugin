@@ -25,7 +25,7 @@ import { FoldArrow, ActivitiesLook, Fill, Reveal, RunningMark, StateMark, StepMa
 import { WithArtifacts } from "./activities-artifacts";
 import { StatsCard } from "./activities-stats";
 import { useDeviceValue } from "./device-choices";
-import { ago, History, NowCard } from "./activities-history";
+import { ago, History } from "./activities-history";
 import { ChangedFiles, TimelineCard } from "./activities-insights";
 import { callHistory, providerCall, recentCalls, type ProviderCall, actionLine, activitiesChat, activitiesCount, latestAction, shownPrs, shownSteps, STEPS_SHOWN } from "./activities-target";
 import { GoalWorkPanel } from "./team/GoalWork";
@@ -89,32 +89,38 @@ export function createActivitiesPanel(client: PluginClientContext, { artifacts =
       let timer: ReturnType<typeof setTimeout> | null = null;
       const handle = client.paseo.agents.ref(agentId) as unknown as { timeline?: { subscribe(handler: (update: unknown) => void): () => void; refetch(options: { direction: "tail"; limit: number }): Promise<{ entries: readonly { item: unknown }[] }> } };
       if (!handle.timeline?.subscribe) return;
-      let heard = false, closed = false;
+      let activityRevision = 0, closed = false;
+      const readActivity = () => {
+        const revision = activityRevision;
+        void handle.timeline!.refetch({ direction: "tail", limit: ACTION_TAIL }).then((page) => {
+          if (closed) return;
+          if (revision === activityRevision) setAction(latestAction(page.entries));
+          const history = page.entries.map(entry => providerCall(entry.item)).filter((call): call is ProviderCall => !!call);
+          if (history.length) setCalls(live => recentCalls(history, live));
+        }, () => undefined);
+      };
       const unsubscribe = handle.timeline.subscribe((update) => {
         const event = (update as { event?: { type?: string; item?: { type?: string; status?: string } } })?.event;
         if (event?.type === "replacement" || event?.type === "rewind" || event?.type === "subscription_restored") {
+          activityRevision++;
+          setAction(null);
+          readActivity();
           if (timer) { clearTimeout(timer); timer = null; }
           const mine = ++generation.current;
           void client.rpc(briefRebuild, { agentId, reset: true }).then(next => { if (!closed && mine === generation.current) { setView(next); setError(null); } }, cause => { if (!closed && mine === generation.current) setError(cause instanceof Error ? cause.message : String(cause)); });
           return;
         }
         if (event?.type !== "timeline") return;
-        heard = true;
+        if (event.item?.type === "user_message" || event.item?.type === "tool_call") activityRevision++;
         if (event.item?.type === "user_message") setAction(null);
         const call = providerCall(event.item);
         if (call) setCalls(previous => recentCalls(previous, [call]));
-        const line = actionLine(event.item);
-        if (line) setAction(line);
+        if (event.item?.type === "tool_call") setAction(actionLine(event.item));
         if (!(readSteps(event.item) !== null || event.item?.type === "user_message" || (event.item?.type === "tool_call" && event.item.status === "failed"))) return;
         timer ??= setTimeout(() => { timer = null; const mine = ++generation.current; void client.rpc(briefRebuild, { agentId }).then((next) => { if (!closed && mine === generation.current) { setView(next); setError(null); } }, cause => { if (!closed && mine === generation.current) setError(cause instanceof Error ? cause.message : String(cause)); }); }, 3000);
       });
       // What was already under way when the panel opened, unless something newer has come since.
-      void handle.timeline.refetch({ direction: "tail", limit: ACTION_TAIL }).then((page) => {
-        if (closed) return;
-        if (!heard) setAction(latestAction(page.entries));
-        const history = page.entries.map(entry => providerCall(entry.item)).filter((call): call is ProviderCall => !!call);
-        if (history.length) setCalls(live => recentCalls(history, live));
-      }, () => undefined);
+      readActivity();
       return () => { closed = true; if (timer) clearTimeout(timer); unsubscribe(); };
     }, [agentId]);
     useEffect(() => { const timer = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(timer); }, []);
@@ -219,12 +225,12 @@ export function createActivitiesPanel(client: PluginClientContext, { artifacts =
         <View style={{ flex: 1, minHeight: 0 }}>
         {/* The header stays while the cards scroll under it, with a line between them once they do. */}
         <View style={{ paddingHorizontal: t.space.md, paddingTop: t.space.md, borderBottomWidth: 1, borderBottomColor: scrolled ? t.c.border : "transparent" }}>
-          <Header t={t} brief={brief} now={now} onRebuild={() => act("rebuild", () => client.rpc(briefRebuild, { agentId, fresh: true }), "Rebuilt from the chat")} busy={busy === "rebuild"} naming={naming} onName={() => void nameChat()} arranging={arranging} onArrange={() => setArranging(!arranging)} />
+          <Header t={t} brief={brief} now={now} action={action} onRebuild={() => act("rebuild", () => client.rpc(briefRebuild, { agentId, fresh: true }), "Rebuilt from the chat")} busy={busy === "rebuild"} naming={naming} onName={() => void nameChat()} arranging={arranging} onArrange={() => setArranging(!arranging)} />
           {error ? <Text accessibilityRole="alert" style={t.text.danger}>Activities status is unconfirmed: {error}. Refresh to check current work.</Text> : null}
         </View>
         <CardScroller t={t} order={finishedPlan && !arranging && !savedOrder.length ? ["close-out", ...order.filter(card => card !== "close-out")] : order} onOrder={saveOrder} saveError={orderError} arranging={arranging} onArranged={() => setArranging(false)} onScrolled={setScrolled}>
           {brief?.goal?.source === "model" && chatHeading(brief).from !== "goal" ? <RichText t={t} selectable style={{ color: t.c.foregroundMuted, paddingHorizontal: t.space.xs, paddingBottom: t.space.xs }} text={brief.goal.text} /> : null}
-          {brief ? <BriefBlocks t={t} brief={brief} stepSupport={stepSupport} helper={view.helper} busy={busy} send={send} answer={answer} dismiss={dismiss} now={now} action={action} others={others} readReply={readReply} copy={(text) => void copyText(text).then(() => toast.show("Copied"), (cause: unknown) => toast.error(String(cause)))} /> : <CardList t={t} cards={others} />}
+           {brief ? <BriefBlocks t={t} brief={brief} stepSupport={stepSupport} helper={view.helper} busy={busy} send={send} answer={answer} dismiss={dismiss} now={now} others={others} readReply={readReply} copy={(text) => void copyText(text).then(() => toast.show("Copied"), (cause: unknown) => toast.error(String(cause)))} /> : <CardList t={t} cards={others} />}
         </CardScroller>
         </View>
       );
@@ -268,7 +274,7 @@ const CARD_PILLS = [...PR_PILLS, "failed"];
 
 // The chat's name, its state and since when, and short facts. What it is for scrolls with the cards, and only when the
 // helper wrote it: the first message is often an answer ("1-a, 2-b"), and Started from holds it.
-function Header({ t, brief, now, onRebuild, onName, busy, naming, arranging, onArrange }: { t: Tokens; brief: Brief | null; now: Date; onRebuild(): void; onName(): void; busy: boolean; naming: boolean; arranging: boolean; onArrange(): void }) {
+function Header({ t, brief, now, action, onRebuild, onName, busy, naming, arranging, onArrange }: { t: Tokens; brief: Brief | null; now: Date; action: string | null; onRebuild(): void; onName(): void; busy: boolean; naming: boolean; arranging: boolean; onArrange(): void }) {
   const state = brief?.state ?? "idle";
   const heading = brief ? chatHeading(brief) : null;
   const since = brief?.stateSince ? ago(brief.stateSince, now)?.replace(/ ago$/, "") : null;
@@ -287,6 +293,7 @@ function Header({ t, brief, now, onRebuild, onName, busy, naming, arranging, onA
         <Text style={t.text.meta}>{STATE_LABEL[state]}</Text>
         {details ? <Text numberOfLines={1} style={[t.text.meta, { flex: 1, fontVariant: ["tabular-nums"] }]}>· {details}</Text> : null}
       </View>
+      {state === "working" && action ? <Text testID="activities-current-action" numberOfLines={1} style={t.text.meta}>{action}</Text> : null}
       {!brief ? <Text style={t.text.meta}>No messages yet. This fills in after the first turn.</Text> : null}
     </View>
   );
@@ -462,7 +469,7 @@ function PreviousSteps({ t, brief, support }: { t: Tokens; brief: Brief; support
   </Section>;
 }
 
-function BriefBlocks({ t, brief, stepSupport, helper, busy, send, answer, dismiss, copy, now, action, others, readReply }: { stepSupport: StepsSupport | null; action: string | null; others: Partial<Record<ActivityCard, ReactNode>>; readReply(at: string): Promise<string | null>; t: Tokens; brief: Brief; helper: boolean; busy: string | null; send(text: string): void; answer(text: string, ...ids: string[]): void; dismiss(...ids: string[]): void; copy(text: string): void; now: Date }) {
+function BriefBlocks({ t, brief, stepSupport, helper, busy, send, answer, dismiss, copy, now, others, readReply }: { stepSupport: StepsSupport | null; others: Partial<Record<ActivityCard, ReactNode>>; readReply(at: string): Promise<string | null>; t: Tokens; brief: Brief; helper: boolean; busy: string | null; send(text: string): void; answer(text: string, ...ids: string[]): void; dismiss(...ids: string[]): void; copy(text: string): void; now: Date }) {
   const [expandedStepsFor, setExpandedStepsFor] = useState<string | null>(null);
   const [detailsFor, setDetailsFor] = useState<string | null>(null);
   const stepsIdentity = JSON.stringify([brief.stepsSource?.requestId, brief.stepsSource?.request, brief.steps.map(step => step.text)]);
@@ -494,7 +501,6 @@ function BriefBlocks({ t, brief, stepSupport, helper, busy, send, answer, dismis
         {brief.permissions.map((permission) => <Row key={permission.id} t={t}><Icon name="ShieldAlert" size={ICON} color={t.c.statusWarning} /><Text style={[t.text.body, { flex: 1 }]}>Permission: {permission.title}. Answer it in the chat.</Text></Row>)}
         <Questions t={t} questions={brief.questions} busy={busy} answer={answer} dismiss={dismiss} />
       </Section>,
-      now: <NowCard t={t} brief={brief} action={action} />,
       steps: brief.steps.length && !currentSteps ? <PreviousSteps key={stepsIdentity} t={t} brief={brief} support={stepSupport} /> : brief.steps.length ? (
         <Group key={`${brief.stepsSource?.requestAt ?? "unknown"}:${currentSteps}`} t={t} icon="ListChecks" title="Steps" summary={`${currentSteps ? "" : "Last recorded · "}${stepsDone} of ${brief.steps.length} done${stepsCancelled ? ` · ${stepsCancelled} cancelled` : ""}${stepsFailed ? ` · ${stepsFailed} failed` : ""}`} wrapSummary defaultOpen={currentSteps && (stepsDone + stepsCancelled < brief.steps.length || stepsFailed > 0)} action={<TaskListInfo t={t} open={detailsOpen} onPress={() => setDetailsFor(detailsOpen ? null : stepsIdentity)} />} detail={detailsOpen ? <TaskListDetails t={t} brief={brief} /> : null}>
           <StepsSupportNote t={t} support={stepSupport} />

@@ -5,7 +5,7 @@ import { decisions } from "../shared/activity-insights";
 import type { Brief, Turn } from "../shared/chat-brief";
 import { plainLine } from "../shared/markdown-text";
 import { formatElapsed } from "../shared/time-text";
-import { FirstLine, Group, ICON, indent, RichText, Row, RowEnd, Section, surface, TextButton } from "./activities-parts";
+import { FirstLine, Group, ICON, indent, RichText, Row, RowEnd, surface, TextButton } from "./activities-parts";
 import { DoneMark, Reveal } from "./activities-look";
 import { pastTurns } from "./activities-target";
 import { Prose } from "./polish/rows/prose";
@@ -16,21 +16,6 @@ export const ago = (at: string | null, now: Date) => { if (!at) return null; con
 const OUTCOME = { completed: null, failed: "Failed", canceled: "Stopped" } as const;
 const TURNS_SHOWN = 5;
 const count = (value: number, one: string) => `${value} ${one}${value === 1 ? "" : "s"}`;
-
-/** What was asked last and the latest tool call for it, while the chat works. */
-export function NowCard({ t, brief, action }: { t: Tokens; brief: Brief; action: string | null }) {
-  const request = brief.state === "working" || brief.state === "waiting" ? brief.activity[0]?.request : undefined;
-  if (request === undefined || (!request && !action)) return null;
-  return (
-    <Section t={t} icon="Activity" title="Now" gap={t.space.sm}>
-      {request ? <RichText t={t} selectable numberOfLines={3} style={{ fontWeight: "400", fontSize: t.size("base"), lineHeight: t.text.body.lineHeight }} text={request} /> : null}
-      {action ? <View style={{ flexDirection: "row", alignItems: "flex-start", gap: t.space.xs, paddingTop: t.space.sm, borderTopWidth: 1, borderTopColor: surface.mark(t) }}>
-        <View style={{ paddingTop: 2 }}><Icon name="SquareTerminal" size={12} color={t.c.foregroundMuted} /></View>
-        <Text numberOfLines={2} ellipsizeMode="middle" style={[t.text.meta, { flex: 1, minWidth: 0, lineHeight: Math.ceil(t.text.meta.fontSize * 1.5) }]}>{action}</Text>
-      </View> : null}
-    </Section>
-  );
-}
 
 // How a turn ended, on the line that runs down the history.
 function TurnMark({ t, outcome }: { t: Tokens; outcome: Turn["outcome"] }) {

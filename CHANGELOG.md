@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.226.5 - 2026-12-27
+
+- Remove the Now card. Known tool activity appears as one quiet line beneath Working instead of repeating the latest prompt in a separate card.
+- Hide raw internal tool names and clear outdated activity when a new request, unknown tool, rewind or reconnect changes the timeline.
+- Preserve the order of remaining cards when loading saved layouts that contained Now.
+
 ## 0.226.4 - 2026-12-27
 
 - Legacy swarm coordination rules now apply only while the swarm is running. The original coordinator can read stopped status and continue ordinary user-requested work without restarting workers.
