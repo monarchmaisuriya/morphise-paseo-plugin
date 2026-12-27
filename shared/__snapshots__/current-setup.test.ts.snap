@@ -40,7 +40,9 @@ exports[`draws the owner's current setup exactly as recorded 1`] = `
     },
   },
   "bottomSections": {
+    "botsVisible": true,
     "design": "status",
+    "panelOrder": null,
     "statusOrder": [
       "awaiting",
       "ongoing",

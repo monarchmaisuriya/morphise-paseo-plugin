@@ -28,6 +28,7 @@ import { viewPresence } from "../view-presence";
 import { showMorphiseSidebar, sidebarViewControl, useMorphiseSidebarActive } from "../sidebar-view-choice";
 import { viewStateSettings } from "../../shared/view-state";
 import { bottomSectionSettings } from "../../shared/sidebar-sections";
+import { SidebarSectionsSetting } from "./sidebar-sections";
 import { ActionFields, type Form, ICON_HINT, ListEditor, multiline, SelectField, StoredSettingStatus, SwitchField, TextField } from "./fields";
 import { parseMetadataText, uniqueId } from "./form-values";
 import { polishEditor, UpdateSection } from "./polish-tabs";
@@ -578,6 +579,7 @@ export function SidebarTab(form: Form): ReactNode {
         </SettingsCard>
       </SettingsSection>
       <SidebarDesignSetting />
+      <SidebarSectionsSetting theme={form.theme} compact={form.compact} />
       <RailDesignSetting form={form} />
       <SidebarLookSetting />
       <GroupOrderSetting />

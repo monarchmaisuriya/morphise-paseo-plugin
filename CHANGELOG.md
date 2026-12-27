@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.226.11 - 2026-12-27
+
+- Control Bots and Quick Chats visibility from Morphise's Sidebar settings. Choices apply immediately on this device and keep the existing Quick Chat preference synchronized.
+- Move auxiliary sidebar sections up or down. The main workspace list stays first, and hidden Bots retains its mounted content without leaving a gap.
+
 ## 0.226.10 - 2026-12-27
 
 - Resolve unanswered-question status consistently across workspace summaries, nested chats, standalone chat rows and parent-indicator contributors. A chat waiting for an answer no longer simultaneously shows New.

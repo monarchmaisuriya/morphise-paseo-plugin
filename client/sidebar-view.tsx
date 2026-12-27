@@ -109,6 +109,7 @@ import { RuntimeDetails, RuntimeStrip, runtimeWindow, useSidebarRuntime, type Si
 import { WorkspaceUsage } from "./workspace-usage";
 import { DetailFact } from "./detail-fact";
 import { FOLDED_CARD_GAP, QuickChatSidebarSection } from "./quick-chat-sidebar";
+import { quickChatSidebarSettings } from "../shared/quick-chat-sidebar";
 import { installSidebarAccordionLayout, SidebarAccordion } from "./sidebar-accordion";
 import { useNavigationHistory } from "./nav-buttons";
 import { bottomSectionSettings, SIDEBAR_DESIGN, SIDEBAR_PANEL_ORDER, sidebarBottomSpace, sidebarEndClearance, sidebarPanelOrder, WIDE_ONLY_BOTTOM_SECTIONS, STATUS_SECTIONS, STATUS_SECTION_TITLES, statusSectionSettings, type StatusSection } from "../shared/sidebar-sections";
@@ -2453,8 +2454,11 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
 
   return function MorphiseSidebarView(props: PluginSidebarViewProps) {
     const bottomSettings = useSettings(bottomSectionSettings);
+    const quickChatSettings = useSettings(quickChatSidebarSettings);
+    const botsVisible = bottomSettings.status === "ready" && bottomSettings.values.botsVisible;
+    const quickChatsVisible = quickChatSettings.status === "ready" && quickChatSettings.values.enabled;
     const extraSections = useValue(externalSidebarSections);
-    const panelOrder = sidebarPanelOrder(null, [], extraSections).filter((id) => !props.layout.compact || !WIDE_ONLY_BOTTOM_SECTIONS.includes(id));
+    const panelOrder = sidebarPanelOrder(bottomSettings.status === "ready" ? bottomSettings.values.panelOrder : null, [], extraSections).filter((id) => (!props.layout.compact || !WIDE_ONLY_BOTTOM_SECTIONS.includes(id)) && (id !== "quick-chats" || quickChatsVisible));
     const statusDesign = (bottomSettings.status === "ready" ? bottomSettings.values.design : "status") === "status";
     const statusGrouping = statusDesign;
     const showScrollbar = !statusDesign;
@@ -2793,7 +2797,7 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     const steps = stepsOptions(config.steps);
     // In Activities or in the chat, the plan is drawn there instead (see the chat.timeline section).
     const stepsCards = config.stepsCard !== false && (steps.position === "top" || steps.position === "bottom") ? <StepsCards open={props.active.agent ?? null} chats={workspaceChats} paseo={paseo} t={t} options={steps} onShown={setHasSteps} /> : null;
-    const visibleAuxiliary = panelOrder.filter((id) => id !== "main" && (id === "reminders" ? dueEntries.length > 0 : id === "steps" ? !!stepsCards && hasSteps : id === "quick-chats" || id === "bots" || extraSections.includes(id)));
+    const visibleAuxiliary = panelOrder.filter((id) => id !== "main" && (id === "reminders" ? dueEntries.length > 0 : id === "steps" ? !!stepsCards && hasSteps : id === "bots" ? botsVisible : id === "quick-chats" || extraSections.includes(id)));
     const auxiliaryMaxHeight = sidebarHeight > 0 ? sidebarHeight * 0.6 / Math.max(1, visibleAuxiliary.length) : 160;
     // The last panel ends PANE_BOTTOM_INSET above the status bar, as the app rail's last button does: it pulls down over its
     // own gap and the sidebar's 8px footer strip, then keeps that inset.
@@ -2801,7 +2805,8 @@ export function createSidebarView(config: ViewConfig, deps: ViewDeps) {
     // The room at the end of the lowest scrolling area (the last panel, or the main list with none below it), clear of Paseo's
     // floating phone controls.
     const endClearance = sidebarEndClearance(props.layout.compact, Platform.OS);
-    const renderPanel = (id: string) => <ScrollView key={id} testID={`morphise-bottom-section-${id}`} nestedScrollEnabled style={{ flexGrow: 0, flexShrink: 1, minHeight: 0, maxHeight: auxiliaryMaxHeight, marginBottom: id === lastPanel ? PANE_BOTTOM_INSET - FOLDED_CARD_GAP - SIDEBAR_FOOT_STRIP : 0 }} contentContainerStyle={id === lastPanel && endClearance ? { paddingBottom: endClearance } : undefined}>
+    // Botwise falls back outside its slot if it disappears, so hide the container without removing the slot.
+    const renderPanel = (id: string) => <ScrollView key={id} testID={`morphise-bottom-section-${id}`} nestedScrollEnabled style={{ display: id === "bots" && !botsVisible ? "none" : "flex", flexGrow: 0, flexShrink: 1, minHeight: 0, maxHeight: auxiliaryMaxHeight, marginBottom: id === lastPanel ? PANE_BOTTOM_INSET - FOLDED_CARD_GAP - SIDEBAR_FOOT_STRIP : 0 }} contentContainerStyle={id === lastPanel && endClearance ? { paddingBottom: endClearance } : undefined}>
       {id === "quick-chats" ? <QuickChatSidebarSection props={props} height={sidebarHeight} now={now} initiallyCollapsed waitingForPermission={(hostId, agentId) => shared.attentionOf(hostId).get(agentId)?.reason === "permission"} renderRow={(reference, previewVisible) => <QuickChatRow reference={reference} shared={shared} previewVisible={previewVisible} />} /> : null}
       {id === "bots" ? <View testID="morphise-bots-slot" style={{ minHeight: 0 }} /> : null}
       {!SIDEBAR_PANEL_ORDER.includes(id) ? <View testID={`morphise-section-slot-${id}`} style={{ minHeight: 0 }} /> : null}
