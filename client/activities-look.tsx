@@ -81,13 +81,13 @@ export function StateMark({ t, state, size }: { t: Tokens; state: BriefState; si
   return <Settle mark={state}>{state === "working" ? <RunningMark t={t} size={size} /> : <Icon name={STATE_ICON[state]} size={size} color={stateColor(t, state)} />}</Settle>;
 }
 
-export type StepState = "completed" | "in_progress" | "pending";
+export type StepState = "completed" | "in_progress" | "pending" | "cancelled";
 /** How far a step is. `running` is false for a step left under way by a chat that has stopped. */
 export function StepMark({ t, state, running, size }: { t: Tokens; state: StepState; running: boolean; size: number }) {
   return (
     <Settle mark={state}>
       {state === "in_progress" && running ? <RunningMark t={t} size={size} /> : state === "completed" ? <DoneMark t={t} size={size} />
-        : <Icon name={state === "in_progress" ? "CircleDot" : "Circle"} size={size} color={t.c.foregroundMuted} />}
+        : <Icon name={state === "cancelled" ? "CircleSlash" : state === "in_progress" ? "CircleDot" : "Circle"} size={size} color={t.c.foregroundMuted} />}
     </Settle>
   );
 }

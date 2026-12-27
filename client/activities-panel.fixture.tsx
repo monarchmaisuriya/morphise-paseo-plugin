@@ -14,13 +14,15 @@ declare const document: { getElementById(id: string): unknown };
 const colors = { surface0: "#141414", surface1: "#222222", surface2: "#333333", foreground: "#eeeeee", foregroundMuted: "#aaaaaa", border: "#555555", accent: "#4c8dff", accentForeground: "#ffffff", statusWarning: "#e0b040", statusDanger: "#e06060", statusSuccess: "#60b080" };
 const at = "2026-12-25T09:00:00Z";
 const turn = (given: Partial<Turn>): Turn => ({ turnId: "t1", at, outcome: "completed", text: "Fixed it", reply: null, request: "", edits: 0, finished: [], endedAt: null, asked: null, replyKept: false, ...given });
-const base: Brief = { version: 1, whole: true, agentId: "chat", parentAgentId: null, title: "Fix login", state: "done", stateSince: at, goal: { text: "Fix the login bug", source: "model" }, labels: [], questions: [], permissions: [], steps: [], prs: [], failed: [], paste: [], source: { text: "Fix the login bug", at, link: null, messageId: "u1" }, activity: [turn({ reply: "Fixed it" })], edits: 0, readOnly: false, tests: null, evidence: [], worktrees: [], files: [], changed: [], helperRead: null, updatedAt: at };
+const base: Brief = { version: 1, whole: true, agentId: "chat", parentAgentId: null, title: "Fix login", state: "done", stateSince: at, goal: { text: "Fix the login bug", source: "model" }, labels: [], questions: [], permissions: [], steps: [], stepsSource: { at, turnId: "t1", requestAt: at, request: "Fix the login bug", requestId: "u1" }, latestRequestId: "u1", prs: [], failed: [], paste: [], source: { text: "Fix the login bug", at, link: null, messageId: "u1" }, activity: [turn({ reply: "Fixed it" })], edits: 0, readOnly: false, tests: null, evidence: [], worktrees: [], files: [], changed: [], helperRead: null, updatedAt: at };
 const ref = { messageId: "a1", turnId: "t1" };
 const failure = { ...ref, messageId: null, title: null, stepIndex: null, at, note: null };
 const planFile = { id: "file:/w/docs/export_plan.md", name: "export_plan.md", path: "/w/docs/export_plan.md", created: true };
 const unknown = { status: null };
 
 export const situations: Record<string, { brief: Brief | null; members?: BriefView["members"]; swarm?: Swarm; workspace?: Record<string, unknown> }> = {
+  partialsteps: { brief: { ...base, whole: false, steps: [], stepsSource: null } },
+  oldsteps: { brief: { ...base, state: "working", stepsSource: { at, turnId: "old", requestAt: "2026-12-24T09:00:00Z", request: "Earlier project port" }, steps: [{ text: "Earlier project port", status: "in_progress" }, { text: "Dropped branch", status: "cancelled" }], activity: [turn({ turnId: "new", request: "Fix current steps" })] } },
   slack: { brief: { ...base, edits: 2, source: { ...base.source!, link: "https://acme.slack.com/archives/C1/p1" }, steps: [{ text: "Reproduce", status: "completed" }, { text: "Fix", status: "in_progress" }, { text: "Test", status: "pending" }], prs: [{ url: "https://github.com/acme/web/pull/42", number: 42, repo: "acme/web", at, ...unknown }], questions: [{ id: "q1", ...ref, text: "Remove worktrees after merge?", answers: ["Yes", "No"] }], paste: [{ id: "p1", ...ref, label: "Slack reply", text: "Fixed in #42." }] } },
   prompt: { brief: { ...base, steps: [{ text: "Fix", status: "completed" }] } },
   readonly: { brief: { ...base, readOnly: true, steps: [{ text: "Read logs", status: "completed" }], paste: [{ id: "p2", ...ref, label: "RCA", text: "Root cause: a stale cache." }] } },
@@ -90,7 +92,7 @@ const client = {
   openPanel: (...given: unknown[]) => { window.fixture.panels.push(given); },
   rpc: async (contract: { name: string }, input: Record<string, unknown>) => {
     const current = situations[window.fixture.situation]!;
-    if (contract.name === "activities.rebuild") { window.fixture.rebuilds = (window.fixture.rebuilds ?? 0) + 1; window.fixture.fresh.push(input.fresh ?? null); }
+    if (contract.name === "activities.rebuild") { window.fixture.lastRebuild = input; window.fixture.rebuilds = (window.fixture.rebuilds ?? 0) + 1; window.fixture.fresh.push(input.fresh ?? null); }
     if (contract.name === "activities.read" || contract.name === "activities.rebuild") return { brief: current.brief && { ...current.brief, title: window.fixture.named ?? current.brief.title, questions: current.brief.questions.filter((q) => !window.fixture.dismissed.includes(q.id)), failed: current.brief.failed.filter((f) => !window.fixture.dismissed.includes(f.id)), files: current.brief.files.filter((f) => !window.fixture.dismissed.includes(f.id) && !window.fixture.trashed.includes(f.id)) }, members: current.members ?? [], helper: true };
     if (contract.name === "activities.dismiss") { window.fixture.dismissed.push(input.itemId); return { ok: true }; }
     if (contract.name === "activities.trash-file") { window.fixture.trashed.push(input.itemId); return { ok: true }; }
@@ -116,11 +118,12 @@ const client = {
 const artifact = (id: string, given: Record<string, unknown>) => ({ id, title: id, description: null, filename: `${id}.md`, kind: "markdown", mime: "text/markdown", size: 2048, createdAt: at, updatedAt: at, agentId: "chat", agentTitle: "Fix login", provider: "claude", workspaceId: "w1", workspaceName: "fix-login", sourcePath: null, origin: "tool", ...given });
 window.fixture.artifactSets = {
   none: [],
+  mixed: [artifact("local", { title: "Workspace report" }), artifact("foreign", { title: "Other workspace report", workspaceId: "w2" }), artifact("unknown", { title: "Unknown workspace report", workspaceId: null })],
   some: [artifact("other-notes", { title: "Queue notes", agentId: "other", agentTitle: "Look into the queue", workspaceName: "queue" }), artifact("report", { title: "Export report", origin: "auto" }), ...Array.from({ length: 5 }, (_, index) => artifact(`old-${index}`, { title: `Old report ${index}`, agentId: "gone", agentTitle: null, kind: "image", filename: `old-${index}.png` }))],
 };
 window.fixture.artifacts = "none";
 window.host.rpc = async (name: string, input: Record<string, unknown>) => {
-  if (name === "artifacts.list") { if (window.fixture.artifacts === "broken") throw new Error("The store is locked."); return { projectName: "web", storeDir: "/s", artifacts: window.fixture.artifactSets[window.fixture.artifacts] }; }
+  if (name === "artifacts.list") { window.fixture.artifactsRequest = input; if (window.fixture.artifacts === "broken") throw new Error("The store is locked."); return { projectName: "web", storeDir: "/s", artifacts: window.fixture.artifactSets[window.fixture.artifacts].filter((record: { workspaceId: string }) => input.scope !== "workspace" || record.workspaceId === input.workspaceId) }; }
   if (name === "artifacts.preview") return { kind: "markdown", text: "# Export numbers", truncated: false };
   if (name === "artifacts.delete") { window.fixture.artifactSets.some = window.fixture.artifactSets.some.filter((entry: { id: string }) => entry.id !== input.id); return { deleted: true }; }
   if (name === "artifacts.open") { window.fixture.shown = input; return { path: "/s/report.md" }; }

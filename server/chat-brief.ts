@@ -79,8 +79,10 @@ export function createBriefStore(deps: BriefDeps) {
   const helping = new Set<string>();
   // What reading a chat's older messages gave, for the next rebuild to join; the chats being read, and those whose read
   // failed, which wait for their next turn.
-  const histories = new Map<string, Brief>();
-  const reading = new Set<string>();
+  const histories = new Map<string, { brief: Brief; complete: boolean }>();
+  const reading = new Map<string, number>();
+  const generations = new Map<string, number>();
+  const resetting = new Set<string>();
   const unread = new Set<string>();
   const opened = new Set<string>();
   const prs = createPrStatus(deps);
@@ -94,8 +96,8 @@ export function createBriefStore(deps: BriefDeps) {
     await rename(temporary, path);
   }
   async function readBrief(id: string): Promise<Brief | null> {
-    // One stored before worktrees were kept is read from the start once more.
-    try { const stored = JSON.parse(await readFile(file(id, "brief"), "utf8")), parsed = briefSchema.safeParse(stored); return parsed.success ? { ...parsed.data, whole: parsed.data.whole && "worktrees" in stored } : null; }
+    // Older derived caches lack task provenance and need a fresh history reconstruction.
+    try { const stored = JSON.parse(await readFile(file(id, "brief"), "utf8")), parsed = briefSchema.safeParse(stored); return parsed.success ? { ...parsed.data, whole: parsed.data.whole && "worktrees" in stored && "stepsSource" in stored } : null; }
     catch { return null; }
   }
   async function readDismissed(id: string): Promise<Set<string>> {
@@ -150,17 +152,19 @@ export function createBriefStore(deps: BriefDeps) {
 
   async function build(agent: Pick<BriefAgent, "id" | "parentAgentId" | "title">): Promise<Brief | null> {
     if (stopped || archivedIds.has(agent.id)) return null;
+    const generation = generations.get(agent.id) ?? 0;
     const handle = api().agents.ref(agent.id);
     const page = await handle.timeline.refetch({ direction: "tail", limit: READ_LIMIT, wholeTurns: true });
     const { entries } = page;
-    const earlier = await readBrief(agent.id);
+    const stored = await readBrief(agent.id);
+    const earlier = resetting.has(agent.id) || !opened.has(agent.id) ? null : stored;
     let brief = buildBrief(agent, entries as Entry[], stateOf(agent.id), outcomes.get(agent.id) ?? new Map(), deps.now(), earlier);
     const history = histories.get(agent.id);
     if (page.hasOlder) brief = withOlder(brief, earlier, history);
     else brief.whole = true;
     const latest = latestReply(entries as Entry[]);
     const fresh = helperAnswers.get(agent.id);
-    const kept = earlier && (earlier.helperRead || earlier.goal?.source === "model") && (await deps.helperOn().catch(() => false)) ? earlier : null;
+    const kept = stored && (stored.helperRead || stored.goal?.source === "model") && (await deps.helperOn().catch(() => false)) ? stored : null;
     // What the chat is for outlives the reply it was read from. The questions and text to paste belong to that reply:
     // they go once a newer one arrives, and the questions already when the chat gets its next message.
     if (kept?.goal?.source === "model") brief = { ...brief, goal: kept.goal };
@@ -168,9 +172,11 @@ export function createBriefStore(deps: BriefDeps) {
     else if (kept?.helperRead && latest && kept.helperRead === latest.key) brief = { ...brief, questions: kept.questions, paste: kept.paste, helperRead: kept.helperRead };
     if (latest?.answered) brief = { ...brief, questions: [] };
     helperAnswers.delete(agent.id);
-    if (stopped || archivedIds.has(agent.id)) return null;
+    if (stopped || archivedIds.has(agent.id) || generation !== (generations.get(agent.id) ?? 0)) return null;
     await allLines();
     await write(file(agent.id, "brief"), brief);
+    if (!stored) opened.add(agent.id);
+    resetting.delete(agent.id);
     if (history) histories.delete(agent.id);
     if (!brief.whole && page.startCursor) void readOlder(agent, page.startCursor);
     await updateLine(agent.id);
@@ -180,25 +186,26 @@ export function createBriefStore(deps: BriefDeps) {
   }
 
   /** The brief of the latest messages with what is known of the chat before them. */
-  function withOlder(brief: Brief, stored: Brief | null, history: Brief | undefined): Brief {
+  function withOlder(brief: Brief, stored: Brief | null, history: { brief: Brief; complete: boolean } | undefined): Brief {
     if (history) {
       // Turns that ended while the older messages were read are in the stored brief only.
-      const newest = Date.parse(history.activity[0]?.at ?? "");
+      const newest = Date.parse(history.brief.activity[0]?.at ?? "");
       const since = stored && { ...stored, activity: stored.activity.filter((turn) => turn.at !== null && Date.parse(turn.at) > newest) };
-      return { ...joinBriefs(since ? joinBriefs(history, since) : history, brief), whole: true };
+      return { ...joinBriefs(since ? joinBriefs(history.brief, since) : history.brief, brief), whole: history.complete };
     }
     return stored ? { ...joinBriefs(stored, brief), whole: stored.whole && reaches(stored, brief) } : brief;
   }
 
   /** Reads the chat's messages before `cursor`, page by page, and rebuilds with them. Never awaited by a hook: a long chat takes a while. */
   async function readOlder(agent: Pick<BriefAgent, "id" | "parentAgentId" | "title">, start: Cursor) {
-    if (reading.has(agent.id) || unread.has(agent.id)) return;
-    reading.add(agent.id);
+    const generation = generations.get(agent.id) ?? 0;
+    if (reading.get(agent.id) === generation || unread.has(agent.id)) return;
+    reading.set(agent.id, generation);
     try {
       let cursor = start, history: Brief | null = null, complete = false;
       for (let count = 0; count < MOST_PAGES && !complete; count++) {
         const page = await api().agents.ref(agent.id).timeline.refetch({ direction: "before", cursor, limit: PAGE_LIMIT, wholeTurns: true });
-        if (stopped || archivedIds.has(agent.id)) return;
+        if (stopped || archivedIds.has(agent.id) || generation !== (generations.get(agent.id) ?? 0)) return;
         if (page.staleCursor || page.gap) throw new Error("the chat's history changed while it was read");
         const older = buildBrief(agent, page.entries as Entry[], { running: false, outcome: null, since: null, permissions: [] }, outcomes.get(agent.id) ?? new Map(), deps.now());
         history = history ? joinBriefs(older, history) : older;
@@ -208,10 +215,11 @@ export function createBriefStore(deps: BriefDeps) {
         cursor = page.startCursor;
       }
       if (!history) return;
-      histories.set(agent.id, history);
+      histories.set(agent.id, { brief: history, complete });
+      if (!complete) unread.add(agent.id);
       await rebuild(agent);
-    } catch (error) { unread.add(agent.id); deps.log(`${agent.id}: older messages: ${error instanceof Error ? error.message : String(error)}`); }
-    finally { reading.delete(agent.id); }
+    } catch (error) { if (generation === (generations.get(agent.id) ?? 0)) { unread.add(agent.id); deps.log(`${agent.id}: older messages: ${error instanceof Error ? error.message : String(error)}`); } }
+    finally { if (reading.get(agent.id) === generation) reading.delete(agent.id); }
   }
 
   /** Runs the helper once per new reply; on any failure the rule fields stay. Its answer is merged by the next locked rebuild. */
@@ -269,21 +277,26 @@ export function createBriefStore(deps: BriefDeps) {
     return (await rebuild({ id, parentAgentId: brief.parentAgentId, title: brief.title }).catch(() => null)) ?? brief;
   }
 
-  /** A chat whose brief is missing, or does not cover all of it, is read once when it is opened. */
+  /** Reopening validates cached history because timeline resets may have happened without an observer. */
   async function readWhenOpened(id: string, brief: Brief | null) {
-    if (brief?.whole || opened.has(id) || archivedIds.has(id) || !paseo) return;
+    if (opened.has(id) || archivedIds.has(id) || !paseo) return;
     opened.add(id);
     const found = (await paseo.agents.ref(id).refresh().catch(() => null))?.agent;
     if (!found || found.archivedAt) return;
     // The rebuild keeps the state the stored brief had.
     if (!live.has(id)) live.set(id, { running: found.status === "running", outcome: brief?.state === "failed" ? "failed" : brief?.state === "done" ? "completed" : null, since: brief?.stateSince ?? null, permissions: openPrompts(found) });
-    await rebuild({ id, parentAgentId: found.labels?.["paseo.parent-agent-id"] ?? null, title: found.title ?? null }).catch((error: unknown) => deps.log(`${id}: ${String(error)}`));
+    generations.set(id, (generations.get(id) ?? 0) + 1);
+    resetting.add(id);
+    histories.delete(id); unread.delete(id);
+    await running.get(id);
+    await rebuild({ id, parentAgentId: found.labels?.["paseo.parent-agent-id"] ?? null, title: found.title ?? null });
   }
 
   async function view(id: string): Promise<BriefView> {
     const helper = await deps.helperOn().catch(() => false);
-    const brief = await settle(id, await readBrief(id));
-    void readWhenOpened(id, brief);
+    let brief = await settle(id, await readBrief(id));
+    if (brief) { await readWhenOpened(id, brief); brief = await readBrief(id); }
+    else void readWhenOpened(id, brief).catch(error => deps.log(`${id}: ${String(error)}`));
     const dismissed = await readDismissed(id);
     const members: BriefView["members"] = [];
     let cleanupBlocked = !paseo;
@@ -434,7 +447,13 @@ export function createBriefStore(deps: BriefDeps) {
       await updateLine(id);
     },
     view,
-    async rebuildNow(id: string, fresh = false) {
+    async rebuildNow(id: string, fresh = false, reset = false) {
+      if (reset) {
+        generations.set(id, (generations.get(id) ?? 0) + 1);
+        resetting.add(id);
+        histories.delete(id); unread.delete(id); opened.delete(id);
+        await running.get(id);
+      }
       const found = await api().agents.ref(id).refresh();
       if (!found) throw new Error("Paseo does not know this agent");
       await rebuild({ id, parentAgentId: found.agent.labels?.["paseo.parent-agent-id"] ?? null, title: found.agent.title ?? null });
@@ -462,7 +481,7 @@ export function createBriefStore(deps: BriefDeps) {
     listen(id: string, listener: () => void) {
       const set = listeners.get(id) ?? new Set();
       set.add(listener); listeners.set(id, set);
-      return () => { set.delete(listener); if (!set.size) listeners.delete(id); };
+      return () => { set.delete(listener); if (!set.size) { listeners.delete(id); opened.delete(id); } };
     },
     linesChanged,
     readBrief,

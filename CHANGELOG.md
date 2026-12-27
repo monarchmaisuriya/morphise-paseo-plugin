@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.225.1 - 2026-12-27
+
+- Steps keeps its source request and labels older lists as last recorded instead of treating chat activity as task execution. Explicit empty updates clear prior lists, and completed native OpenCode task writes retain cancellation.
+- Reopening Activities and timeline resets reconstruct derived history instead of trusting stale complete caches. Incomplete history stays marked partial.
+- Activities Artifacts now lists only files from the current workspace, across its chats. Other workspace records and unknown ownership are excluded without deleting files or changing project-wide agent tools.
+
 ## 0.225.0 - 2026-12-27
 
 - New swarms use goal-driven autonomous work by default, from `/morphise-swarm`, drafts and approved Activities proposals. Existing board swarms and fixed-split history stay on their original runtime.

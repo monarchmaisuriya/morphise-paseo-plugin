@@ -46,13 +46,13 @@ function TaskChangeRow({ theme, layout, step, change }: PluginTimelineItemProps<
   );
 }
 
-function TodoLine({ theme, status, text }: { theme: PluginTheme; status: "pending" | "in_progress" | "completed"; text: string }) {
+function TodoLine({ theme, status, text }: { theme: PluginTheme; status: "pending" | "in_progress" | "completed" | "cancelled"; text: string }) {
   const s = useStyles(theme);
   const c = theme.colors;
   const { look } = useRowSetup();
   const pulse = usePulse(status === "in_progress");
   const [icon, color] =
-    status === "completed" ? ["CircleCheck", c.statusSuccess] : status === "in_progress" ? ["CircleDot", look.accent ?? c.accent] : ["Circle", c.foregroundMuted];
+    status === "completed" ? ["CircleCheck", c.statusSuccess] : status === "in_progress" ? ["CircleDot", look.accent ?? c.accent] : [status === "cancelled" ? "CircleSlash" : "Circle", c.foregroundMuted];
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
       <Icon name={icon} size={14} color={color} />

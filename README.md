@@ -1,5 +1,11 @@
 # morphise
 
+## Activities: recorded steps and workspace artifacts
+
+Steps reports the task list last published by the agent, not an independently verified execution plan. Lists from an earlier request are labeled **Last recorded** and start collapsed. Expand them to see their original request and recorded time. If no current list was published, Activities says so rather than inventing steps. Empty task updates clear older lists; completed OpenCode native task writes and cancelled tasks are preserved.
+
+The Artifacts card shows files saved from the current workspace, including its other chats. Other workspaces and records without a known workspace are excluded from that card. Files remain stored at project level, and project-wide agent artifact tools are unchanged.
+
 ## Goal-driven autonomous work
 
 Use `/morphise-swarm <outcome>` in an idle chat or a new draft, or approve a proposal in Activities. All new swarms track goals and verified outcomes. Add ` | acceptance criteria` when you want specific completion checks. The `/morphise-goal outcome | acceptance criteria` alias remains available. Open **Swarm** or Activities for task-first Work: unresolved tasks first, accepted work and detailed evidence collapsed. Existing board swarms retain their original runtime and history; this does not migrate or restart them.
@@ -254,7 +260,7 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 
 **Extras** (Settings → General → Extras) are switches for features ported from other plugins:
 
-- **Project artifacts** (on by default): agents save files they make for a project with `artifacts_save`, and Activities lists them, this chat's first.
+- **Project artifacts** (on by default): agents save files with `artifacts_save`. Activities lists only the current workspace's records, this chat's first; agent tools can still discover files across the project.
 - **Folder** (on by default): a file browser with compare and copy between folders.
 - **Agent UI cards** (on by default): agents can show interactive cards with `a2ui_render`. Cards already in a chat keep rendering when it is off.
 - **Notes pill** (on by default): a **Notes** pill above each chat's message box opens a large dialog with three notes, **Project**, **Workspace** and **Chat**, picked from a dropdown in the dialog's header. Each note is edited in place: the whole note shows rendered, and the line you are on shows its Markdown text. Enter continues a list, tasks have checkboxes that tick with one click, and the note saves every second while you type. The chat's note is the same one the Notes panel shows; the workspace's is stored on the workspace; project notes are one document on the host, keyed by project. The pill shows how many of the three have text ("Notes · 2"). The tabbed pill follows the attach pill of [Contextualise](https://github.com/monarchmaisuriya/contextualise) (the idea only).

@@ -3,7 +3,7 @@
 // an optional model helper (off by default). Plan: docs/2026-12-24-2344_activities-panel_plan.md.
 import { defineRpc, defineSettings, defineSubscription } from "@getpaseo/plugin";
 import { z } from "zod";
-import { runningTask, readSteps, taskIndex } from "./steps";
+import { runningTask, readSteps, taskIndex, stepIsTerminal } from "./steps";
 import { extractPrLinks, RecordedPrSchema } from "./workspace-pr";
 import { errorText, summarizeToolCall } from "./chat-view";
 import { collectEvidence, evidenceSchema, MAX_EVIDENCE } from "./evidence";
@@ -25,7 +25,7 @@ export const MAX_FAILED = 5;
 const MAX_FILES = 20;
 const MAX_CHANGED = 60;
 
-const stepSchema = z.object({ text: z.string(), status: z.enum(["pending", "in_progress", "completed"]) });
+const stepSchema = z.object({ text: z.string(), status: z.enum(["pending", "in_progress", "completed", "cancelled"]) });
 const itemRef = { id: z.string(), messageId: z.string().nullable(), turnId: z.string().nullable() };
 export const questionSchema = z.object({ ...itemRef, text: z.string(), answers: z.array(z.string().max(40)).max(4) });
 export const pasteSchema = z.object({ ...itemRef, label: z.string(), text: z.string() });
@@ -69,6 +69,8 @@ export const briefSchema = z.object({
   questions: z.array(questionSchema),
   permissions: z.array(permissionSchema),
   steps: z.array(stepSchema),
+  stepsSource: z.object({ at: z.string().nullable(), turnId: z.string().nullable(), requestAt: z.string().nullable(), request: z.string(), requestId: z.string().nullable().optional() }).nullable().optional(),
+  latestRequestId: z.string().nullable().optional(),
   prs: z.array(prSchema),
   failed: z.array(failedSchema),
   paste: z.array(pasteSchema),
@@ -94,6 +96,13 @@ export const briefSchema = z.object({
 export type Brief = z.infer<typeof briefSchema>;
 export type BriefState = Brief["state"];
 
+/** A task list belongs to its recorded request, not every later turn in the same chat. */
+export function stepsAreCurrent(brief: Pick<Brief, "stepsSource" | "activity" | "latestRequestId">): boolean {
+  const source = brief.stepsSource, latest = brief.activity[0];
+  if (!source || !latest) return false;
+  return !!source.requestId && source.requestId === brief.latestRequestId;
+}
+
 /** A brief with the items the person dismissed taken out, and the chat's members. */
 export const memberSchema = z.object({ agentId: z.string(), title: z.string().nullable(), state: briefSchema.shape.state, goal: z.string().nullable(), needsYou: z.number() });
 export type Member = z.infer<typeof memberSchema>;
@@ -103,7 +112,7 @@ export type BriefView = z.infer<typeof briefViewSchema>;
 const agentInput = z.object({ agentId: z.string().min(1).max(200) });
 export const briefRead = defineRpc({ name: "activities.read", input: agentInput, output: briefViewSchema });
 /** `fresh`: a person pressed Rebuild, so pull requests are checked again too. */
-export const briefRebuild = defineRpc({ name: "activities.rebuild", input: agentInput.extend({ fresh: z.boolean().optional() }), output: briefViewSchema });
+export const briefRebuild = defineRpc({ name: "activities.rebuild", input: agentInput.extend({ fresh: z.boolean().optional(), reset: z.boolean().optional() }), output: briefViewSchema });
 export const briefDismiss = defineRpc({ name: "activities.dismiss", input: agentInput.extend({ itemId: z.string().min(1).max(4200) }), output: z.object({ ok: z.literal(true) }) });
 /** The reply of a turn whose reply the panel was not sent. */
 export const briefReply = defineRpc({ name: "activities.reply", input: agentInput.extend({ at: z.string().min(1).max(64) }), output: z.object({ reply: z.string().nullable() }) });
@@ -307,7 +316,15 @@ const promptGoal = (request: string): Brief["goal"] => (request.trim() ? { text:
 export function buildBrief(agent: { id: string; parentAgentId: string | null; title: string | null }, entries: readonly Entry[], live: LiveState, outcomes: ReadonlyMap<string, "completed" | "failed" | "canceled">, now: number, earlier: Brief | null = null): Brief {
   const all = turns(entries);
   let steps: Brief["steps"] = [];
-  for (let index = entries.length - 1; index >= 0; index--) { const found = readSteps(entries[index]!.item); if (found) { steps = found; break; } }
+  let stepsSource: Brief["stepsSource"] = null;
+  let request: Entry | null = null;
+  for (const entry of entries) {
+    if (promptText(entry.item) !== null) request = entry;
+    const found = readSteps(entry.item);
+    if (found === null) continue;
+    steps = found;
+    stepsSource = { at: entry.timestamp ?? null, turnId: entry.turnId ?? null, requestAt: request?.timestamp ?? null, request: request ? oneLine(hideSecrets(promptText(request.item) ?? ""), PROMPT_CUT) : "", requestId: request ? str(record(request.item)?.messageId) || str(record(request.item)?.callId) || null : null };
+  }
   const prs: Brief["prs"] = [];
   // Pull requests the chat's own commands printed; a link a reply quotes is not shipping.
   for (const link of extractPrLinks(entries, true)) {
@@ -371,6 +388,8 @@ export function buildBrief(agent: { id: string; parentAgentId: string | null; ti
     questions: [],
     permissions: live.permissions.map((permission) => ({ id: permission.id, title: oneLine(hideSecrets(permission.title), 160) })),
     steps,
+    stepsSource,
+    latestRequestId: request ? str(record(request.item)?.messageId) || str(record(request.item)?.callId) || null : null,
     prs: prs.slice(-MAX_PRS),
     failed,
     paste: [],
@@ -399,7 +418,8 @@ export function joinBriefs(older: Brief, newer: Brief): Brief {
   const same = older.activity.find((turn) => turn.at !== null && turn.at === newer.activity.at(-1)?.at);
   // The oldest turn of a read has no plan before it to compare with, so a step it finished at once shows only in `older`.
   const activity = newer.activity.map((turn, index) => (index === newer.activity.length - 1 && same && same.finished.length > turn.finished.length ? { ...turn, finished: same.finished } : turn));
-  const steps = newer.steps.length ? newer.steps : older.steps;
+  const hasSnapshot = newer.stepsSource != null || newer.steps.length > 0;
+  const steps = hasSnapshot ? newer.steps : older.steps;
   const files = [...older.files, ...newer.files.filter((file) => !older.files.some((known) => sameFile(known.path, file.path)))];
   return {
     ...newer,
@@ -412,7 +432,8 @@ export function joinBriefs(older: Brief, newer: Brief): Brief {
     changed: newer.changed.reduce(withChange, older.changed).slice(-MAX_CHANGED),
     worktrees: joinWorktrees(older.worktrees, newer.worktrees),
     steps,
-    labels: newer.steps.length ? newer.labels : [...newer.labels, ...stepsLabel(steps)],
+    stepsSource: hasSnapshot ? newer.stepsSource : older.stepsSource,
+    labels: hasSnapshot ? newer.labels : [...newer.labels, ...stepsLabel(steps)],
   };
 }
 
@@ -511,7 +532,7 @@ export function memberOf(brief: Brief, dismissed: ReadonlySet<string>): Member {
 /** Whether a chat is offered its close-out list: only a top-level chat with nothing left to do: its steps are done, and neither it nor a member is working or asking. */
 export function offersCleanUp({ brief, members, cleanupBlocked }: BriefView): boolean {
   return !cleanupBlocked && !!brief && brief.state === "done" && brief.parentAgentId === null
-    && brief.steps.every((step) => step.status === "completed")
+    && brief.steps.every(stepIsTerminal)
     && brief.questions.length === 0 && brief.permissions.length === 0
     && members.every((member) => member.state !== "working" && member.state !== "waiting" && member.needsYou === 0);
 }

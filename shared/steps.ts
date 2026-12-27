@@ -1,12 +1,14 @@
 // An agent's steps (its to-do list), as the steps card shows them. Agents publish the whole list as
 // one `todo` timeline item each time it changes; the latest one is the current plan.
 
-export type StepStatus = "pending" | "in_progress" | "completed";
+export type StepStatus = "pending" | "in_progress" | "completed" | "cancelled";
 
 export interface Step {
   text: string;
   status: StepStatus;
 }
+
+export const stepIsTerminal = (step: Step) => step.status === "completed" || step.status === "cancelled";
 
 function record(value: unknown): Record<string, unknown> | null {
   return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : null;
@@ -16,11 +18,22 @@ function record(value: unknown): Record<string, unknown> | null {
 // agent's "doing" wording when it gave one.
 export function readSteps(item: unknown): Step[] | null {
   const todo = record(item);
+  if (todo?.type === "tool_call" && todo.name === "todowrite" && todo.status === "completed") {
+    const input = record(record(todo.detail)?.input);
+    if (!Array.isArray(input?.todos)) return null;
+    const tasks: Step[] = [];
+    for (const value of input.todos) {
+      const task = record(value);
+      if (typeof task?.content !== "string" || !task.content.trim() || !["pending", "in_progress", "completed", "cancelled"].includes(String(task.status))) return null;
+      tasks.push({ text: task.content, status: task.status as StepStatus });
+    }
+    return tasks;
+  }
   if (todo?.type !== "todo" || !Array.isArray(todo.items)) return null;
   return todo.items.flatMap((value) => {
     const step = record(value);
     if (!step || typeof step.text !== "string") return [];
-    const status: StepStatus = step.status === "pending" || step.status === "in_progress" || step.status === "completed" ? step.status : step.completed === true ? "completed" : "pending";
+    const status: StepStatus = step.status === "pending" || step.status === "in_progress" || step.status === "completed" || step.status === "cancelled" ? step.status : step.completed === true ? "completed" : "pending";
     const doing = status === "in_progress" && typeof step.activeForm === "string" && step.activeForm ? step.activeForm : null;
     return [{ text: doing ?? step.text, status }];
   });
@@ -28,11 +41,12 @@ export function readSteps(item: unknown): Step[] | null {
 
 function taskItems(item: unknown): { key: string; text: string; status: StepStatus }[] | null {
   const todo = record(item);
+  if (todo?.type === "tool_call") return readSteps(item)?.map(task => ({ ...task, key: `text:${task.text}` })) ?? null;
   if (todo?.type !== "todo" || !Array.isArray(todo.items)) return null;
   return todo.items.flatMap((value) => {
     const task = record(value);
     if (!task || typeof task.text !== "string") return [];
-    const status: StepStatus = task.status === "pending" || task.status === "in_progress" || task.status === "completed" ? task.status : task.completed === true ? "completed" : "pending";
+    const status: StepStatus = task.status === "pending" || task.status === "in_progress" || task.status === "completed" || task.status === "cancelled" ? task.status : task.completed === true ? "completed" : "pending";
     return [{ key: typeof task.id === "string" && task.id ? `id:${task.id}` : `text:${task.text}`, text: task.text, status }];
   });
 }
@@ -86,7 +100,7 @@ export function stepCounts(steps: readonly Step[]): { done: number; total: numbe
 // Nothing for no plan or an empty plan.
 export function cardMode(steps: readonly Step[] | null, finishedRecently: boolean, show: StepsShow = "unfinished"): "plan" | "done" | "hidden" {
   if (!steps || steps.length === 0) return "hidden";
-  if (steps.some((step) => step.status !== "completed")) return "plan";
+  if (steps.some((step) => !stepIsTerminal(step))) return "plan";
   return finishedRecently || show === "always" ? "done" : "hidden";
 }
 
