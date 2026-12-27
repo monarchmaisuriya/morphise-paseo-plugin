@@ -125,19 +125,29 @@ const REPLY_WIDTH_CSS = `:root[data-cp-rt-width] :is([data-testid="agent-chat-sc
 // The composer's pill bar: the chat rail lane that holds the pills' scroller.
 const TRACK_BAR = '[data-chat-rail-lane="true"]:has(> * > [data-testid="composer-track-scroll"], > * > * > [data-testid="composer-track-scroll"])';
 
-// Only single-select lists of plain labels fit the compact reply layout. Keep descriptions,
-// code previews, checkboxes and free-text-only forms in the native vertical flow.
-export const QUICK = `:root[data-cp-rt-replies="on"] ${QUESTION}:has([role="radiogroup"]):not(:has([data-testid="question-form-option-description"], [data-testid="question-form-option-preview"]))`;
-const NAV = `${QUICK} [data-testid="question-form-question-nav"]:has([role="tab"][aria-selected="true"][aria-label])`;
+// Every question gets the same surface. Only plain single-select labels use chips
+// and auto-advance; descriptions, previews and multiple choice stay stacked.
+const QUESTION_SURFACE = `:root[data-cp-rt-replies="on"] ${QUESTION}`;
+export const QUICK = `${QUESTION_SURFACE}:has([role="radiogroup"]):not(:has([data-testid="question-form-option-description"], [data-testid="question-form-option-preview"]))`;
+const STACKED = `${QUESTION_SURFACE}:not(:is(${QUICK}))`;
+const CHOICE = `${STACKED} :is([role="radio"], [role="checkbox"])`;
+const NAV = `${QUESTION_SURFACE} [data-testid="question-form-question-nav"]:has([role="tab"][aria-selected="true"][aria-label])`;
 const TAB = `${NAV} > [role="tab"]`;
 const REPLIES = `${QUICK} [role="radiogroup"]`;
 const REPLY = `${REPLIES} > [role="radio"]`;
 
 export const QUICK_REPLIES_CSS = `
-${QUICK} { padding: 14px !important; background-color: var(--cp-raised, var(--colors-surface1)) !important; border: 0 !important; border-radius: 14px !important; }
-${QUICK}:not(:has([data-testid="question-form-question-nav"]))::before { content: "Question for you"; font: 600 13px/18px system-ui; color: var(--cp-fg, var(--colors-foreground)); }
-${QUICK} [data-testid="question-form-current-question"] p { color: var(--cp-fg, var(--colors-foreground)) !important; }
-${QUICK} div:has(> [data-testid="question-form-current-question"]) { padding: 0 !important; }
+${QUESTION_SURFACE} { padding: 14px !important; background-color: var(--cp-raised, var(--colors-surface1)) !important; border: 0 !important; border-radius: 14px !important; }
+${QUESTION_SURFACE}:not(:has([data-testid="question-form-question-nav"]))::before { content: "Question for you"; font: 600 13px/18px system-ui; color: var(--cp-fg, var(--colors-foreground)); }
+${QUESTION_SURFACE} [data-testid="question-form-current-question"] p { color: var(--cp-fg, var(--colors-foreground)) !important; }
+${QUESTION_SURFACE} div:has(> [data-testid="question-form-current-question"]) { padding: 0 !important; }
+${CHOICE} { background-color: var(--cp-control, var(--colors-surface2)) !important; border-radius: 9px !important; padding: 10px 12px !important; min-height: 44px !important; }
+${CHOICE}:hover { background-color: color-mix(in srgb, var(--cp-control, var(--colors-surface2)), var(--cp-fg, var(--colors-foreground)) 8%) !important; }
+${CHOICE}:focus-visible { outline: 2px solid var(--cp-accent, var(--colors-accent)) !important; outline-offset: 1px !important; }
+${CHOICE}[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--cp-accent, var(--colors-accent)) !important; }
+${CHOICE} p { color: var(--cp-fg, var(--colors-foreground)) !important; overflow-wrap: anywhere !important; }
+${CHOICE} [data-testid="question-form-option-description"] p { color: var(--cp-muted, var(--colors-foreground-muted)) !important; font-size: 12px !important; line-height: 18px !important; }
+${STACKED} [role="radiogroup"], ${STACKED} div:has(> [role="checkbox"]) { gap: 8px !important; }
 /* The selected tab supplies Paseo's count. Keep the original tab targets and focus order. */
 ${NAV} { position: relative !important; flex-flow: row wrap !important; justify-content: flex-end !important; gap: 0 !important; padding: 0 !important; padding-inline-start: 120px !important; }
 ${TAB} { position: static !important; display: flex !important; align-items: center !important; justify-content: center !important; background: transparent !important; border: 0 !important; padding: 0 !important; width: 24px !important; min-height: 28px !important; }
@@ -153,6 +163,10 @@ ${QUICK}:has([role="tab"][aria-selected="true"] + [role="tab"]) [data-testid="qu
 ${QUICK}:has([role="tab"][aria-selected="true"] + [role="tab"]) > div:last-child:has([data-testid="question-form-primary-action"][aria-disabled="true"])::after { content: "Select to continue"; align-self: center; color: var(--cp-muted, var(--colors-foreground-muted)); font: 400 12px/18px system-ui; }
 ${QUICK} div:has(> [role="radiogroup"]), ${REPLIES} { flex-direction: row !important; align-items: center !important; flex-wrap: wrap !important; gap: 8px !important; }
 ${REPLIES}, ${REPLY} { max-width: 100% !important; }
+${REPLIES}[data-cp-question-rows="true"] { width: 100% !important; flex-direction: column !important; align-items: stretch !important; }
+${REPLIES}[data-cp-question-rows="true"] > [role="radio"] { width: 100% !important; }
+${REPLIES}[data-cp-question-measure="true"] > [role="radio"] { width: max-content !important; max-width: none !important; flex: none !important; }
+${REPLIES}[data-cp-question-measure="true"] > [role="radio"] p { white-space: nowrap !important; }
 ${REPLY} { background-color: var(--cp-control, var(--colors-surface2)) !important; padding: 7px 12px !important; min-height: 36px !important; border-radius: 9px !important; }
 ${REPLY}:hover { background-color: color-mix(in srgb, var(--cp-control, var(--colors-surface2)), var(--cp-fg, var(--colors-foreground)) 8%) !important; }
 ${REPLY}:focus-visible { outline: 2px solid var(--cp-accent, var(--colors-accent)) !important; outline-offset: 1px !important; }
@@ -169,12 +183,12 @@ ${REPLY}[aria-checked="true"] { background-color: color-mix(in srgb, var(--cp-co
 ${REPLIES} + div:has(input:placeholder-shown):not(:focus-within) { width: fit-content !important; max-width: 100% !important; background-color: transparent !important; }
 ${REPLIES} + div input:placeholder-shown:not(:focus) { field-sizing: content; min-width: 48px !important; max-width: 100% !important; background-color: transparent !important; }
 ${REPLIES} + div:has(input:not(:placeholder-shown), input:focus) { width: 100% !important; }
-${QUICK} > div:last-child { flex-direction: row !important; justify-content: space-between !important; flex-wrap: wrap !important; }
-${QUICK} :is([data-testid="question-form-dismiss"], [data-testid="question-form-primary-action"]) { background-color: transparent !important; border-color: transparent !important; min-height: 36px !important; padding: 0 4px !important; }
-${QUICK} [data-testid="question-form-primary-action"], ${QUICK} [data-testid="question-form-primary-action"] * { color: var(--cp-accent, var(--colors-accent)) !important; }
-${QUICK} [data-testid="question-form-primary-action"] svg { stroke: var(--cp-accent, var(--colors-accent)) !important; }
+${QUESTION_SURFACE} > div:last-child { flex-direction: row !important; justify-content: space-between !important; flex-wrap: wrap !important; }
+${QUESTION_SURFACE} :is([data-testid="question-form-dismiss"], [data-testid="question-form-primary-action"]) { background-color: transparent !important; border-color: transparent !important; min-height: 36px !important; padding: 0 4px !important; }
+${QUESTION_SURFACE} [data-testid="question-form-primary-action"], ${QUESTION_SURFACE} [data-testid="question-form-primary-action"] * { color: var(--cp-accent, var(--colors-accent)) !important; }
+${QUESTION_SURFACE} [data-testid="question-form-primary-action"] svg { stroke: var(--cp-accent, var(--colors-accent)) !important; }
 @media (any-pointer: coarse) {
-  ${REPLY}, ${QUICK} :is([role="tab"], [data-testid="question-form-dismiss"], [data-testid="question-form-primary-action"]) { min-height: 44px !important; }
+  ${REPLY}, ${QUESTION_SURFACE} :is([role="tab"], [data-testid="question-form-dismiss"], [data-testid="question-form-primary-action"]) { min-height: 44px !important; }
 }
 `;
 

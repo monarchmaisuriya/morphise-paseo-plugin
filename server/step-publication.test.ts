@@ -11,7 +11,7 @@ function setup(provider = "dummy") {
   publication.register({ handle: (definition: { name: string }, handler: Function) => handlers.set(definition.name, handler), addHook: () => () => {} } as unknown as PluginServerContext);
   const request = { agentId: "caller", workspaceId: "w", provider, purpose: "interactive", background: false, metadata: {}, env: {}, tools: [], appendSystemPrompt: ["Existing instruction"], capabilities: { tools: true, disabledTools: [], appendSystemPrompt: true, mcpServers: true } } as unknown as PluginSessionOpenRequest;
   let requestId = "first-request", turnId = "turn-1";
-  const rows: any[] = [];
+  const rows: any[] = [], past: any[] = [];
   const refs: string[] = [];
   const controller = new AbortController();
   const context = {
@@ -21,13 +21,13 @@ function setup(provider = "dummy") {
       return {
         refresh: async () => ({ agent: { id, provider, activeTurn: { turnId } } }),
         timeline: {
-          refetch: async () => ({ entries: [{ turnId, timestamp: "2026-12-27T10:00:00Z", item: { type: "user_message", text: "Verify the change", messageId: requestId } }, ...rows.map(item => ({ turnId, timestamp: "2026-12-27T10:01:00Z", item }))] }),
+          refetch: async (options: { limit: number }) => ({ entries: [...(options.limit > 1 ? past : []), { turnId, timestamp: "2026-12-27T10:00:00Z", item: { type: "user_message", text: "Verify the change", messageId: requestId } }, ...rows.map(item => ({ turnId, timestamp: "2026-12-27T10:01:00Z", item }))] }),
           append: async (item: unknown) => { rows.push({ ...(item as object), pluginId: "morphise" }); return { seq: rows.length, epoch: "e" }; },
         },
       };
     } } },
   } as unknown as AgentToolContext;
-  return { publication, request, context, rows, refs, handlers, controller, document, nextRequest: () => { requestId = "next-request"; turnId = "turn-2"; } };
+  return { publication, request, context, rows, refs, handlers, controller, document, nextRequest: () => { past.push(...rows.splice(0).map(item => ({ turnId, timestamp: "2026-12-27T10:01:00Z", item }))); requestId = "next-request"; turnId = "turn-2"; } };
 }
 
 test.each(["claude", "codex", "opencode", "copilot", "pi", "mistral-vibe", "custom-provider"])("%s receives the same publication contract when session tools are supported", async provider => {
@@ -60,6 +60,72 @@ test("another request rejects an old token instead of attributing old work to th
   s.nextRequest();
   await expect(s.publication.tool.execute({ action: "update", request_id: "first-request", steps: [{ text: "Old work", status: "completed" }] }, s.context)).rejects.toThrow("request changed");
   expect(s.rows).toEqual([]);
+});
+
+test("a follow-up recovers the prior list and explicitly reconciles it under the new request", async () => {
+  const s = setup();
+  await s.publication.open({ request: s.request });
+  await s.publication.tool.execute({ action: "update", request_id: "first-request", steps: [{ text: "Design", status: "in_progress" }] }, s.context);
+  s.nextRequest();
+  const read = await s.publication.tool.execute({ action: "read" }, s.context);
+  expect(read.structuredContent).toMatchObject({ request_id: "next-request", steps: [{ text: "Design", status: "in_progress" }], steps_source: { requestId: "first-request" }, needs_reconciliation: true });
+  await expect(s.publication.tool.execute({ action: "update", request_id: "first-request", steps: [{ text: "Design", status: "completed" }] }, s.context)).rejects.toThrow("request changed");
+  await s.publication.tool.execute({ action: "update", request_id: "next-request", steps: [{ text: "Design", status: "completed" }] }, s.context);
+  expect(s.rows[0].data.source.requestId).toBe("next-request");
+  expect(s.rows[0].data.steps[0].status).toBe("completed");
+  await s.publication.tool.execute({ action: "update", request_id: "next-request", steps: [{ text: "Build", status: "pending" }] }, s.context);
+  await expect(s.publication.tool.execute({ action: "update", request_id: "first-request", steps: [{ text: "Design", status: "completed" }] }, s.context)).rejects.toThrow("request changed");
+});
+
+test("read pages past a long active turn to recover the latest list", async () => {
+  const s = setup();
+  await s.publication.open({ request: s.request });
+  await s.publication.tool.execute({ action: "update", request_id: "first-request", steps: [{ text: "Design", status: "in_progress" }] }, s.context);
+  const saved = s.rows[0];
+  const calls: string[] = [];
+  const handle = s.context.paseo.agents.ref("caller");
+  const context = { ...s.context, paseo: { agents: { ref: () => ({ ...handle, timeline: { ...handle.timeline, refetch: async ({ direction }: { direction: string }) => {
+    calls.push(direction);
+    return direction === "tail" ? { entries: [{ turnId: "turn-1", item: { type: "user_message", messageId: "followup", text: "Continue" } }, ...Array.from({ length: 250 }, () => ({ item: { type: "assistant_message", text: "working" } }))], hasOlder: true, startCursor: { epoch: "e", seq: 100 } } : { entries: [{ item: saved }], hasOlder: false };
+  } } }) } } } as unknown as AgentToolContext;
+  const result = await s.publication.tool.execute({ action: "read" }, context);
+  expect(result.structuredContent).toMatchObject({ request_id: "followup", steps: [{ text: "Design", status: "in_progress" }], needs_reconciliation: true });
+  expect(calls).toEqual(["tail", "before"]);
+});
+
+test("late reconciliation cannot replace tasks, clear them or reopen completed work", async () => {
+  const s = setup();
+  await s.publication.open({ request: s.request });
+  await s.publication.tool.execute({ action: "update", request_id: "first-request", steps: [{ text: "Design", status: "completed" }] }, s.context);
+  s.nextRequest();
+  for (const steps of [[], [{ text: "Another task", status: "completed" }], [{ text: "Design", status: "in_progress" }]]) {
+    await expect(s.publication.tool.execute({ action: "update", request_id: "first-request", steps }, s.context)).rejects.toThrow("request changed");
+  }
+  expect(s.rows).toEqual([]);
+});
+
+test("a queued late completion cannot overtake a current-request replacement", async () => {
+  const s = setup();
+  await s.publication.open({ request: s.request });
+  await s.publication.tool.execute({ action: "update", request_id: "first-request", steps: [{ text: "Design", status: "in_progress" }] }, s.context);
+  s.nextRequest();
+  const current = s.publication.tool.execute({ action: "update", request_id: "next-request", steps: [{ text: "Build", status: "pending" }] }, s.context);
+  const late = s.publication.tool.execute({ action: "update", request_id: "first-request", steps: [{ text: "Design", status: "completed" }] }, s.context);
+  await current;
+  await expect(late).rejects.toThrow("request changed");
+  expect(s.rows).toHaveLength(1);
+  expect(s.rows[0].data.steps).toEqual([{ text: "Build", status: "pending" }]);
+});
+
+test("a newer native list blocks reconciliation of an older published list", async () => {
+  const s = setup();
+  await s.publication.open({ request: s.request });
+  await s.publication.tool.execute({ action: "update", request_id: "first-request", steps: [{ text: "Design", status: "in_progress" }] }, s.context);
+  s.nextRequest();
+  s.rows.push({ type: "todo", items: [{ text: "Native task", status: "pending" }] });
+  const read = await s.publication.tool.execute({ action: "read" }, s.context);
+  expect(read.structuredContent).toMatchObject({ steps: [{ text: "Native task", status: "pending" }], steps_source: null });
+  await expect(s.publication.tool.execute({ action: "update", request_id: "first-request", steps: [{ text: "Design", status: "completed" }] }, s.context)).rejects.toThrow("request changed");
 });
 
 test("unsupported and policy-blocked opens replace per-agent support and attach no tool", async () => {

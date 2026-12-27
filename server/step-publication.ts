@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { defineAgentTool, type AgentToolContext, type PluginServerContext, type PluginSessionOpenRequest } from "@getpaseo/plugin/server";
-import { STEPS_UPDATE_TOOL, STEPS_PUBLICATION_KIND, readStepsSupport, stepsUpdateInput, stepsPublication, type StepsSupport } from "../shared/step-publication";
+import { STEPS_UPDATE_TOOL, STEPS_PUBLICATION_KIND, readPublishedSteps, readStepsSupport, stepsUpdateInput, stepsPublication, type StepsSupport } from "../shared/step-publication";
+import { readSteps } from "../shared/steps";
 import { activeProfile, type ProfileDocument } from "../shared/document";
 import { promptText } from "../shared/chat-brief";
 import { hideSecrets } from "../shared/secret-text";
@@ -9,12 +10,13 @@ import { TITLE_HELPER } from "./titles";
 import type { SettingsState } from "./settings-watch";
 
 interface ProfileReader { read(): Promise<SettingsState<ProfileDocument>> }
-export const STEPS_INSTRUCTION = "For multi-step work, keep the user's Steps updated with morphise_steps_update. First call action:read to get the current request_id and existing recorded steps. Then call action:update with that request_id and the complete steps list (text and pending/in_progress/completed/cancelled). Update as work advances; [] explicitly clears. Re-read after a new request or provider switch. Use this one list instead of a separate native planning list. Do not invent completion evidence or mark blocked work completed. Short replies need no task list.";
+export const STEPS_INSTRUCTION = "For multi-step work, keep the user's Steps updated with morphise_steps_update. Read at the start of each request and after any request-changed rejection. Read returns the current request_id, latest recorded steps and steps_source. If needs_reconciliation is true, reconcile that list before starting another: explicitly publish the revised full list under the current request_id, retaining unfinished work and finishing or cancelling prior tasks only with evidence. Do not leave completed work reported in progress. Publish at each milestone and before your final reply, including when the work ends in a preview or decision. Never mark blocked work completed. Use pending/in_progress/completed/cancelled; [] explicitly clears the current list. Keep one list, not a separate native plan. Short replies need no new list, but still reconcile prior work when relevant.";
 
 const excluded = (agent: { background: boolean; metadata: Readonly<Record<string, unknown>> }) => agent.background || agent.metadata[TITLE_HELPER] === true || agent.metadata["morphise.briefHelper"] === true || typeof agent.metadata[GOAL_KEY] === "string";
 
 export function createStepsPublication(profile: ProfileReader) {
   const support = new Map<string, StepsSupport>();
+  const updates = new Map<string, Promise<unknown>>();
   const enabled = async () => { const state = await profile.read(); return state.status === "ready" && activeProfile(state.values).sidebar.view.stepsCard !== false; };
   const source = async (context: AgentToolContext) => {
     context.signal.throwIfAborted();
@@ -24,32 +26,49 @@ export function createStepsPublication(profile: ProfileReader) {
     const found = await handle.refresh();
     const turnId = found?.agent.activeTurn?.turnId;
     if (!found || found.agent.provider !== context.agent.provider || !turnId) throw new Error("No matching active provider turn. Do not publish stale steps.");
-    const page = await handle.timeline.refetch({ direction: "tail", limit: 1, wholeTurns: true });
+    const page = await handle.timeline.refetch({ direction: "tail", limit: 200, wholeTurns: true });
+    if (page.gap || page.staleCursor) throw new Error("Steps history is incomplete. Read Steps again; no task list was changed.");
     const entry = [...page.entries].reverse().find(entry => entry.turnId === turnId && promptText(entry.item) !== null);
     if (!entry) throw new Error("Current request is not available. No steps were changed.");
     const item = entry.item as { messageId?: string; callId?: string };
     const requestId = item.messageId || item.callId;
     if (!requestId) throw new Error("Current request has no stable identity. No steps were changed.");
-    return { handle, requestId, turnId, data: { requestId, requestAt: entry.timestamp ?? null, request: hideSecrets(promptText(entry.item) ?? "").slice(0, 1200), turnId }, page };
+    let history = page;
+    let latest = [...history.entries].reverse().find(row => readSteps(row.item) !== null);
+    while (!latest && history.hasOlder) {
+      const cursor = history.startCursor;
+      if (!cursor) throw new Error("Steps history is incomplete. No task list was changed.");
+      history = await handle.timeline.refetch({ direction: "before", cursor, limit: 200, wholeTurns: true });
+      if (history.gap || history.staleCursor || (history.hasOlder && (!history.startCursor || history.startCursor.epoch !== cursor.epoch || history.startCursor.seq >= cursor.seq))) throw new Error("Steps history changed while reading. Read Steps again; no task list was changed.");
+      latest = [...history.entries].reverse().find(row => readSteps(row.item) !== null);
+    }
+    return { handle, requestId, turnId, data: { requestId, requestAt: entry.timestamp ?? null, request: hideSecrets(promptText(entry.item) ?? "").slice(0, 1200), turnId }, latest };
   };
   const tool = defineAgentTool({
     name: STEPS_UPDATE_TOOL,
     title: "Update Steps",
-    description: STEPS_INSTRUCTION + " Writes only your own chat. Read returns the request token; update rejects another request's token. Whole-list replacement, maximum 100 tasks of 1000 characters.",
+    description: STEPS_INSTRUCTION + " Writes only your own chat. Updates require the current request token; older tokens are rejected. Whole-list replacement, maximum 100 tasks of 1000 characters.",
     input: stepsUpdateInput,
     async execute(raw, context) {
       const input = stepsUpdateInput.parse(raw);
-      const current = await source(context);
-      if (input.action === "read") {
-        const { latestSteps } = await import("../shared/steps");
-        const result = { request_id: current.requestId, request: current.data.request, steps: latestSteps(current.page.entries) };
-        return { text: JSON.stringify(result), structuredContent: result };
-      }
-      if (input.request_id !== current.requestId) throw new Error("The request changed. Read Steps again; no update was published.");
-      const payload = stepsPublication.parse({ steps: input.steps, source: current.data });
-      context.signal.throwIfAborted();
-      await current.handle.timeline.append({ type: "plugin", id: `steps:${randomUUID()}`, kind: STEPS_PUBLICATION_KIND, version: 1, data: payload });
-      return { text: payload.steps.length ? `Recorded ${payload.steps.length} steps for this request.` : "Cleared the task list for this request.", structuredContent: { request_id: current.requestId, count: payload.steps.length } };
+      const next = (updates.get(context.agent.id) ?? Promise.resolve()).catch(() => undefined).then(async () => {
+        const current = await source(context);
+        const saved = readPublishedSteps(current.latest?.item);
+        if (input.action === "read") {
+          const result = { request_id: current.requestId, request: current.data.request, steps: readSteps(current.latest?.item), steps_source: saved?.source ?? null, needs_reconciliation: !!saved?.steps.length && saved.source.requestId !== current.requestId };
+          return { text: JSON.stringify(result), structuredContent: result };
+        }
+        if (input.request_id !== current.requestId) {
+          throw new Error("The request changed. Read Steps to recover the latest saved list, reconcile its actual progress, and publish the full list with the current request_id. No update was published.");
+        }
+        const payload = stepsPublication.parse({ steps: input.steps, source: current.data });
+        context.signal.throwIfAborted();
+        await current.handle.timeline.append({ type: "plugin", id: `steps:${randomUUID()}`, kind: STEPS_PUBLICATION_KIND, version: 1, data: payload });
+        return { text: payload.steps.length ? `Recorded ${payload.steps.length} steps for this request.` : "Cleared the task list for this request.", structuredContent: { request_id: current.requestId, count: payload.steps.length } };
+      });
+      updates.set(context.agent.id, next);
+      try { return await next; }
+      finally { if (updates.get(context.agent.id) === next) updates.delete(context.agent.id); }
     },
   });
   return {
