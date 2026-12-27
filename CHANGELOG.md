@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.225.2 - 2026-12-27
+
+- Steps now leads with No current steps when the latest request has no updated list. Earlier work is behind View previous steps, without a historical progress bar or a long warning.
+- Task list details holds a readable date and the original request. Unknown ownership remains Saved steps. Replacement lists reset disclosures; status-only updates keep the reader's choice.
+- The new history and details buttons have 44px compact touch targets. Current task progress and workspace artifact scoping are unchanged.
+
 ## 0.225.1 - 2026-12-27
 
 - Steps keeps its source request and labels older lists as last recorded instead of treating chat activity as task execution. Explicit empty updates clear prior lists, and completed native OpenCode task writes retain cancellation.

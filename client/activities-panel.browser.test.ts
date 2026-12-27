@@ -11,16 +11,39 @@ const noOverflow=async(label)=>assert.equal(await p.evaluate(()=>document.docume
 for(const [width,compact] of [[390,true],[300,false],[1280,false]]){
   await p.setViewportSize({width,height:1100});
   await render('oldsteps',compact);
-  const recorded=p.getByRole('button',{name:'Show Steps, Last recorded · 0 of 2 done · 1 cancelled',exact:true});
+  await p.getByText('No current steps',{exact:true}).waitFor();
+  const recorded=p.getByRole('button',{name:'View previous steps',exact:true});
   await recorded.waitFor();
-  assert.equal(await p.getByText('Earlier project port (reported in progress)',{exact:true}).count(),0,'old steps start collapsed');
+  if(compact){const target=await recorded.boundingBox();assert.ok(target.height>=44&&target.width>=44,'history touch target is 44px');}
+  assert.equal(await p.getByRole('progressbar').count(),0,'no previous progress in the default view');
+  assert.equal(await p.getByText('Earlier project port',{exact:true}).count(),0,'source prompt is hidden by default');
+  if(process.env.MORPHISE_SCREENSHOTS)await p.screenshot({path:process.env.MORPHISE_SCREENSHOTS+'/steps-previous-'+width+'.png'});
+  assert.equal(await p.getByText('Earlier project port (not finished)',{exact:true}).count(),0,'old steps start collapsed');
   await recorded.focus();await p.keyboard.press('Enter');
-  await p.getByText('Earlier project port (reported in progress)',{exact:true}).waitFor();
-  await p.getByText(/No task list was published for the latest request/).waitFor();
+  await p.getByText('Earlier project port (not finished)',{exact:true}).waitFor();
+  assert.equal(await p.getByRole('progressbar').count(),0,'old progress is not current progress');
+  assert.equal(await p.getByText(/Recorded 2026-/).count(),0,'no raw timestamp');
+  await p.getByRole('button',{name:'Task list details',exact:true}).click();
+  await p.getByText('Earlier project port',{exact:true}).waitFor();
+  if(compact){const target=await p.getByRole('button',{name:'Hide task list details',exact:true}).boundingBox();assert.ok(target.height>=44&&target.width>=44,'details touch target is 44px');}
+  await p.evaluate(()=>{window.replaceStepContent();window.fixture.emit({event:{type:'rewind'}})});
+  await p.getByRole('button',{name:'View previous steps',exact:true}).waitFor();
+  await p.getByRole('button',{name:'View previous steps',exact:true}).click();
+  await p.getByRole('button',{name:'Task list details',exact:true}).waitFor();
+  await p.getByRole('button',{name:'Task list details',exact:true}).click();
+  assert.equal(await p.getByText(/2026-12-25T/).count(),0,'date is human-readable');
+  await p.evaluate(()=>{window.replacePreviousSteps('replacement-source');window.fixture.emit({event:{type:'rewind'}})});
+  await p.getByRole('button',{name:'View previous steps',exact:true}).waitFor();
+  assert.equal(await p.getByText('Earlier project port (not finished)',{exact:true}).count(),0,'replacement list resets expansion in place');
+  await p.getByRole('button',{name:'View previous steps',exact:true}).click();
+  await p.getByRole('button',{name:'Task list details',exact:true}).waitFor();
+  assert.equal(await p.getByText('Earlier project port',{exact:true}).count(),0,'replacement source details reset in place');
+  await p.evaluate(()=>window.replacePreviousSteps('old-request'));
   await p.getByText('Dropped branch (cancelled)',{exact:true}).waitFor();
   assert.equal(await p.getByText(/Earlier project port \(running\)/).count(),0,'chat activity cannot mark an old task running');
   await noOverflow('recorded steps '+width);
-  await render('partialsteps',compact);await p.getByText(/Task history is incomplete/).waitFor();assert.equal(await p.getByText('No task list has been published for this request.',{exact:true}).count(),0);
+  await render('unknownsteps',compact);await p.getByText('Saved steps',{exact:true}).waitFor();assert.equal(await p.getByText('No current steps',{exact:true}).count(),0);await p.getByRole('button',{name:'View saved steps',exact:true}).click();await p.getByText('Saved task',{exact:true}).waitFor();
+  await render('partialsteps',compact);await p.getByText('Step history incomplete',{exact:true}).waitFor();assert.equal(await p.getByText('No current steps',{exact:true}).count(),0);
   await render('chat',compact,'dark','mixed');await p.getByRole('button',{name:'Open artifact Workspace report',exact:true}).waitFor();
   assert.equal(await p.getByRole('button',{name:'Open artifact Other workspace report',exact:true}).count(),0);
   assert.equal(await p.getByRole('button',{name:'Open artifact Unknown workspace report',exact:true}).count(),0);

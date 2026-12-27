@@ -2,7 +2,7 @@
 
 ## Activities: recorded steps and workspace artifacts
 
-Steps reports the task list last published by the agent, not an independently verified execution plan. Lists from an earlier request are labeled **Last recorded** and start collapsed. Expand them to see their original request and recorded time. If no current list was published, Activities says so rather than inventing steps. Empty task updates clear older lists; completed OpenCode native task writes and cancelled tasks are preserved.
+Steps reports the agent's task list, not independently verified completion. When the latest request has no updated list, the card says **No current steps**. **View previous steps** opens earlier work without presenting it as current progress. **Task list details** shows its date and original request. Lists with unknown ownership are labeled **Saved steps**. Empty task updates clear older lists; completed OpenCode native task writes and cancelled tasks are preserved.
 
 The Artifacts card shows files saved from the current workspace, including its other chats. Other workspaces and records without a known workspace are excluded from that card. Files remain stored at project level, and project-wide agent artifact tools are unchanged.
 
