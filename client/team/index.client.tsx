@@ -11,12 +11,21 @@ import { createSwarmPanel } from "./components/SwarmPanel";
 import { SettingsScreen } from "./SettingsScreen";
 import { messages } from "./i18n";
 import { addSwarmCommand } from "./start";
+import { GoalWorkPanel } from "./GoalWork";
+import { startGoal } from "../../shared/team/goal";
 
 export default function contribute(client: PluginClientContext) {
   return registerTeamParts((track) => {
     track(loadSwarmSettingsAtStartup(client));
     track(startSwarmChromeController(client));
     track(addSwarmCommand(client));
+    track(client.addAgentPanel({ id: "goal-work", title: "Goal Work", icon: "ListChecks", locations: ["explorer", "workspace"], Component: GoalWorkPanel }));
+    track(client.addSlashCommand({ name: "morphise-goal", context: "agent", description: "Run an autonomous goal with explicit acceptance and safe recovery. Existing swarms are unchanged.", argumentHint: "goal | acceptance criteria", async onSubmit({ args, agent, workspaceLayout }) {
+      const split = args.indexOf("|");
+      if (split < 1 || !args.slice(split + 1).trim()) throw new Error("Use /morphise-goal goal | explicit acceptance criteria. Existing user permissions remain in force.");
+      await client.rpc(startGoal, { agentId: agent.id, goal: args.slice(0, split).trim(), criteria: args.slice(split + 1).trim() });
+      workspaceLayout.open({ panelId: "morphise/goal-work", params: { agentId: agent.id } });
+    } }));
     track(client.addAgentPanel({
       id: SWARM_PANEL_ID,
       title: messages.message("swarm"),

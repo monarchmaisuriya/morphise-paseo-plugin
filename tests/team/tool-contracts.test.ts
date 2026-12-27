@@ -9,6 +9,7 @@ import { createSwarmTool } from "../../server/swarm";
 import { saveArtifactTool, listArtifactsTool, readArtifactTool } from "../../server/project-artifacts/tools";
 import { renderTool } from "../../server/a2ui/render-tool";
 import { createShowTool } from "../../server/show";
+import { goalTools } from "../../server/team/goal-tools";
 
 const manifest = (worker: boolean) => swarmTools(new SwarmRuntime(), worker).map(tool => ({
   name: tool.name, title: tool.title, description: tool.description, inputSchema: z.toJSONSchema(tool.input),
@@ -45,6 +46,7 @@ it("keeps factory-created and singleton Morphise contracts stable across session
   const definitions = new Map<string, unknown>();
   const tools = () => [
     ...swarmTools(new SwarmRuntime()), ...swarmTools(new SwarmRuntime(), true),
+    ...goalTools(new SwarmRuntime(), false), ...goalTools(new SwarmRuntime(), true),
     ...createAgentTools({} as never), createSwarmTool({} as never),
     saveArtifactTool, listArtifactsTool, readArtifactTool, renderTool,
     createShowTool({ windows: {} as never, enabled: async () => true, log: () => {} }),
