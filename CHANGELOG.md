@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.226.0 - 2026-12-27
+
+- Tool-capable providers receive one shared Steps publisher at every interactive open, including provider changes, instead of relying on Claude-only task instructions. Native task history remains readable.
+- Request-token updates publish complete caller-only lists to the chat timeline, including explicit clearing and cancellation. Unsupported delivery and blocked tools show a reason beside Steps.
+- Keep permissions authoritative and goal Work separate. Real isolated verification covered OpenCode publication and a same-chat switch to Codex, including completion and clearing.
+
 ## 0.225.2 - 2026-12-27
 
 - Steps now leads with No current steps when the latest request has no updated list. Earlier work is behind View previous steps, without a historical progress bar or a long warning.

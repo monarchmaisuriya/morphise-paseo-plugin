@@ -106,4 +106,4 @@ VERIFY: ran `npm run typecheck`: PASS (exit 0), provider-steps-types-reviewed.lo
 
 ## Parked
 
-Merge/release/install of this task not yet authorized. Do not reload active chats as a verification shortcut.
+None. Approved closing actions: merge PR #296 into main, publish v0.226.0 at its merge commit, update the existing local morphise plugin to v0.226.0. Do not reload active chats as a verification shortcut. No daemon restart.
