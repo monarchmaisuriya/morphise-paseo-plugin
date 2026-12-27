@@ -10,7 +10,8 @@ import { registerSiteIcons } from "./server/site-icons";
 import { registerAutoFixServer } from "./server/auto-fix.register";
 import { readImageFile, readTextFile, revealPath } from "./server/files";
 import { watchSettings } from "./server/settings-watch";
-import { createPlanInstruction, createPlanTools } from "./server/plan-tools";
+import { createPlanTools } from "./server/plan-tools";
+import { createStepsPublication } from "./server/step-publication";
 import { createTurnRecap } from "./server/turn-recap";
 import { registerAgentActions } from "./server/agent-actions";
 import { registerEditorTargets } from "./server/editor-targets";
@@ -144,8 +145,9 @@ export default function contribute(server: PluginServerContext) {
   // While the steps card is on, Claude agents launch with Claude Code's task-list tools, so they
   // publish the plan the card draws (newer models do not get those tools by default).
   const stopPlanTools = server.addHook("agent.open.before", createPlanTools(profile));
-  // ...and each new one is asked to keep that plan, since Claude Code only lists the tools by name.
-  const stopPlanInstruction = server.addHook("agent.create.before", createPlanInstruction(profile));
+  const stepsPublication = createStepsPublication(profile);
+  const stopStepsPublication = stepsPublication.register(server);
+  const stopPlanInstruction = server.addHook("agent.open.before", stepsPublication.open);
   // The daemon side of Morphise's chat rows, pages and media (ported code, credits in NOTICE.md).
   const stopPolish = [registerMedia, (polish: PluginServerContext, reader: typeof profile) => registerPages(polish, reader, bookmarks), registerUpdate].map((register) => register(server, profile));
   // Shell commands the user runs from a chat (/run, Run buttons), ported from Shell Yeah (see NOTICE.md).
@@ -187,6 +189,7 @@ export default function contribute(server: PluginServerContext) {
     stopRecap();
     stopPlanTools();
     stopPlanInstruction();
+    stopStepsPublication();
     stopPolish.forEach((stop) => stop());
     keeper.dispose();
     // Marks running commands interrupted and ends their processes before the plugin stops.

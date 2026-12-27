@@ -2,6 +2,10 @@
 
 ## Activities: recorded steps and workspace artifacts
 
+For multi-step work, tool-capable providers receive the same `morphise_steps_update` publisher at session open, including after provider changes. It reads the current request token and publishes full task-list replacements to that chat's timeline. Empty updates clear the list. Disabled tool policies and unsupported delivery remain authoritative and are reported beside Steps. Goal-driven swarms use their own Work view instead of a second task list.
+
+Publication is agent-reported: the model still has to call the tool, and task completion is not independent verification. Active sessions receive new open-time instructions on their next normal open; installing the plugin does not interrupt a running turn. Real runtime verification covers only the providers explicitly listed in the release evidence, not every custom provider.
+
 Steps reports the agent's task list, not independently verified completion. When the latest request has no updated list, the card says **No current steps**. **View previous steps** opens earlier work without presenting it as current progress. **Task list details** shows its date and original request. Lists with unknown ownership are labeled **Saved steps**. Empty task updates clear older lists; completed OpenCode native task writes and cancelled tasks are preserved.
 
 The Artifacts card shows files saved from the current workspace, including its other chats. Other workspaces and records without a known workspace are excluded from that card. Files remain stored at project level, and project-wide agent artifact tools are unchanged.

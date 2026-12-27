@@ -42,6 +42,7 @@ for(const [width,compact] of [[390,true],[300,false],[1280,false]]){
   await p.getByText('Dropped branch (cancelled)',{exact:true}).waitFor();
   assert.equal(await p.getByText(/Earlier project port \(running\)/).count(),0,'chat activity cannot mark an old task running');
   await noOverflow('recorded steps '+width);
+  await p.evaluate(()=>{window.fixture.stepsSupport={status:'unavailable',reason:'Steps updates are blocked by this provider tool policy.'}});await render('slack',compact);await p.getByText('Steps updates are blocked by this provider tool policy.',{exact:true}).waitFor();await p.evaluate(()=>{window.fixture.stepsSupport=null});
   await render('unknownsteps',compact);await p.getByText('Saved steps',{exact:true}).waitFor();assert.equal(await p.getByText('No current steps',{exact:true}).count(),0);await p.getByRole('button',{name:'View saved steps',exact:true}).click();await p.getByText('Saved task',{exact:true}).waitFor();
   await render('partialsteps',compact);await p.getByText('Step history incomplete',{exact:true}).waitFor();assert.equal(await p.getByText('No current steps',{exact:true}).count(),0);
   await render('chat',compact,'dark','mixed');await p.getByRole('button',{name:'Open artifact Workspace report',exact:true}).waitFor();

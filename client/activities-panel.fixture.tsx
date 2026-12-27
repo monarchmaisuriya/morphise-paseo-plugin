@@ -93,6 +93,7 @@ const client = {
   openPanel: (...given: unknown[]) => { window.fixture.panels.push(given); },
   rpc: async (contract: { name: string }, input: Record<string, unknown>) => {
     const current = situations[window.fixture.situation]!;
+    if (contract.name === "steps.support") return window.fixture.stepsSupport ?? { status: "available", reason: "" };
     if (contract.name === "activities.rebuild") { window.fixture.lastRebuild = input; window.fixture.rebuilds = (window.fixture.rebuilds ?? 0) + 1; window.fixture.fresh.push(input.fresh ?? null); }
     if (contract.name === "activities.read" || contract.name === "activities.rebuild") return { brief: current.brief && { ...current.brief, title: window.fixture.named ?? current.brief.title, questions: current.brief.questions.filter((q) => !window.fixture.dismissed.includes(q.id)), failed: current.brief.failed.filter((f) => !window.fixture.dismissed.includes(f.id)), files: current.brief.files.filter((f) => !window.fixture.dismissed.includes(f.id) && !window.fixture.trashed.includes(f.id)) }, members: current.members ?? [], helper: true };
     if (contract.name === "activities.dismiss") { window.fixture.dismissed.push(input.itemId); return { ok: true }; }

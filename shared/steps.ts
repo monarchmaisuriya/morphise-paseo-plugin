@@ -1,5 +1,6 @@
 // An agent's steps (its to-do list), as the steps card shows them. Agents publish the whole list as
 // one `todo` timeline item each time it changes; the latest one is the current plan.
+import { readPublishedSteps } from "./step-publication";
 
 export type StepStatus = "pending" | "in_progress" | "completed" | "cancelled";
 
@@ -17,6 +18,8 @@ function record(value: unknown): Record<string, unknown> | null {
 // The steps of a `todo` timeline item; null for any other item. A step in progress shows the
 // agent's "doing" wording when it gave one.
 export function readSteps(item: unknown): Step[] | null {
+  const published = readPublishedSteps(item);
+  if (published) return published.steps;
   const todo = record(item);
   if (todo?.type === "tool_call" && todo.name === "todowrite" && todo.status === "completed") {
     const input = record(record(todo.detail)?.input);
@@ -41,6 +44,8 @@ export function readSteps(item: unknown): Step[] | null {
 
 function taskItems(item: unknown): { key: string; text: string; status: StepStatus }[] | null {
   const todo = record(item);
+  const published = readPublishedSteps(item);
+  if (published) return published.steps.map(task => ({ ...task, key: `text:${task.text}` }));
   if (todo?.type === "tool_call") return readSteps(item)?.map(task => ({ ...task, key: `text:${task.text}` })) ?? null;
   if (todo?.type !== "todo" || !Array.isArray(todo.items)) return null;
   return todo.items.flatMap((value) => {

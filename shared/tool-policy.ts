@@ -2,8 +2,9 @@
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
 import { SWARM_MANAGE_TOOL, SWARM_STATUS_TOOL, SWARM_POST_TOOL, SWARM_READ_TOOL } from "./team/tool-names";
+import { STEPS_UPDATE_TOOL } from "./step-publication";
 
-export const MORPHISE_AGENT_TOOLS = ["show_in_paseo", "swarm_propose", SWARM_MANAGE_TOOL, SWARM_STATUS_TOOL, SWARM_POST_TOOL, SWARM_READ_TOOL, "paseo_goal_manage", "paseo_goal_work", "paseo_goal_status", "autofix_status", "autofix_enable", "autofix_disable"] as const;
+export const MORPHISE_AGENT_TOOLS = [STEPS_UPDATE_TOOL, "show_in_paseo", "swarm_propose", SWARM_MANAGE_TOOL, SWARM_STATUS_TOOL, SWARM_POST_TOOL, SWARM_READ_TOOL, "paseo_goal_manage", "paseo_goal_work", "paseo_goal_status", "autofix_status", "autofix_enable", "autofix_disable"] as const;
 
 const blockedTools = z.object({ blocked: z.array(z.object({ provider: z.string(), tools: z.array(z.string()) })) });
 
