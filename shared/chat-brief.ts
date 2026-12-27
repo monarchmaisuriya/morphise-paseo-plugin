@@ -4,6 +4,7 @@
 import { defineRpc, defineSettings, defineSubscription } from "@getpaseo/plugin";
 import { z } from "zod";
 import { runningTask, readSteps, taskIndex, stepIsTerminal } from "./steps";
+import { readPublishedSteps } from "./step-publication";
 import { extractPrLinks, RecordedPrSchema } from "./workspace-pr";
 import { errorText, summarizeToolCall } from "./chat-view";
 import { collectEvidence, evidenceSchema, MAX_EVIDENCE } from "./evidence";
@@ -278,10 +279,16 @@ function worktrees(calls: Iterable<Entry>): CreatedWorktree[] {
 /** Which step of the latest plan was running when each entry was posted, when exactly one was and it is still in the plan. */
 function stepsRunning(entries: readonly Entry[]): Map<Entry, number> {
   const plan = [...entries].reverse().find((entry) => readSteps(entry.item))?.item;
+  const finalSource = readPublishedSteps(plan)?.source.requestId;
   const at = new Map<Entry, number>();
   let index: number | null = null;
   for (const entry of entries) {
-    if (readSteps(entry.item)) { const task = runningTask(entry.item); index = task ? taskIndex(plan, task) : null; }
+    if (promptText(entry.item) !== null) index = null;
+    if (readSteps(entry.item)) {
+      const task = runningTask(entry.item);
+      const source = readPublishedSteps(entry.item)?.source.requestId;
+      index = task && source === finalSource ? taskIndex(plan, task) : null;
+    }
     if (index !== null) at.set(entry, index);
   }
   return at;
@@ -323,7 +330,8 @@ export function buildBrief(agent: { id: string; parentAgentId: string | null; ti
     const found = readSteps(entry.item);
     if (found === null) continue;
     steps = found;
-    stepsSource = { at: entry.timestamp ?? null, turnId: entry.turnId ?? null, requestAt: request?.timestamp ?? null, request: request ? oneLine(hideSecrets(promptText(request.item) ?? ""), PROMPT_CUT) : "", requestId: request ? str(record(request.item)?.messageId) || str(record(request.item)?.callId) || null : null };
+    const published = readPublishedSteps(entry.item);
+    stepsSource = published ? { at: entry.timestamp ?? null, ...published.source } : { at: entry.timestamp ?? null, turnId: entry.turnId ?? null, requestAt: request?.timestamp ?? null, request: request ? oneLine(hideSecrets(promptText(request.item) ?? ""), PROMPT_CUT) : "", requestId: request ? str(record(request.item)?.messageId) || str(record(request.item)?.callId) || null : null };
   }
   const prs: Brief["prs"] = [];
   // Pull requests the chat's own commands printed; a link a reply quotes is not shipping.

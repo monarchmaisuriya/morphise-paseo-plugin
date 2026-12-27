@@ -9,6 +9,7 @@ import { startTitle, titleStatus } from "../shared/agent-titles";
 import { type ActivityCard, activityCardSettings, cardOrder } from "../shared/activities-cards";
 import { briefChanges, briefDismiss, briefRead, briefRebuild, briefReply, briefTrashFile, chatHeading, stepsAreCurrent, type Brief, type BriefState, type BriefView, type Member } from "../shared/chat-brief";
 import { readSteps } from "../shared/steps";
+import { readStepsSupport, type StepsSupport } from "../shared/step-publication";
 import { briefPills } from "../shared/brief-pills";
 import { PR_STATUS_AGE_MS, prStages, prStanding, type PrStage } from "../shared/pr-stages";
 import { overlaps, swarmDiscard, swarmFinish, swarmRead, swarmStart, swarmStartBoard, type Swarm } from "../shared/swarm";
@@ -57,6 +58,7 @@ export function createActivitiesPanel(client: PluginClientContext, { artifacts =
     const t = useTokens(theme, layout.compact, ACTIVITIES_TEXT_STEP);
     const toast = useToast();
     const [view, setView] = useState<BriefView | null>(null);
+    const [stepSupport, setStepSupport] = useState<StepsSupport | null>(null);
     const teamStatus = useSyncExternalStore(team?.subscribe ?? noTeamSubscription, () => team?.read(agentId) ?? null);
     const [swarm, setSwarm] = useState<Swarm | null>(null);
     const [swarmError, setSwarmError] = useState<string | null>(null);
@@ -74,9 +76,9 @@ export function createActivitiesPanel(client: PluginClientContext, { artifacts =
     const load = useCallback(async () => {
       const mine = ++generation.current;
       try {
-        const [next, nextSwarm] = await Promise.all([client.rpc(briefRead, { agentId }), client.rpc(swarmRead, { leadId: agentId }).catch((cause: unknown) => new Error(cause instanceof Error ? cause.message : String(cause)))]);
+        const [next, nextSwarm, support] = await Promise.all([client.rpc(briefRead, { agentId }), client.rpc(swarmRead, { leadId: agentId }).catch((cause: unknown) => new Error(cause instanceof Error ? cause.message : String(cause))), client.rpc(readStepsSupport, { agentId }).catch(() => ({ status: "unknown" as const, reason: "Steps support could not be checked." }))]);
         if (mine !== generation.current) return;
-        setView(next); setSwarmError(nextSwarm instanceof Error ? nextSwarm.message : null); setSwarm(nextSwarm instanceof Error ? null : nextSwarm); setError(null);
+        setView(next); setStepSupport(support); setSwarmError(nextSwarm instanceof Error ? nextSwarm.message : null); setSwarm(nextSwarm instanceof Error ? null : nextSwarm); setError(null);
       } catch (cause) { if (mine === generation.current) setError(cause instanceof Error ? cause.message : String(cause)); }
     }, [agentId]);
     useEffect(() => { void load(); }, [load]);
@@ -222,7 +224,7 @@ export function createActivitiesPanel(client: PluginClientContext, { artifacts =
         </View>
         <CardScroller t={t} order={finishedPlan && !arranging && !savedOrder.length ? ["close-out", ...order.filter(card => card !== "close-out")] : order} onOrder={saveOrder} saveError={orderError} arranging={arranging} onArranged={() => setArranging(false)} onScrolled={setScrolled}>
           {brief?.goal?.source === "model" && chatHeading(brief).from !== "goal" ? <RichText t={t} selectable style={{ color: t.c.foregroundMuted, paddingHorizontal: t.space.xs, paddingBottom: t.space.xs }} text={brief.goal.text} /> : null}
-          {brief ? <BriefBlocks t={t} brief={brief} helper={view.helper} busy={busy} send={send} answer={answer} dismiss={dismiss} now={now} action={action} others={others} readReply={readReply} copy={(text) => void copyText(text).then(() => toast.show("Copied"), (cause: unknown) => toast.error(String(cause)))} /> : <CardList t={t} cards={others} />}
+          {brief ? <BriefBlocks t={t} brief={brief} stepSupport={stepSupport} helper={view.helper} busy={busy} send={send} answer={answer} dismiss={dismiss} now={now} action={action} others={others} readReply={readReply} copy={(text) => void copyText(text).then(() => toast.show("Copied"), (cause: unknown) => toast.error(String(cause)))} /> : <CardList t={t} cards={others} />}
         </CardScroller>
         </View>
       );
@@ -437,7 +439,11 @@ function TaskListDetails({ t, brief }: { t: Tokens; brief: Brief }) {
   </View>;
 }
 
-function PreviousSteps({ t, brief }: { t: Tokens; brief: Brief }) {
+function StepsSupportNote({ t, support }: { t: Tokens; support: StepsSupport | null }) {
+  return support && support.status !== "available" ? <Text accessibilityLiveRegion="polite" style={t.text.meta}>{support.reason}</Text> : null;
+}
+
+function PreviousSteps({ t, brief, support }: { t: Tokens; brief: Brief; support: StepsSupport | null }) {
   const [open, setOpen] = useState(false);
   const known = Boolean(brief.stepsSource?.requestId && brief.latestRequestId);
   const done = brief.steps.filter(step => step.status === "completed").length;
@@ -445,6 +451,7 @@ function PreviousSteps({ t, brief }: { t: Tokens; brief: Brief }) {
   return <Section t={t} icon="ListChecks" title="Steps" gap={t.space.sm}>
     <Text style={t.text.heading}>{!brief.whole ? "Step history incomplete" : known ? "No current steps" : "Saved steps"}</Text>
     <Text style={t.text.meta}>{!brief.whole ? "Earlier messages are still missing." : known ? "The latest request has no updated task list." : "We cannot tell which request this list belongs to."}</Text>
+    <StepsSupportNote t={t} support={support} />
     <Button t={t} size="sm" variant="ghost" style={{ alignSelf: "flex-start", height: t.compact ? 44 : 24 }} icon={open ? "ChevronUp" : "ChevronDown"} label={open ? "Hide previous steps" : known ? "View previous steps" : "View saved steps"} onPress={() => setOpen(!open)} />
     {open ? <View style={{ gap: t.space.sm, borderTopWidth: 1, borderColor: surface.line(t), paddingTop: t.space.sm }}>
       <Text style={t.text.meta}>{done} of {brief.steps.length} completed{cancelled ? ` · ${cancelled} cancelled` : ""}</Text>
@@ -454,7 +461,7 @@ function PreviousSteps({ t, brief }: { t: Tokens; brief: Brief }) {
   </Section>;
 }
 
-function BriefBlocks({ t, brief, helper, busy, send, answer, dismiss, copy, now, action, others, readReply }: { action: string | null; others: Partial<Record<ActivityCard, ReactNode>>; readReply(at: string): Promise<string | null>; t: Tokens; brief: Brief; helper: boolean; busy: string | null; send(text: string): void; answer(text: string, ...ids: string[]): void; dismiss(...ids: string[]): void; copy(text: string): void; now: Date }) {
+function BriefBlocks({ t, brief, stepSupport, helper, busy, send, answer, dismiss, copy, now, action, others, readReply }: { stepSupport: StepsSupport | null; action: string | null; others: Partial<Record<ActivityCard, ReactNode>>; readReply(at: string): Promise<string | null>; t: Tokens; brief: Brief; helper: boolean; busy: string | null; send(text: string): void; answer(text: string, ...ids: string[]): void; dismiss(...ids: string[]): void; copy(text: string): void; now: Date }) {
   const [expandedStepsFor, setExpandedStepsFor] = useState<string | null>(null);
   const stepsIdentity = JSON.stringify([brief.stepsSource?.requestId, brief.stepsSource?.request, brief.steps.map(step => step.text)]);
   const stepsOpen = expandedStepsFor === stepsIdentity;
@@ -484,8 +491,9 @@ function BriefBlocks({ t, brief, helper, busy, send, answer, dismiss, copy, now,
         <Questions t={t} questions={brief.questions} busy={busy} answer={answer} dismiss={dismiss} />
       </Section>,
       now: <NowCard t={t} brief={brief} action={action} />,
-      steps: brief.steps.length && !currentSteps ? <PreviousSteps key={stepsIdentity} t={t} brief={brief} /> : brief.steps.length ? (
+      steps: brief.steps.length && !currentSteps ? <PreviousSteps key={stepsIdentity} t={t} brief={brief} support={stepSupport} /> : brief.steps.length ? (
         <Group key={`${brief.stepsSource?.requestAt ?? "unknown"}:${currentSteps}`} t={t} icon="ListChecks" title="Steps" summary={`${currentSteps ? "" : "Last recorded · "}${stepsDone} of ${brief.steps.length} done${stepsCancelled ? ` · ${stepsCancelled} cancelled` : ""}${stepsFailed ? ` · ${stepsFailed} failed` : ""}`} wrapSummary defaultOpen={currentSteps && (stepsDone + stepsCancelled < brief.steps.length || stepsFailed > 0)}>
+          <StepsSupportNote t={t} support={stepSupport} />
           {!brief.whole ? <Text style={t.text.meta}>Only part of this chat's history has been read. Task context may be incomplete.</Text> : null}
           <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: brief.steps.length, now: stepsDone }} style={{ height: 4, marginBottom: t.space.sm, borderRadius: 2, backgroundColor: surface.mark(t), overflow: "hidden" }}>
             <Fill share={stepsDone / brief.steps.length} height={4} color={stepsColor} />
@@ -502,7 +510,7 @@ function BriefBlocks({ t, brief, helper, busy, send, answer, dismiss, copy, now,
           {brief.steps.length > STEPS_SHOWN ? <TextButton t={t} icon={stepsOpen ? "ChevronUp" : "ChevronDown"} label={stepsOpen ? "Show fewer steps" : `Show all ${brief.steps.length} steps`} onPress={() => setExpandedStepsFor(stepsOpen ? null : stepsIdentity)} /> : null}
           <TaskListDetails key={stepsIdentity} t={t} brief={brief} />
         </Group>
-      ) : <Section t={t} icon="ListChecks" title="Steps" gap={t.space.xs}><Text style={t.text.heading}>{!brief.whole ? "Step history incomplete" : "No current steps"}</Text><Text style={t.text.meta}>{!brief.whole ? "Some messages have not been read yet. Refresh to check again." : "Steps appear when the agent updates its task list. Not every request needs one."}</Text></Section>,
+      ) : <Section t={t} icon="ListChecks" title="Steps" gap={t.space.xs}><Text style={t.text.heading}>{!brief.whole ? "Step history incomplete" : "No current steps"}</Text><Text style={t.text.meta}>{!brief.whole ? "Some messages have not been read yet. Refresh to check again." : "Steps appear when the agent updates its task list. Not every request needs one."}</Text><StepsSupportNote t={t} support={stepSupport} /></Section>,
       "pull-requests": brief.prs.length ? (
         <Group t={t} icon="GitPullRequest" title="Pull requests" summary={prSummary}>
           {prs.map((pr) => <PullRequest key={pr.url} t={t} pr={pr} now={now} allMerged={merged?.tone === "success"} />)}
