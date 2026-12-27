@@ -54,7 +54,7 @@ export function registerActivities(server: PluginServerContext) {
     await untilLeft(signal, stop);
   });
   server.handle(swarmRead, async ({ leadId }, { paseo }) => { connect(paseo); return swarms.read(leadId); });
-  server.handle(swarmStart, async ({ leadId, ownWorktrees }, { paseo }) => { connect(paseo); return swarms.start(leadId, ownWorktrees); });
+  server.handle(swarmStart, async ({ leadId }, { paseo }) => { connect(paseo); return swarms.startApproved(leadId); });
   server.handle(swarmDiscard, async ({ leadId }) => swarms.discard(leadId));
   server.handle(swarmFinish, async ({ leadId }, { paseo }) => { connect(paseo); return swarms.finish(leadId); });
   return Object.assign(() => { stops.forEach((stop) => stop()); store.stop(); }, { swarms });

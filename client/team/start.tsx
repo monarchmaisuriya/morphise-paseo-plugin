@@ -13,6 +13,7 @@ import { startNewSwarmRpc, startSwarmRpc } from "../../shared/team/control";
 import { messages, type Translate, useI18n } from "./i18n";
 import { errorText } from "./server-text";
 import { recentSetups, type Setup } from "./setups";
+import { openSwarmPanel } from "./chrome";
 
 const NAME = "morphise-swarm";
 const COMMAND = `/${NAME}`;
@@ -47,6 +48,7 @@ async function startInNewSession(client: PluginClientContext, { workspaceId, tab
   const { provider, model, mode, thinking } = setup;
   const { agentId } = await client.rpc(startNewSwarmRpc, {
     workspaceId,
+    requestId: tabId,
     config: {
       provider: model ? `${provider}/${model}` : provider!,
       ...(mode ? { modeId: mode } : {}),
@@ -57,6 +59,7 @@ async function startInNewSession(client: PluginClientContext, { workspaceId, tab
   });
   const layout = client.workspaceLayout(workspaceId);
   layout.open({ panelId: "paseo/agent", params: { agentId } });
+  openSwarmPanel(client, { workspaceId, agentId });
   layout.close(tabId);
   return agentId;
 }
@@ -78,6 +81,7 @@ async function onSubmit(client: PluginClientContext, { args: task, workspace, wo
   const composer = client.composers({ agentId })[0];
   try {
     await client.rpc(startSwarmRpc, { agentId, task });
+    openSwarmPanel(client, { workspaceId: workspace.id, agentId });
   } catch (error) {
     // Paseo has already cleared the input. Give the task back.
     composer?.setPrompt(`${COMMAND} ${task}`);

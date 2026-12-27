@@ -226,7 +226,7 @@ function summaryEquals(a: SwarmStatusSummary | undefined, b: SwarmStatusSummary)
     a.killedCount === b.killedCount &&
     a.attentionCount === b.attentionCount &&
     a.head === b.head &&
-    a.member === b.member
+    a.member === b.member && a.backend === b.backend && a.outcome === b.outcome && a.acceptedTasks === b.acceptedTasks && a.totalTasks === b.totalTasks && a.nextAction === b.nextAction && a.error === b.error
   );
 }
 
@@ -297,6 +297,12 @@ function formatSwarmRatio(activeCount: number, waitingCount: number): string {
   return `${activeCount}/${liveTotal}`;
 }
 
+function goalDetail(summary: SwarmStatusSummary): string {
+  if (summary.error || summary.outcome === "unknown") return "Status unknown";
+  const labels = { accepted: "Complete", blocked: "Blocked", paused: "Paused", stopped: "Stopped", working: "Working" };
+  return `${labels[summary.outcome ?? "working"]} · ${summary.acceptedTasks}/${summary.totalTasks} accepted`;
+}
+
 function swarmButtonText(detail: string, title: string): { label: PluginText; title: PluginText } {
   return {
     label: detail ? messages.message("chrome.label", { detail }) : messages.message("swarm"),
@@ -309,9 +315,10 @@ function buildHeaderButtonSpec(
   aggregate: WorkspaceSwarmAggregate,
 ): { signature: string; button: PluginButton<PluginText> } {
   const ratio = formatSwarmRatio(aggregate.activeCount, aggregate.waitingCount);
+  const goal = aggregate.agents.length === 1 && aggregate.agents[0].summary.backend === "goal" ? aggregate.agents[0].summary : null;
   const hasAttention = aggregate.attentionCount > 0;
   const icon = hasAttention ? "AlertTriangle" : "Network";
-  const detail = [ratio, hasAttention ? `${aggregate.attentionCount}!` : ""].filter(Boolean).join(" · ");
+  const detail = goal ? goalDetail(goal) : [ratio, hasAttention ? `${aggregate.attentionCount}!` : ""].filter(Boolean).join(" · ");
 
   const { label, title } = swarmButtonText(detail, aggregate.primaryTitle);
 
@@ -339,11 +346,11 @@ function buildHeaderButtonSpec(
     const itemRatio = formatSwarmRatio(item.summary.activeCount, item.summary.waitingCount);
     const name = item.summary.title || item.agentTitle || item.agentId.slice(0, 8);
     const { attentionCount, head } = item.summary;
-    let title: PluginText = `${name} (${itemRatio})`;
-    if (attentionCount > 0) {
+    let title: PluginText = item.summary.backend === "goal" ? `${name}: ${goalDetail(item.summary)}` : `${name} (${itemRatio})`;
+    if (attentionCount > 0 && item.summary.backend !== "goal") {
       const prefix = itemRatio ? `${itemRatio} · ` : "";
       title = messages.message("chrome.menuAlerts", { name, prefix, count: attentionCount });
-    } else if (!itemRatio) {
+    } else if (!itemRatio && item.summary.backend !== "goal") {
       title = messages.message("chrome.menuPosts", { name, count: head });
     }
     return {
@@ -366,7 +373,7 @@ function buildHeaderButtonSpec(
   const itemSig = aggregate.agents
     .map(
       (i) =>
-        `${i.agentId}:${i.summary.title}:${i.summary.activeCount}/${i.summary.waitingCount}:${i.summary.attentionCount}`,
+        `${i.agentId}:${i.summary.title}:${i.summary.activeCount}/${i.summary.waitingCount}:${i.summary.attentionCount}:${i.summary.head}:${i.summary.backend}:${i.summary.outcome}:${i.summary.acceptedTasks}/${i.summary.totalTasks}`,
     )
     .join(",");
   const signature = `menu|${icon}|${detail}|${aggregate.primaryTitle}|${itemSig}`;
@@ -393,7 +400,7 @@ function buildComposerPillSpec(
     summary.state === "stopped" ? "" : formatSwarmRatio(summary.activeCount, summary.waitingCount);
   const hasAttention = summary.attentionCount > 0;
   const icon = hasAttention ? "AlertTriangle" : "Network";
-  const detail = [ratio, hasAttention ? `${summary.attentionCount}!` : ""].filter(Boolean).join(" · ");
+  const detail = summary.backend === "goal" ? goalDetail(summary) : [ratio, hasAttention ? `${summary.attentionCount}!` : ""].filter(Boolean).join(" · ");
   const { label, title } = swarmButtonText(detail, summary.title);
   const signature = `pill|${icon}|${detail}|${summary.title}|${agent.workspaceId}|${agent.id}`;
   return {
@@ -570,8 +577,14 @@ export function startSwarmChromeController(client: PluginClientContext): () => v
         reconcileChrome();
         notifyStatusListeners();
       }
-    } catch {
-      // Transient host/RPC disconnect: keep last known status until next poll.
+    } catch (error) {
+      if (disposed) return;
+      for (const agentId of agentIds) {
+        const previous = statusByAgentId.get(agentId);
+        if (previous?.hasSwarm) statusByAgentId.set(agentId, { ...previous, outcome: "unknown", attentionCount: Math.max(1, previous.attentionCount), acceptedTasks: undefined, totalTasks: undefined, error: error instanceof Error ? error.message : String(error) });
+      }
+      reconcileChrome();
+      notifyStatusListeners();
     } finally {
       pollInFlight = false;
       if (pollQueued && !disposed) {
@@ -787,6 +800,7 @@ export function SwarmWorkspaceRowBadge({ workspaceId }: PluginWorkspaceRowBadgeI
   let tone: WorkspaceRowBadgeTone = "muted";
   let icon = "Network";
   let detail = "";
+  const goal = aggregate.agents.length === 1 && aggregate.agents[0].summary.backend === "goal" ? aggregate.agents[0].summary : null;
 
   if (aggregate.attentionCount > 0) {
     tone = "warning";
@@ -801,6 +815,10 @@ export function SwarmWorkspaceRowBadge({ workspaceId }: PluginWorkspaceRowBadgeI
   } else if (aggregate.waitingCount > 0) {
     tone = "info";
     detail = t("chrome.idle", { count: aggregate.waitingCount });
+  }
+  if (goal) {
+    detail = goalDetail(goal);
+    tone = goal.outcome === "accepted" ? "success" : goal.outcome === "blocked" || goal.outcome === "unknown" ? "warning" : "info";
   }
   const label = detail ? t("chrome.label", { detail }) : t("swarm");
 

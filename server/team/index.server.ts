@@ -27,8 +27,18 @@ import {
 } from "../../shared/team/contracts";
 import { startNewSwarmRpc, startSwarmRpc, stopSwarmRpc } from "../../shared/team/control";
 import { SWARM_SETTINGS } from "../../shared/team/settings";
-import { GOAL_KEY, goalSummary, startGoal, stopGoal, resumeGoal } from "../../shared/team/goal";
+import { GOAL_KEY, GOAL_MEMBER_KEY, goalSummary, startGoal, stopGoal, resumeGoal } from "../../shared/team/goal";
 import { goalTools } from "./goal-tools";
+import { ID_KEY } from "../../shared/team/identity";
+import type { PaseoApi } from "./sdk";
+
+function requestedGoal(task: string) {
+  const separator = task.indexOf("|");
+  const goal = (separator < 0 ? task : task.slice(0, separator)).trim();
+  const criteria = (separator < 0 ? `Verify the requested outcome with relevant evidence: ${task}` : task.slice(separator + 1)).trim();
+  if (!goal || !criteria) throw new Error("A goal and its completion criteria cannot be empty.");
+  return { goal, criteria };
+}
 
 const NO_SWARM: SwarmStatusSummary = {
   hasSwarm: false,
@@ -43,7 +53,7 @@ const NO_SWARM: SwarmStatusSummary = {
   member: null,
 };
 
-export default function contribute(server: PluginServerContext, proposals: Pick<Swarms, "launchTeam">) {
+export default function contribute(server: PluginServerContext, proposals: Pick<Swarms, "launchTeam"> & Partial<Pick<Swarms, "registerGoalStarter">>) {
   const settings = server.registerSettings(SWARM_SETTINGS);
   const enabled = async (key: "mixedProviders" | "externalHistory") => {
     const state = await settings.read();
@@ -65,6 +75,13 @@ export default function contribute(server: PluginServerContext, proposals: Pick<
     };
 
     // Control
+
+    const approvedGoal = async (approved: Parameters<typeof proposals.launchTeam>[1]) => {
+      if (!approved) throw new Error("Exact approved proposal required.");
+      const criteria = approved.parts.map((part, index) => `${index + 1}. ${part.title}: ${part.done}. Scope: ${part.files.join(", ") || "read-only or explicitly assigned resources"}`).join("\n");
+      await proposals.launchTeam(approved.leadId, approved, (task, consume) => goals.start(approved.leadId, task, consume, criteria));
+    };
+    if (proposals.registerGoalStarter) track(proposals.registerGoalStarter(async (approved, paseo) => { goals.attach(paseo as PaseoApi); await approvedGoal(approved); }));
 
     server.handle(startGoal, async ({ agentId, goal, criteria }, { paseo }) => {
       goals.attach(paseo);
@@ -95,18 +112,28 @@ export default function contribute(server: PluginServerContext, proposals: Pick<
     });
 
     server.handle(startSwarmRpc, async ({ agentId, task }, { paseo }) => {
-      runtime.attach(paseo);
-      await proposals.launchTeam(agentId, null, () => runtime.start(agentId, task));
+      runtime.attach(paseo); goals.attach(paseo);
+      const found = await paseo.agents.ref(agentId).refresh();
+      if (!found) throw new Error("Agent lookup unavailable; swarm was not started.");
+      if (typeof found.agent.metadata?.[ID_KEY] === "string") {
+        const existing = runtime.identify(agentId, found.agent.metadata);
+        if (!existing) throw new Error("Existing legacy membership is unresolved. Open its existing board; no new run was started.");
+        await proposals.launchTeam(agentId, null, () => runtime.start(agentId, task));
+      } else {
+        const request = requestedGoal(task);
+        await proposals.launchTeam(agentId, null, () => goals.start(agentId, request.goal, undefined, request.criteria));
+      }
       return { started: true };
     });
     server.handle(swarmStartBoard, async (approved, { paseo }) => {
-      runtime.attach(paseo);
-      await proposals.launchTeam(approved.leadId, approved, (task, consume) => runtime.start(approved.leadId, task, consume));
+      goals.attach(paseo);
+      await approvedGoal(approved);
       return { started: true };
     });
     server.handle(startNewSwarmRpc, async (input, { paseo }) => {
-      runtime.attach(paseo);
-      return { agentId: await runtime.startNew(input) };
+      goals.attach(paseo);
+      const request = requestedGoal(input.task);
+      return { agentId: await goals.startNew({ ...input, task: request.goal, criteria: request.criteria }) };
     });
     server.handle(stopSwarmRpc, async ({ swarmId }, { paseo }) => {
       runtime.attach(paseo);
@@ -125,11 +152,30 @@ export default function contribute(server: PluginServerContext, proposals: Pick<
       const summaries = await Promise.all(
         [...new Set(agentIds)].map(async (agentId) => {
           try {
+            const found = await paseo.agents.ref(agentId).refresh();
+            if (!found) throw new Error("Agent lookup unavailable; progress is unknown.");
+            if (typeof found.agent.metadata?.[GOAL_KEY] === "string") {
+              goals.attach(paseo);
+              const own = goals.find(agentId);
+              if (!own) throw new Error("Goal state/membership is missing; progress is unknown.");
+              const summary = goals.goalState(own).summary();
+              const task = summary.tasks.find(task => ["blocked", "unknown", "paused"].includes(task.state)) ?? summary.tasks.find(task => task.state === "submitted") ?? summary.tasks.find(task => task.state !== "accepted");
+              return [agentId, {
+                hasSwarm: true, swarmId: own.id, state: summary.stopped ? "stopped" as const : "running" as const,
+                title: summary.goal, activeCount: summary.tasks.filter(task => task.state === "running").length,
+                waitingCount: summary.tasks.filter(task => task.state === "queued" || task.state === "submitted").length,
+                killedCount: 0, attentionCount: summary.blockers.length + (summary.paused.includes(COORDINATOR) ? 1 : 0),
+                head: summary.revision, member: String(found.agent.metadata?.[GOAL_MEMBER_KEY] ?? ""), backend: "goal" as const,
+                outcome: summary.paused.includes(COORDINATOR) && !summary.stopped ? "paused" as const : summary.state,
+                acceptedTasks: summary.acceptedCount, totalTasks: summary.tasks.length,
+                nextAction: task ? task.reason || `${task.actor}: ${task.state === "submitted" ? "verify submitted evidence" : task.title}` : summary.accepted ? "Goal evidence accepted" : "Coordinator is planning or checking the requested outcome",
+              }] as const;
+            }
             const { title, swarm } = await resolve(paseo, agentId, "live");
             const summary = swarm ? readSwarmStatusSummary(swarm.appData, swarm.swarmId, swarm.member, title) : NO_SWARM;
             return [agentId, summary] as const;
-          } catch {
-            return [agentId, NO_SWARM] as const;
+          } catch (error) {
+            return [agentId, { ...NO_SWARM, hasSwarm: true, title: "Swarm status unknown", attentionCount: 1, outcome: "unknown" as const, error: error instanceof Error ? error.message : String(error) }] as const;
           }
         }),
       );

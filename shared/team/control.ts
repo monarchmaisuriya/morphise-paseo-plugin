@@ -12,6 +12,7 @@ export const startNewSwarmRpc = defineRpc({
   name: "team.start-new",
   input: z.object({
     workspaceId: z.string().trim().min(1),
+    requestId: z.string().trim().min(1).max(200).optional(),
     config: z.object({
       provider: z.string().trim().min(1),
       modeId: z.string().optional(),

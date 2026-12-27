@@ -2,6 +2,7 @@ import { Icon } from "../../ui/kit";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   useComposers,
+  useAgent,
   useRpc,
   useSettings,
   useSubscription,
@@ -38,6 +39,8 @@ import { OverviewTab } from "./OverviewTab";
 import { RawTab } from "./RawTab";
 import { StopSwarmButton } from "./SwarmControls";
 import { WorkerTranscriptModal } from "./WorkerTranscriptModal";
+import { GoalWorkPanel } from "../GoalWork";
+import { GOAL_KEY } from "../../../shared/team/goal";
 
 const DEFAULT_TAIL = 200;
 const PAGE_SIZE = 200;
@@ -781,6 +784,9 @@ export function SwarmPanel(props: PluginAgentPanelProps & SwarmPanelExtraProps) 
 
 export function createSwarmPanel(client: PluginClientContext) {
   return function ConnectedSwarmPanel(props: PluginAgentPanelProps) {
+    const id = props.params?.agentId ?? props.agentId;
+    const goal = useAgent(id, agent => typeof agent.metadata?.[GOAL_KEY] === "string");
+    if (goal) return <GoalWorkPanel {...props} />;
     return <SwarmPanel {...props} client={client} />;
   };
 }

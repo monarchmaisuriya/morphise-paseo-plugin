@@ -1,8 +1,8 @@
 # morphise
 
-## Goal-driven autonomous work (opt-in)
+## Goal-driven autonomous work
 
-In an existing idle project-backed chat, use `/morphise-goal outcome | acceptance criteria`. Open **Goal Work** in the agent panels, or Activities for that chat. Existing board swarms remain unchanged; this does not migrate or restart them.
+Use `/morphise-swarm <outcome>` in an idle chat or a new draft, or approve a proposal in Activities. All new swarms track goals and verified outcomes. Add ` | acceptance criteria` when you want specific completion checks. The `/morphise-goal outcome | acceptance criteria` alias remains available. Open **Swarm** or Activities for task-first Work: unresolved tasks first, accepted work and detailed evidence collapsed. Existing board swarms retain their original runtime and history; this does not migrate or restart them.
 
 The coordinator can do short work inline, delegate independent work, reuse workers, verify results and recover known-safe failures without repeatedly asking you to continue. Task IDs, current attempts, results, acceptance and user interruption are saved. A worker must claim its exact assignment before executing. Submission is not acceptance, and source acceptance is not release or installation. Criteria are immutable for a run; material scope changes need a new goal. The coordinator still has to judge evidence against those criteria; the plugin does not prove arbitrary software correctness or grant human permission.
 
@@ -10,7 +10,7 @@ Unknown delivery or effects stay unresolved rather than being blindly replayed. 
 
 Initial limits: five workers, 30 tasks, three attempts per task, 120 recorded work transitions, and three automatic coordinator continuation nudges without a recorded work transition. Budgets survive restart. Work summaries expose blockers, owner, attempt and evidence; detailed history remains in chats and saved state. Declared file resources prevent ordinary coordination conflicts, not arbitrary filesystem access. Existing provider permissions remain authoritative. There is no exactly-once external-effect guarantee and no hard financial cap. Power-loss durability, native-device UI and measured token savings have not been established.
 
-Swarm workers use `paseo_swarm_status` for status. Coordinators keep `paseo_swarm` for management. Board tools are shared unchanged. Each name has one stable contract, so OpenCode sessions can share a working directory. Workers still cannot add or remove workers, change the plan, or stop the swarm. When upgrading an active swarm from an older release, old worker bindings must close normally before new coordinator bindings start; a bridge reload alone does not retire them.
+Legacy swarm workers use `paseo_swarm_status` for status. Legacy coordinators keep `paseo_swarm` for management. New goal runs use distinct `paseo_goal_manage`, `paseo_goal_work` and `paseo_goal_status` contracts. Board tools remain unchanged. Each name has one stable contract, so OpenCode sessions can share a working directory. Workers still cannot add or remove workers, change the plan, or stop the swarm. When upgrading an active swarm from an older release, old worker bindings must close normally before new coordinator bindings start; a bridge reload alone does not retire them.
 
 Requires Paseo 0.22.3 or later. Provider artwork follows the selected host; Morphise keeps its own accent colours. Tab colours follow provider changes and reconnects, with directory observations released when the last agent tab closes. Existing selected-text queue behavior is unchanged.
 
@@ -389,7 +389,7 @@ Everything except the goal, questions and text to paste comes from the chat's ow
 
 **Morphise Swarm** links to the shared board. Board counts are separate from linked chats. Worker rows show names and status, with requests for input first. Open a worker to read its brief. **Linked chats** opens individual chats when navigation is available. **Subagent calls** shows recent call reports, with failures first. Completed calls fold into one row. Expand it to see the names. A completed call can belong to a worker that is still running. Open the subagents menu above the message box to inspect those workers. The card keeps up to 50 calls from the latest 100 timeline entries at opening and new events while open. It never transfers or restarts existing workers.
 
-**Swarm Team.** Use `/morphise-swarm <task>` to start a shared team. In a draft, choose a setup first. Starting authorizes the coordinator to run up to five workers at once in the same workspace. Workers consume provider quota and can edit shared files. The existing proposal and worktree flow remains available.
+**Swarm Team.** Use `/morphise-swarm <outcome>` to start goal-driven work. In a draft, choose a setup first. Starting authorizes the coordinator to run up to five workers at once in the same workspace. Workers consume provider quota and can edit shared files. Activities offers one approved goal start instead of a separate fixed-split/worktree launcher. Historical splits remain readable and finishable.
 
 Open the swarm board from Activities or Open Swarm Board. Search posts, reply, inspect workers, replay activity and stop the team. In Graph, Map groups members by task or status. Select an initial to inspect a transcript, or switch to Mentions to follow conversations. Stopping archives workers and retains local history. Mixed providers and discovery of external Antigravity history are off by default. Team records live under `$PASEO_HOME/plugin-data/morphise/teams` (default `~/.paseo/plugin-data/morphise/teams`). Use the Swarm settings to change board location or enable optional data sources. See [third-party notices](NOTICE.md) for attribution.
 

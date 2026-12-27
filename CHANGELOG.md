@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.225.0 - 2026-12-27
+
+- New swarms use goal-driven autonomous work by default, from `/morphise-swarm`, drafts and approved Activities proposals. Existing board swarms and fixed-split history stay on their original runtime.
+- Work puts the goal, verified progress, blocker and next action first. Task evidence, prior attempts and accepted work expand on demand. Stop/Resume stays coordinator-only.
+- Header, composer and workspace indicators track accepted outcomes, not agent activity. Failed status reads show uncertainty instead of stale completion. Draft retries reuse the original coordinator without replaying uncertain delivery.
+- Keep provider permissions, approval checks and distinct stable goal/legacy tools. Real-provider verification covered claim, submission, reporting-turn completion, exact-attempt acceptance and accepted state after an isolated daemon restart. No measured efficiency or native-device claim.
+
 ## 0.224.0 - 2026-12-27
 
 - Add opt-in `/morphise-goal outcome | acceptance criteria` for autonomous goal-driven work, with durable assignments, claim-before-work, explicit submitted versus accepted results, bounded recovery and a concise Goal Work view.
