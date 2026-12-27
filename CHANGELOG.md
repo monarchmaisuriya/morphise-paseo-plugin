@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.226.9 - 2026-12-27
+
+- Apply focused nested-chat deduplication to the parent New badge in both workspace row layouts. The child keeps its badge; another unread chat or a selection change restores the parent's badge.
+
 ## 0.226.8 - 2026-12-27
 
 - Extend focused nested-chat indicator suppression to permission, failed and unread states as well as working. The selected visible chat keeps its own indicator; its parent stops duplicating the same status.

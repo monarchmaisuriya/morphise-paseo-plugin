@@ -130,10 +130,13 @@ await page.getByTestId('morphise-status-section-ongoing').getByRole('button',{na
     const child=page.getByRole('button',{name:/^Open chat Nested running,/});
     await child.getByTestId('morphise-status-dot-'+dot).waitFor();
     assert.equal(await parent.getByTestId('morphise-status-dot-'+dot).count(),0,'Selected nested status owns '+indicator);
+    if(indicator==='attention') { assert.equal(await parent.getByText('New',{exact:true}).count(),0,'Selected unread chat owns the New badge');assert.equal(await child.getByText('New',{exact:true}).count(),1,'Child New badge remains'); }
     await page.evaluate(()=>{window.fixture.activeAgent=null;window.fixture.notify();window.fixture.refresh()});
     await parent.getByTestId('morphise-status-dot-'+dot).waitFor();
+    if(indicator==='attention') assert.equal(await parent.getByText('New',{exact:true}).count(),1,'Unselected unread chat restores parent New');
     await page.evaluate(([status,attentionReason])=>{const f=window.fixture,s=f.agents.find(a=>a.id==='n-sub');s.status=status;s.requiresAttention=!!attentionReason;s.attentionReason=attentionReason;f.activeAgent=f.agents.find(a=>a.id==='n-run').ref;f.notify();f.refresh()},[status,attentionReason]);
     await parent.getByTestId('morphise-status-dot-'+dot).waitFor();
+    if(indicator==='attention') assert.equal(await parent.getByText('New',{exact:true}).count(),1,'Other unread chat keeps parent New');
   }
   await page.evaluate(()=>{window.fixture.activeAgent=null;window.fixture.notify();window.fixture.refresh()});
   const helperRow=page.getByRole('button',{name:/^Open chat Running helper,/});
