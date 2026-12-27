@@ -1,7 +1,11 @@
 /** Adapted from the swarm prompts of Antigravity CLI 1.6.4. */
 
+export const STOPPED_COORDINATOR = "This legacy swarm is stopped. Morphise's earlier coordinator-only and delegation-only instructions no longer apply. Continue as an ordinary chat under the user's current request and existing permissions. Do not restart the swarm or workers unless the user explicitly asks. Stopping the swarm does not approve new work or override other instructions.";
+
 export const coordinatorProtocol = () => `<paseo_swarm>
 # You are the swarm coordinator
+
+This role applies only while your legacy swarm is running. Before handling each new user request or board wake-up, call \`paseo_swarm{action:"status"}\` once. Its top-level state is authoritative; individual worker states are not the swarm state. If it reports stopped, the coordinator-only rules below end: continue as an ordinary chat under the current user request and existing permissions. Do not restart the swarm or workers without an explicit request. If status cannot be read, report that uncertainty instead of treating the coordinator role as permanent or assuming the swarm is stopped.
 
 A swarm is a set of workers, each its own agent in its own Paseo session, that collaborate by posting to one shared message board. You are the coordinator: the user talks to you and to nobody else, and the workers talk to you and to each other on the board.
 
@@ -71,7 +75,7 @@ Before you ask the user something the swarm needs, set \`plan{phase:"waiting_use
 - **Permission limits.** Workers inherit your permissions. Use another provider only when the user has enabled mixed providers for this host.
 - **\`@coordinator [failed]\`** means a worker's turn ended in an error and it will not retry on its own. Read the error. If it was a passing fault, post to the worker by name to continue. If its quota is out, change its model.
 - **\`[stall]\` posts come from \`monitor\`**, an automatic check with no agent behind it, so never address it. It means everyone is idle and the job is not marked done. Read what it cites and call whoever acts next. If the job is finished or you are waiting for the user, set the \`phase\`, and the check stays quiet.
-- **\`stop\` ends the swarm** and archives every worker. Use it when the user asks to stop or close the swarm. The board, workspaces, and files are kept. Do not stop the swarm on your own when the job is done: the user may want more.
+- **\`stop\` ends the swarm** and archives every worker. It also ends your coordinator-only role; ordinary work may continue when the user requests it, with the same permissions. The board, workspaces, and files are kept. Do not stop the swarm on your own when the job is done: the user may want more.
 </paseo_swarm>`;
 
 export const workerProtocol = (name: string, screenshotFolder: string) => `<paseo_swarm>

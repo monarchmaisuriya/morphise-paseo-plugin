@@ -15,6 +15,7 @@ import {
   readSwarmStatusSummary,
 } from "./swarm-engine";
 import { swarmTools } from "./tools";
+import { STOPPED_COORDINATOR } from "./protocol";
 import { watchMemberTranscript, watchSwarm } from "./watchers";
 import {
   swarmFrameImageRpc,
@@ -209,8 +210,14 @@ export default function contribute(server: PluginServerContext, proposals: Pick<
     track(server.addHook("agent.open.before", async ({ request }, { paseo }) => {
       const owner = request.metadata?.[GOAL_KEY] ? goals : runtime;
       owner.attach(paseo);
+      if (request.purpose !== "interactive") return;
       const caller = owner.identify(request.agentId, request.metadata);
-      if (!caller || request.purpose !== "interactive") return;
+      if (!caller) {
+        if (!owner.stoppedCoordinator(request.agentId, request.metadata)) return;
+        const status = tools[0];
+        const canUseStatus = request.capabilities.tools && Array.isArray(request.capabilities.disabledTools) && !request.capabilities.disabledTools.includes(status.name);
+        return { ...request, tools: [...request.tools, ...(canUseStatus ? [status] : [])], ...(request.capabilities.appendSystemPrompt ? { appendSystemPrompt: [...(request.appendSystemPrompt ?? []), STOPPED_COORDINATOR] } : {}) };
+      }
       owner.noteOpen(request.agentId, request.capabilities);
       const allowed = owner.goalDriven ? caller.name === COORDINATOR ? goalCoordinatorTools : goalWorkerTools : caller.name === COORDINATOR ? tools : workerTools;
       if (!request.capabilities.tools || !Array.isArray(request.capabilities.disabledTools) || allowed.some(tool => request.capabilities.disabledTools.includes(tool.name))) return;
