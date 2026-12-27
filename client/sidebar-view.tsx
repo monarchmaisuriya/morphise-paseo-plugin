@@ -48,9 +48,11 @@ import {
   orderGroups,
   projectKeyOf,
   projectTitleOf,
-  STATUS_TITLES,
+  STATUS_TITLES as PROVIDER_STATUS_TITLES,
   workspaceName,
 } from "../shared/arrange";
+// Sidebar input waits include unanswered chat questions as well as permission requests.
+const STATUS_TITLES = { ...PROVIDER_STATUS_TITLES, needs_input: "Waiting on you" };
 import { carryProject, createGroup, type Decoration, deleteGroup, dropGroup, dropProject, dropProjectWhileAutoOrdered, EMPTY_PROJECT_GROUPS, groupOrderSettings, moveGroup, moveProject, newGroupId, type ProjectGroups, projectGroupsSettings, renameGroup, setDecoration } from "../shared/project-groups";
 import { DecorIcon, DecorPicker } from "./decor-picker";
 import type { RemoveProjectResult } from "../shared/project-actions";
@@ -60,7 +62,7 @@ import { askingIndicator, chatGroupKey, chatIndicator, chatMatches, chatName, co
 import { branchSegments, parentStem } from "../shared/tree-lines";
 import { INDICATORS, type Indicator, type Profile } from "../shared/profile";
 import { stepsOptions } from "../shared/steps";
-import { type AttentionList, waitingChildren, withPermission } from "./attention";
+import { type AttentionList, waitingChildren, resolvedChatIndicator } from "./attention";
 import { useChatLine, type ChatLines } from "./chat-lines";
 import { type ChatListing, chatTree, DEFAULT_CHAT_ROWS, DEFAULT_REMINDER_ROWS, SUB_AGENT_ROWS, effectiveIndicator, listedChatKeys, listedSubAgents, listedTopChats, listsChats, matchingTree, MARK_KEY, markApplies, owningRowKey, type RowShows, rowShows, rowTitle, sectionTree, statusShownOnActiveRow } from "../shared/row-meta";
 import { newTaskId } from "./board/card-editor";
@@ -574,7 +576,7 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
   // Sub-agents of this chat blocked on the user (permission or failed).
   const waiting = waitingChildren(attention, reference.id);
   if (!chat) return null;
-  const indicator = withPermission(chat.indicator, attention, reference.id);
+  const indicator = resolvedChatIndicator(chat.indicator, attention, reference.id, shared.attentionOf.asks(reference.hostId, reference.id));
   const elapsed = shared.shows.lastActivity ? sidebarTime(indicator, null, chat.last, now, false) : null;
   const chatReminder = !sub && linksTasks(shared, reference.hostId) ? shared.chatReminders.get(reference.id) ?? null : null;
   // With muting on, nested chats follow the same rule as the rows above them: only the open chat and the chat holding the open
@@ -1122,7 +1124,7 @@ function WorkspaceRow({ reference, visiting = false, completedActivity, shared }
   const byParent = useAgents({ hosts: [reference.hostId], where: inWorkspace, groupBy: (agent) => agent.parentAgentId ?? TOP_LEVEL });
   const matching = useAgents({ hosts: [reference.hostId], where: (agent) => inWorkspace(agent) && chatMatches(permissionSnapshot(agent, shared.attentionOf), { statuses: shared.statuses, search: "" }) });
   const running = useAgents({ hosts: [reference.hostId], where: (agent) => inWorkspace(agent) && chatIndicator(agent) === "running" });
-  const statusGroups = useAgents({ hosts: [reference.hostId], where: inWorkspace, groupBy: agent => statusDot(withPermission(chatIndicator(agent), shared.attentionOf(reference.hostId), agent.id))?.dot ?? "none" });
+  const statusGroups = useAgents({ hosts: [reference.hostId], where: inWorkspace, groupBy: agent => statusDot(resolvedChatIndicator(chatIndicator(agent), shared.attentionOf(reference.hostId), agent.id, shared.attentionOf.asks(reference.hostId, agent.id)))?.dot ?? "none" });
   const tree = chatTree(agents, parentsOf(byParent));
   const matchingKeys = new Set(matching.map((agent) => agent.key));
   // A Done or Unread mark speaks for the whole workspace, so all its chats stay with it.
@@ -1151,7 +1153,7 @@ function WorkspaceRow({ reference, visiting = false, completedActivity, shared }
   const isOpen = props.active.workspace?.key === reference.key;
   const mark = info?.mark ?? null;
   if (!workspace) return null;
-  const indicator = visiting && latestChat ? askingIndicator(withPermission(latestChat.indicator, observed, latestChat.id), shared.attentionOf.asks(reference.hostId, latestChat.id))
+  const indicator = visiting && latestChat ? resolvedChatIndicator(latestChat.indicator, observed, latestChat.id, shared.attentionOf.asks(reference.hostId, latestChat.id))
     : markApplies(workspace.indicator, workspace.since, mark) ? effectiveIndicator(workspace.indicator, workspace.since, mark) : askingIndicator(workspace.indicator, shared.attentionOf.asksIn(reference.key));
   // Screen selection owns row emphasis; background execution and attention only own status indicators.
   const muting = styles.muteInactive && !selecting;
@@ -1554,7 +1556,7 @@ function QuickChatRow({ reference, shared, previewVisible }: { reference: AgentR
   const source = useChatSource(chat ? reference : null, { title: chat?.title ?? null, bot: false, ownBranch: false });
   if (!chat) return null;
   const attention = shared.attentionOf(reference.hostId).get(reference.id);
-  const indicator = askingIndicator(withPermission(chat.indicator, shared.attentionOf(reference.hostId), reference.id), shared.attentionOf.asks(reference.hostId, reference.id));
+  const indicator = resolvedChatIndicator(chat.indicator, shared.attentionOf(reference.hostId), reference.id, shared.attentionOf.asks(reference.hostId, reference.id));
   const elapsed = sidebarTime(indicator, null, chat.last, now, false);
   const host = shared.hosts.length > 1 ? shared.hosts.find((host) => host.serverId === reference.hostId)?.label ?? reference.hostId : null;
   const label = `Open Quick Chat: ${chat.title}${host ? ` on ${host}` : ""}`;
@@ -1586,7 +1588,7 @@ function ChatRow({ reference, shared }: { reference: AgentRef; shared: Shared })
   const remind = useRemindToggle();
   const attention = shared.attentionOf(reference.hostId);
   if (!chat) return null;
-  const indicator = withPermission(chat.indicator, attention, reference.id);
+  const indicator = resolvedChatIndicator(chat.indicator, attention, reference.id, shared.attentionOf.asks(reference.hostId, reference.id));
   const selected = props.active.agent?.key === reference.key;
   const elapsed = shared.shows.lastActivity ? sidebarTime(indicator, null, chat.last, now, false) : null;
   const groupedByWorkspace = config.groupBy !== "status" && config.groupBy !== "none";
@@ -2150,7 +2152,7 @@ function useWaiting(attentionOf: (hostId: string) => AttentionList, lines: Value
 
 // A chat's snapshot with what Paseo's snapshot leaves out: a pending permission request, or a turn that ended on a question.
 function permissionSnapshot(chat: PluginAgentSnapshot, attentionOf: Shared["attentionOf"]): PluginAgentSnapshot {
-  const waits = attentionOf(chat.hostId).get(chat.id)?.reason === "permission" || (attentionOf.asks(chat.hostId, chat.id) && askingIndicator(chatIndicator(chat), true) === "needs_input");
+  const waits = resolvedChatIndicator(chatIndicator(chat), attentionOf(chat.hostId), chat.id, attentionOf.asks(chat.hostId, chat.id)) === "needs_input";
   return waits ? { ...chat, attentionReason: "permission", requiresAttention: true } : chat;
 }
 

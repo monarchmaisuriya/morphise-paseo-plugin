@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { clearKeyOf, readBoardAgent } from "../shared/agents-board";
 import { clearKey, isCleared } from "../shared/inbox";
-import { readAttention, reduceAttention, waitingChildren } from "./attention";
+import { readAttention, reduceAttention, waitingChildren, resolvedChatIndicator } from "./attention";
 
 // Shaped like Paseo's daemon agent records: the parent is a label, permission waits are a list.
 const agent = (id: string, extra: Record<string, unknown> = {}) => ({ id, title: `Chat ${id}`, workspaceId: "w1", status: "idle", labels: {}, pendingPermissions: [], requiresAttention: false, attentionReason: null, attentionTimestamp: "2026-11-12T10:00:00Z", ...extra });
@@ -10,6 +10,16 @@ const waiting = { status: "running", pendingPermissions: [{ id: "perm-1" }] };
 const upsert = (value: unknown) => ({ message: { type: "agent_update", payload: { kind: "upsert", agent: value } } });
 
 describe("attention", () => {
+  it("resolves unanswered questions ahead of unread completion without masking running work or errors", () => {
+    const empty = new Map();
+    expect(resolvedChatIndicator("attention", empty, "chat", true)).toBe("needs_input");
+    expect(resolvedChatIndicator("done", empty, "chat", true)).toBe("needs_input");
+    expect(resolvedChatIndicator("attention", empty, "chat", false)).toBe("attention");
+    expect(resolvedChatIndicator("running", empty, "chat", true)).toBe("running");
+    expect(resolvedChatIndicator("failed", empty, "chat", true)).toBe("failed");
+    const permission = readAttention(agent("chat", waiting))!.item!;
+    expect(resolvedChatIndicator("running", new Map([["chat", permission]]), "chat", false)).toBe("needs_input");
+  });
   it("keeps owned Quick Chat permission requests visible without including helpers", () => {
     expect(readAttention(agent("quick", { ...waiting, background: true, metadata: { "morphise.quick-chat": true } }))?.item?.reason).toBe("permission");
     expect(readAttention(agent("helper", { ...waiting, background: true }))?.item).toBeNull();

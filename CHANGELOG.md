@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.226.10 - 2026-12-27
+
+- Resolve unanswered-question status consistently across workspace summaries, nested chats, standalone chat rows and parent-indicator contributors. A chat waiting for an answer no longer simultaneously shows New.
+- Sidebar labels use Waiting on you for questions and permissions. Clearing the question restores the actual unread/done state; running work and failures retain precedence.
+
 ## 0.226.9 - 2026-12-27
 
 - Apply focused nested-chat deduplication to the parent New badge in both workspace row layouts. The child keeps its badge; another unread chat or a selection change restores the parent's badge.
