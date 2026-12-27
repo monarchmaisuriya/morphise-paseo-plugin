@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.226.3 - 2026-12-27
+
+- Steps reads recover the latest recorded list across follow-up requests and long turns, returning its source and whether reconciliation is needed. Agents receive explicit recovery instructions after stale updates; completion still requires evidence and a current-request publication.
+- Question buttons stay inline only when the whole answer group fits. Otherwise every answer gets a full-width row, recalculated after resizing, content or text-style changes.
+- Detailed choices, code previews and multi-select questions retain the redesigned card and quiet actions while keeping stacked, readable options. Answer submission remains explicit.
+
 ## 0.226.2 - 2026-12-27
 
 - Activities expansion controls use smaller secondary text, subtle chevrons and consistent spacing across Steps, pull requests, files, history, artifacts and calls. Compact touch targets and keyboard activation remain available.
