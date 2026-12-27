@@ -124,7 +124,19 @@ await page.getByTestId('morphise-status-section-ongoing').getByRole('button',{na
   await page.evaluate(()=>{window.fixture.activeAgent=null;window.fixture.notify();window.fixture.refresh()});
   await parentWorking().waitFor();
   await page.evaluate(()=>{window.fixture.agents.find(a=>a.id==='n-sub').status='running';window.fixture.design='classic';window.fixture.notify()});
- const helperRow=page.getByRole('button',{name:/^Open chat Running helper,/});
+  for(const [indicator,status,attentionReason,dot] of [['needs_input','idle','permission','waiting_on_you'],['failed','error','error','failed'],['attention','idle','finished','done_unread'],['running','running',null,'running']]){
+    await page.evaluate(([indicator,status,attentionReason])=>{const f=window.fixture,w=f.workspaces.find(w=>w.name==='Running task'),a=f.agents.find(a=>a.id==='n-run');w.indicator=indicator;w.status=indicator;a.status=status;a.requiresAttention=!!attentionReason;a.attentionReason=attentionReason;f.agents.find(a=>a.id==='n-sub').status='idle';f.activeAgent=a.ref;f.notify();f.refresh()},[indicator,status,attentionReason]);
+    const parent=page.getByRole('button',{name:/^Open workspace Running task,/});
+    const child=page.getByRole('button',{name:/^Open chat Nested running,/});
+    await child.getByTestId('morphise-status-dot-'+dot).waitFor();
+    assert.equal(await parent.getByTestId('morphise-status-dot-'+dot).count(),0,'Selected nested status owns '+indicator);
+    await page.evaluate(()=>{window.fixture.activeAgent=null;window.fixture.notify();window.fixture.refresh()});
+    await parent.getByTestId('morphise-status-dot-'+dot).waitFor();
+    await page.evaluate(([status,attentionReason])=>{const f=window.fixture,s=f.agents.find(a=>a.id==='n-sub');s.status=status;s.requiresAttention=!!attentionReason;s.attentionReason=attentionReason;f.activeAgent=f.agents.find(a=>a.id==='n-run').ref;f.notify();f.refresh()},[status,attentionReason]);
+    await parent.getByTestId('morphise-status-dot-'+dot).waitFor();
+  }
+  await page.evaluate(()=>{window.fixture.activeAgent=null;window.fixture.notify();window.fixture.refresh()});
+  const helperRow=page.getByRole('button',{name:/^Open chat Running helper,/});
  await helperRow.waitFor();
  assert.equal(await helperRow.locator('[data-provider="fake"]').count(),1,'A sub-agent shows its own provider icon, not only status');
  assert.deepEqual(await helperRow.locator('[data-provider="fake"]').evaluate(e=>{const r=e.getBoundingClientRect();return[r.width,r.height]}),[12,12],'Sub-agent provider artwork is 12px');

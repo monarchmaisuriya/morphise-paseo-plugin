@@ -118,9 +118,9 @@ export function runningShownBelow(running: readonly { key: string }[], listed: R
   return running.length > 0 && running.every((agent) => listed.has(agent.key));
 }
 
-/** Hide only duplicated work: the selected visible chat owns the sole working indicator. */
-export function workingShownOnActiveRow(indicator: Indicator, running: readonly { key: string }[], listed: ReadonlySet<string>, activeKey: string | null): boolean {
-  return (indicator === "running" || indicator === "waiting") && activeKey !== null && listed.has(activeKey) && running.length > 0 && running.every(agent => agent.key === activeKey);
+/** Hide a duplicate status only when its sole contributing chat is selected and visible. */
+export function statusShownOnActiveRow(contributors: readonly { key: string }[], listed: ReadonlySet<string>, activeKey: string | null): boolean {
+  return activeKey !== null && listed.has(activeKey) && contributors.length > 0 && contributors.every(agent => agent.key === activeKey);
 }
 
 // A workspace's chats as a tree: each sub-agent sits under its top-level ancestor (deeper
