@@ -1350,7 +1350,7 @@ function WorkspaceRow({ reference, visiting = false, completedActivity, shared }
           <View testID={`workspace-title-content-${reference.key}`} style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 6 }}>
           {titleText}
           {checkoutMark}
-           {indicator === "attention" ? <Text accessibilityLabel="New unread result" style={[styles.newBadge, { fontWeight: "600" }]}>New</Text> : null}
+            {indicator === "attention" && !hideStatusMark ? <Text accessibilityLabel="New unread result" style={[styles.newBadge, { fontWeight: "600" }]}>New</Text> : null}
           {draftMark}
           {pinIcon}
           </View>
@@ -1368,7 +1368,7 @@ function WorkspaceRow({ reference, visiting = false, completedActivity, shared }
       {mark0}
       {titleText}
       {checkoutMark}
-       {indicator === "attention" ? <Text accessibilityLabel="New unread result" style={[styles.newBadge, { fontWeight: "600" }]}>New</Text> : null}
+        {indicator === "attention" && !hideStatusMark ? <Text accessibilityLabel="New unread result" style={[styles.newBadge, { fontWeight: "600" }]}>New</Text> : null}
       {pr ? <PullRequestBadge pr={pr} checks={shows.checks} shared={rowShared} /> : null}
       {details}
       {draftMark}
