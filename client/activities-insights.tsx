@@ -1,15 +1,19 @@
 // Activities cards worked out from the brief: where the chat's time went, and the files it changed.
 import { useState } from "react";
 import { Text, View } from "react-native";
-import { timeline, type SpanKind } from "../shared/activity-insights";
+import { timeline, timelineWindowMs, TIMELINE_HOURS, type TimelineHours, type SpanKind } from "../shared/activity-insights";
 import type { Brief } from "../shared/chat-brief";
 import { formatElapsed } from "../shared/time-text";
 import { useCardHue } from "./activities-look";
 import { Group, ICON, Row, Section, surface, TextButton } from "./activities-parts";
-import { Icon, type Tokens } from "./ui/kit";
+import { Icon, IconButton, Segmented, type Tokens } from "./ui/kit";
 
-const SPAN_LABEL: Record<SpanKind, string> = { working: "Working", waiting: "Waiting on you", idle: "Idle", failed: "Failed" };
-const SPAN_ORDER: readonly SpanKind[] = ["working", "waiting", "idle", "failed"];
+const SPAN_LABEL: Record<SpanKind, string> = { working: "Working", waiting: "Waiting on you", idle: "Idle", failed: "Failed", unrecorded: "Unrecorded" };
+const SPAN_ORDER: readonly SpanKind[] = ["working", "waiting", "idle", "failed", "unrecorded"];
+const DETAILS_SHOWN = 6;
+const RANGES = TIMELINE_HOURS.map((value) => ({ value, label: `${value}h` }));
+const clock = (at: number) => new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+const dateAndTime = (at: number) => new Date(at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 // Whole minutes, as "42m" or "1h 05m": a timeline is read at a glance, not to the second.
 function minutes(ms: number): string {
   const total = Math.round(ms / 60_000);
@@ -18,18 +22,24 @@ function minutes(ms: number): string {
 
 /** Chronological activity, oldest on the left, followed by each state's recorded duration. */
 export function TimelineCard({ t, brief, now }: { t: Tokens; brief: Brief; now: Date }) {
+  const [details, setDetails] = useState(false);
+  const [more, setMore] = useState(false);
+  const [hours, setHours] = useState<TimelineHours>(24);
   const working = useCardHue(t, "work");
-  const found = timeline(brief, now.getTime());
-  if (!found) return null;
-  const color: Record<SpanKind, string> = { working, waiting: t.c.statusWarning, idle: surface.mark(t), failed: t.c.statusDanger };
+  const found = timeline(brief, now.getTime(), hours);
+  if (!brief.activity.some((turn) => turn.at && (turn.endedAt || brief.state === "working"))) return null;
+  const from = +now - timelineWindowMs(hours);
+  const range = `Last ${hours} ${hours === 1 ? "hour" : "hours"}`;
+  const color: Record<SpanKind, string> = { working, waiting: t.c.statusWarning, idle: surface.mark(t), failed: t.c.statusDanger, unrecorded: t.c.border };
   const shown = SPAN_ORDER.filter((kind) => found.totals[kind] > 0);
-  // Every span stays visible while there are few; a long chat has too many for that.
-  const least = found.spans.length <= 40 ? 2 : 0;
+  const recent = found.spans.slice().reverse();
   return (
-    <Section t={t} icon="ChartNoAxesGantt" title="Timeline" gap={t.space.md}>
-      <View accessible accessibilityRole="image" accessibilityLabel={`Timeline, total recorded durations: ${shown.map((kind) => `${SPAN_LABEL[kind]} ${minutes(found.totals[kind])}`).join(", ")}`} style={{ flexDirection: "row", height: 10, borderRadius: 5, overflow: "hidden", gap: least ? 1 : 0 }}>
-        {found.spans.map((span, index) => <View key={index} style={{ flexGrow: span.ms, flexBasis: 0, minWidth: least, backgroundColor: color[span.kind] }} />)}
+    <Section t={t} icon="ChartNoAxesGantt" title="Timeline" gap={t.space.sm} action={<IconButton t={t} size="sm" icon={details ? "ChevronUp" : "ChevronDown"} label={details ? "Hide timeline details" : "Show timeline details"} onPress={() => { setDetails(!details); setMore(false); }} />}>
+      <Segmented t={t} label="Timeline range" value={hours} options={RANGES} onChange={(value) => { setHours(value); setMore(false); }} />
+      <View accessible accessibilityRole="image" accessibilityLabel={`${range}: ${shown.map((kind) => `${SPAN_LABEL[kind]} ${minutes(found.totals[kind])}`).join(", ")}`} style={{ flexDirection: "row", height: 10, borderRadius: 5, overflow: "hidden" }}>
+        {found.spans.map((span) => <View key={span.start} style={{ flexGrow: span.ms, flexBasis: 0, minWidth: 0, backgroundColor: color[span.kind] }} />)}
       </View>
+      <View style={{ flexDirection: "row", justifyContent: "space-between" }}><Text style={t.text.meta}>{new Date(from).toDateString() === now.toDateString() ? clock(from) : dateAndTime(from)}</Text><Text style={t.text.meta}>Up to now</Text></View>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.space.md }}>
         {shown.map((kind) => (
           <View key={kind} accessible accessibilityLabel={`${SPAN_LABEL[kind]} ${minutes(found.totals[kind])}`} style={{ flexGrow: 1, flexBasis: 80, minWidth: 0, gap: t.space.xs }}>
@@ -41,6 +51,15 @@ export function TimelineCard({ t, brief, now }: { t: Tokens; brief: Brief; now: 
           </View>
         ))}
       </View>
+      {details ? <View testID="activities-timeline-details" style={{ gap: t.space.xs }}>
+        <Text style={t.text.meta}>{dateAndTime(from)} to {dateAndTime(+now)} · local time</Text>
+        {found.totals.unrecorded > 0 ? <Text style={t.text.meta}>Unrecorded time is outside known activity, including gaps in the available history.</Text> : null}
+        {(more ? recent : recent.slice(0, DETAILS_SHOWN)).map((span) => <Row key={span.start} t={t}>
+          <View style={{ flex: 1, minWidth: 0 }}><Text style={t.text.body}>{SPAN_LABEL[span.kind]}</Text><Text style={t.text.meta}>{dateAndTime(span.start)} to {dateAndTime(span.end)}</Text></View>
+          <Text style={t.text.meta}>{minutes(span.ms)}</Text>
+        </Row>)}
+        {recent.length > DETAILS_SHOWN ? <TextButton t={t} icon={more ? "ChevronUp" : "ChevronDown"} label={more ? "Show fewer periods" : `Show all ${recent.length} periods`} onPress={() => setMore(!more)} /> : null}
+      </View> : null}
     </Section>
   );
 }
