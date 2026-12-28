@@ -17,9 +17,13 @@ function workspace(initial: readonly (string | Tab)[], { visible = true, active,
   const changed = () => { for (const listener of [...listeners]) listener({ type: "changed" }); };
   const explorer = () => tabs.filter((tab) => tab.paneId === EXPLORER).map((tab) => tab.id);
   const layout = {
+    explorer: { show() { visible = true; changed(); }, hide() { visible = false; changed(); } },
     get: () => ({
       tabs: ready ? tabs : [],
-      panes: ready && visible ? [{ id: EXPLORER, kind: "explorer", tabIds: explorer(), activeTabId: selected }] : [],
+      panes: ready ? [
+        { id: "main", kind: "main", tabIds: tabs.filter((tab) => tab.paneId === "main").map((tab) => tab.id), activeTabId: null },
+        ...(visible ? [{ id: EXPLORER, kind: "explorer", tabIds: explorer(), activeTabId: selected }] : []),
+      ] : [],
       focusedPaneId: "main", focusedTabId: null, explorer: { visible },
     }) as unknown as PluginWorkspaceLayoutState,
     open({ panelId }: { panelId: string }, options?: { intent?: string }) {
@@ -52,6 +56,33 @@ function memory(ids: readonly string[] | null = []): ArrangedWorkspaces & { ids(
 }
 
 describe("showActivitiesFirst", () => {
+  it("reveals Activities once without reopening a sidebar the user closes", async () => {
+    const w = workspace(["paseo/files", "paseo/changes"], { visible: false });
+    const arranged = memory();
+    await showActivitiesFirst("new", w.layout, arranged, () => true);
+    expect(w.layout.get().explorer.visible).toBe(true);
+    expect(w.selected()).toBe(ACTIVITIES);
+    expect(w.layout.get().focusedPaneId).toBe("main");
+    w.layout.explorer.hide();
+    await showActivitiesFirst("new", w.layout, arranged, () => true);
+    expect(w.layout.get().explorer.visible).toBe(false);
+  });
+
+  it("does not reveal when the requesting view leaves before the layout loads", async () => {
+    const w = workspace(["paseo/files", "paseo/changes"], { visible: false, loaded: false });
+    const arranged = memory();
+    let active = true;
+    const opening = showActivitiesFirst("leaving", w.layout, arranged, () => active);
+    active = false;
+    const revisiting = showActivitiesFirst("leaving", w.layout, arranged, () => true);
+    expect(arranged.ids()).toEqual([]);
+    expect(w.layout.get().explorer.visible).toBe(false);
+    w.load();
+    await Promise.all([opening, revisiting]);
+    expect(arranged.ids()).toEqual(["leaving"]);
+    expect(w.layout.get().explorer.visible).toBe(true);
+  });
+
   it("puts Activities before Files and Changes and selects it, with the sidebar open or hidden", async () => {
     for (const visible of [true, false]) {
       const w = workspace(["paseo/files", "paseo/changes"], { visible });
@@ -79,10 +110,11 @@ describe("showActivitiesFirst", () => {
   });
 
   it("leaves the sidebar alone when Activities is open in a main pane", async () => {
-    const w = workspace([{ id: ACTIVITIES, paneId: "main", panelId: ACTIVITIES }, "paseo/files", "paseo/changes"]);
-    await showActivitiesFirst("w", w.layout, memory());
+    const w = workspace([{ id: ACTIVITIES, paneId: "main", panelId: ACTIVITIES }, "paseo/files", "paseo/changes"], { visible: false });
+    await showActivitiesFirst("w", w.layout, memory(), () => true);
     expect(w.order()).toEqual(["paseo/files", "paseo/changes"]);
     expect(w.selected()).toBe("paseo/files");
+    expect(w.layout.get().explorer.visible).toBe(false);
   });
 
   it("does not undo what the person did afterwards", async () => {
