@@ -1,5 +1,6 @@
 import { getAgentSwarmStatus, openSwarmPanel, subscribeSwarmStatus } from "./team/chrome";
-import type { PluginButton, PluginButtonIconProps, PluginClientContext } from "@getpaseo/plugin/client";
+import { useWorkspace, type PluginButton, type PluginButtonIconProps, type PluginClientContext, type PluginSidebarViewProps } from "@getpaseo/plugin/client";
+import { OPEN_ACTIVITIES_ON_FIRST_VISIT } from "../shared/activities-workspace";
 import { SidebarRow, useToast } from "@getpaseo/plugin/client/ui";
 import type { Prompt } from "../shared/document";
 import { type Profile, RESERVED_SLASH_COMMANDS } from "../shared/profile";
@@ -32,12 +33,12 @@ import { createDetailsPanel, DETAILS_PANEL_ID, detailsStore } from "./details-pa
 import { readImage, revealFile } from "../shared/files";
 import { lastTurnMarkdown } from "../shared/chat-view";
 import { stepsOptions, stepsRowsInChat, tasksPillCss } from "../shared/steps";
-import { applyStyleSheet } from "./web";
+import { applyStyleSheet, desktopApp } from "./web";
 import { jumpToPrompt } from "./polish/web/prompts";
 import { createActivitiesPanel, createActivitiesSidebar } from "./activities-panel";
-import { closeArtifactsTabs, showActivitiesFirst } from "./activities-first";
+import { closeArtifactsTabs, desktopActivitiesVisits, showActivitiesFirst } from "./activities-first";
 import { copyText } from "@getpaseo/plugin/client/ui";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { Appearance, Platform } from "react-native";
 import { POLISH_DEFAULTS, type PolishSettings, type Prefs, polishPrefs } from "../shared/polish/prefs";
 import { setPrefs } from "./polish/prefs";
@@ -47,6 +48,7 @@ import registerProjectArtifacts from "./project-artifacts/register";
 import registerA2ui from "./a2ui/register";
 import registerFolder from "./folder/register";
 import { MORPHISE_THEME, THEME_ID } from "../shared/polish/theme";
+import { useValue } from "./profile-store";
 import { installGlass } from "./glass/web";
 import { Icon } from "./ui/kit";
 import { createStatsPanel, STATS_PANEL_ID, statsReader } from "./stats/session-stats";
@@ -160,11 +162,29 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
   // Paseo draws a workspace's header buttons once that workspace is opened, whichever sidebar view is in use, so this icon
   // is also where the workspace's right sidebar gets Activities (client/activities-first.ts).
   function RemindIcon({ workspaceId, size, color }: PluginButtonIconProps) {
+    const marked = useWorkspace(workspaceId, (workspace) => workspace.metadata[OPEN_ACTIVITIES_ON_FIRST_VISIT] === true);
     useEffect(() => {
+      if (marked === null || (desktopApp() && marked)) return;
       const layout = client.workspaceLayout(workspaceId);
-      closeArtifactsTabs(layout).then(() => showActivitiesFirst(workspaceId, layout)).catch((error: unknown) => console.error("[morphise] Activities could not be put first in the sidebar", error));
-    }, [workspaceId]);
+      closeArtifactsTabs(layout).then(() => showActivitiesFirst(workspaceId, layout)).catch(reportActivitiesArrangement);
+    }, [workspaceId, marked]);
     return <Icon name="AlarmClock" size={size} color={color} />;
+  }
+  function reportActivitiesArrangement(error: unknown) {
+    console.error("[morphise] Activities could not be put first in the sidebar", error);
+  }
+  function OpenNewWorkspaceActivities({ active, layout }: PluginSidebarViewProps) {
+    const workspace = active.workspace;
+    const hostId = useValue(tasks.taskHost);
+    const marked = useWorkspace(workspace ?? "", (item) => item.metadata[OPEN_ACTIVITIES_ON_FIRST_VISIT] === true);
+    useLayoutEffect(() => {
+      if (!desktopApp() || layout.compact || !workspace || workspace.hostId !== hostId || !marked) return;
+      const workspaceLayout = client.workspaceLayout(workspace.id);
+      let shown = true;
+      void showActivitiesFirst(workspace.key, workspaceLayout, desktopActivitiesVisits, () => shown).catch(reportActivitiesArrangement);
+      return () => { shown = false; };
+    }, [workspace?.key, layout.compact, marked, hostId]);
+    return null;
   }
   const remindButton: PluginButton = { title: "Remind me", icon: RemindIcon, behavior: { kind: "popover", Content: ChatPopover } };
   return [
@@ -235,12 +255,13 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
       register({ profile }, track) {
         const { sidebar } = profile;
         if (!sidebar.view.enabled) return;
+        const Sidebar = createSidebarView(sidebar.view, tasks);
         track(
           client.addSidebarView({
             id: SIDEBAR_VIEW_ID,
             title: "Morphise",
             description: "Workspaces laid out by your Morphise profile",
-            Component: createSidebarView(sidebar.view, tasks),
+            Component: (props) => <><OpenNewWorkspaceActivities {...props} /><Sidebar {...props} /></>,
           }),
         );
         // Paseo 0.21 and later let a plugin switch between its sidebar view and Paseo's own.

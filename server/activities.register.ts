@@ -1,4 +1,5 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
+import { OPEN_ACTIVITIES_ON_FIRST_VISIT } from "../shared/activities-workspace";
 import { activitiesSettings, briefChanges, briefCloseOut, briefCloseOutRun, briefDismiss, briefLines, briefLinesChanged, briefRead, briefRebuild, briefReply, briefTrashFile } from "../shared/chat-brief";
 import { SWARM_MEMBER, swarmDiscard, swarmFinish, swarmRead, swarmStart } from "../shared/swarm";
 import { createBriefStore, defaultBriefDeps, type BriefAgent, type BriefPaseo } from "./chat-brief";
@@ -14,6 +15,10 @@ export function registerActivities(server: PluginServerContext) {
   const asAgent = (agent: { id: string; parentAgentId: string | null; title: string | null; provider: string; background: boolean; metadata: Record<string, unknown> }): BriefAgent => agent;
   const swarmHook = swarmToolHook(createSwarmTool(swarms));
   const stops = [
+    server.addHook("workspace.create.before", async ({ request }) => ({
+      ...request,
+      metadata: { ...request.metadata, [OPEN_ACTIVITIES_ON_FIRST_VISIT]: true },
+    })),
     // Lines are given only while the helper is on, so turning it on or off changes them all.
     settings.subscribe(() => store.linesChanged()),
     server.addHook("agent.turn.before", async ({ agent }, { paseo }) => { connect(paseo); await store.turnStarted(asAgent(agent)); }),

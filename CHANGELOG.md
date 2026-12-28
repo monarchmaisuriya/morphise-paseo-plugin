@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.226.13 - 2026-12-28
+
+- Open the right sidebar with Activities selected on the first wide desktop visit to a newly created workspace. Existing workspaces keep their saved visibility, and closing the sidebar keeps it closed on later visits.
+
 ## 0.226.12 - 2026-12-27
 
 - Restore auto-advance for single-choice questions with descriptions or previews. Multiple selections, custom text and final submission remain manual.
