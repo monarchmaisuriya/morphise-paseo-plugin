@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.226.20 - 2026-12-28
+
+- Put the Timeline range choices in its header as small text labels with an underline for the selected range. Keyboard focus remains visible.
+
 ## 0.226.19 - 2026-12-28
 
 - Filter the Activities Timeline to 1, 6, 12, or 24 hours, with 24 hours selected by default. Expand it to see period start and end times and durations. Time outside known activity appears as Unrecorded.

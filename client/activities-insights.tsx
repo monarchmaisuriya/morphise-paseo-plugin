@@ -1,17 +1,16 @@
 // Activities cards worked out from the brief: where the chat's time went, and the files it changed.
 import { useState } from "react";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { timeline, timelineWindowMs, TIMELINE_HOURS, type TimelineHours, type SpanKind } from "../shared/activity-insights";
 import type { Brief } from "../shared/chat-brief";
 import { formatElapsed } from "../shared/time-text";
 import { useCardHue } from "./activities-look";
 import { Group, ICON, Row, Section, surface, TextButton } from "./activities-parts";
-import { Icon, IconButton, Segmented, type Tokens } from "./ui/kit";
+import { Icon, IconButton, type Tokens } from "./ui/kit";
 
 const SPAN_LABEL: Record<SpanKind, string> = { working: "Working", waiting: "Waiting on you", idle: "Idle", failed: "Failed", unrecorded: "Unrecorded" };
 const SPAN_ORDER: readonly SpanKind[] = ["working", "waiting", "idle", "failed", "unrecorded"];
 const DETAILS_SHOWN = 6;
-const RANGES = TIMELINE_HOURS.map((value) => ({ value, label: `${value}h` }));
 const clock = (at: number) => new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 const dateAndTime = (at: number) => new Date(at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 // Whole minutes, as "42m" or "1h 05m": a timeline is read at a glance, not to the second.
@@ -34,8 +33,14 @@ export function TimelineCard({ t, brief, now }: { t: Tokens; brief: Brief; now: 
   const shown = SPAN_ORDER.filter((kind) => found.totals[kind] > 0);
   const recent = found.spans.slice().reverse();
   return (
-    <Section t={t} icon="ChartNoAxesGantt" title="Timeline" gap={t.space.sm} action={<IconButton t={t} size="sm" icon={details ? "ChevronUp" : "ChevronDown"} label={details ? "Hide timeline details" : "Show timeline details"} onPress={() => { setDetails(!details); setMore(false); }} />}>
-      <Segmented t={t} label="Timeline range" value={hours} options={RANGES} onChange={(value) => { setHours(value); setMore(false); }} />
+    <Section t={t} icon="ChartNoAxesGantt" title="Timeline" gap={t.space.sm} action={<View style={{ flexDirection: "row", alignItems: "center" }}>
+      <View accessibilityRole="radiogroup" accessibilityLabel="Timeline range" style={{ flexDirection: "row", alignItems: "center" }}>
+        {TIMELINE_HOURS.map((value) => <Pressable key={value} testID="activities-timeline-range" accessibilityRole="radio" accessibilityLabel={`${value}h`} accessibilityState={{ checked: value === hours }} aria-checked={value === hours} onPress={() => { setHours(value); setMore(false); }} style={{ minWidth: 24, minHeight: t.compact ? 44 : 24, paddingHorizontal: 3, alignItems: "center", justifyContent: "center" }}>
+          <Text style={[t.text.small, value === hours ? { color: t.c.foreground, textDecorationLine: "underline" } : null]}>{value}h</Text>
+        </Pressable>)}
+      </View>
+      <IconButton t={t} size="sm" icon={details ? "ChevronUp" : "ChevronDown"} label={details ? "Hide timeline details" : "Show timeline details"} onPress={() => { setDetails(!details); setMore(false); }} />
+    </View>}>
       <View accessible accessibilityRole="image" accessibilityLabel={`${range}: ${shown.map((kind) => `${SPAN_LABEL[kind]} ${minutes(found.totals[kind])}`).join(", ")}`} style={{ flexDirection: "row", height: 10, borderRadius: 5, overflow: "hidden" }}>
         {found.spans.map((span) => <View key={span.start} style={{ flexGrow: span.ms, flexBasis: 0, minWidth: 0, backgroundColor: color[span.kind] }} />)}
       </View>
