@@ -2,6 +2,7 @@
 
 ## 0.226.17 - 2026-12-28
 
+- Enter custom terminal padding from 0 to 64 px, or clear the field for Paseo’s default. A shared live style preview follows the edited layout across Morphise settings pages.
 - Hide History search behind a small magnifier. Remove the composer Find pill; Chat Finder stays in the Command Center.
 - Credit Thread Map, Chat Finder, Paseo Toolkit and Tweaks, with Tweaks’ MIT license included.
 

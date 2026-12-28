@@ -88,7 +88,8 @@ interface ListSubscription<Snapshot> {
 export default function contribute(client: PluginClientContext) {
   const stopSwarmTeam = optionalTeam(() => registerSwarmTeam(client));
   const stopMcpManager = registerMcpManagerClient(client);
-  const stopSettingsTabs = registerSettingsTabs(client);
+  const drafts = createDraftStore();
+  const stopSettingsTabs = registerSettingsTabs(client, drafts);
   sidebarViewControl.set(sidebarViewOf(client));
   const stopBranches = registerBranches(client);
   const stopMachineCleaner = registerMachineCleanerClient(client);
@@ -201,7 +202,6 @@ export default function contribute(client: PluginClientContext) {
   const releases: (() => unknown)[] = [];
 
   // The settings tabs' shared draft (see the tabs below); made first, as opening the Sidebar tab sets which layout it edits.
-  const drafts = createDraftStore();
   // The Sidebar tab edits the layout being edited, which can differ from the one shown; every way into it (the sidebar's
   // "All sidebar settings", an "Edit layout" action) is about the one shown, so it goes back to editing that.
   const openSettings = (id: string) => {
