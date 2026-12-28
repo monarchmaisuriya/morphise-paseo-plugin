@@ -67,6 +67,10 @@ export const polishSchema = tolerant({
   terminalFont: z.enum(["maple", "system"]).optional(),
   terminalWeight: z.enum(["400", "500", "600"]).optional(),
   pasteImageNames: z.boolean().optional(),
+  stickyQuestions: z.boolean().optional(),
+  protectSentMessages: z.boolean().optional(),
+  archiveAndNew: z.boolean().optional(),
+  workspaceQuestions: z.boolean().optional(),
   smoothScroll: z.boolean().optional(),
   browserAudio: z.enum(["never", "workspaces", "workspaces-and-tabs"]).optional(),
   quickReplies: z.boolean().optional(),
@@ -111,6 +115,10 @@ export const FIXED_LOOK = { replyWidth: "paseo", floatingRadius: 10, floatingGap
 
 // The chat Prefs, as the ported code reads them.
 export interface Prefs {
+  stickyQuestions?: boolean;
+  protectSentMessages?: boolean;
+  archiveAndNew?: boolean;
+  workspaceQuestions?: boolean;
   tweaks?: Pick<PolishSettings, "composerContrast" | "composerLightFill" | "composerDarkFill" | "roundedSurfaces" | "quietBorders" | "terminalPadding" | "terminalLineHeight" | "terminalFont" | "terminalWeight" | "pasteImageNames">;
   sidebarStatus?: SidebarStatusSettings;
   sidebarIndicatorLayout?: SidebarIndicatorLayout;
@@ -204,6 +212,10 @@ export interface Prefs {
 export function polishPrefs(chat: ChatSettings | undefined): Prefs {
   const polish = chat?.polish ?? {};
   return {
+    ...(polish.stickyQuestions ? { stickyQuestions: true } : {}),
+    ...(polish.protectSentMessages ? { protectSentMessages: true } : {}),
+    ...(polish.archiveAndNew ? { archiveAndNew: true } : {}),
+    ...(polish.workspaceQuestions ? { workspaceQuestions: true } : {}),
     ...(polish.composerContrast || polish.roundedSurfaces || polish.quietBorders || polish.terminalPadding || polish.terminalLineHeight || polish.terminalFont || polish.terminalWeight || polish.pasteImageNames ? {
       tweaks: { composerContrast: polish.composerContrast, composerLightFill: polish.composerLightFill, composerDarkFill: polish.composerDarkFill, roundedSurfaces: polish.roundedSurfaces, quietBorders: polish.quietBorders, terminalPadding: polish.terminalPadding, terminalLineHeight: polish.terminalLineHeight, terminalFont: polish.terminalFont, terminalWeight: polish.terminalWeight, pasteImageNames: polish.pasteImageNames },
     } : {}),

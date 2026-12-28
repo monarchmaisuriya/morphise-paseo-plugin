@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.226.18 - 2026-12-28
+
+- Add opt-in sticky questions and sent-message edit/rewind protection on desktop and web.
+- Add a confirmed Archive & new action for idle chats with empty drafts on desktop and web. Paseo’s `/clear` owns the archive and fresh draft.
+- Suggest reusable questions from recent workspace chats, including archived chats. Choosing a question inserts it in the draft without sending it.
+
 ## 0.226.17 - 2026-12-28
 
 - Enter custom terminal padding from 0 to 64 px, or clear the field for Paseo’s default. A shared live style preview follows the edited layout across Morphise settings pages.

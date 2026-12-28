@@ -20,7 +20,7 @@ Activities History search and per-turn outputs were inspired by [Thread Map](htt
 
 Chat Finder was inspired by [Paseo Chat Finder](https://github.com/akikuno/paseo-chat-finder/tree/v0.1.2) by akikuno. Morphise implements its own bounded, read-only search against the connected host.
 
-The Workspace Sessions panel was inspired by [Paseo Toolkit](https://github.com/lyhu/paseo-plugin-toolkit/tree/866e94acaec8dec74a27b745eba156b70f892ced) by lyhu. The panel uses Morphise's existing rename action and Paseo's session listing.
+The Workspace Sessions panel, sticky prompts, sent-message protection, Archive & new, and workspace questions were inspired by [Paseo Toolkit](https://github.com/lyhu/paseo-plugin-toolkit/tree/866e94acaec8dec74a27b745eba156b70f892ced) by lyhu. Morphise uses its own layout and controls, each workspace’s recent local chat history, and Paseo’s native `/clear` command.
 
 The MCP server manager was independently implemented with feature inspiration from [MCP Switchboard](https://github.com/john-lo7798/paseo-mcp-switchboard), inspected at commit `1f6c57c73c9189a379e2f5bb05c5cc52aadf937f`. No source, assets, tests or prompt templates from that project are included.
 

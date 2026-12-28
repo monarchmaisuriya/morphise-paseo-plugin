@@ -89,6 +89,14 @@ export function MessagesTab(form: Form): ReactNode {
           <SwitchField label="Run buttons on shell code blocks" hint="A Run button beside Copy code on bash, sh and zsh blocks; the output opens under the block. Commands that need administrator rights, delete files, discard changes, force-push or run a script from the internet ask first." value={prefs.runButtons} onChange={(value) => set("runButtons", value)} />
         </SettingsCard>
       </SettingsSection>
+      <SettingsSection title="Conversation controls" info="Sticky questions, sent-message protection and Archive & new use Paseo’s desktop and web chat UI. Workspace questions uses recent local history, without a model request.">
+        <SettingsCard>
+          <SwitchField label="Sticky questions" hint="Keep the prompt for the turn you’re reading visible." value={!!polish.stickyQuestions} onChange={(value) => set("stickyQuestions", value || undefined)} />
+          <SwitchField label="Protect sent messages" hint="Hide edit and rewind controls on sent messages. Turn this off to use them again." value={!!polish.protectSentMessages} onChange={(value) => set("protectSentMessages", value || undefined)} />
+          <SwitchField label="Archive & new" hint="Offer a confirmed way to archive an idle chat and start a fresh draft." value={!!polish.archiveAndNew} onChange={(value) => set("archiveAndNew", value || undefined)} />
+          <SwitchField label="Workspace question suggestions" hint="Review previous questions from this workspace and add one to your draft." value={!!polish.workspaceQuestions} onChange={(value) => set("workspaceQuestions", value || undefined)} />
+        </SettingsCard>
+      </SettingsSection>
       <SettingsSection title="Composer and surfaces" info="Desktop and web. Leave a color empty to use a theme-aware fill. Image filenames become editable text in the draft; attachments still use Paseo's paste handling.">
         <SettingsCard>
           <SwitchField label="Stronger composer contrast" value={!!polish.composerContrast} onChange={(value) => set("composerContrast", value || undefined)} />
