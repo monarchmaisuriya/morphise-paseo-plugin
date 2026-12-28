@@ -299,7 +299,7 @@ paseo plugin update morphise --ref v0.191.0
 
 Morphise includes code ported from fifteen MIT-licensed Paseo plugins and one Apache-2.0 plugin. Each ported file names its source in its first comment, and [NOTICE.md](NOTICE.md) holds each licence in full.
 
-Quick Chat is separately credited above as feature inspiration, not an incorporated code port. Its independent implementation, UI refinements and device preferences add no third-party dependency. See [NOTICE.md](NOTICE.md#feature-inspiration-not-incorporated-code) for that distinction.
+Quick Chat, [Thread Map](https://paseo.sh/plugins/howoneai/thread-map), [Chat Finder](https://paseo.sh/plugins/akikuno/chat-finder), and [Paseo Toolkit](https://paseo.sh/plugins/lyhu/toolkit) are credited as feature inspiration in [NOTICE.md](NOTICE.md#feature-inspiration-not-incorporated-code). [Tweaks](https://paseo.sh/plugins/hooweiwei/tweaks) is credited there with its MIT notice for the appearance and image-filename adaptations.
 
 | Plugin | Author | What Morphise uses | Licence |
 | --- | --- | --- | --- |

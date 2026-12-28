@@ -1,5 +1,5 @@
 // The whole chat in Activities: what the agent is doing now, and every turn before that with what was asked and done.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRpc, useWorkspaceLayout } from "@getpaseo/plugin/client";
 import { useToast } from "@getpaseo/plugin/client/ui";
@@ -79,8 +79,14 @@ function PastTurn({ t, turn, answer, last, now, readReply, openOutput }: { t: To
 export function History({ t, brief, now, readReply, workspaceId, hostId }: { t: Tokens; brief: Brief; now: Date; readReply(at: string): Promise<string | null>; workspaceId: string; hostId: string }) {
   const [all, setAll] = useState(false);
   const [onlyDecisions, setOnlyDecisions] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [term, search] = useState("");
+  useEffect(() => {
+    if (!searchOpen) return;
+    const timer = setTimeout(() => search(query.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [query, searchOpen]);
   const rpc = useRpc(findHistoryTurns);
   const toast = useToast();
   const layout = useWorkspaceLayout(workspaceId);
@@ -99,11 +105,11 @@ export function History({ t, brief, now, readReply, workspaceId, hostId }: { t: 
   const turns = onlyDecisions && decided.length ? filtered.filter((turn) => turn.asked) : filtered;
   const shown = all ? turns : turns.slice(0, TURNS_SHOWN);
   return (
-    <Group t={t} icon="History" title="History" summary={[count(past.length, "turn"), decided.length ? count(decided.length, "decision") : null].filter(Boolean).join(" · ")}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.xs }}>
-        <View style={{ flex: 1, minWidth: 0 }}><Field t={t} accessibilityLabel="Search turns" placeholder="Search prompts and replies" plain maxLength={200} value={query} onChangeText={(text) => { setQuery(text); if (!text.trim()) search(""); }} onSubmit={() => search(query.trim())} /></View>
-        <IconButton t={t} icon="Search" label="Find turns" onPress={() => search(query.trim())} />
-      </View>
+    <Group t={t} icon="History" title="History" summary={[count(past.length, "turn"), decided.length ? count(decided.length, "decision") : null].filter(Boolean).join(" · ")} action={(expand) => <IconButton t={t} size="sm" icon={searchOpen ? "X" : "Search"} label={searchOpen ? "Close history search" : "Search history"} onPress={() => {
+      if (searchOpen) { setQuery(""); search(""); } else expand();
+      setSearchOpen(!searchOpen);
+    }} />}>
+      {searchOpen ? <Field t={t} accessibilityLabel="Search turns" placeholder="Search turns" icon="Search" bare plain autoFocus maxLength={200} value={query} onChangeText={setQuery} onSubmit={() => search(query.trim())} /> : null}
       {term && results.isError ? <Text accessibilityRole="alert" style={t.text.danger}>History search could not load.</Text> : term && results.isFetching ? <Text style={t.text.meta}>Searching turns…</Text> : term && !turns.length ? <Text style={t.text.meta}>No matching turns.</Text> : null}
       {decided.length ? <TextButton t={t} icon={onlyDecisions ? "List" : "MessageCircleQuestionMark"} label={onlyDecisions ? "Show every turn" : `Show only the ${count(decided.length, "decision")}`} onPress={() => setOnlyDecisions(!onlyDecisions)} /> : null}
       {shown.map((turn, index) => <PastTurn key={`${turn.at}:${turn.turnId ?? turns.length - index}`} t={t} turn={turn} answer={answers.get(turn.at) ?? null} last={index === shown.length - 1} now={now} readReply={readReply} openOutput={openOutput} />)}

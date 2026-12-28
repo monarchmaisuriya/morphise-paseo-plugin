@@ -104,7 +104,7 @@ export function GroupSummary({ t, title, summary }: { t: Tokens; title: string; 
 
 // A block with a header that folds it: a title and a short summary. It opens or folds by itself as the chat moves on,
 // until a person chooses.
-export function Group({ t, icon, title, summary, wrapSummary, defaultOpen = true, gap = 0, action, detail, children }: { t: Tokens; icon: string; title: string; summary?: string | number | null; wrapSummary?: boolean; defaultOpen?: boolean; gap?: number; action?: React.ReactNode; detail?: React.ReactNode; children: React.ReactNode }) {
+export function Group({ t, icon, title, summary, wrapSummary, defaultOpen = true, gap = 0, action, detail, children }: { t: Tokens; icon: string; title: string; summary?: string | number | null; wrapSummary?: boolean; defaultOpen?: boolean; gap?: number; action?: React.ReactNode | ((expand: () => void) => React.ReactNode); detail?: React.ReactNode; children: React.ReactNode }) {
   const [choice, setChoice] = useState<boolean | null>(null);
   const hover = useHover();
   const fade = useHoverFade();
@@ -124,7 +124,7 @@ export function Group({ t, icon, title, summary, wrapSummary, defaultOpen = true
           <FoldArrow t={t} open={open} size={ICON} />
         </Pressable>
         </View>
-        {action ? <View style={{ paddingRight: t.space.sm }}>{action}</View> : null}
+        {action ? <View style={{ paddingRight: t.space.sm }}>{typeof action === "function" ? action(() => setChoice(true)) : action}</View> : null}
       </View>}
       {open ? <Reveal when={choice !== null}><View style={inside(t, gap, card)}>{children}</View></Reveal> : null}
       {detail ? <View style={inside(t, t.space.sm, card)}>{detail}</View> : null}
