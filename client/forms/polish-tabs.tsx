@@ -4,7 +4,7 @@ import { SettingsSection } from "../settings-section";
 import { type ReactNode, useEffect, useState } from "react";
 import { Pressable, Text } from "react-native";
 import type { ChatSettings } from "../../shared/chat-view";
-import { POLISH_DEFAULTS, type PolishSettings, polishPrefs } from "../../shared/polish/prefs";
+import { POLISH_DEFAULTS, type PolishSettings, polishPrefs, terminalPaddingValue } from "../../shared/polish/prefs";
 import { applyUpdate, checkUpdate, type Revision, type UpdateStatus } from "../../shared/polish/update";
 import { t } from "../polish/i18n";
 import { BrowserControl } from "../polish/pages/browser-control";
@@ -93,8 +93,8 @@ export function MessagesTab(form: Form): ReactNode {
         <SettingsCard>
           <SwitchField label="Stronger composer contrast" value={!!polish.composerContrast} onChange={(value) => set("composerContrast", value || undefined)} />
           {polish.composerContrast ? <>
-            <ComposerFill form={form} label="Light composer fill" value={polish.composerLightFill ?? ""} errorFor={hexError} save={(value) => set("composerLightFill", value)} />
-            <ComposerFill form={form} label="Dark composer fill" value={polish.composerDarkFill ?? ""} errorFor={hexError} save={(value) => set("composerDarkFill", value)} />
+            <AppearanceValue key={`${form.inputKey}:light-fill`} form={form} label="Light composer fill" value={polish.composerLightFill ?? ""} errorFor={hexError} save={(value) => set("composerLightFill", value)} />
+            <AppearanceValue key={`${form.inputKey}:dark-fill`} form={form} label="Dark composer fill" value={polish.composerDarkFill ?? ""} errorFor={hexError} save={(value) => set("composerDarkFill", value)} />
           </> : null}
           <SwitchField label="Continuous corners" value={!!polish.roundedSurfaces} onChange={(value) => set("roundedSurfaces", value || undefined)} />
           <SwitchField label="Hide decorative borders" value={!!polish.quietBorders} onChange={(value) => set("quietBorders", value || undefined)} />
@@ -103,7 +103,7 @@ export function MessagesTab(form: Form): ReactNode {
       </SettingsSection>
       <SettingsSection title="Terminal" info="Desktop and web. Font options apply to terminals as Paseo mounts them. JetBrains Maple Mono must already be installed on this device.">
         <SettingsCard>
-          <SelectField label="Terminal padding" value={polish.terminalPadding ?? "auto"} options={[{ label: "Paseo default", value: "auto" }, { label: "8 px", value: "8" }, { label: "14 px", value: "14" }, { label: "20 px", value: "20" }]} onChange={(value) => set("terminalPadding", value === "auto" ? undefined : value)} />
+          <AppearanceValue key={`${form.inputKey}:terminal-padding`} form={form} label="Terminal padding (px)" value={polish.terminalPadding ?? ""} errorFor={terminalPaddingError} save={(value) => set("terminalPadding", value)} />
           <SelectField label="Terminal line height" value={polish.terminalLineHeight ?? "auto"} options={[{ label: "Paseo default", value: "auto" }, { label: "1.1×", value: "1.1" }, { label: "1.25×", value: "1.25" }, { label: "1.4×", value: "1.4" }]} onChange={(value) => set("terminalLineHeight", value === "auto" ? undefined : value)} />
           <SelectField label="Terminal font" value={polish.terminalFont ?? "auto"} options={[{ label: "Paseo default", value: "auto" }, { label: "System monospace", value: "system" }, { label: "JetBrains Maple Mono", value: "maple" }]} onChange={(value) => set("terminalFont", value === "auto" ? undefined : value)} />
           <SelectField label="Terminal text weight" value={polish.terminalWeight ?? "auto"} options={[{ label: "Paseo default", value: "auto" }, { label: "Regular", value: "400" }, { label: "Medium", value: "500" }, { label: "Semibold", value: "600" }]} onChange={(value) => set("terminalWeight", value === "auto" ? undefined : value)} />
@@ -118,7 +118,9 @@ export function MessagesTab(form: Form): ReactNode {
   );
 }
 
-function ComposerFill({ form, label, value, errorFor, save }: { form: Form; label: string; value: string; errorFor(value: string): string | null; save(value: string | undefined): void }) {
+const terminalPaddingError = (value: string) => !value.trim() || terminalPaddingValue.safeParse(value.trim()).success ? null : "Enter a whole number from 0 to 64, or leave blank for Paseo’s default.";
+
+function AppearanceValue({ form, label, value, errorFor, save }: { form: Form; label: string; value: string; errorFor(value: string): string | null; save(value: string | undefined): void }) {
   const [draft, setDraft] = useState(value);
   return <TextField form={form} label={label} value={value} placeholder="Auto" error={errorFor(draft)} onChange={(text) => { setDraft(text); if (!errorFor(text)) save(text.trim() || undefined); }} />;
 }

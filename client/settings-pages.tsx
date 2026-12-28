@@ -7,12 +7,14 @@ import { SettingsDirectory } from "./settings-directory";
 import { openSettingsPage, selectedPages, selectSettingsPage, settingsPages } from "./settings-navigation";
 import { SettingsPresentation } from "./settings-section";
 import { Segmented, useTokens } from "./ui/kit";
+import type { DraftStore } from "./draft";
+import { AppearancePreview } from "./forms/previews/appearance-preview";
 
 type Tab = (typeof SETTINGS_TABS)[number];
 
 const titleOf = (pageId: string) => SETTINGS_DIRECTORY.find((entry) => entry.id === pageId)?.title ?? pageId;
 
-function TabScreen({ tab, client, ...props }: PluginSurfaceProps & { tab: Tab; client: Pick<PluginClientContext, "openSettings"> }) {
+function TabScreen({ tab, client, drafts, ...props }: PluginSurfaceProps & { tab: Tab; client: Pick<PluginClientContext, "openSettings">; drafts?: DraftStore }) {
   const pages = useValue(settingsPages);
   const selected = useValue(selectedPages);
   const t = useTokens(props.theme, props.layout.compact);
@@ -23,6 +25,7 @@ function TabScreen({ tab, client, ...props }: PluginSurfaceProps & { tab: Tab; c
     <SettingsPresentation value={props.theme}>
       <View style={{ gap: t.space.lg }}>
         {available.length > 1 ? <Segmented t={t} label={`${tab.title} settings pages`} value={pageId!} options={available.map((id) => ({ value: id, label: titleOf(id) }))} onChange={(id) => selectSettingsPage(id)} /> : null}
+        {drafts ? <AppearancePreview theme={props.theme} compact={props.layout.compact} drafts={drafts} /> : null}
         {tab.id === "general" && pageId === "general" ? <SettingsDirectory theme={props.theme} open={(id) => openSettingsPage(client, id)} /> : null}
         {Page ? <Page key={pageId} {...props} /> : <Loading />}
       </View>
@@ -31,7 +34,7 @@ function TabScreen({ tab, client, ...props }: PluginSurfaceProps & { tab: Tab; c
 }
 
 /** Registers Morphise's settings tabs. Pages come from `provideSettingsPage`, so a tab draws whatever its pages are. */
-export function registerSettingsTabs(client: PluginClientContext) {
-  const removers = SETTINGS_TABS.map((tab) => client.addSettingsScreen({ id: tab.id, title: tab.title, icon: tab.icon, Component: (props) => <TabScreen {...props} tab={tab} client={client} /> }));
+export function registerSettingsTabs(client: PluginClientContext, drafts?: DraftStore) {
+  const removers = SETTINGS_TABS.map((tab) => client.addSettingsScreen({ id: tab.id, title: tab.title, icon: tab.icon, Component: (props) => <TabScreen {...props} tab={tab} client={client} drafts={drafts} /> }));
   return () => removers.forEach((remove) => remove());
 }

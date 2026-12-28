@@ -52,6 +52,8 @@ function tolerant<Shape extends z.ZodRawShape>(shape: Shape) {
 
 // As saved: every key optional, written only when it differs from the default, so older
 // Morphise versions that do not know a key are not handed one by default.
+export const terminalPaddingValue = z.string().regex(/^(?:0|[1-9]\d?)$/).refine((value) => Number(value) <= 64);
+
 export const polishSchema = tolerant({
   // Paseo's own items restyled to Morphise's chat design (web and desktop, experimental).
   restyle: z.boolean().optional(),
@@ -60,7 +62,7 @@ export const polishSchema = tolerant({
   composerDarkFill: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   roundedSurfaces: z.boolean().optional(),
   quietBorders: z.boolean().optional(),
-  terminalPadding: z.enum(["8", "14", "20"]).optional(),
+  terminalPadding: terminalPaddingValue.optional(),
   terminalLineHeight: z.enum(["1.1", "1.25", "1.4"]).optional(),
   terminalFont: z.enum(["maple", "system"]).optional(),
   terminalWeight: z.enum(["400", "500", "600"]).optional(),

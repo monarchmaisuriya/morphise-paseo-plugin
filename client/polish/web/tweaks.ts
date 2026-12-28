@@ -2,6 +2,7 @@
 import { applyStyleSheet } from "../../web";
 import { currentPrefs, subscribePrefs } from "../prefs";
 import type { Prefs } from "../../../shared/polish/prefs";
+import { terminalPaddingValue } from "../../../shared/polish/prefs";
 
 type TerminalOptions = { lineHeight: number; fontFamily: string; fontWeight: string | number };
 type Terminal = { element?: { isConnected: boolean }; options: TerminalOptions };
@@ -11,13 +12,14 @@ const ROOT = '[data-testid="message-input-root"]';
 const COMPOSER = `${ROOT} :is([data-cp-part="composer"], div:has(> :nth-last-child(2) textarea):has(> :last-child :is(button,[role="button"])))`;
 
 export function tweaksCss(p: NonNullable<Prefs["tweaks"]>): string {
+  const padding = terminalPaddingValue.safeParse(p.terminalPadding);
   const auto = "color-mix(in srgb, var(--colors-surface1) 91%, var(--colors-foreground))";
   const fill = (value: string | undefined) => value && /^#[a-f0-9]{6}$/i.test(value) ? value : auto;
   return [
     p.composerContrast ? `${ROOT}{--morphise-composer-fill:${fill(p.composerDarkFill)}} :root:is(.light,.pluginLight) ${ROOT}{--morphise-composer-fill:${fill(p.composerLightFill)}} ${COMPOSER}{background-color:var(--morphise-composer-fill)!important} ${ROOT} [data-testid="context-window-meter"] svg circle:first-of-type:not([stroke-dasharray]){stroke:color-mix(in srgb,var(--morphise-composer-fill) 76%,var(--colors-foreground))!important}` : "",
     p.roundedSurfaces ? `@supports (corner-shape:squircle){:is([role="dialog"],[role="menu"],${COMPOSER}){border-radius:24px!important;corner-shape:squircle}}` : "",
     p.quietBorders ? `${COMPOSER}:not(:focus-within,[aria-invalid="true"]),[data-testid="workspace-tabs-row"],[data-testid="sidebar-nav-separator"]{border-color:transparent!important}` : "",
-    p.terminalPadding ? `.xterm{padding:${p.terminalPadding}px!important;box-sizing:border-box}` : "",
+    padding.success ? `.xterm{padding:${padding.data}px!important;box-sizing:border-box}` : "",
   ].filter(Boolean).join("\n");
 }
 
