@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.226.17 - 2026-12-28
+
+- Hide History search behind a small magnifier. Remove the composer Find pill; Chat Finder stays in the Command Center.
+- Credit Thread Map, Chat Finder, Paseo Toolkit and Tweaks, with Tweaks’ MIT license included.
+
 ## 0.226.16 - 2026-12-28
 
 - Search saved prompts and replies in Activities → History, read matching turns in place, and open recorded files and links from each turn.

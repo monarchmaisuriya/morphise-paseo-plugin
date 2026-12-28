@@ -1,5 +1,5 @@
 import { type PluginAgentPanelProps, type PluginClientContext, useRpc } from "@getpaseo/plugin/client";
-import { ComposerPill, copyText, useToast } from "@getpaseo/plugin/client/ui";
+import { copyText, useToast } from "@getpaseo/plugin/client/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
@@ -48,10 +48,8 @@ export function Finder({ theme, layout, host, params, navigation }: PluginAgentP
 }
 
 export function registerChatFinderClient(client: PluginClientContext) {
-  const open = (workspaceId: string, agentId: string) => { client.workspaceLayout(workspaceId).open({ panelId: "chat-finder", params: { agentId } }); };
   const stops = [
     client.addAgentPanel({ id: "chat-finder", title: "Chat Finder", icon: "Search", Component: (props) => <Finder key={props.params.agentId} {...props} /> }),
-    ...(client.addComposerPillItem ? [client.addComposerPillItem({ id: "chat-finder", title: "Chat Finder", Component: ({ agentId, workspaceId }) => workspaceId && agentId ? <ComposerPill icon="Search" label="Find" title="Chat Finder" onPress={() => open(workspaceId, agentId)} /> : null })] : []),
     client.addCommandCenterItem({ id: "find-chat-messages", title: "Find chat messages", icon: "Search", context: "agent", onSelect: ({ agent, workspaceLayout }) => { workspaceLayout.open({ panelId: "chat-finder", params: { agentId: agent.id } }); } }),
   ];
   return () => stops.reverse().forEach((stop) => stop());

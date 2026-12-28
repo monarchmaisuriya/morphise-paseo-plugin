@@ -1,3 +1,4 @@
+// Adapts filename insertion from hooweiwei/tweaks (MIT; see NOTICE.md).
 import { currentPrefs } from "../prefs";
 
 type Field = { value: string; selectionStart: number | null; selectionEnd: number | null; readOnly: boolean; disabled: boolean; matches(selector: string): boolean };

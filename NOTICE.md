@@ -16,6 +16,12 @@ The code under `client/team/`, `server/team/`, `shared/team/` and `tests/team/` 
 
 ## Feature inspiration (not incorporated code)
 
+Activities History search and per-turn outputs were inspired by [Thread Map](https://github.com/howoneai/paseo-thread-map/tree/ed8c9b5824ce2dc6d1fee632ead1be6d5ca8ff1d) by howoneai. Morphise reuses its own stored turn summaries and reply reader.
+
+Chat Finder was inspired by [Paseo Chat Finder](https://github.com/akikuno/paseo-chat-finder/tree/v0.1.2) by akikuno. Morphise implements its own bounded, read-only search against the connected host.
+
+The Workspace Sessions panel was inspired by [Paseo Toolkit](https://github.com/lyhu/paseo-plugin-toolkit/tree/866e94acaec8dec74a27b745eba156b70f892ced) by lyhu. The panel uses Morphise's existing rename action and Paseo's session listing.
+
 The MCP server manager was independently implemented with feature inspiration from [MCP Switchboard](https://github.com/john-lo7798/paseo-mcp-switchboard), inspected at commit `1f6c57c73c9189a379e2f5bb05c5cc52aadf937f`. No source, assets, tests or prompt templates from that project are included.
 
 Morphise's Quick Chat was independently implemented. Its project-free conversation and later project-handoff workflow was inspired by [Quick Chat](https://github.com/5h0ov/paseo-quick-chat) by Shuvadipta Das (@5h0ov). The reference project's source is MIT-licensed, with Copyright (c) 2026 Shuvadipta Das; no code, assets, tests or prompt templates from that plugin are included in Morphise. This credit does not place independently written Morphise code under the reference project's license.
@@ -23,6 +29,10 @@ Morphise's Quick Chat was independently implemented. Its project-free conversati
 Morphise's phone notifications (`server/phone-notify.ts`, `shared/phone-notify.ts`) were independently implemented from the public description of [Phone notify](https://github.com/opennavo/paseo-phone-notify) by opennavo (commit 316cf990ace20bd5f87b67835e67b0a163a8eba7) and from Paseo's own push code (`packages/server/src/server/push/`, Apache-2.0). That plugin publishes no licence, so no code, text or assets from it are included in Morphise.
 
 The Quick Chat interface refinements and device preferences reuse Morphise's existing components and Paseo-provided runtime APIs. Its native provider artwork is incorporated as described below; it adds no executable dependency.
+
+## Tweaks
+
+`client/polish/web/tweaks.ts` and `client/polish/web/image-paste.ts` adapt the terminal appearance and image filename behavior from [Tweaks](https://github.com/hooweiwei/tweaks/tree/656db3b2b0d6f090c64eddc6ae13ab11b8b1acf2) by hooweiwei. Morphise uses its own settings, limits the border rules, and checks that the original composer is still focused before inserting a filename. [MIT license](third-party/tweaks/LICENSE).
 
 ## Cursor Dark palette
 

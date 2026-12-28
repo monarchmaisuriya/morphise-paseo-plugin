@@ -1,3 +1,4 @@
+// Adapts appearance behavior from hooweiwei/tweaks (MIT; see NOTICE.md).
 import { applyStyleSheet } from "../../web";
 import { currentPrefs, subscribePrefs } from "../prefs";
 import type { Prefs } from "../../../shared/polish/prefs";
