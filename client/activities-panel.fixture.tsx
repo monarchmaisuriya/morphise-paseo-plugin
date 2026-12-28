@@ -74,6 +74,7 @@ export const situations: Record<string, { brief: Brief | null; members?: BriefVi
   native: { brief: base },
   successCalls: { brief: base },
   offlineCalls: { brief: base, members: [{ agentId: "missing", title: "Offline chat", state: "idle", goal: null, needsYou: 0 }] },
+  permission: { brief: { ...base, permissions: [{ id: "permission", title: "Review command" }] } },
   lead: { brief: base, members: [{ agentId: "kid-1", title: "API part", state: "working", goal: "Add the endpoint", needsYou: 0 }, { agentId: "kid-2", title: "UI part", state: "waiting", goal: "Add the button", needsYou: 1 }], swarm: { version: 1, leadId: "chat", status: "proposed", summary: "Add CSV export", parts: [{ title: "API", goal: "Add the endpoint", files: ["server/api.ts"], done: "tests pass" }, { title: "UI", goal: "Add the button", files: ["server/api.ts", "client/button.tsx"], done: "button shows" }], ownWorktrees: true, members: [], proposedAt: at, startedAt: null, resultsSentAt: null, error: null, model: "claude/opus-4", mode: "bypassPermissions", autoAccept: false } },
 };
 
@@ -91,6 +92,10 @@ const counted = { turns: 15, steps: 245, inputTokens: 92_000_000, cachedTokens: 
 window.fixture.statsReady = { status: "ready", provider: "claude", partial: false, stats: counted, tools: {} };
 Object.assign(window.fixture, { stats: window.fixture.statsReady, closed: [], panels: [] });
 const client = {
+  composers: ({ agentId }: { agentId: string }) => window.fixture.composer === "unavailable" ? [] : [{ focus: async () => {
+    if (window.fixture.composer === "reject") throw new Error("Composer unavailable");
+    window.fixture.focused = agentId;
+  } }],
   openPanel: (...given: unknown[]) => { window.fixture.panels.push(given); },
   rpc: async (contract: { name: string }, input: Record<string, unknown>) => {
     const current = situations[window.fixture.situation]!;

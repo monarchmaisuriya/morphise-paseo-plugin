@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.226.14 - 2026-12-28
+
+- Add a small arrow to **Needs you** that focuses the agent’s message box for text replies or opens the chat for permission prompts.
+
 ## 0.226.13 - 2026-12-28
 
 - Open the right sidebar with Activities selected on the first wide desktop visit to a newly created workspace. Existing workspaces keep their saved visibility, and closing the sidebar keeps it closed on later visits.

@@ -169,6 +169,16 @@ export function createActivitiesPanel(client: PluginClientContext, { artifacts =
     };
 
     const readReply = async (at: string) => (await client.rpc(briefReply, { agentId, at })).reply;
+    const openAnswerChat = navigation ? async (hasPermission: boolean) => {
+      if (!hasPermission) {
+        const [composer] = client.composers({ agentId });
+        if (composer) {
+          try { await composer.focus(); return; }
+          catch { /* The chat can still be opened when its composer cannot take focus. */ }
+        }
+      }
+      navigation.openAgent({ agentId });
+    } : undefined;
 
     const content = (artifactsCard: ReactNode) => {
       if (error && !view) return <View style={{ padding: t.inset, gap: t.space.sm }}><Text accessibilityRole="alert" style={t.text.danger}>Activities could not load: {error}</Text><Button t={t} icon="RotateCw" label="Try again" onPress={() => void load()} /></View>;
@@ -235,7 +245,7 @@ export function createActivitiesPanel(client: PluginClientContext, { artifacts =
          <CardScroller t={t} order={finishedPlan && !arranging && !savedOrder.length ? ["close-out", ...order.filter(card => card !== "close-out")] : order} onOrder={saveOrder} saveError={orderError} arranging={arranging} onArranged={() => setArranging(false)} onScrolled={setScrolled}>
            {headerOpen ? <HeaderDetails t={t} brief={brief} now={now} action={action} /> : null}
           {brief?.goal?.source === "model" && chatHeading(brief).from !== "goal" ? <RichText t={t} selectable style={{ color: t.c.foregroundMuted, paddingHorizontal: t.space.xs, paddingBottom: t.space.xs }} text={brief.goal.text} /> : null}
-           {brief ? <BriefBlocks t={t} brief={brief} stepSupport={stepSupport} helper={view.helper} busy={busy} send={send} answer={answer} dismiss={dismiss} now={now} others={others} readReply={readReply} copy={(text) => void copyText(text).then(() => toast.show("Copied"), (cause: unknown) => toast.error(String(cause)))} /> : <CardList t={t} cards={others} />}
+           {brief ? <BriefBlocks t={t} brief={brief} stepSupport={stepSupport} helper={view.helper} busy={busy} send={send} answer={answer} dismiss={dismiss} now={now} others={others} readReply={readReply} openAnswerChat={openAnswerChat ? () => void openAnswerChat(brief.permissions.length > 0).catch((cause: unknown) => toast.error(String(cause))) : undefined} copy={(text) => void copyText(text).then(() => toast.show("Copied"), (cause: unknown) => toast.error(String(cause)))} /> : <CardList t={t} cards={others} />}
         </CardScroller>
         </View>
       );
@@ -492,7 +502,7 @@ function PreviousSteps({ t, brief, support }: { t: Tokens; brief: Brief; support
   </Section>;
 }
 
-function BriefBlocks({ t, brief, stepSupport, helper, busy, send, answer, dismiss, copy, now, others, readReply }: { stepSupport: StepsSupport | null; others: Partial<Record<ActivityCard, ReactNode>>; readReply(at: string): Promise<string | null>; t: Tokens; brief: Brief; helper: boolean; busy: string | null; send(text: string): void; answer(text: string, ...ids: string[]): void; dismiss(...ids: string[]): void; copy(text: string): void; now: Date }) {
+function BriefBlocks({ t, brief, stepSupport, helper, busy, send, answer, dismiss, copy, now, others, readReply, openAnswerChat }: { stepSupport: StepsSupport | null; others: Partial<Record<ActivityCard, ReactNode>>; readReply(at: string): Promise<string | null>; openAnswerChat?(): void; t: Tokens; brief: Brief; helper: boolean; busy: string | null; send(text: string): void; answer(text: string, ...ids: string[]): void; dismiss(...ids: string[]): void; copy(text: string): void; now: Date }) {
   const [expandedStepsFor, setExpandedStepsFor] = useState<string | null>(null);
   const [detailsFor, setDetailsFor] = useState<string | null>(null);
   const stepsIdentity = JSON.stringify([brief.stepsSource?.requestId, brief.stepsSource?.request, brief.steps.map(step => step.text)]);
@@ -520,7 +530,7 @@ function BriefBlocks({ t, brief, stepSupport, helper, busy, send, answer, dismis
       ...others,
       timeline: <TimelineCard t={t} brief={brief} now={now} />,
       "files-changed": <ChangedFiles t={t} brief={brief} now={now} />,
-      "needs-you": asks === 0 ? null : <Section t={t} icon="Hand" title={`Needs you · ${asks}`} tone={t.c.statusWarning} gap={t.space.md}>
+      "needs-you": asks === 0 ? null : <Section t={t} icon="Hand" title={`Needs you · ${asks}`} tone={t.c.statusWarning} gap={t.space.md} action={openAnswerChat ? <IconButton t={t} size={t.compact ? "md" : "sm"} icon="ArrowUpRight" label={brief.permissions.length ? "Open chat" : "Reply in chat"} onPress={openAnswerChat} /> : null}>
         {brief.permissions.map((permission) => <Row key={permission.id} t={t}><Icon name="ShieldAlert" size={ICON} color={t.c.statusWarning} /><Text style={[t.text.body, { flex: 1 }]}>Permission: {permission.title}. Answer it in the chat.</Text></Row>)}
         <Questions t={t} questions={brief.questions} busy={busy} answer={answer} dismiss={dismiss} />
       </Section>,

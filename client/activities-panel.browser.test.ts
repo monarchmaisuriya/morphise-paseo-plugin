@@ -122,12 +122,22 @@ for(const [width,compact] of [[390,true],[300,false],[1280,false]]){
   assert.equal(await p.getByRole('button',{name:/^Open acme\/web pull request/}).count(),6);
   await noOverflow('merged '+width);
   await render('slack',compact);await p.getByText('Remove worktrees after merge?',{exact:true}).waitFor();
+  const replyInChat=p.getByRole('button',{name:'Reply in chat',exact:true});
+  const beforeReply=await p.evaluate(()=>({sent:window.fixture.sent,dismissed:window.fixture.dismissed}));
+  await replyInChat.focus();await p.keyboard.press('Enter');
+  await p.waitForFunction(()=>window.fixture.focused==='chat');
+  assert.deepEqual(await p.evaluate(()=>({sent:window.fixture.sent,dismissed:window.fixture.dismissed})),beforeReply);
+  for(const composer of ['unavailable','reject']){
+    await p.evaluate(mode=>{window.fixture.composer=mode;window.fixture.opened=[]},composer);
+    await replyInChat.click();await p.waitForFunction(()=>window.fixture.opened[0]==='chat');
+  }
+  await p.evaluate(()=>{window.fixture.composer=null;window.fixture.opened=[];window.fixture.focused=null});
   for(const text of ['Needs you · 1','Steps','1 of 3 done','Pull requests','Ready to paste','Started from','History','1 turn','Artifacts','Fixed it','Fix (reported in progress)','web','#42','Slack reply','Fix login']) await p.getByText(text,{exact:true}).first().waitFor();
   assert.equal(await p.getByText(/acme\.slack\.com/).count(),0,'Started from starts folded');await p.getByRole('button',{name:/^Show Started from/}).click();await p.getByText(/acme\.slack\.com/).first().waitFor();
   await p.getByRole('button',{name:/^Open acme\/web pull request 42/}).click();assert.deepEqual(await p.evaluate(()=>window.fixture.links.slice(-1)),['https://github.com/acme/web/pull/42']);
   assert.equal(await p.getByText('Failed commands',{exact:false}).count(),0,'no Failed commands block without failures');
   await noOverflow('slack '+width);
-  await render('prompt',compact);await p.getByText(/^Pull requests/).waitFor({state:'detached'});await p.getByText('Started from',{exact:true}).waitFor();assert.equal(await p.getByText(/^Needs you/).count(),0,'no Needs you block when nothing needs you');await noOverflow('prompt '+width);
+  await render('prompt',compact);await p.getByText(/^Pull requests/).waitFor({state:'detached'});await p.getByText('Started from',{exact:true}).waitFor();assert.equal(await p.getByText(/^Needs you/).count(),0,'no Needs you block when nothing needs you');assert.equal(await replyInChat.count(),0);await noOverflow('prompt '+width);
   await render('readonly',compact);await p.getByText(/Read only/).waitFor();await p.getByText('RCA',{exact:true}).waitFor();assert.equal(await p.getByText(/^Pull requests/).count(),0);
   await render('quickfix',compact);await p.getByText('npm run lint',{exact:true}).waitFor();await p.getByText('exit 2',{exact:true}).waitFor();assert.equal(await p.getByRole('button',{name:'Copy command',exact:true}).count(),0,'a failure is one line until it is pressed');assert.equal(await p.getByRole('button',{name:/^(Hide|Show) Steps/}).count(),0);await p.getByRole('button',{name:/^Hide Failed commands/}).waitFor();assert.equal(await p.getByRole('button',{name:/^Hide Failed commands/}).evaluate((node)=>getComputedStyle(node).outlineOffset),'-2px','a card cuts off a focus ring drawn outside its header');await noOverflow('quickfix '+width);
   await render('question',compact);await p.getByText('Want a write-up?',{exact:true}).waitFor();assert.equal(await p.getByRole('button',{name:/^(Hide|Show) Steps/}).count(),0);for(const gone of [/^Pull requests/,/^Failed commands/,/^Ready to paste/]) assert.equal(await p.getByText(gone).count(),0,String(gone));
@@ -229,6 +239,9 @@ for(const [width,compact] of [[390,true],[300,false],[1280,false]]){
 }
 await p.setViewportSize({width:390,height:1100});await render('markdown',false,'light');await p.getByText('rmdir …/worktrees',{exact:true}).waitFor();if(process.env.MORPHISE_SCREENSHOTS)await p.screenshot({path:process.env.MORPHISE_SCREENSHOTS+'/activities-light.png',fullPage:true});await p.setViewportSize({width:1280,height:1100});
 await render('chat',false,'dark','some');await p.getByRole('button',{name:'Open artifact Export report',exact:true}).click();await p.getByRole('button',{name:'Show in folder',exact:true}).click();await p.waitForFunction(()=>window.fixture.shown?.action==='reveal'&&window.fixture.shown.id==='report');await p.getByRole('button',{name:'Delete',exact:true}).click();await p.getByRole('button',{name:'Confirm delete',exact:true}).click();await p.getByText('Timeline',{exact:true}).waitFor();await p.getByRole('button',{name:'Open artifact Export report',exact:true}).waitFor({state:'detached'});
+await render('permission',false);await p.getByRole('button',{name:'Open chat',exact:true}).click();
+assert.deepEqual(await p.evaluate(()=>({opened:window.fixture.opened,focused:window.fixture.focused})),{opened:['chat'],focused:null});
+await p.evaluate(()=>{window.fixture.opened=[]});
 await render('slack',false);await p.waitForFunction(()=>window.fixture.title==='Activities · 1');const settled=()=>p.waitForFunction(()=>document.querySelector('[aria-label="Dismiss"]')?.getAttribute('aria-disabled')!=='true');
 // An answer that could not be sent leaves the question; one that was sent takes it away.
 await p.evaluate(()=>{window.fixture.sendFails=true});await p.getByRole('button',{name:'Answer Yes',exact:true}).click();await settled();await p.waitForTimeout(50);await p.getByText('Remove worktrees after merge?',{exact:true}).waitFor();assert.deepEqual(await p.evaluate(()=>window.fixture.dismissed),[]);await p.evaluate(()=>{window.fixture.sendFails=false});
