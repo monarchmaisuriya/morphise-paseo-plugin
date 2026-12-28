@@ -4,7 +4,7 @@
 import { openExternalUrl, type PluginAgentPanelProps, type PluginClientContext, type PluginWorkspacePanelProps, useAgent, useSettings, useSubscription, useWorkspaceLayout } from "@getpaseo/plugin/client";
 import { copyText, useToast } from "@getpaseo/plugin/client/ui";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { startTitle, titleStatus } from "../shared/agent-titles";
 import { type ActivityCard, activityCardSettings, cardOrder } from "../shared/activities-cards";
 import { briefChanges, briefDismiss, briefRead, briefRebuild, briefReply, briefTrashFile, chatHeading, stepsAreCurrent, type Brief, type BriefState, type BriefView, type Member } from "../shared/chat-brief";
@@ -31,6 +31,7 @@ import { ChangedFiles, TimelineCard } from "./activities-insights";
 import { callHistory, providerCall, recentCalls, type ProviderCall, currentActivity, type CurrentActivity, activitiesChat, activitiesCount, latestActivity, shownPrs, shownSteps, STEPS_SHOWN } from "./activities-target";
 import { GoalWorkPanel } from "./team/GoalWork";
 import { GOAL_KEY } from "../shared/team/goal";
+import { revealQuestionSource } from "./polish/web/question-source";
 
 // A little longer than a status is good for, so each read finds it due.
 const PR_REFRESH_MS = PR_STATUS_AGE_MS + 10_000;
@@ -169,15 +170,16 @@ export function createActivitiesPanel(client: PluginClientContext, { artifacts =
     };
 
     const readReply = async (at: string) => (await client.rpc(briefReply, { agentId, at })).reply;
-    const openAnswerChat = navigation ? async (hasPermission: boolean) => {
-      if (!hasPermission) {
-        const [composer] = client.composers({ agentId });
-        if (composer) {
-          try { await composer.focus(); return; }
-          catch { /* The chat can still be opened when its composer cannot take focus. */ }
-        }
-      }
+    const openAnswerChat = navigation ? async (messageId: string | null) => {
       navigation.openAgent({ agentId });
+      if (!messageId) return;
+      const chatLayout = client.workspaceLayout(workspaceId);
+      const revealed = await revealQuestionSource(messageId, () => {
+        const state = chatLayout.get();
+        const selected = state.tabs.find((tab) => tab.id === state.focusedTabId);
+        return selected?.panelId === "paseo/agent" && selected.params.agentId === agentId ? selected.paneId ?? "" : null;
+      });
+      if (!revealed) toast.show("Chat opened. The original question could not be located.");
     } : undefined;
 
     const content = (artifactsCard: ReactNode) => {
@@ -245,7 +247,7 @@ export function createActivitiesPanel(client: PluginClientContext, { artifacts =
          <CardScroller t={t} order={finishedPlan && !arranging && !savedOrder.length ? ["close-out", ...order.filter(card => card !== "close-out")] : order} onOrder={saveOrder} saveError={orderError} arranging={arranging} onArranged={() => setArranging(false)} onScrolled={setScrolled}>
            {headerOpen ? <HeaderDetails t={t} brief={brief} now={now} action={action} /> : null}
           {brief?.goal?.source === "model" && chatHeading(brief).from !== "goal" ? <RichText t={t} selectable style={{ color: t.c.foregroundMuted, paddingHorizontal: t.space.xs, paddingBottom: t.space.xs }} text={brief.goal.text} /> : null}
-           {brief ? <BriefBlocks t={t} brief={brief} stepSupport={stepSupport} helper={view.helper} busy={busy} send={send} answer={answer} dismiss={dismiss} now={now} others={others} readReply={readReply} openAnswerChat={openAnswerChat ? () => void openAnswerChat(brief.permissions.length > 0).catch((cause: unknown) => toast.error(String(cause))) : undefined} copy={(text) => void copyText(text).then(() => toast.show("Copied"), (cause: unknown) => toast.error(String(cause)))} /> : <CardList t={t} cards={others} />}
+           {brief ? <BriefBlocks t={t} brief={brief} stepSupport={stepSupport} helper={view.helper} busy={busy} send={send} answer={answer} dismiss={dismiss} now={now} others={others} readReply={readReply} openAnswerChat={openAnswerChat ? (messageId) => void openAnswerChat(messageId).catch((cause: unknown) => toast.error(String(cause))) : undefined} copy={(text) => void copyText(text).then(() => toast.show("Copied"), (cause: unknown) => toast.error(String(cause)))} /> : <CardList t={t} cards={others} />}
         </CardScroller>
         </View>
       );
@@ -502,7 +504,7 @@ function PreviousSteps({ t, brief, support }: { t: Tokens; brief: Brief; support
   </Section>;
 }
 
-function BriefBlocks({ t, brief, stepSupport, helper, busy, send, answer, dismiss, copy, now, others, readReply, openAnswerChat }: { stepSupport: StepsSupport | null; others: Partial<Record<ActivityCard, ReactNode>>; readReply(at: string): Promise<string | null>; openAnswerChat?(): void; t: Tokens; brief: Brief; helper: boolean; busy: string | null; send(text: string): void; answer(text: string, ...ids: string[]): void; dismiss(...ids: string[]): void; copy(text: string): void; now: Date }) {
+function BriefBlocks({ t, brief, stepSupport, helper, busy, send, answer, dismiss, copy, now, others, readReply, openAnswerChat }: { stepSupport: StepsSupport | null; others: Partial<Record<ActivityCard, ReactNode>>; readReply(at: string): Promise<string | null>; openAnswerChat?(messageId: string | null): void; t: Tokens; brief: Brief; helper: boolean; busy: string | null; send(text: string): void; answer(text: string, ...ids: string[]): void; dismiss(...ids: string[]): void; copy(text: string): void; now: Date }) {
   const [expandedStepsFor, setExpandedStepsFor] = useState<string | null>(null);
   const [detailsFor, setDetailsFor] = useState<string | null>(null);
   const stepsIdentity = JSON.stringify([brief.stepsSource?.requestId, brief.stepsSource?.request, brief.steps.map(step => step.text)]);
@@ -512,6 +514,8 @@ function BriefBlocks({ t, brief, stepSupport, helper, busy, send, answer, dismis
   const stepsColor = useCardHue(t, "done");
   const [allPrs, setAllPrs] = useState(false);
   const asks = brief.permissions.length + brief.questions.length;
+  const questionSource = brief.questions.find((question) => question.messageId)?.messageId ?? null;
+  const jumpToQuestion = Platform.OS === "web" ? questionSource : null;
   // A failure sits under the step it happened in; one whose step is not known, or gone, is listed on its own.
   const currentSteps = stepsAreCurrent(brief);
   const ofStep = brief.failed.flatMap((failed) => (currentSteps && failed.stepIndex !== null && failed.stepIndex < brief.steps.length ? [{ failed, index: failed.stepIndex }] : []));
@@ -530,7 +534,7 @@ function BriefBlocks({ t, brief, stepSupport, helper, busy, send, answer, dismis
       ...others,
       timeline: <TimelineCard t={t} brief={brief} now={now} />,
       "files-changed": <ChangedFiles t={t} brief={brief} now={now} />,
-      "needs-you": asks === 0 ? null : <Section t={t} icon="Hand" title={`Needs you · ${asks}`} tone={t.c.statusWarning} gap={t.space.md} action={openAnswerChat ? <IconButton t={t} size={t.compact ? "md" : "sm"} icon="ArrowUpRight" label={brief.permissions.length ? "Open chat" : "Reply in chat"} onPress={openAnswerChat} /> : null}>
+      "needs-you": asks === 0 ? null : <Section t={t} icon="Hand" title={`Needs you · ${asks}`} tone={t.c.statusWarning} gap={t.space.md} action={openAnswerChat ? <IconButton t={t} size={t.compact ? "md" : "sm"} icon="ArrowUpRight" label={jumpToQuestion ? "Go to question in chat" : "Open chat"} onPress={() => openAnswerChat(jumpToQuestion)} /> : null}>
         {brief.permissions.map((permission) => <Row key={permission.id} t={t}><Icon name="ShieldAlert" size={ICON} color={t.c.statusWarning} /><Text style={[t.text.body, { flex: 1 }]}>Permission: {permission.title}. Answer it in the chat.</Text></Row>)}
         <Questions t={t} questions={brief.questions} busy={busy} answer={answer} dismiss={dismiss} />
       </Section>,
