@@ -36,7 +36,7 @@ export function TimelineCard({ t, brief, now }: { t: Tokens; brief: Brief; now: 
     <Section t={t} icon="ChartNoAxesGantt" title="Timeline" gap={t.space.sm} action={<View style={{ flexDirection: "row", alignItems: "center" }}>
       <View accessibilityRole="radiogroup" accessibilityLabel="Timeline range" style={{ flexDirection: "row", alignItems: "center" }}>
         {TIMELINE_HOURS.map((value) => <Pressable key={value} testID="activities-timeline-range" accessibilityRole="radio" accessibilityLabel={`${value}h`} accessibilityState={{ checked: value === hours }} aria-checked={value === hours} onPress={() => { setHours(value); setMore(false); }} style={{ minWidth: 24, minHeight: t.compact ? 44 : 24, paddingHorizontal: 3, alignItems: "center", justifyContent: "center" }}>
-          <Text style={[t.text.small, value === hours ? { color: t.c.foreground, textDecorationLine: "underline" } : null]}>{value}h</Text>
+          <Text style={[t.text.small, value === hours ? { color: t.c.foreground, fontWeight: "600" } : null]}>{value}h</Text>
         </Pressable>)}
       </View>
       <IconButton t={t} size="sm" icon={details ? "ChevronUp" : "ChevronDown"} label={details ? "Hide timeline details" : "Show timeline details"} onPress={() => { setDetails(!details); setMore(false); }} />
