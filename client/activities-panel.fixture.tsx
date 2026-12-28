@@ -5,6 +5,8 @@ declare function require(name: "react-dom/client"): { createRoot(element: unknow
 const { createRoot } = require("react-dom/client");
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createActivitiesPanel, createActivitiesSidebar } from "./activities-panel";
+import { Finder } from "./chat-finder";
+import { WorkspaceSessions } from "./workspace-sessions";
 import type { Brief, BriefView, Turn } from "../shared/chat-brief";
 import type { Swarm } from "../shared/swarm";
 
@@ -152,6 +154,9 @@ window.replaceCurrentSteps = (clear: boolean) => {
   window.fixture.emit({ event: { type: "rewind" } });
 };
 window.host.rpc = async (name: string, input: Record<string, unknown>) => {
+  if (name === "activities.find-turns") return { matches: input.query === "missing" ? [] : [at] };
+  if (name === "chat-finder.find") return { chatsRead: 1, limited: false, failed: 0, hits: [{ agentId: "chat", chat: "This chat", seq: 1, role: "user", text: "Matching chat prompt", before: "Earlier message", after: "Later reply" }] };
+  if (name === "chat-finder.sessions") return { limited: false, sessions: [{ id: "chat", title: "Current session", status: "idle", archived: false }, { id: "old", title: "Old session", status: "closed", archived: true }] };
   if (name === "artifacts.list") { window.fixture.artifactsRequest = input; if (window.fixture.artifacts === "broken") throw new Error("The store is locked."); return { projectName: "web", storeDir: "/s", artifacts: window.fixture.artifactSets[window.fixture.artifacts].filter((record: { workspaceId: string }) => input.scope !== "workspace" || record.workspaceId === input.workspaceId) }; }
   if (name === "artifacts.preview") return { kind: "markdown", text: "# Export numbers", truncated: false };
   if (name === "artifacts.delete") { window.fixture.artifactSets.some = window.fixture.artifactSets.some.filter((entry: { id: string }) => entry.id !== input.id); return { deleted: true }; }
@@ -176,7 +181,7 @@ const light = { surface0: "#ffffff", surface1: "#f4f4f5", surface2: "#e4e4e7", f
 window.render = (situation: string, compact: boolean, scheme: "dark" | "light" = "dark", artifacts = "none") => {
   window.fixture.situation = situation === "closed" ? "empty" : situation;
   window.fixture.artifacts = artifacts;
-  const Shown = situation === "closed" ? Sidebar : artifacts === "off" ? PanelWithoutArtifacts : Panel;
+  const Shown = (situation === "finder" ? Finder : situation === "sessions" ? WorkspaceSessions : situation === "closed" ? Sidebar : artifacts === "off" ? PanelWithoutArtifacts : Panel) as (props: Record<string, unknown>) => React.ReactNode;
   root.render(
     <QueryClientProvider key={`${situation}:${artifacts}`} client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <Shown params={{ agentId: "chat" }} workspaceId="w1" host={{ id: "local", label: "This Mac" }} theme={{ colors: scheme === "light" ? light : colors } as never} layout={{ compact, platform: "web" }} tab={{ id: "tab", state: undefined, setModified: () => {}, setState: () => {}, setTitle: (title: string | null) => { window.fixture.title = title; } }} navigation={situation === "offlineCalls" ? undefined : { openAgent: ({ agentId }: { agentId: string }) => window.fixture.opened.push(agentId), openWorkspace: () => {} }} />

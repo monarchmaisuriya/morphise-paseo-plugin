@@ -13,6 +13,11 @@ const read = (path: string, turnId: string) => ({ turnId, timestamp: at(2), item
 const todo = (turnId: string, items: { text: string; status: string }[]) => ({ turnId, timestamp: at(7), item: { type: "todo", items } });
 
 describe("rule-built brief", () => {
+  it("keeps absolute file edits and reply links on the turn that produced them", () => {
+    const entries = [prompt("Document it", 1, "t1"), edit("/work/src/a.ts", "t1"), reply("See https://example.org/result.", 8, "t1"), prompt("Next", 9, "t2"), reply("Done", 12, "t2")];
+    const brief = buildBrief(agent, entries, idle, new Map(), Date.parse(at(12)));
+    expect(brief.activity.map((turn) => turn.outputs)).toEqual([undefined, ["/work/src/a.ts", "https://example.org/result"]]);
+  });
   it("keeps when each turn ended and the question its reply ended on", () => {
     const entries = [
       prompt("Add an export", 1, "t1"), edit("src/a.ts", "t1"), reply("I can use either id.\n\n**Which id should it use?**", 8, "t1"),

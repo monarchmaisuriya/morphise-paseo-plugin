@@ -17,6 +17,7 @@ import { setRailProviders } from "./web/model-picker";
 import { stylePluginViews } from "./web/plugin-views";
 import { bindPromptKeys } from "./web/prompts";
 import { restyleNative } from "./web/restyle";
+import { installTweaks } from "./web/tweaks";
 import { installQuestionAdvance } from "./web/question-advance";
 import { installQuestionLayout } from "./web/question-layout";
 import { QUICK, SINGLE_CHOICE } from "./web/restyle-css";
@@ -108,6 +109,7 @@ export const registerWeb: PolishPart = ({ client }) => {
   const removeFileIcons = installFileIcons(client);
   const removeLoaders = installLoaders();
   const removeTimelineFind = installTimelineFind();
+  const stopTweaks = installTweaks();
 
   // The explicit sidebar colour follows the selected Morphise theme independently of message restyling.
   const unpaintSidebar = paintSidebar(
@@ -234,6 +236,7 @@ export const registerWeb: PolishPart = ({ client }) => {
     removeFileIcons();
     removeLoaders();
     removeTimelineFind();
+    stopTweaks();
     unsubscribePrefs();
     unsubscribeProviders();
     unsetCompact();

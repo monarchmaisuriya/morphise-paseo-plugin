@@ -1,4 +1,6 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
+import { chatWords, matchesChatWords } from "../shared/chat-finder";
+import { findHistoryTurns } from "../shared/chat-brief";
 import { OPEN_ACTIVITIES_ON_FIRST_VISIT } from "../shared/activities-workspace";
 import { activitiesSettings, briefChanges, briefCloseOut, briefCloseOutRun, briefDismiss, briefLines, briefLinesChanged, briefRead, briefRebuild, briefReply, briefTrashFile } from "../shared/chat-brief";
 import { SWARM_MEMBER, swarmDiscard, swarmFinish, swarmRead, swarmStart } from "../shared/swarm";
@@ -37,6 +39,10 @@ export function registerActivities(server: PluginServerContext) {
   server.handle(briefRebuild, async ({ agentId, fresh, reset }, { paseo }) => { connect(paseo); return store.rebuildNow(agentId, fresh, reset); });
   server.handle(briefDismiss, async ({ agentId, itemId }) => { await store.dismiss(agentId, itemId); return { ok: true as const }; });
   server.handle(briefReply, async ({ agentId, at }) => ({ reply: await store.reply(agentId, at) }));
+  server.handle(findHistoryTurns, async ({ agentId, query }) => {
+    const words = chatWords(query);
+    return { matches: words.length ? await store.findTurns(agentId, (text) => matchesChatWords(text, words)) : [] };
+  });
   server.handle(briefTrashFile, async ({ agentId, itemId, identity }, { paseo }) => { connect(paseo); await store.trashFile(agentId, itemId, identity); return { ok: true as const }; });
   server.handle(briefCloseOut, async ({ agentId }, { paseo }) => { connect(paseo); return { items: await store.closeOut(agentId) }; });
   server.handle(briefCloseOutRun, async ({ agentId, itemId }, { paseo }) => { connect(paseo); return store.runCloseOut(agentId, itemId); });

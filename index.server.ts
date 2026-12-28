@@ -52,6 +52,7 @@ import { registerWorkspacePr } from "./server/workspace-pr.register";
 import { optionalTeam } from "./shared/team/register";
 import registerSwarmTeam from "./server/team/index.server";
 import { registerActivities } from "./server/activities.register";
+import { registerChatFinder } from "./server/chat-finder";
 import { registerFileTab } from "./server/file-tab";
 import { registerFileIcons } from "./server/file-icons";
 import { extraEnabled, gatedServer, phoneNotifyOptions } from "./server/extras-gate";
@@ -81,6 +82,7 @@ export default function contribute(server: PluginServerContext) {
   const stopWorkspacePr = registerWorkspacePr(server);
   // Activities: each chat's brief beside the chat, and swarms a lead chat proposes and the person starts there.
   const stopActivities = registerActivities(server);
+  registerChatFinder(server);
   const stopSwarmTeam = optionalTeam(() => registerSwarmTeam(server, stopActivities.swarms));
   // The File item: the workspace's files, and a new empty file inside its folder.
   registerFileTab(server);

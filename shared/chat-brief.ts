@@ -50,7 +50,7 @@ export const activitySchema = z.object({ turnId: z.string().nullable(), at: z.st
   // What was asked, in one line; empty in a brief stored before it was kept.
   request: z.string().default(""),
   // The turn's completed file edits, and the steps that became done in it.
-  edits: z.number().default(0), finished: z.array(z.string()).default([]),
+  edits: z.number().default(0), finished: z.array(z.string()).default([]), outputs: z.array(z.string()).optional(),
   // When its last message or tool call came, and the question its reply ended on; null in a brief stored before they were kept.
   endedAt: z.string().nullable().default(null), asked: z.string().nullable().default(null),
   // There is a reply, left out of what the panel was sent.
@@ -117,6 +117,7 @@ export const briefRebuild = defineRpc({ name: "activities.rebuild", input: agent
 export const briefDismiss = defineRpc({ name: "activities.dismiss", input: agentInput.extend({ itemId: z.string().min(1).max(4200) }), output: z.object({ ok: z.literal(true) }) });
 /** The reply of a turn whose reply the panel was not sent. */
 export const briefReply = defineRpc({ name: "activities.reply", input: agentInput.extend({ at: z.string().min(1).max(64) }), output: z.object({ reply: z.string().nullable() }) });
+export const findHistoryTurns = defineRpc({ name: "activities.find-turns", input: agentInput.extend({ query: z.string().min(1).max(200) }), output: z.object({ matches: z.array(z.string()) }) });
 /** Moves a plan file the brief offers to the Trash; the daemon looks its path up again by the item's id. */
 export const briefTrashFile = defineRpc({ name: "activities.trash-file", input: agentInput.extend({ identity: z.string().max(160).optional(), itemId: z.string().min(1).max(4200) }), output: z.object({ ok: z.literal(true) }) });
 /** One thing left over from a chat's work that a press tidies: a worktree it made, a merged branch of it, or a main checkout that is behind. */
@@ -360,12 +361,16 @@ export function buildBrief(agent: { id: string; parentAgentId: string | null; ti
   const finished = stepsFinished(all);
   const activity: Brief["activity"] = all.map((turn, index) => {
     const said = hideSecrets(str(record(lastAssistant(turn.entries)?.item)?.text)).trim();
+    const files = changedFiles(toolCalls(turn.entries).values(), []).map((file) => file.path)
+      .filter((path) => /^(?:\/|[a-z]:[\\/])/i.test(path) && !looksSecret(path));
+    const links = [...said.matchAll(/https?:\/\/[^\s<>"'`]+/gi)].map(([link]) => link.replace(/[),.;]+$/, ""));
+    const outputs = [...new Set([...files, ...links])].slice(0, 20);
     const turnId = turn.prompt.turnId ?? turn.entries.find((entry) => entry.turnId)?.turnId ?? null;
     // Outcomes come from hooks, so after a restart only the stored brief knows an older turn's.
     const outcome = (turnId && (outcomes.get(turnId) ?? earlier?.activity.find((known) => known.turnId === turnId)?.outcome)) || "completed";
     return { turnId, at: turn.prompt.timestamp ?? null, outcome, text: said ? flattenMarkdown(said, 240) : "", reply: said ? cutMarkdown(said, REPLY_CUT) : null,
       request: flattenMarkdown(hideSecrets(promptText(turn.prompt.item) ?? ""), 200), edits: fileChanges(turn.entries.slice(1)), finished: finished[index]!,
-      endedAt: turn.entries.at(-1)?.timestamp ?? null, asked: said ? closingQuestion(said) : null, replyKept: false };
+      endedAt: turn.entries.at(-1)?.timestamp ?? null, asked: said ? closingQuestion(said) : null, replyKept: false, ...(outputs.length ? { outputs } : {}) };
   }).slice(-MAX_TURNS).reverse();
   const state: BriefState = live.permissions.length ? "waiting" : live.running ? "working" : live.outcome === "failed" ? "failed" : live.outcome ? "done" : all.length ? "done" : "idle";
   const labels: string[] = [];

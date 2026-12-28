@@ -10,7 +10,7 @@ import { t } from "../polish/i18n";
 import { BrowserControl } from "../polish/pages/browser-control";
 import { tokens } from "../ui/kit";
 import { MessagesPreview, PagesPreview, PreviewWidth } from "./previews";
-import { type Form, SwitchField } from "./fields";
+import { type Form, SelectField, SwitchField, TextField } from "./fields";
 import { fontSize } from "../../shared/design/tokens";
 import { openLink } from "../open-link";
 
@@ -40,7 +40,8 @@ export function polishEditor(form: Form) {
 
 // Messages tab: the features that work on replies and selected text, each one switch; how each looks is fixed.
 export function MessagesTab(form: Form): ReactNode {
-  const { prefs, set } = polishEditor(form);
+  const { polish, prefs, set } = polishEditor(form);
+  const hexError = (value: string) => !value.trim() || /^#[0-9a-f]{6}$/i.test(value.trim()) ? null : "Use a color like #202124, or clear for Auto.";
   return (
     <>
       <SettingsSection title="Preview" info="A sample chat drawn with the choices below, before they save.">
@@ -88,6 +89,26 @@ export function MessagesTab(form: Form): ReactNode {
           <SwitchField label="Run buttons on shell code blocks" hint="A Run button beside Copy code on bash, sh and zsh blocks; the output opens under the block. Commands that need administrator rights, delete files, discard changes, force-push or run a script from the internet ask first." value={prefs.runButtons} onChange={(value) => set("runButtons", value)} />
         </SettingsCard>
       </SettingsSection>
+      <SettingsSection title="Composer and surfaces" info="Desktop and web. Leave a color empty to use a theme-aware fill. Image filenames become editable text in the draft; attachments still use Paseo's paste handling.">
+        <SettingsCard>
+          <SwitchField label="Stronger composer contrast" value={!!polish.composerContrast} onChange={(value) => set("composerContrast", value || undefined)} />
+          {polish.composerContrast ? <>
+            <ComposerFill form={form} label="Light composer fill" value={polish.composerLightFill ?? ""} errorFor={hexError} save={(value) => set("composerLightFill", value)} />
+            <ComposerFill form={form} label="Dark composer fill" value={polish.composerDarkFill ?? ""} errorFor={hexError} save={(value) => set("composerDarkFill", value)} />
+          </> : null}
+          <SwitchField label="Continuous corners" value={!!polish.roundedSurfaces} onChange={(value) => set("roundedSurfaces", value || undefined)} />
+          <SwitchField label="Hide decorative borders" value={!!polish.quietBorders} onChange={(value) => set("quietBorders", value || undefined)} />
+          <SwitchField label="Insert filenames when pasting images" value={!!polish.pasteImageNames} onChange={(value) => set("pasteImageNames", value || undefined)} />
+        </SettingsCard>
+      </SettingsSection>
+      <SettingsSection title="Terminal" info="Desktop and web. Font options apply to terminals as Paseo mounts them. JetBrains Maple Mono must already be installed on this device.">
+        <SettingsCard>
+          <SelectField label="Terminal padding" value={polish.terminalPadding ?? "auto"} options={[{ label: "Paseo default", value: "auto" }, { label: "8 px", value: "8" }, { label: "14 px", value: "14" }, { label: "20 px", value: "20" }]} onChange={(value) => set("terminalPadding", value === "auto" ? undefined : value)} />
+          <SelectField label="Terminal line height" value={polish.terminalLineHeight ?? "auto"} options={[{ label: "Paseo default", value: "auto" }, { label: "1.1×", value: "1.1" }, { label: "1.25×", value: "1.25" }, { label: "1.4×", value: "1.4" }]} onChange={(value) => set("terminalLineHeight", value === "auto" ? undefined : value)} />
+          <SelectField label="Terminal font" value={polish.terminalFont ?? "auto"} options={[{ label: "Paseo default", value: "auto" }, { label: "System monospace", value: "system" }, { label: "JetBrains Maple Mono", value: "maple" }]} onChange={(value) => set("terminalFont", value === "auto" ? undefined : value)} />
+          <SelectField label="Terminal text weight" value={polish.terminalWeight ?? "auto"} options={[{ label: "Paseo default", value: "auto" }, { label: "Regular", value: "400" }, { label: "Medium", value: "500" }, { label: "Semibold", value: "600" }]} onChange={(value) => set("terminalWeight", value === "auto" ? undefined : value)} />
+        </SettingsCard>
+      </SettingsSection>
       <SettingsSection title="Restyle Paseo (experimental)" info="Morphise appearance for Paseo's message box, cards, menus, tool groups and replies, on desktop and web. It works through Paseo's page structure, so a Paseo update can break parts of it.">
         <SettingsCard>
           <SwitchField label="Restyle Paseo's items" value={prefs.nativeStyle === "design"} onChange={(value) => set("restyle", value)} />
@@ -95,6 +116,11 @@ export function MessagesTab(form: Form): ReactNode {
       </SettingsSection>
     </>
   );
+}
+
+function ComposerFill({ form, label, value, errorFor, save }: { form: Form; label: string; value: string; errorFor(value: string): string | null; save(value: string | undefined): void }) {
+  const [draft, setDraft] = useState(value);
+  return <TextField form={form} label={label} value={value} placeholder="Auto" error={errorFor(draft)} onChange={(text) => { setDraft(text); if (!errorFor(text)) save(text.trim() || undefined); }} />;
 }
 
 // Pages tab: agents draw interactive HTML pages in the chat.

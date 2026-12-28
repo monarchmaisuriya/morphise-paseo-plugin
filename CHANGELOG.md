@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.226.16 - 2026-12-28
+
+- Search saved prompts and replies in Activities → History, read matching turns in place, and open recorded files and links from each turn.
+- Open Chat Finder from the composer or Command Center to search recent messages in one chat or across the connected host, with neighboring messages for context.
+- Open Sessions from the workspace Explorer or Command Center to search and filter session titles, open chats, copy titles and rename them.
+- Add opt-in composer fills, continuous corners, quieter borders, terminal typography and padding, and image paste filenames under Morphise’s Messages settings.
+
 ## 0.226.15 - 2026-12-28
 
 - The Needs you arrow now jumps to the assistant reply that asked the question on desktop and web. If no source reply is recorded, it opens the chat.
