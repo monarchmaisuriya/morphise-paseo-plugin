@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.226.15 - 2026-12-28
+
+- The Needs you arrow now jumps to the assistant reply that asked the question on desktop and web. If no source reply is recorded, it opens the chat.
+
 ## 0.226.14 - 2026-12-28
 
 - Add a small arrow to **Needs you** that focuses the agent’s message box for text replies or opens the chat for permission prompts.

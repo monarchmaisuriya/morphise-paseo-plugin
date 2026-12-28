@@ -92,10 +92,7 @@ const counted = { turns: 15, steps: 245, inputTokens: 92_000_000, cachedTokens: 
 window.fixture.statsReady = { status: "ready", provider: "claude", partial: false, stats: counted, tools: {} };
 Object.assign(window.fixture, { stats: window.fixture.statsReady, closed: [], panels: [] });
 const client = {
-  composers: ({ agentId }: { agentId: string }) => window.fixture.composer === "unavailable" ? [] : [{ focus: async () => {
-    if (window.fixture.composer === "reject") throw new Error("Composer unavailable");
-    window.fixture.focused = agentId;
-  } }],
+  workspaceLayout: () => ({ get: () => ({ focusedTabId: "chat-tab", tabs: [{ id: "chat-tab", panelId: "paseo/agent", params: { agentId: "chat" }, paneId: "target" }] }) }),
   openPanel: (...given: unknown[]) => { window.fixture.panels.push(given); },
   rpc: async (contract: { name: string }, input: Record<string, unknown>) => {
     const current = situations[window.fixture.situation]!;

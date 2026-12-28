@@ -122,16 +122,25 @@ for(const [width,compact] of [[390,true],[300,false],[1280,false]]){
   assert.equal(await p.getByRole('button',{name:/^Open acme\/web pull request/}).count(),6);
   await noOverflow('merged '+width);
   await render('slack',compact);await p.getByText('Remove worktrees after merge?',{exact:true}).waitFor();
-  const replyInChat=p.getByRole('button',{name:'Reply in chat',exact:true});
+  const replyInChat=p.getByRole('button',{name:'Go to question in chat',exact:true});
   const beforeReply=await p.evaluate(()=>({sent:window.fixture.sent,dismissed:window.fixture.dismissed}));
+  await p.evaluate(()=>{
+    const timeline=id=>'<div data-testid="workspace-pane-'+id+'"><div data-testid="agent-chat-scroll" style="height:150px;overflow:auto"><div style="height:400px"></div><div data-history-row-id="a1" data-message-id="a1">Original agent reply</div><div style="height:300px"></div></div></div>';
+    document.body.insertAdjacentHTML('beforeend','<div id="jump-fixture" style="position:fixed;left:0;bottom:0;width:150px;pointer-events:none">'+timeline('other')+timeline('target')+'</div>');
+  });
   await replyInChat.focus();await p.keyboard.press('Enter');
-  await p.waitForFunction(()=>window.fixture.focused==='chat');
+  await p.locator('[data-testid="workspace-pane-target"] [data-morphise-question-source]').waitFor();
+  assert.deepEqual(await p.evaluate(()=>({agent:window.fixture.opened.at(-1),otherScroll:document.querySelector('[data-testid="workspace-pane-other"] [data-testid="agent-chat-scroll"]').scrollTop})),{agent:'chat',otherScroll:0});
+  assert.ok(await p.locator('[data-testid="workspace-pane-target"] [data-testid="agent-chat-scroll"]').evaluate(el=>el.scrollTop>300));
+  await p.locator('[data-testid="workspace-pane-target"] [data-testid="agent-chat-scroll"]').evaluate(el=>{
+    const row=el.querySelector('[data-message-id="a1"]');row.removeAttribute('data-morphise-question-source');row.removeAttribute('data-message-id');
+    el.scrollTop=0;
+    const mountAtTail=()=>{if(el.scrollTop>450){row.setAttribute('data-message-id','a1:segment:latest');el.removeEventListener('scroll',mountAtTail)}};
+    el.addEventListener('scroll',mountAtTail);
+  });
+  await replyInChat.click();await p.locator('[data-testid="workspace-pane-target"] [data-morphise-question-source]').waitFor();
   assert.deepEqual(await p.evaluate(()=>({sent:window.fixture.sent,dismissed:window.fixture.dismissed})),beforeReply);
-  for(const composer of ['unavailable','reject']){
-    await p.evaluate(mode=>{window.fixture.composer=mode;window.fixture.opened=[]},composer);
-    await replyInChat.click();await p.waitForFunction(()=>window.fixture.opened[0]==='chat');
-  }
-  await p.evaluate(()=>{window.fixture.composer=null;window.fixture.opened=[];window.fixture.focused=null});
+  await p.evaluate(()=>{document.getElementById('jump-fixture').remove();window.fixture.opened=[]});
   for(const text of ['Needs you · 1','Steps','1 of 3 done','Pull requests','Ready to paste','Started from','History','1 turn','Artifacts','Fixed it','Fix (reported in progress)','web','#42','Slack reply','Fix login']) await p.getByText(text,{exact:true}).first().waitFor();
   assert.equal(await p.getByText(/acme\.slack\.com/).count(),0,'Started from starts folded');await p.getByRole('button',{name:/^Show Started from/}).click();await p.getByText(/acme\.slack\.com/).first().waitFor();
   await p.getByRole('button',{name:/^Open acme\/web pull request 42/}).click();assert.deepEqual(await p.evaluate(()=>window.fixture.links.slice(-1)),['https://github.com/acme/web/pull/42']);
@@ -240,7 +249,7 @@ for(const [width,compact] of [[390,true],[300,false],[1280,false]]){
 await p.setViewportSize({width:390,height:1100});await render('markdown',false,'light');await p.getByText('rmdir …/worktrees',{exact:true}).waitFor();if(process.env.MORPHISE_SCREENSHOTS)await p.screenshot({path:process.env.MORPHISE_SCREENSHOTS+'/activities-light.png',fullPage:true});await p.setViewportSize({width:1280,height:1100});
 await render('chat',false,'dark','some');await p.getByRole('button',{name:'Open artifact Export report',exact:true}).click();await p.getByRole('button',{name:'Show in folder',exact:true}).click();await p.waitForFunction(()=>window.fixture.shown?.action==='reveal'&&window.fixture.shown.id==='report');await p.getByRole('button',{name:'Delete',exact:true}).click();await p.getByRole('button',{name:'Confirm delete',exact:true}).click();await p.getByText('Timeline',{exact:true}).waitFor();await p.getByRole('button',{name:'Open artifact Export report',exact:true}).waitFor({state:'detached'});
 await render('permission',false);await p.getByRole('button',{name:'Open chat',exact:true}).click();
-assert.deepEqual(await p.evaluate(()=>({opened:window.fixture.opened,focused:window.fixture.focused})),{opened:['chat'],focused:null});
+assert.deepEqual(await p.evaluate(()=>window.fixture.opened),['chat']);
 await p.evaluate(()=>{window.fixture.opened=[]});
 await render('slack',false);await p.waitForFunction(()=>window.fixture.title==='Activities · 1');const settled=()=>p.waitForFunction(()=>document.querySelector('[aria-label="Dismiss"]')?.getAttribute('aria-disabled')!=='true');
 // An answer that could not be sent leaves the question; one that was sent takes it away.

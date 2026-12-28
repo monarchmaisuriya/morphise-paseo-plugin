@@ -199,6 +199,7 @@ ${FOOTER} ${FOOTER_ICON} { width: 20px !important; height: 20px !important; padd
 ${FOOTER} > :last-child, ${FOOTER} > :last-child * { font-size: 12px !important; }
 ${BUBBLE} { transition: box-shadow 0.6s ease-out; }
 [data-testid="user-message"][data-cp-flash] > div > div:not([data-testid]) { box-shadow: 0 0 0 1.5px var(--cp-accent); transition: none; }
+[data-morphise-question-source] { outline: 1px solid var(--cp-accent, var(--colors-accent)); outline-offset: -1px; }
 ${ROW} > button { transition: opacity 80ms ease-out, background-color 80ms ease-out; }
 ${ROW} [data-cp-part="row-label"] > [dir] { transition: color 80ms ease-out; }
 @media (prefers-reduced-motion: reduce) { ${ROW} > button, ${ROW} [data-cp-part="row-label"] > [dir] { transition: none; } }
