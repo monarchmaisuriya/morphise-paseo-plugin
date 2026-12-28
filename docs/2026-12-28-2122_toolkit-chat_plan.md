@@ -1,0 +1,7 @@
+# Toolkit-inspired chat controls
+
+Goal: four opt-in chat controls in Morphise. Enable them from Messages settings. On desktop/web, show a sticky prompt while browsing a turn, hide the reversible edit/rewind entry on sent messages, and offer a confirmed native `/clear` action only from an empty idle composer. Do not change permission handling. Show workspace suggestions on supported clients, using local, bounded history and explicit insertion into the draft.
+
+Current behavior: Morphise owns profile switches and web lifecycle (`shared/polish/prefs.ts`, `client/polish/web.register.ts`). Paseo v0.22.4 owns rewind and native `/clear` (`packages/app/src/components/rewind/rewind-menu.tsx`, `packages/app/src/panels/agent-panel.tsx`). The SDK can insert/focus drafts but not submit `/clear`; the web control uses the native send button, verifies an exact draft and one composer, and restores a staged command when submission cannot be confirmed before clicking. Once clicked it does not retry. Suggestions reuse a bounded SDK scan, no model endpoints, and can be saved to the existing prompt library by the user separately.
+
+Verify opt-in lifecycle, sticky selection and cleanup, rewind control scope, failure on an occupied composer, and suggestions excluding foreign workspaces and assistant messages. Review browser behavior before merge, release and install v0.226.18. Rollback v0.226.17. No daemon restart.

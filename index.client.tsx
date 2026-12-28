@@ -15,6 +15,7 @@ import { registerQuickChatClient } from "./client/quick-chat";
 import { registerChatFinderClient } from "./client/chat-finder";
 import { registerWorkspaceSessions } from "./client/workspace-sessions";
 import { ImagePasteNames } from "./client/image-paste";
+import { registerToolkitChat } from "./client/toolkit-chat";
 import { setSourceClient } from "./client/source-tile";
 import { registerStatusBar } from "./client/status-bar";
 import { registerAddProject } from "./client/add-project.register";
@@ -105,6 +106,7 @@ export default function contribute(client: PluginClientContext) {
   const stopChatFinder = registerChatFinderClient(client);
   const stopWorkspaceSessions = registerWorkspaceSessions(client);
   const stopPasteNames = client.addComposerItem({ id: "image-paste-names", Component: ImagePasteNames });
+  const stopToolkitChat = registerToolkitChat(client);
   const stopStatusBar = registerStatusBar(client);
   const stopAddProject = registerAddProject(client);
   const stopIslands = registerIslands(client);
@@ -529,6 +531,7 @@ export default function contribute(client: PluginClientContext) {
     stopChatFinder();
     stopWorkspaceSessions();
     stopPasteNames();
+    stopToolkitChat();
     stopStatusBar();
     stopAddProject();
     stopIslands();
