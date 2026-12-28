@@ -464,6 +464,9 @@ export function createBriefStore(deps: BriefDeps) {
     dismiss,
     /** One turn's reply, by when it was asked. */
     async reply(id: string, at: string) { return (await readBrief(id))?.activity.find((turn) => turn.at === at)?.reply ?? null; },
+    async findTurns(id: string, matches: (text: string) => boolean) {
+      return ((await readBrief(id))?.activity ?? []).flatMap((turn) => turn.at && matches([turn.request, turn.text, turn.reply ?? ""].join("\n")) ? [turn.at] : []);
+    },
     async trashFile(id: string, itemId: string, identity?: string) {
       // Only what the panel would be offered now: the chat may have started again since it was drawn.
       const found = (await view(id)).brief?.files.find((entry) => entry.id === itemId);

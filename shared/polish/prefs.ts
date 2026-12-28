@@ -55,6 +55,16 @@ function tolerant<Shape extends z.ZodRawShape>(shape: Shape) {
 export const polishSchema = tolerant({
   // Paseo's own items restyled to Morphise's chat design (web and desktop, experimental).
   restyle: z.boolean().optional(),
+  composerContrast: z.boolean().optional(),
+  composerLightFill: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  composerDarkFill: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  roundedSurfaces: z.boolean().optional(),
+  quietBorders: z.boolean().optional(),
+  terminalPadding: z.enum(["8", "14", "20"]).optional(),
+  terminalLineHeight: z.enum(["1.1", "1.25", "1.4"]).optional(),
+  terminalFont: z.enum(["maple", "system"]).optional(),
+  terminalWeight: z.enum(["400", "500", "600"]).optional(),
+  pasteImageNames: z.boolean().optional(),
   smoothScroll: z.boolean().optional(),
   browserAudio: z.enum(["never", "workspaces", "workspaces-and-tabs"]).optional(),
   quickReplies: z.boolean().optional(),
@@ -99,6 +109,7 @@ export const FIXED_LOOK = { replyWidth: "paseo", floatingRadius: 10, floatingGap
 
 // The chat Prefs, as the ported code reads them.
 export interface Prefs {
+  tweaks?: Pick<PolishSettings, "composerContrast" | "composerLightFill" | "composerDarkFill" | "roundedSurfaces" | "quietBorders" | "terminalPadding" | "terminalLineHeight" | "terminalFont" | "terminalWeight" | "pasteImageNames">;
   sidebarStatus?: SidebarStatusSettings;
   sidebarIndicatorLayout?: SidebarIndicatorLayout;
   sidebarNavigation: boolean;
@@ -191,6 +202,9 @@ export interface Prefs {
 export function polishPrefs(chat: ChatSettings | undefined): Prefs {
   const polish = chat?.polish ?? {};
   return {
+    ...(polish.composerContrast || polish.roundedSurfaces || polish.quietBorders || polish.terminalPadding || polish.terminalLineHeight || polish.terminalFont || polish.terminalWeight || polish.pasteImageNames ? {
+      tweaks: { composerContrast: polish.composerContrast, composerLightFill: polish.composerLightFill, composerDarkFill: polish.composerDarkFill, roundedSurfaces: polish.roundedSurfaces, quietBorders: polish.quietBorders, terminalPadding: polish.terminalPadding, terminalLineHeight: polish.terminalLineHeight, terminalFont: polish.terminalFont, terminalWeight: polish.terminalWeight, pasteImageNames: polish.pasteImageNames },
+    } : {}),
     sidebarStatus: undefined,
     sidebarIndicatorLayout: { size: 12 },
     sidebarNavigation: true,

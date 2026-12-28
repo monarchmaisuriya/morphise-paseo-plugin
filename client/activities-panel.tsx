@@ -247,7 +247,7 @@ export function createActivitiesPanel(client: PluginClientContext, { artifacts =
          <CardScroller t={t} order={finishedPlan && !arranging && !savedOrder.length ? ["close-out", ...order.filter(card => card !== "close-out")] : order} onOrder={saveOrder} saveError={orderError} arranging={arranging} onArranged={() => setArranging(false)} onScrolled={setScrolled}>
            {headerOpen ? <HeaderDetails t={t} brief={brief} now={now} action={action} /> : null}
           {brief?.goal?.source === "model" && chatHeading(brief).from !== "goal" ? <RichText t={t} selectable style={{ color: t.c.foregroundMuted, paddingHorizontal: t.space.xs, paddingBottom: t.space.xs }} text={brief.goal.text} /> : null}
-           {brief ? <BriefBlocks t={t} brief={brief} stepSupport={stepSupport} helper={view.helper} busy={busy} send={send} answer={answer} dismiss={dismiss} now={now} others={others} readReply={readReply} openAnswerChat={openAnswerChat ? (messageId) => void openAnswerChat(messageId).catch((cause: unknown) => toast.error(String(cause))) : undefined} copy={(text) => void copyText(text).then(() => toast.show("Copied"), (cause: unknown) => toast.error(String(cause)))} /> : <CardList t={t} cards={others} />}
+           {brief ? <BriefBlocks t={t} brief={brief} workspaceId={workspaceId} hostId={host.id} stepSupport={stepSupport} helper={view.helper} busy={busy} send={send} answer={answer} dismiss={dismiss} now={now} others={others} readReply={readReply} openAnswerChat={openAnswerChat ? (messageId) => void openAnswerChat(messageId).catch((cause: unknown) => toast.error(String(cause))) : undefined} copy={(text) => void copyText(text).then(() => toast.show("Copied"), (cause: unknown) => toast.error(String(cause)))} /> : <CardList t={t} cards={others} />}
         </CardScroller>
         </View>
       );
@@ -504,7 +504,7 @@ function PreviousSteps({ t, brief, support }: { t: Tokens; brief: Brief; support
   </Section>;
 }
 
-function BriefBlocks({ t, brief, stepSupport, helper, busy, send, answer, dismiss, copy, now, others, readReply, openAnswerChat }: { stepSupport: StepsSupport | null; others: Partial<Record<ActivityCard, ReactNode>>; readReply(at: string): Promise<string | null>; openAnswerChat?(messageId: string | null): void; t: Tokens; brief: Brief; helper: boolean; busy: string | null; send(text: string): void; answer(text: string, ...ids: string[]): void; dismiss(...ids: string[]): void; copy(text: string): void; now: Date }) {
+function BriefBlocks({ t, brief, workspaceId, hostId, stepSupport, helper, busy, send, answer, dismiss, copy, now, others, readReply, openAnswerChat }: { workspaceId: string; hostId: string; stepSupport: StepsSupport | null; others: Partial<Record<ActivityCard, ReactNode>>; readReply(at: string): Promise<string | null>; openAnswerChat?(messageId: string | null): void; t: Tokens; brief: Brief; helper: boolean; busy: string | null; send(text: string): void; answer(text: string, ...ids: string[]): void; dismiss(...ids: string[]): void; copy(text: string): void; now: Date }) {
   const [expandedStepsFor, setExpandedStepsFor] = useState<string | null>(null);
   const [detailsFor, setDetailsFor] = useState<string | null>(null);
   const stepsIdentity = JSON.stringify([brief.stepsSource?.requestId, brief.stepsSource?.request, brief.steps.map(step => step.text)]);
@@ -591,7 +591,7 @@ function BriefBlocks({ t, brief, stepSupport, helper, busy, send, answer, dismis
           ))}
         </Group>
       ) : null,
-      history: <History t={t} brief={brief} now={now} readReply={readReply} />,
+      history: <History t={t} brief={brief} now={now} readReply={readReply} workspaceId={workspaceId} hostId={hostId} />,
       source: brief.source ? (
         <Group t={t} icon="Flag" title="Started from" defaultOpen={false} gap={t.space.xs} summary={ago(brief.source.at, now)}>
           <Excerpt t={t} text={brief.source.text} name="the first message" />
