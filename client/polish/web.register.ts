@@ -19,6 +19,7 @@ import { bindPromptKeys } from "./web/prompts";
 import { restyleNative } from "./web/restyle";
 import { installTweaks } from "./web/tweaks";
 import { installConversationControls } from "./web/conversation-controls";
+import { applyStyleSheet } from "../web";
 import { installQuestionAdvance } from "./web/question-advance";
 import { installQuestionLayout } from "./web/question-layout";
 import { QUICK, SINGLE_CHOICE } from "./web/restyle-css";
@@ -112,6 +113,7 @@ export const registerWeb: PolishPart = ({ client }) => {
   const removeTimelineFind = installTimelineFind();
   const stopTweaks = installTweaks();
   const stopConversationControls = installConversationControls();
+  const unstyleTimelineRanges = applyStyleSheet('[data-testid="activities-timeline-range"]:focus:not(:focus-visible){outline:none} [data-testid="activities-timeline-range"]:focus-visible{outline:1px solid var(--colors-accent,currentColor);outline-offset:-2px}');
 
   // The explicit sidebar colour follows the selected Morphise theme independently of message restyling.
   const unpaintSidebar = paintSidebar(
@@ -240,6 +242,7 @@ export const registerWeb: PolishPart = ({ client }) => {
     removeTimelineFind();
     stopTweaks();
     stopConversationControls();
+    unstyleTimelineRanges();
     unsubscribePrefs();
     unsubscribeProviders();
     unsetCompact();
