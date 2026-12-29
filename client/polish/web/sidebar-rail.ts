@@ -328,9 +328,9 @@ export function installSidebarRail() {
     const navChild = box && nav ? childOf(box, nav) : null;
     const footer = box?.querySelector(FOOTER) ?? null;
     const footerChild = box && footer ? childOf(box, footer) : null;
-    // The handle identifies a resizable dock. Keep the rail on its content box, not the frame that owns resizing.
-    const docked = box?.querySelector(RESIZE_HANDLE) || box?.parentElement?.querySelector(`:scope > ${RESIZE_HANDLE}`);
-    if (nav && box && navChild && footer && footerChild && docked && box.getBoundingClientRect().width >= MIN_WIDTH) {
+    // The handle identifies a resizable dock. On 0.23 the frame owns it, and its gesture can add a wrapper.
+    const dockHandle = box?.querySelector(RESIZE_HANDLE) ?? box?.parentElement?.querySelector(RESIZE_HANDLE);
+    if (nav && box && navChild && footer && footerChild && dockHandle && box.getBoundingClientRect().width >= MIN_WIDTH) {
       put(nextAttributes, box, RAIL, "box");
       put(nextAttributes, box, FILL, prefs.sidebarRailFill);
       put(nextAttributes, box, STYLE, prefs.sidebarRailStyle);
@@ -365,7 +365,7 @@ export function installSidebarRail() {
       let contentPlaced = false;
       if (lead) for (const action of Array.from(lead.querySelectorAll(TOP_ACTIONS))) put(nextAttributes, action, HIDE, "");
       children.forEach((child, index) => {
-        if (child === navChild || child === docked) return;
+        if (child === navChild || child === dockHandle) return;
         // Before the nav: the chrome row, kept above the list in the content column.
         if (index < navIndex) return void put(nextAttributes, child, RAIL, "lead");
         if (child.matches(SEPARATOR)) return void put(nextAttributes, child, RAIL, "separator");

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.226.24 - 2026-12-29
+
+- Restore the compact rail when Paseo wraps the desktop sidebar resize handle in a gesture element.
+
 ## 0.226.23 - 2026-12-29
 
 - Restore the compact sidebar rail and Usage placement on Paseo 0.23.0. Keep workspace header styling active on borderless headers.
