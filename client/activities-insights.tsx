@@ -29,7 +29,7 @@ export function TimelineCard({ t, brief, now }: { t: Tokens; brief: Brief; now: 
   if (!brief.activity.some((turn) => turn.at && (turn.endedAt || brief.state === "working"))) return null;
   const from = +now - timelineWindowMs(hours);
   const range = `Last ${hours} ${hours === 1 ? "hour" : "hours"}`;
-  const color: Record<SpanKind, string> = { working, waiting: t.c.statusWarning, idle: surface.mark(t), failed: t.c.statusDanger, unrecorded: t.c.border };
+  const color: Record<SpanKind, string> = { working, waiting: t.c.statusWarning, idle: surface.line(t), failed: t.c.statusDanger, unrecorded: t.c.foregroundMuted };
   const shown = SPAN_ORDER.filter((kind) => found.totals[kind] > 0);
   const recent = found.spans.slice().reverse();
   return (
@@ -45,14 +45,12 @@ export function TimelineCard({ t, brief, now }: { t: Tokens; brief: Brief; now: 
         {found.spans.map((span) => <View key={span.start} style={{ flexGrow: span.ms, flexBasis: 0, minWidth: 0, backgroundColor: color[span.kind] }} />)}
       </View>
       <View style={{ flexDirection: "row", justifyContent: "space-between" }}><Text style={t.text.meta}>{new Date(from).toDateString() === now.toDateString() ? clock(from) : dateAndTime(from)}</Text><Text style={t.text.meta}>Up to now</Text></View>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.space.md }}>
+      <View testID="activities-timeline-totals" style={{ gap: t.space.xs }}>
         {shown.map((kind) => (
-          <View key={kind} accessible accessibilityLabel={`${SPAN_LABEL[kind]} ${minutes(found.totals[kind])}`} style={{ flexGrow: 1, flexBasis: 80, minWidth: 0, gap: t.space.xs }}>
-            <Text style={[t.text.body, { fontWeight: "600", fontVariant: ["tabular-nums"] }]}>{minutes(found.totals[kind])}</Text>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.xs }}>
-              <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color[kind] }} />
-              <Text style={[t.text.meta, { flexShrink: 1 }]}>{SPAN_LABEL[kind]}</Text>
-            </View>
+          <View key={kind} accessible accessibilityLabel={`${SPAN_LABEL[kind]} ${minutes(found.totals[kind])}`} style={{ flexDirection: "row", alignItems: "center", gap: t.space.sm }}>
+            <View style={{ width: 6, height: 6, borderRadius: 3, flexShrink: 0, ...(kind === "unrecorded" ? { borderColor: color[kind], borderWidth: 1 } : { backgroundColor: color[kind] }) }} />
+            <Text style={[t.text.meta, { flex: 1 }]}>{SPAN_LABEL[kind]}</Text>
+            <Text style={[t.text.body, { flexShrink: 0, fontWeight: "600", fontVariant: ["tabular-nums"] }]}>{minutes(found.totals[kind])}</Text>
           </View>
         ))}
       </View>
