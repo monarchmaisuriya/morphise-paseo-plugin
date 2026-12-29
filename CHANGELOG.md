@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.226.22 - 2026-12-29
+
+- Align Timeline totals in compact rows so they stay readable in narrow sidebars. Give Unrecorded time a distinct hollow marker.
+
 ## 0.226.21 - 2026-12-28
 
 - Mark the selected Timeline range with bold text instead of an underline. Keep all four ranges visible and preserve keyboard focus styling.

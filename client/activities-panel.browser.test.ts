@@ -193,6 +193,10 @@ for(const [width,compact] of [[390,true],[300,false],[1280,false]]){
   assert.equal(await p.getByText('Working',{exact:true}).first().evaluate(el=>getComputedStyle(el.parentElement).backgroundColor),'rgba(0, 0, 0, 0)','status has no pill');
    for(const text of ['Timeline','Files changed','2 · 1 new','export.ts','page.tsx',/^New · /,/^Edited · /,'Asked Should I release it now?','Answered Now release it']) await p.getByText(text,{exact:true}).waitFor();
    for(const label of [/^Working \d+m$/,'Waiting on you 18m','Idle 25m']) await p.getByLabel(label,{exact:true}).waitFor();
+   const totals=p.getByTestId('activities-timeline-totals');
+   const rows=await totals.locator(':scope > [aria-label]').evaluateAll(elements=>elements.map(row=>({right:row.lastElementChild.getBoundingClientRect().right,top:row.getBoundingClientRect().top})));
+   assert.equal(rows.length,4,'all four timeline totals stay visible');
+   assert.ok(rows.every((row,index)=>Math.abs(row.right-rows[0].right)<1&&(!index||row.top>rows[index-1].top)),'durations share one right edge in distinct rows');
    const range=p.getByRole('radiogroup',{name:'Timeline range',exact:true});assert.equal(await range.getByRole('radio',{name:'24h',exact:true}).isChecked(),true);await range.getByRole('radio',{name:'1h',exact:true}).click();await p.getByRole('img',{name:/^Last 1 hour:/}).waitFor();await p.getByRole('button',{name:'Show timeline details',exact:true}).click();await p.getByTestId('activities-timeline-details').getByText(/local time/).waitFor();await p.getByRole('button',{name:'Hide timeline details',exact:true}).click();assert.equal(await p.getByTestId('activities-timeline-details').count(),0);await range.getByRole('radio',{name:'24h',exact:true}).click();
   {const made=await p.getByText('export.ts',{exact:true}).boundingBox(),edited=await p.getByText('page.tsx',{exact:true}).boundingBox();assert.ok(made.y<edited.y,'the latest change is listed first');}
   if(process.env.MORPHISE_SCREENSHOTS)await p.screenshot({path:process.env.MORPHISE_SCREENSHOTS+'/activities-timeline-'+width+'.png'});
