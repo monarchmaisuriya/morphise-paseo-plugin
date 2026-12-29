@@ -115,9 +115,10 @@ export type MutationObserverClass = new (cb: (records: Array<{ addedNodes: Array
 /** Elements matching `selector` within the added roots, the roots themselves included. */
 export const within = (roots: DomElement[], selector: string) => roots.flatMap((root) => [...(root.matches(selector) ? [root] : []), ...Array.from(root.querySelectorAll(selector))]);
 
-// Paseo 0.20 puts a drag overlay before the header row inside a wrapper.
-// Match the bordered layout row rather than following the overlay's child chain.
+// Paseo 0.23 marks the row even in borderless toolbars. Older hosts only expose its layout and border.
 export function headerRow(frame: DomElement): DomElement | null {
+  const row = frame.querySelector('[data-testid="screen-header-row"]');
+  if (row) return row;
   for (const el of Array.from(frame.querySelectorAll("div"))) {
     const style = getComputedStyle(el);
     if (el.children.length >= 2 && style.display === "flex" && style.flexDirection === "row" && Number.parseFloat(style.borderBottomWidth) > 0) return el;
