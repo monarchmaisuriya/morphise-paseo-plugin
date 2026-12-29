@@ -8,7 +8,7 @@ import { expect, it } from "vitest";
 
 // The fixture mirrors Paseo 0.18.1's ScreenHeader (packages/app/src/components/headers/screen-header.tsx): composer-dock-header,
 // an inner view, then the row with a 1px bottom rule holding a left and a right group.
-it.skipIf(!process.env.MORPHISE_UI_RUNTIME || !process.env.PLAYWRIGHT_MODULE).each(["legacy", "drag-surface", "bordered-decoy"])("removes the %s screen header's divider and hides its buttons, and restores both", { timeout: 60000 }, async (shape) => {
+it.skipIf(!process.env.MORPHISE_UI_RUNTIME || !process.env.PLAYWRIGHT_MODULE).each(["legacy", "drag-surface", "bordered-decoy", "marked-borderless"])("removes the %s screen header's divider and hides its buttons, and restores both", { timeout: 60000 }, async (shape) => {
   const temp = await mkdtemp(join(tmpdir(), "morphise-screen-header-")), root = resolve(__dirname, "..");
   try {
     const result = await build({ stdin: { contents: `import{installScreenHeader}from'${root}/client/polish/web/screen-header';import{tagWindow}from'${root}/client/polish/web/window';import{setPrefs}from'${root}/client/polish/prefs';import{polishPrefs}from'${root}/shared/polish/prefs';window.header=(polish)=>setPrefs({...polishPrefs(undefined),sidebarRail:false,sidebarRailWidth:52,sidebarRailFill:'empty',sidebarRailStyle:'line',sidebarRailIconSize:18,sidebarRailIconWeight:2.25,sidebarNavigation:true,sidebarNavigationAlignment:'left',sidebarNavigationFill:'empty',sidebarToolbarFill:'empty',sidebarNavigationLayout:'stacked',sidebarNavigationTileHeight:48,headerDivider:true,headerButtons:true,headerHidden:[],headerButtonsTop:2,...polish});window.tagHeader=(style='flat')=>{if(style)document.documentElement.setAttribute('data-cp-rt-window',style);else document.documentElement.removeAttribute('data-cp-rt-window');tagWindow([document.body]);};window.header({});window.remove=installScreenHeader();`, resolveDir: root, loader: "ts" }, bundle: true, write: false, platform: "browser", format: "iife", define: { "process.env.NODE_ENV": '"development"', __DEV__: "true" }, plugins: [{ name: "runtime", setup(b) {
@@ -17,7 +17,10 @@ it.skipIf(!process.env.MORPHISE_UI_RUNTIME || !process.env.PLAYWRIGHT_MODULE).ea
     } }] });
     await writeFile(join(temp, "app.js"), result.outputFiles[0]!.text);
     const overlay = shape === "bordered-decoy" ? '<div id="decoy" style="border-bottom:1px solid red"></div>' : '<div data-testid="desktop-titlebar-drag-region" style="position:absolute;inset:0;pointer-events:none"></div>';
-    const page = (shape !== "legacy" ? html.replace('<div id="row"', '<div style="position:relative">' + overlay + '<div id="row"').replace('<div data-testid="workspace-tabs-row"', '</div><div data-testid="workspace-tabs-row"') : html).replace('display:flex;height:48px', 'display:flex;flex-direction:row;height:48px');
+    let page = (shape !== "legacy" ? html.replace('<div id="row"', '<div style="position:relative">' + overlay + '<div id="row"').replace('<div data-testid="workspace-tabs-row"', '</div><div data-testid="workspace-tabs-row"') : html).replace('display:flex;height:48px', 'display:flex;flex-direction:row;height:48px');
+    if (shape === "marked-borderless") {
+      page = page.replace('<div id="row"', '<div id="row" data-testid="screen-header-row"').replace('border-bottom:1px solid', 'border-bottom:0 solid');
+    }
     await writeFile(join(temp, "run.cjs"), runner.replace(JSON.stringify(html), JSON.stringify(page)));
     const { stdout } = await promisify(execFile)(process.execPath, [join(temp, "run.cjs"), join(temp, "app.js")], { timeout: 45000, env: process.env });
     expect(stdout).toContain("PASS screen header");

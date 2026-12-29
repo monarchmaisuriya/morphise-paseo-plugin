@@ -12,8 +12,8 @@ declare const document: WebDocument;
 declare function getComputedStyle(element: DomElement): { fontFamily: string };
 
 // Paseo 0.21.1's desktop sidebar (packages/app/src/components/left-sidebar.tsx): a border box holding the chrome row (with
-// Search and New workspace), the nav scroll with the plugin header rows, a separator, the sidebar view slot, the callout, the
-// footer and the resize handle.
+// Search and New workspace), the nav scroll with the plugin header rows, a separator, the sidebar view slot, the callout,
+// and footer. Paseo 0.23 moved the resize handle beside that box inside the dock frame.
 const NAV_SCROLL = '[data-testid="sidebar-nav-scroll"]';
 // Paseo 0.21's Search and New workspace in the sidebar's top row (left-sidebar.tsx, DesktopSidebarTopChrome). While the rail
 // shows, they leave the top row: Search is a rail row of its own (client/rail-search.tsx), placed by Settings > Sidebar.
@@ -328,8 +328,8 @@ export function installSidebarRail() {
     const navChild = box && nav ? childOf(box, nav) : null;
     const footer = box?.querySelector(FOOTER) ?? null;
     const footerChild = box && footer ? childOf(box, footer) : null;
-    // Only the docked desktop sidebar has Paseo's resize handle; overlays and phones do not (left-sidebar.tsx:953-960).
-    const docked = box?.querySelector(RESIZE_HANDLE) ?? null;
+    // The handle identifies a resizable dock. Keep the rail on its content box, not the frame that owns resizing.
+    const docked = box?.querySelector(RESIZE_HANDLE) || box?.parentElement?.querySelector(`:scope > ${RESIZE_HANDLE}`);
     if (nav && box && navChild && footer && footerChild && docked && box.getBoundingClientRect().width >= MIN_WIDTH) {
       put(nextAttributes, box, RAIL, "box");
       put(nextAttributes, box, FILL, prefs.sidebarRailFill);
@@ -365,7 +365,7 @@ export function installSidebarRail() {
       let contentPlaced = false;
       if (lead) for (const action of Array.from(lead.querySelectorAll(TOP_ACTIONS))) put(nextAttributes, action, HIDE, "");
       children.forEach((child, index) => {
-        if (child === navChild) return;
+        if (child === navChild || child === docked) return;
         // Before the nav: the chrome row, kept above the list in the content column.
         if (index < navIndex) return void put(nextAttributes, child, RAIL, "lead");
         if (child.matches(SEPARATOR)) return void put(nextAttributes, child, RAIL, "separator");

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.226.23 - 2026-12-29
+
+- Restore the compact sidebar rail and Usage placement on Paseo 0.23.0. Keep workspace header styling active on borderless headers.
+
 ## 0.226.22 - 2026-12-29
 
 - Align Timeline totals in compact rows so they stay readable in narrow sidebars. Give Unrecorded time a distinct hollow marker.

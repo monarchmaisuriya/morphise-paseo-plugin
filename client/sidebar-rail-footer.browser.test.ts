@@ -64,7 +64,7 @@ await p.goto(base+'buttonsOnly');await p.evaluate(()=>{window.listButtons(true);
 assert.equal(await vis('sidebar-settings'),true,'with Usage off, the footer buttons listed in Settings > Sidebar > Footer still show');assert.equal(await vis('sidebar-add-project'),true,'Add project shows with Usage off');assert.equal(await vis('sidebar-hosts-trigger'),false,'unlisted buttons stay hidden with Usage off');
 assert.deepEqual(errors,[]);console.log('PASS rail footer')}finally{await browser.close();server.close()}})().catch(e=>{console.error(e);process.exitCode=1});`;
 
-it.skipIf(!process.env.MORPHISE_UI_RUNTIME || !process.env.PLAYWRIGHT_MODULE)("puts the Settings > Sidebar footer items in the app rail in their order, and moves Search into the rail", { timeout: 60000 }, async () => {
+it.skipIf(!process.env.MORPHISE_UI_RUNTIME || !process.env.PLAYWRIGHT_MODULE).each(["legacy", "0.23 dock"])("puts the %s sidebar footer items in the app rail in their order, and moves Search into the rail", { timeout: 60000 }, async (layout) => {
   const temp = await mkdtemp(join(tmpdir(), "morphise-rail-footer-")), root = resolve(__dirname, "..");
   try {
     const result = await build({ stdin: { contents: `import{installSidebarRail,openSearch,openSchedules,listRailFooterButtons}from'${root}/client/polish/web/sidebar-rail';window.listButtons=listRailFooterButtons;import{setPrefs}from'${root}/client/polish/prefs';import{polishPrefs}from'${root}/shared/polish/prefs';window.rail=(on,fill)=>setPrefs({...polishPrefs(undefined),sidebarRail:false,sidebarRailWidth:52,sidebarRailFill:'empty',sidebarRailStyle:'line',sidebarRailIconSize:18,sidebarRailIconWeight:2.25,sidebarNavigation:true,sidebarNavigationAlignment:'left',sidebarNavigationFill:'empty',sidebarToolbarFill:'empty',sidebarNavigationLayout:'stacked',sidebarNavigationTileHeight:48,headerDivider:true,headerButtons:true,headerHidden:[],headerButtonsTop:2,...{sidebarRail:on,...(fill?{sidebarRailFill:fill}:{})}});window.rail(false);installSidebarRail();document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-testid="plugin-sidebar-morphise-search"]'))openSearch();if(e.target.closest&&e.target.closest('[data-testid="plugin-sidebar-morphise-schedules"]'))openSchedules()});`, resolveDir: root, loader: "ts" }, bundle: true, write: false, platform: "browser", format: "iife", define: { "process.env.NODE_ENV": '"development"', __DEV__: "true" }, plugins: [{ name: "runtime", setup(b) {
@@ -72,7 +72,13 @@ it.skipIf(!process.env.MORPHISE_UI_RUNTIME || !process.env.PLAYWRIGHT_MODULE)("p
       b.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({ contents: `export const Platform={OS:'web'};`, loader: "ts" }));
     } }] });
     await writeFile(join(temp, "app.js"), result.outputFiles[0]!.text);
-    await writeFile(join(temp, "run.cjs"), runner({ main: sidebar(["usage", "tags", "empty"]), reordered: sidebar(["tags", "usage", "status"]), none: sidebar([]), buttons: sidebar(["btn:sidebar-settings", "usage", "btn:sidebar-add-project"]), buttonsOnly: sidebar(["btn:sidebar-settings", "btn:sidebar-add-project"]) }));
+    const page = (order: string[]) => {
+      const markup = sidebar(order);
+      if (layout === "legacy") return markup;
+      return markup.replace('<div id="border"', '<div style="position:relative;flex:1;display:flex"><div id="border"')
+        .replace('<div data-testid="left-sidebar-resize-handle"', '</div><div data-testid="left-sidebar-resize-handle"');
+    };
+    await writeFile(join(temp, "run.cjs"), runner({ main: page(["usage", "tags", "empty"]), reordered: page(["tags", "usage", "status"]), none: page([]), buttons: page(["btn:sidebar-settings", "usage", "btn:sidebar-add-project"]), buttonsOnly: page(["btn:sidebar-settings", "btn:sidebar-add-project"]) }));
     const { stdout } = await promisify(execFile)(process.execPath, [join(temp, "run.cjs"), join(temp, "app.js")], { timeout: 45000, env: process.env });
     expect(stdout).toContain("PASS rail footer");
   } finally { await rm(temp, { recursive: true, force: true }); }
