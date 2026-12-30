@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.227.1 - 2026-12-30
+
+- Apply the Quick Chats sidebar visibility toggle immediately from Quick Chat preferences, without a separate Save step.
+
 ## 0.227.0 - 2026-12-30
 
 - Requires Paseo 0.23.0 or later. Older Paseo keeps working with Morphise 0.226.24.
