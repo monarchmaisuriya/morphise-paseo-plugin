@@ -488,7 +488,7 @@ export function createSections(client: PluginClientContext, deps: ActionDeps, ta
             context: "agent",
             // The prompt, the replies and one line per tool call, from the chat's recent history.
             onSelect: async ({ agent, paseo }) => {
-              const page = await paseo.agents.ref(agent.id).timeline.refetch({ direction: "tail", limit: 400 });
+              const page = await paseo.agents.ref(agent.id).timeline.fetchAll({ maxEntries: 400 });
               const markdown = lastTurnMarkdown(page.entries);
               if (!markdown) throw new Error("This chat has no prompt in its recent history to copy");
               await copyText(markdown);

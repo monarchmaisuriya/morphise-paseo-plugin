@@ -21,9 +21,10 @@ export function registerActivity(server: PluginServerContext): void {
   server.registerSettings(activitySettings);
   const index = new ActivityIndex(activityIndexFile(), new SessionReader());
   const handle = createActivityHandler(index);
-  server.handle(activitySummary, (input, { paseo }) => handle(input, paseo));
-  server.handle(activityTokens, async ({ from, to }, { paseo }) => {
-    const state = await index.run(paseo);
+  // Calls share one run, which must not stop when the call that started it returns.
+  server.handle(activitySummary, (input) => handle(input, server.paseo));
+  server.handle(activityTokens, async ({ from, to }) => {
+    const state = await index.run(server.paseo);
     return { tokens: tokensBetween(state.agents.map((agent) => agent.activity), from, to), indexing: state.indexing };
   });
 }

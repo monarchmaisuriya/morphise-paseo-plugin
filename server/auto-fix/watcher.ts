@@ -288,7 +288,7 @@ export function createWatcher(server: PluginServerContext, deps: WatcherDeps = d
     console.error(`[morphise:auto-fix] quarantined state for ${agent.id}: ${error.message}`);
   }
   async function use(next: PaseoApi, options?: { restore?: boolean }): Promise<void> {
-    assertActive(); paseo ??= next;
+    assertActive(); paseo = next;
     if (options?.restore === false) return;
     const attempt = restoring ??= (async () => {
       const stored = await listStates(api(), quarantine);

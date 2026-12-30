@@ -50,8 +50,16 @@ describe("turn recap hook", () => {
     const { paseo, append, refetch } = fakePaseo();
     await createTurnRecap({ read: async () => ({ status: "ready", revision: "1", values: documentWith(true) }) })(turn(), { paseo });
     expect(append).toHaveBeenCalledTimes(1);
-    expect(refetch).toHaveBeenCalledWith({ direction: "tail", limit: 1000, wholeTurns: true });
+    expect(refetch).toHaveBeenCalledWith({ direction: "tail", limit: 200, wholeTurns: true });
     expect(append.mock.calls[0]?.[0]).toMatchObject({ type: "plugin", id: expect.stringMatching(/^turn-recap:7@.+:t1$/), kind: "turn-recap", version: 1, data: { calls: 1, outcome: "completed", files: [{ path: "src/a.ts", added: 2, removed: 1 }] } });
+  });
+
+  it("leaves background helpers alone, without reading them: they may be deleted already", async () => {
+    const { paseo, append, refetch } = fakePaseo();
+    const ended = turn();
+    await createTurnRecap({ read: async () => ({ status: "ready", revision: "1", values: documentWith(true) }) })({ ...ended, agent: { ...ended.agent, background: true } }, { paseo });
+    expect(refetch).not.toHaveBeenCalled();
+    expect(append).not.toHaveBeenCalled();
   });
 
   it("adds nothing after a finished turn that changed no file and had no failure", async () => {

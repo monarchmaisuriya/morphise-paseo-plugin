@@ -1,3 +1,4 @@
+import { COMPOSER_FIELD } from "../polish/web/composer-field";
 import { Platform } from "react-native";
 import { type DomElement, watchDom, type WebDocument } from "../polish/web/dom";
 import { GLASS } from "../../shared/polish/theme";
@@ -33,7 +34,7 @@ const LENS = "data-morphise-glass-lens";
 const sidebarPane = '[data-testid="leading-region-slot"]';
 const sidebarPanel = `${sidebarPane} > *`;
 const composer = '[data-testid="message-input-root"]';
-const composerCard = `${composer} > div > div > div:has(textarea[data-composer-input])`;
+const composerCard = `${composer} > div > div > div:has(${COMPOSER_FIELD})`;
 const menus = ':is([data-menu-surface="true"], [data-testid="combobox-desktop-container"], [data-testid="workspace-hover-card"])';
 const headerButtons = '[data-testid="composer-dock-header"] :is([role="button"], button):not([data-testid^="workspace-tab-"])';
 

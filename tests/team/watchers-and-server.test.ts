@@ -81,6 +81,8 @@ describe("watchers & index.server integration", () => {
     const controller = new AbortController();
     const ctx: PluginSubscriptionContext<SwarmSnapshot> = {
       paseo,
+      account: { id: "owner", service: false, label: "Owner", permissions: [], metadata: {} },
+      origin: {},
       signal: controller.signal,
       push: async (ev) => {
         events.push(SwarmSnapshotSchema.parse(ev));
@@ -115,6 +117,8 @@ describe("watchers & index.server integration", () => {
     const controller = new AbortController();
     const ctx: PluginSubscriptionContext<SwarmSnapshot> = {
       paseo,
+      account: { id: "owner", service: false, label: "Owner", permissions: [], metadata: {} },
+      origin: {},
       signal: controller.signal,
       push: async (ev) => {
         events.push(SwarmSnapshotSchema.parse(ev));
@@ -195,6 +199,8 @@ describe("watchers & index.server integration", () => {
     const controller = new AbortController();
     watchMemberTranscript(paseo, "agy-live", "worker", { tail: 50, pollIntervalMs: 500, resolve: boardResolver(undefined, async () => true) }, {
       paseo,
+      account: { id: "owner", service: false, label: "Owner", permissions: [], metadata: {} },
+      origin: {},
       signal: controller.signal,
       push: async (ev) => {
         events.push(SwarmMemberTranscriptEventSchema.parse(ev));
@@ -285,6 +291,7 @@ describe("watchers & index.server integration", () => {
       "claude-1": { id: "claude-1", provider: "claude" },
     });
 
+    Object.assign(mockServer, { paseo });
     const ordinary = { request: { agentId: "claude-1", metadata: {}, purpose: "interactive", tools: [] } };
     assert.equal(await hooks.get("agent.open.before")!(ordinary, { paseo }), undefined);
     assert.equal(hooks.size, 4);

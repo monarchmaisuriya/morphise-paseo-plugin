@@ -1,6 +1,6 @@
 import type { PluginHookPayload } from "@getpaseo/plugin/server";
 import { describe, expect, it } from "vitest";
-import { isOwnToolRequest } from "./permissions";
+import { isOwnToolRequest, registerPermissionHook } from "./permissions";
 
 type PermissionRequest = PluginHookPayload<"agent.permission.before">["request"];
 
@@ -38,4 +38,13 @@ describe("isOwnToolRequest", () => {
   it("refuses requests that are not for a tool", () => {
     expect(isOwnToolRequest(request({ kind: "question", mcp: { server: "paseo", tool: "artifacts_save" } }))).toBe(false);
   });
+});
+
+it("answers its own tools by returning the decision, and leaves every other request to the user", async () => {
+  let hook: (event: unknown, context: unknown) => Promise<unknown> = async () => {};
+  registerPermissionHook({ addHook: (_name: string, handler: typeof hook) => { hook = handler; return () => {}; } } as never);
+  // Paseo has not listed the request yet, so an answer through its API would find nothing to answer.
+  const context = { paseo: { agents: { ref: () => { throw new Error("not pending"); } } } };
+  expect(await hook({ agent: { id: "a" }, request: request({ mcp: { server: "paseo", tool: "artifacts_save" } }) }, context)).toEqual({ type: "allow" });
+  expect(await hook({ agent: { id: "a" }, request: request({ mcp: { server: "paseo", tool: "create_agent" } }) }, context)).toBeUndefined();
 });

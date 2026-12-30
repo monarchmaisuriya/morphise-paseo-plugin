@@ -538,7 +538,7 @@ export function followAgent(paseo: PluginClientContext["paseo"], agentId: string
     const buffered: NonNullable<typeof pending> = [];
     pending = buffered;
     try {
-      const page = await timeline.refetch({ direction: "tail", limit: 1000, projection: "projected" });
+      const page = await timeline.fetchAll({ maxEntries: 1000, projection: "projected" });
       if (closed || mine !== generation) return;
       const list = historyEntries(page.entries, page.agent?.status === "idle" ? page.agent.updatedAt : undefined);
       const end = page.endCursor?.seq ?? -1;

@@ -78,17 +78,17 @@ export function registerMachineCleanerServer(server: PluginServerContext) {
     }
   };
 
-  // A scheduled run needs Paseo's API to know which folders are in use, and only a call from an app carries one; the
-  // latest is kept, so a schedule waits for the first app to connect after the daemon starts.
-  let lastPaseo: CleanerPaseo | null = null;
-  const remember = (paseo: CleanerPaseo) => { lastPaseo = paseo; };
+  // A schedule waits for the first app to connect after the daemon starts. Its runs outlive that app's call, so they
+  // use the plugin's own API: a call's stops working when the call returns.
+  let appSeen = false;
+  const noteApp = () => { appSeen = true; };
   const schedule = createCleanupSchedule({
     read: async () => {
       const state = await settings.read();
       if (state.status !== "ready") return null;
       return { cadence: state.values.scheduleCadence, kinds: state.values.scheduleKinds, options: scanOptionsFromSettings(state.values) };
     },
-    paseo: () => lastPaseo,
+    paseo: () => (appSeen ? server.paseo : null),
     scan: async (paseo, options) => {
       const quick = await performScan(paseo, options);
       const caches = options.scanCaches ? await collectCaches(Date.now(), []) : [];
@@ -105,8 +105,8 @@ export function registerMachineCleanerServer(server: PluginServerContext) {
   const tick = () => void schedule.tick().catch((error: unknown) => console.error("[machine-cleaner] scheduled cleanup failed", error));
   const timer = setInterval(tick, SCHEDULE_TICK_MS);
   const stopWatching = settings.subscribe(tick);
-  server.handle(scheduleStatusRpc, async (_input, { paseo }) => {
-    remember(paseo);
+  server.handle(scheduleStatusRpc, async () => {
+    noteApp();
     tick();
     const [last, state] = [await readLastRun(scheduleFile(paseoHome())), await settings.read()];
     const cadence = state.status === "ready" ? state.values.scheduleCadence : "off";
@@ -114,8 +114,8 @@ export function registerMachineCleanerServer(server: PluginServerContext) {
     const nextAt = cadence === "off" || kinds.length === 0 ? null : (last?.attemptedAt ?? Date.now()) + CADENCE_MS[cadence];
     return { last, nextAt, running: schedule.running() };
   });
-  server.handle(scheduleRunNowRpc, async (_input, { paseo }) => {
-    remember(paseo);
+  server.handle(scheduleRunNowRpc, async () => {
+    noteApp();
     const result = await schedule.runNow();
     if (!result) throw new Error("Choose what scheduled cleanup may remove first.");
     return result;
@@ -144,7 +144,7 @@ export function registerMachineCleanerServer(server: PluginServerContext) {
   });
 
   server.handle(scanRpc, async (input, { paseo }) => {
-    remember(paseo);
+    noteApp();
     const options = await readScanOptions();
     const result = await performScan(paseo, options);
     const plan = await ensurePlan(input.token);
@@ -236,7 +236,7 @@ export function registerMachineCleanerServer(server: PluginServerContext) {
   });
 
   server.handle(cleanItemRpc, async (input, { paseo }) => {
-    remember(paseo);
+    noteApp();
     const plan = getLivePlan(input.token);
     if (!plan) {
       return { id: input.id, ok: false, bytes: 0, trashed: false, message: "Scan expired; rescan before cleaning." };

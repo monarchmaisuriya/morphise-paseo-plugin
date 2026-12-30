@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto";
 import type { PluginHookContext, PluginHookPayload, PluginServerContext } from "@getpaseo/plugin/server";
 import { WORKSPACE_ID_PATTERN, type ArtifactRecord } from "../../shared/project-artifacts/artifacts";
+import { readTurn } from "../../shared/timeline-back";
 import { capText, deliverableTitle, deliverableVerdict, finalReplyText, type TurnItem } from "./deliverable";
 import { HOOK_WORKSPACE_ALLOWLIST } from "./hook";
 import { resolveProject, withTimeout } from "./project";
@@ -11,13 +12,10 @@ import { forgetTurn, lastToolSave, noteTurnStart } from "./tools";
 
 type TurnEvent = PluginHookPayload<"agent.turn.after">;
 type Paseo = PluginHookContext["paseo"];
-type TimelinePage = Awaited<ReturnType<ReturnType<Paseo["agents"]["ref"]>["timeline"]["refetch"]>>;
 
 const MAX_CAPTURE_BYTES = 200 * 1024;
 const CUT_NOTE = "\n\n[Cut at 200 KB. The full reply is in the agent's chat.]\n";
 const READ_TIMEOUT_MS = 10_000;
-/** Older pages to read when a newer turn already started before the first read. */
-const MAX_PAGES_BACK = 2;
 /** A tool save this long before the turn's first row still counts for the turn. */
 const SAVE_SLACK_MS = 1000;
 /** Recent Markdown and text artifacts compared against a new reply. */
@@ -52,17 +50,10 @@ function skip(agentId: string, reason: string, reply?: string): void {
   console.log(`[artifacts] reply of agent ${agentId} not saved: ${reason}`);
 }
 
-/** The turn's rows. Pages back a little when a newer turn or a notice row is already the latest. */
-async function readTurn(paseo: Paseo, agentId: string, turnId: string) {
+/** The turn's rows, also when a newer turn already follows it. */
+function readTurnRows(paseo: Paseo, agentId: string, turnId: string) {
   const timeline = paseo.agents.ref(agentId).timeline;
-  const read = (options: Parameters<typeof timeline.refetch>[0]): Promise<TimelinePage> =>
-    withTimeout(timeline.refetch(options), READ_TIMEOUT_MS, "timeline read");
-  let page = await read({ direction: "tail", limit: 1, wholeTurns: true });
-  for (let back = 0; ; back++) {
-    const entries = page.entries.filter((entry) => entry.turnId === turnId);
-    if (entries.length > 0 || back >= MAX_PAGES_BACK || !page.hasOlder || !page.startCursor) return entries;
-    page = await read({ direction: "before", cursor: page.startCursor, limit: 1, wholeTurns: true });
-  }
+  return readTurn({ refetch: (options) => withTimeout(timeline.refetch(options), READ_TIMEOUT_MS, "timeline read") }, turnId);
 }
 
 /** A recent Markdown or text artifact with the same text, whoever saved it. */
@@ -96,7 +87,7 @@ async function captureTurn(event: TurnEvent, { paseo, signal }: PluginHookContex
   if (!workspaceId || !WORKSPACE_ID_PATTERN.test(workspaceId)) return;
   if (HOOK_WORKSPACE_ALLOWLIST && !HOOK_WORKSPACE_ALLOWLIST.includes(workspaceId)) return;
 
-  const entries = await readTurn(paseo, agent.id, turnId);
+  const entries = await readTurnRows(paseo, agent.id, turnId);
   if (entries.length === 0) return;
   const items: TurnItem[] = entries.map((entry) => entry.item);
   const reply = finalReplyText(items);

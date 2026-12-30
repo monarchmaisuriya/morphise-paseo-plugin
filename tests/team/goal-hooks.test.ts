@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { asCall } from "../../server/test-scoped-paseo";
 
 async function setup() {
   const home = await mkdtemp(join(tmpdir(), "goal-hooks-"));
@@ -59,6 +60,7 @@ async function setup() {
     } } }) },
   };
   const host = {
+    paseo,
     registerSettings: () => ({ read: async () => ({ status: "ready", values: {} }) }),
     handle: (definition: any, run: (...args: any[]) => any) => {
       expect(handlers.has(definition.name), `duplicate RPC ${definition.name}`).toBe(false);
@@ -82,7 +84,7 @@ async function setup() {
   restart();
   const rpc = async (name: string, input: unknown) => {
     const handler = handlers.get(name)!;
-    return handler.output.parse(await handler.run(handler.input.parse(input), { paseo }));
+    return handler.output.parse(await asCall(paseo, (context) => handler.run(handler.input.parse(input), context)));
   };
   const execute = async (name: string, input: unknown, agentId = "lead") => {
     const definition = opened.get(agentId).tools.find((tool: any) => tool.name === name);

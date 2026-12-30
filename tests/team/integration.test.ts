@@ -12,6 +12,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { vi } from "vitest";
+import { asCall } from "../../server/test-scoped-paseo";
 
 it("registers distinct team and approved-split endpoints on the same host", () => {
   const names = new Set<string>();
@@ -153,9 +154,10 @@ it("the real board handler keeps busy approvals and consumes an exact approval b
       },
     };
     const paseo = { agents: { ref: () => handle } };
+    Object.assign(host, { paseo });
     swarms.use(paseo as never);
     const approval = await swarms.propose(agent.id, { summary: "Release", parts: ["Server", "Client"].map(title => ({ title, goal: "Review", files: [title], done: "Verified" })) });
-    const start = () => handlers.get("swarm.start-board")!(approval, { paseo });
+    const start = () => asCall(paseo, (context) => handlers.get("swarm.start-board")!(approval, context));
     agent.status = "running";
     await expect(start()).rejects.toThrow(/busy/);
     agent.status = "idle";
@@ -163,7 +165,7 @@ it("the real board handler keeps busy approvals and consumes an exact approval b
     await expect(start()).rejects.toThrow(/permissions changed/);
     agent.options.auto_accept = false;
     expect(await swarms.read(agent.id)).toEqual(approval);
-    const race = await Promise.allSettled([start(), handlers.get("team.start")!({ agentId: agent.id, task: "competing" }, { paseo })]);
+    const race = await Promise.allSettled([start(), asCall(paseo, (context) => handlers.get("team.start")!({ agentId: agent.id, task: "competing" }, context))]);
     expect(race.map(result => result.status)).toEqual(["fulfilled", "rejected"]);
     expect(sends).toHaveLength(1);
     expect(sends[0]).toContain("Verified");

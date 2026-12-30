@@ -1,18 +1,19 @@
 import type { PluginHookContext } from "@getpaseo/plugin/server";
 import { recapOn, TURN_RECAP_KIND, turnRecap } from "../shared/chat-view";
 import { activeProfile, type ProfileDocument } from "../shared/document";
+import { readTurn } from "../shared/timeline-back";
 import type { SettingsState } from "./settings-watch";
 
 // After each turn of a top-level chat, when the Chat setting "Add a recap after each turn" is on,
 // appends one row that sums the turn up. Sub-agents get none, so a parent chat is not filled
-// with its helpers' recaps. A failure to build or add the row is logged, never thrown into Paseo.
+// with its helpers' recaps, and nor do background agents, whose chats nobody reads. A failure to build or add the row is logged, never thrown into Paseo.
 
 interface ProfileReader {
   read(): Promise<SettingsState<ProfileDocument>>;
 }
 
 interface TurnEnded {
-  agent: { id: string; parentAgentId: string | null };
+  agent: { id: string; parentAgentId: string | null; background?: boolean };
   turnId: string | null;
   outcome: { kind: "completed" } | { kind: "failed"; error: { message: string } } | { kind: "canceled"; reason: string };
 }
@@ -33,7 +34,7 @@ export function turnDetails(entries: readonly TurnMetricsEntry[], turnId: string
 
 export function createTurnRecap(profile: ProfileReader) {
   return async ({ agent, turnId, outcome }: TurnEnded, { paseo }: Pick<PluginHookContext, "paseo">) => {
-    if (agent.parentAgentId || turnId === null) return;
+    if (agent.parentAgentId || agent.background || turnId === null) return;
     // Capture the cutoff before asynchronous reads; exact turn IDs establish ownership.
     const endedAt = Date.now();
     try {
@@ -42,10 +43,9 @@ export function createTurnRecap(profile: ProfileReader) {
       const chat = activeProfile(state.values).chat;
       if (!recapOn(chat) || chat?.enabled === false) return;
       const handle = paseo.agents.ref(agent.id);
-      const page = await handle.timeline.refetch({ direction: "tail", limit: 1000, wholeTurns: true });
-      const entries = page.entries.filter((entry) => entry.turnId === turnId);
+      const entries = await readTurn(handle.timeline, turnId);
       const recap = turnRecap(entries, endedAt, outcome.kind, outcome.kind === "failed" ? outcome.error.message : outcome.kind === "canceled" ? outcome.reason : "");
-      if (!recap) return console.warn(`[morphise] No turn recap for ${agent.id}: turn ${turnId}'s prompt is not in the timeline page`);
+      if (!recap) return console.warn(`[morphise] No turn recap for ${agent.id}: turn ${turnId}'s prompt is not in the timeline`);
       // The recap tells what a turn left behind: changed files and failures. A finished turn with neither has
       // nothing to add to Paseo's own "Worked for …".
       if (recap.files.length === 0 && recap.failed.length === 0 && recap.outcome === "completed") return;

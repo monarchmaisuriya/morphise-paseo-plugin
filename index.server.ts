@@ -135,7 +135,8 @@ export default function contribute(server: PluginServerContext) {
       return result.ok ? null : result.error;
     },
   });
-  server.handle(startTitle, ({ agentId, preview, stream }, { paseo }) => titles.start(agentId, paseo as unknown as TitlePaseo, preview, stream));
+  // The job goes on after this call returns, so it gets the plugin's own API.
+  server.handle(startTitle, ({ agentId, preview, stream }) => titles.start(agentId, server.paseo as unknown as TitlePaseo, preview, stream));
   server.handle(titleStatus, ({ jobId }) => titles.status(jobId));
   server.handle(applyTitle, ({ jobId }, { paseo }) => titles.apply(jobId, paseo as unknown as TitlePaseo));
   server.handle(undoTitle, ({ jobId }, { paseo }) => titles.undo(jobId, paseo as unknown as TitlePaseo));
@@ -159,7 +160,8 @@ export default function contribute(server: PluginServerContext) {
   // Shell commands the user runs from a chat (/run, Run buttons), ported from Shell Yeah (see NOTICE.md).
   const stopRun = registerRun(server, profile);
   const keeper = createTaskKeeper(tasks);
-  server.handle(remindersKeeper, keeper.watch);
+  // A row can still be being written when the app leaves, so it is written with the plugin's own API.
+  server.handle(remindersKeeper, (input, { signal }) => keeper.watch(input, { signal, paseo: server.paseo }));
   // "Show in Paseo": agents can bring a chat, terminal, workspace or Morphise screen to the front of
   // the window M used last (on unless turned off; an unreadable setting counts as off).
   const showSetting = server.registerSettings(showSettings);

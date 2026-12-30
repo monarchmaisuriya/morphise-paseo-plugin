@@ -43,7 +43,7 @@ async function follow(items: AgentTimelineItem[], id: string, ready: Promise<voi
     agents: {
       ref: () => ({
         timeline: {
-          refetch: async () => ({ entries: items.map((item, i) => ({ item, timestamp: new Date(i).toISOString() })), endCursor: { seq: items.length } }),
+          fetchAll: async () => ({ entries: items.map((item, i) => ({ item, timestamp: new Date(i).toISOString() })), endCursor: { seq: items.length } }),
           subscribe: (h: (payload: unknown) => void) => ((handler = h), subscription),
         },
       }),
@@ -339,7 +339,7 @@ describe("merged steps", () => {
       agents: {
         ref: () => ({
           timeline: {
-            refetch: async () => Promise.reject(new Error("offline")),
+            fetchAll: async () => Promise.reject(new Error("offline")),
             subscribe: (h: (payload: unknown) => void) => ((handler = h), Object.assign(() => {}, { ready: Promise.resolve() })),
           },
         }),
@@ -396,7 +396,7 @@ describe("merged steps", () => {
       agents: {
         ref: () => ({
           timeline: {
-            refetch: () =>
+            fetchAll: () =>
               new Promise((resolve) =>
                 pages.push((items) => resolve({ entries: items.map((item, i) => ({ item, timestamp: new Date(i).toISOString() })), endCursor: { seq: items.length } })),
               ),

@@ -13,6 +13,7 @@ import {
   type A2uiMessage,
   type SurfaceSnapshot,
 } from "../../shared/a2ui/protocol";
+import { readBack } from "../../shared/timeline-back";
 import { RENDER_TOOL_DESCRIPTION } from "./description";
 
 export const RENDER_TOOL_NAME = "a2ui_render";
@@ -63,8 +64,7 @@ async function rebuildState(paseo: Paseo, agentId: string): Promise<AgentState> 
   const state: AgentState = { surfaces: new Map(), generation: Date.now(), live: new Map(), settled: new Map() };
   const rowsBySurface = new Map<string, string[]>();
   try {
-    const page = await paseo.agents.ref(agentId).timeline.refetch({ direction: "tail", limit: 500 });
-    const entries = (page as { entries?: Array<{ item?: unknown }> }).entries ?? [];
+    const { entries } = await readBack(paseo.agents.ref(agentId).timeline, (rows) => rows.length >= 500);
     for (const entry of entries) {
       const item = entry.item as { type?: string; kind?: string; id?: string; data?: unknown } | undefined;
       if (item?.type !== "plugin" || item.kind !== TIMELINE_KIND) continue;

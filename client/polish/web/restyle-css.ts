@@ -1,5 +1,6 @@
 // Ported from Chat Polish (lthieu96/paseo-chat-polish, MIT, see NOTICE.md): client/web/restyle-css.ts
 // Morphise's chat design for what Paseo draws itself: chat chrome, composer, cards, popovers, tool rows and markdown.
+import { COMPOSER_FIELD, COMPOSER_ROOT } from "./composer-field";
 import { ARC_LOADER_TURN_MS } from "../../../shared/status-dot";
 import { icon } from "./icons";
 import { BUBBLE, CHIP, CODE_BLOCK, CTX, CTX_HEAD, HEADING, INLINE_CODE, LANG, LIMIT, MARK, MARK_OL, md, MD, MSG, DOC_MD, PERMISSION, PLAN, QUESTION, ROW, ROW_ICON, SLASH, SLASH_GLIDE_MS, SURFACE, IN_SURFACE, TAG, TRACK_PANEL, USAGE, WORKING_BOX } from "./selectors";
@@ -302,7 +303,7 @@ ${TRACK_PANEL} [role="menuitem"]:is(:hover, :focus-visible) > div { background-c
 /* Paseo keeps the box two lines tall even when empty; let it size to its text instead (one line, up to 400px). */
 /* Paseo pulls the toolbar 6px past both sides; keep it on the left (the + lines up with the text) but not the right, so Send sits as far from the edge as from the bottom. */
 [data-cp-part="composer"] > div:last-child { margin-right: 0 !important; }
-[data-testid="message-input-root"] textarea { field-sizing: content !important; height: auto !important; min-height: 21px !important; }
+${COMPOSER_ROOT} ${COMPOSER_FIELD} { min-height: 21px !important; }
 [data-cp-part="input-extra"] { display: none !important; }
 /* The / popup: one card like the plugin's pickers. Paseo stacks a detail card for the highlighted command over the list; the card
    turns them around so the detail is the list's footer, next to the input, with the argument hint as a mono chip beside the name. */

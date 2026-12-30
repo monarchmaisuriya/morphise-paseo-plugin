@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import type { AgentToolContext, PluginSessionOpenRequest, PluginServerContext } from "@getpaseo/plugin/server";
 import { documentSchema } from "../shared/document";
 import { createStepsPublication } from "./step-publication";
+import { pagedTimeline } from "../shared/test-paged-timeline";
 import { buildBrief, stepsAreCurrent } from "../shared/chat-brief";
 
 function setup(provider = "dummy") {
@@ -162,4 +163,24 @@ test("a rejected settings read leaves session opening usable and reports Steps u
   publication.register({ handle: (definition: { name: string }, handler: Function) => handlers.set(definition.name, handler), addHook: () => () => {} } as unknown as PluginServerContext);
   expect(await publication.open({ request: s.request })).toBeUndefined();
   expect(await handlers.get("steps.support")!({ agentId: "caller" })).toMatchObject({ status: "unavailable", reason: expect.stringContaining("settings") });
+});
+
+test("a request further back than one history page is still the current one", async () => {
+  const s = setup();
+  await s.publication.open({ request: s.request });
+  const turn = [{ turnId: "turn-1", item: { type: "user_message", messageId: "long", text: "Do a lot" } }, ...Array.from({ length: 450 }, (_, index) => ({ turnId: "turn-1", item: { type: "tool_call", callId: `c${index}` } }))];
+  const handle = s.context.paseo.agents.ref("caller");
+  const context = { ...s.context, paseo: { agents: { ref: () => ({ ...handle, timeline: { ...handle.timeline, ...pagedTimeline(turn) } }) } } } as unknown as AgentToolContext;
+  expect((await s.publication.tool.execute({ action: "read" }, context)).structuredContent).toMatchObject({ request_id: "long" });
+});
+
+test("a turn the agent began itself fails after one page, not after the whole chat", async () => {
+  const s = setup();
+  await s.publication.open({ request: s.request });
+  const rows = [...Array.from({ length: 5000 }, () => ({ turnId: "older", item: { type: "assistant_message", text: "x" } })), { turnId: "turn-1", item: { type: "tool_call", callId: "c" } }];
+  const timeline = pagedTimeline(rows);
+  const handle = s.context.paseo.agents.ref("caller");
+  const context = { ...s.context, paseo: { agents: { ref: () => ({ ...handle, timeline: { ...handle.timeline, refetch: timeline.refetch } }) } } } as unknown as AgentToolContext;
+  await expect(s.publication.tool.execute({ action: "read" }, context)).rejects.toThrow("Current request is not available");
+  expect(timeline.reads.length).toBeLessThanOrEqual(2);
 });
