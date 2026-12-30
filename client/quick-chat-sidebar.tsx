@@ -1,7 +1,7 @@
 import { type AgentRef, type PluginSidebarViewProps, useAgents, useSettings } from "@getpaseo/plugin/client";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
-import { QUICK_CHAT_SIDEBAR_ORDER, QUICK_CHAT_WINDOWS, compareSidebarQuickChats, quickChatActivity, quickChatSidebarSettings, sidebarQuickChat, type QuickChatSidebarOptions, type SidebarQuickChat } from "../shared/quick-chat-sidebar";
+import { QUICK_CHAT_SIDEBAR_ORDER, QUICK_CHAT_WINDOWS, compareSidebarQuickChats, quickChatActivity, quickChatSidebarSettings, sidebarQuickChat, type SidebarQuickChat } from "../shared/quick-chat-sidebar";
 import { Button, Icon, IconButton, type Tokens, useTokens } from "./ui/kit";
 import { screenOpener } from "./dispatch";
 import { SectionStatusCounts } from "./section-status";
@@ -46,26 +46,26 @@ export function QuickChatSidebarSection({ props, height, now, renderRow, initial
 
 export function QuickChatSidebarPreferences({ t }: { t: Tokens }) {
   const stored = useSettings(quickChatSidebarSettings);
-  const [draft, setDraft] = useState<Partial<QuickChatSidebarOptions> | null>(null);
-  const [error, setError] = useState<string | null>(null), [feedback, setFeedback] = useState<string | null>(null), [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const pending = useRef(false);
   if (stored.status !== "ready") return <View style={{ paddingVertical: 20 }}><Text style={t.text.heading}>Sidebar · on this device</Text><Text accessibilityRole={stored.status === "loading" ? undefined : "alert"} style={t.text.meta}>{stored.status === "loading" ? "Loading sidebar preferences…" : "Sidebar preferences are unavailable. Existing values have not been overwritten."}</Text></View>;
-  const values = { ...stored.values, ...draft }, disabled = busy || stored.saving;
-  const change = (patch: Partial<QuickChatSidebarOptions>) => { if (disabled) return; setDraft({ ...draft, ...patch }); setFeedback(null); };
-  const save = async () => {
-    if (pending.current || disabled) return;
-    pending.current = true; setBusy(true); setError(null); setFeedback(null);
+  const { enabled } = stored.values;
+  const toggle = async () => {
+    if (pending.current || stored.saving) return;
+    pending.current = true;
+    setError(null);
     try {
-      const ok = await stored.save({ ...stored.values, ...draft }, stored.revision);
-      if (!ok) setError("Sidebar preferences were not saved. Review the current settings and try again.");
-      else { setDraft(null); setFeedback("Sidebar preferences saved on this device."); }
+      const ok = await stored.save({ ...stored.values, enabled: !enabled }, stored.revision);
+      if (!ok) {
+        setError("Sidebar preferences were not saved. Review the current settings and try again.");
+        await stored.reload();
+      }
     } catch (error) { setError(String(error)); }
-    finally { pending.current = false; setBusy(false); }
+    finally { pending.current = false; }
   };
   return <View style={{ gap: 12, paddingVertical: 20, borderBottomWidth: 1, borderBottomColor: t.c.border }}>
     <Text style={t.text.heading}>Sidebar · on this device</Text><Text style={t.text.meta}>Quick Chats appear in a collapsible bottom section below the workspace list, most recent first. All of them are available by scrolling inside the fixed responsive height. The full Quick Chat screen and rail shortcut stay available.</Text>
-    <Button t={t} label={values.enabled ? "Show Quick Chats in sidebar: on" : "Show Quick Chats in sidebar: off"} disabled={disabled} onPress={() => change({ enabled: !values.enabled })} />
-    <View style={{ alignSelf: "flex-start" }}><Button t={t} label="Save sidebar preferences" disabled={disabled} onPress={() => void save()} /></View>
-    {feedback ? <Text accessibilityLiveRegion="polite" style={t.text.meta}>{feedback}</Text> : null}{error ? <Text accessibilityRole="alert" style={t.text.danger}>{error}</Text> : null}
+    <Button t={t} label={enabled ? "Show Quick Chats in sidebar: on" : "Show Quick Chats in sidebar: off"} disabled={stored.saving} onPress={() => void toggle()} />
+    {error ? <Text accessibilityRole="alert" style={t.text.danger}>{error}</Text> : null}
   </View>;
 }
