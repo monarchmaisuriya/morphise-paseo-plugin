@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { asCall } from "../../server/test-scoped-paseo";
 
 function deferred() {
   let resolve = () => {};
@@ -86,6 +87,7 @@ async function setup(withTeam = true) {
     } } }) },
   };
   const host = {
+    paseo,
     registerSettings: () => ({ read: async () => ({ status: "ready", values: {} }), subscribe: () => () => {} }),
     handle: (definition: any, run: (...args: any[]) => any) => {
       expect(handlers.has(definition.name), `duplicate RPC ${definition.name}`).toBe(false);
@@ -105,7 +107,7 @@ async function setup(withTeam = true) {
   const rpc = async (name: string, input: unknown) => {
     const handler = handlers.get(name);
     expect(handler, `${name} must be registered on the real host`).toBeDefined();
-    const result = await handler!.run(handler!.input.parse(input), { paseo });
+    const result = await asCall(paseo, (context) => handler!.run(handler!.input.parse(input), context));
     const parsed = handler!.output.parse(result);
     expect(result, `${name} must preserve its declared RPC output shape`).toEqual(parsed);
     return parsed;

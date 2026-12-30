@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 import { briefSchema, buildBrief, chatLine, joinBriefs, offersCleanUp, reaches, withoutOldReplies, promptText, type HelperAnswer, helperPrompt, latestReply, memberOf, parseHelperAnswer, visibleBrief, withHelper, type Brief, type BriefView, type ChatLine, type CloseOutItem, type LiveState } from "../shared/chat-brief";
 import { ASKING_MODE, emptyWorkdir, LEAN, TITLE_HELPER } from "./titles";
 import { baseProvider } from "./polish/pages/html-tool";
+import { newestTurnWhole, readBack } from "../shared/timeline-back";
 import { execCommand } from "@getpaseo/plugin/server";
 import { moveToTrash, type TrashOutcome } from "./machine-cleaner/trash";
 import { ownPlanFiles, type Git } from "./plan-files";
@@ -18,10 +19,11 @@ import { defaultDeps as prDeps } from "./workspace-pr";
 
 export const BRIEF_HELPER = "morphise.briefHelper";
 const HELPER_TIMEOUT_MS = 120_000;
-const READ_LIMIT = 200;
 // The messages before those are read once per chat, in pages; a chat longer than this keeps what the pages held.
-const PAGE_LIMIT = 500;
-const MOST_PAGES = 100;
+const PAGE_LIMIT = 200;
+// The latest turn is waited for at most this far back; what is older comes with the background read.
+const LATEST_PAGES = 10;
+const MOST_PAGES = 250;
 const FILES_OFFERED = 5;
 // Paseo gives up on an answer after 30 seconds. Removing a large folder takes longer, and stopping git halfway leaves part of it.
 const CLOSE_OUT_ANSWER_MS = 20_000;
@@ -47,6 +49,11 @@ export interface BriefPaseo {
   };
   config: { get(): Promise<{ config: { providers?: unknown } }> };
 }
+
+const isPrompt = (entry: Entry) => promptText(entry.item) !== null;
+const enoughRead = (entries: readonly unknown[]) => newestTurnWhole(entries as readonly Entry[], isPrompt);
+/** The rows before the first prompt: the end of a turn that began on an older page. */
+const beforePrompt = (entries: readonly Entry[]) => { const at = entries.findIndex(isPrompt); return entries.slice(0, at < 0 ? entries.length : at); };
 
 export interface BriefDeps {
   dir(): string;
@@ -154,7 +161,7 @@ export function createBriefStore(deps: BriefDeps) {
     if (stopped || archivedIds.has(agent.id)) return null;
     const generation = generations.get(agent.id) ?? 0;
     const handle = api().agents.ref(agent.id);
-    const page = await handle.timeline.refetch({ direction: "tail", limit: READ_LIMIT, wholeTurns: true });
+    const page = await readBack(handle.timeline, enoughRead, LATEST_PAGES);
     const { entries } = page;
     const stored = await readBrief(agent.id);
     const earlier = resetting.has(agent.id) || !opened.has(agent.id) ? null : stored;
@@ -178,7 +185,7 @@ export function createBriefStore(deps: BriefDeps) {
     if (!stored) opened.add(agent.id);
     resetting.delete(agent.id);
     if (history) histories.delete(agent.id);
-    if (!brief.whole && page.startCursor) void readOlder(agent, page.startCursor);
+    if (!brief.whole && page.startCursor) void readOlder(agent, page.startCursor, beforePrompt(entries as Entry[]));
     await updateLine(agent.id);
     emit(agent.id);
     if (agent.parentAgentId) emit(agent.parentAgentId);
@@ -196,8 +203,10 @@ export function createBriefStore(deps: BriefDeps) {
     return stored ? { ...joinBriefs(stored, brief), whole: stored.whole && reaches(stored, brief) } : brief;
   }
 
-  /** Reads the chat's messages before `cursor`, page by page, and rebuilds with them. Never awaited by a hook: a long chat takes a while. */
-  async function readOlder(agent: Pick<BriefAgent, "id" | "parentAgentId" | "title">, start: Cursor) {
+  /** Reads the chat's messages before `start`, page by page, and rebuilds with them. `rest` is what was read of the turn
+   *  that goes on past `start`: a page can begin in the middle of a long turn, so its rows wait for the page with its prompt.
+   *  Never awaited by a hook: a long chat takes a while. */
+  async function readOlder(agent: Pick<BriefAgent, "id" | "parentAgentId" | "title">, start: Cursor, rest: Entry[]) {
     const generation = generations.get(agent.id) ?? 0;
     if (reading.get(agent.id) === generation || unread.has(agent.id)) return;
     reading.set(agent.id, generation);
@@ -207,8 +216,10 @@ export function createBriefStore(deps: BriefDeps) {
         const page = await api().agents.ref(agent.id).timeline.refetch({ direction: "before", cursor, limit: PAGE_LIMIT, wholeTurns: true });
         if (stopped || archivedIds.has(agent.id) || generation !== (generations.get(agent.id) ?? 0)) return;
         if (page.staleCursor || page.gap) throw new Error("the chat's history changed while it was read");
-        const older = buildBrief(agent, page.entries as Entry[], { running: false, outcome: null, since: null, permissions: [] }, outcomes.get(agent.id) ?? new Map(), deps.now());
-        history = history ? joinBriefs(older, history) : older;
+        const rows = [...(page.entries as Entry[]), ...rest];
+        rest = page.hasOlder ? beforePrompt(rows) : [];
+        const older = rest.length === rows.length ? null : buildBrief(agent, rows.slice(rest.length), { running: false, outcome: null, since: null, permissions: [] }, outcomes.get(agent.id) ?? new Map(), deps.now());
+        if (older) history = history ? joinBriefs(older, history) : older;
         complete = !page.hasOlder;
         if (complete) break;
         if (!page.startCursor || page.startCursor.seq >= cursor.seq) throw new Error("the chat's older messages could not be reached");
@@ -229,7 +240,7 @@ export function createBriefStore(deps: BriefDeps) {
     let helper: HelperHandle | null = null;
     let workdir: Awaited<ReturnType<typeof emptyWorkdir>> | null = null;
     try {
-      const { entries } = await api().agents.ref(agent.id).timeline.refetch({ direction: "tail", limit: READ_LIMIT, wholeTurns: true });
+      const { entries } = await readBack(api().agents.ref(agent.id).timeline, enoughRead, LATEST_PAGES);
       const reply = latestReply(entries as Entry[]);
       const first = (entries as Entry[]).find((entry) => promptText(entry.item) !== null);
       if (!reply) return;
@@ -410,7 +421,7 @@ export function createBriefStore(deps: BriefDeps) {
   }
 
   return {
-    use(next: BriefPaseo) { paseo ??= next; },
+    use(next: BriefPaseo) { paseo = next; },
     async turnStarted(agent: BriefAgent) {
       if (skipped(agent)) return;
       setLive(agent.id, { running: true, since: new Date(deps.now()).toISOString() });

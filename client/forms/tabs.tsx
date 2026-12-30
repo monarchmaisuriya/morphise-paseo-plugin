@@ -310,7 +310,7 @@ function ExtrasSection({ form }: { form: Form }) {
   const sendTest = () => {
     setResult({ busy: true });
     void test({}).then(
-      ({ phones, error }) => setResult(error ? { busy: false, error } : { busy: false, text: phones ? `Sent to ${phones} phone${phones === 1 ? "" : "s"}.` : undefined, error: phones ? undefined : "No phone is registered. Connect the Paseo phone app to this host first." }),
+      ({ phones, error }) => setResult(error ? { busy: false, error } : { busy: false, text: phones ? `Sent to ${phones} phone${phones === 1 ? "" : "s"}.` : undefined, error: phones ? undefined : "No phone can be notified. Connect the Paseo phone app to this host, signed in without a project limit." }),
       (reason: unknown) => setResult({ busy: false, error: String(reason) }),
     );
   };

@@ -1,5 +1,6 @@
 // Ported from Chat Polish (lthieu96/paseo-chat-polish, MIT, see NOTICE.md): client/web/parts.ts
 // Tags Paseo's parts (data-cp-part and friends) so the restyle's CSS can name them without :has() or positional selectors.
+import { COMPOSER_FIELD, COMPOSER_ROOT, composerBox } from "./composer-field";
 import { tagContextCard } from "./context-card";
 import { within, type ComputedStyle, type DomElement, type ResizeObserverClass, type WebDocument } from "./dom";
 import { rowIconMask } from "./icons";
@@ -54,16 +55,11 @@ const PARTS: Array<[string, (el: DomElement) => DomElement | null | undefined, s
   [CHIP, (el) => el, "chip"],
   // A queued message: the card around its text and its edit / send-now buttons.
   ['button[aria-label="Edit queued message"]', (el) => el.parentElement?.parentElement, "queued"],
-  // The composer's box: the textarea's nearest ancestor whose last child is the toolbar. Its depth differs by version (0.12 added
-  // wrappers above and below it), and the attach button is missing in terminal mode, so neither works as a fixed anchor.
-  ['[data-testid="message-input-root"] textarea', (el) => {
-    for (let child = el, box = el.parentElement; box && box.getAttribute("data-testid") !== "message-input-root"; child = box, box = box.parentElement) {
-      if (box.lastElementChild !== child && box.lastElementChild?.querySelector("button")) return box;
-    }
-  }, "composer"],
+  // Its depth differs by version, and the attach button is missing in terminal mode, so neither works as a fixed anchor.
+  [`${COMPOSER_ROOT} ${COMPOSER_FIELD}`, composerBox, "composer"],
   ['[data-testid="message-input-root"]', composerColumn, "composer-column"],
-  // The row holding the textarea and, while it's empty and unfocused, the "⌘L to focus" hint.
-  ['[data-testid="message-input-root"] textarea', (el) => el.parentElement?.parentElement, "input-row"],
+  // The row around the field, its host and the box that also holds the "⌘L to focus" hint.
+  [`${COMPOSER_ROOT} ${COMPOSER_FIELD}`, (el) => el.parentElement?.parentElement?.parentElement, "input-row"],
   [PRIMARY, (el) => el, "primary"],
   [SECONDARY, (el) => el, "secondary"],
   [ACTION, (el) => actionAs(el, "primary"), "primary"],

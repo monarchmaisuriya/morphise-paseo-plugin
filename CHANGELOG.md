@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.227.0 - 2026-12-30
+
+- Requires Paseo 0.23.0 or later. Older Paseo keeps working with Morphise 0.226.24.
+- Fixed for Paseo 0.23: work that goes on after a call has returned works again. Paseo now ends a call's access when the call returns, which stopped `/run` output, title previews, swarms, goals, Auto-fix, scheduled cleanup, the Activity tab, reminders and Activities.
+- Fixed for Paseo 0.23: the message box is a rich-text editor now. The restyle, Glass, composer contrast, rounded surfaces, quiet borders, smooth scroll after Enter, pasted image names and Archive & new find it again.
+- Fixed for Paseo 0.23: turns longer than one history page (200 rows) are read whole by Steps, the turn recap, Activities, workspace pull requests and Project Artifacts. The steps card, merged steps and "Copy this chat's last turn" read as far back as before.
+- Fixed for Paseo 0.23: a request another plugin answers no longer shows as waiting in Activities or sends a phone notification. Project Artifacts decides its own tools before Paseo shows the request.
+- Phone notifications follow the phone's "Hide previews" choice, and go only to phones signed in with access to the whole host. A phone limited to some projects gets Paseo's own notifications only.
+- The turn recap leaves background helpers alone.
+- Built against Paseo plugin SDK 0.23.2.
+
 ## 0.226.24 - 2026-12-29
 
 - Restore the compact rail when Paseo wraps the desktop sidebar resize handle in a gesture element.

@@ -1,5 +1,6 @@
 // Adapts appearance behavior from hooweiwei/tweaks (MIT; see NOTICE.md).
 import { applyStyleSheet } from "../../web";
+import { COMPOSER_FIELD, COMPOSER_ROOT as ROOT } from "./composer-field";
 import { currentPrefs, subscribePrefs } from "../prefs";
 import type { Prefs } from "../../../shared/polish/prefs";
 import { terminalPaddingValue } from "../../../shared/polish/prefs";
@@ -8,8 +9,7 @@ type TerminalOptions = { lineHeight: number; fontFamily: string; fontWeight: str
 type Terminal = { element?: { isConnected: boolean }; options: TerminalOptions };
 declare const window: { __paseoTerminal?: Terminal; dispatchEvent(event: unknown): void; Event: new (type: string) => unknown };
 
-const ROOT = '[data-testid="message-input-root"]';
-const COMPOSER = `${ROOT} :is([data-cp-part="composer"], div:has(> :nth-last-child(2) textarea):has(> :last-child :is(button,[role="button"])))`;
+const COMPOSER = `${ROOT} :is([data-cp-part="composer"], div:has(> :nth-last-child(2) ${COMPOSER_FIELD}):has(> :last-child :is(button,[role="button"])))`;
 
 export function tweaksCss(p: NonNullable<Prefs["tweaks"]>): string {
   const padding = terminalPaddingValue.safeParse(p.terminalPadding);

@@ -48,15 +48,10 @@ async function autoSendOn(profile: ProfileReader | undefined): Promise<boolean> 
 // Commands run as the user from /run, the Run buttons and Rerun, each as a "run" row in
 // the chat. Returns cleanup: running commands are marked interrupted and their processes ended.
 export function registerRun(server: PluginServerContext, profile?: ProfileReader): () => Promise<void> {
-  // `paseo` exists only inside handler and hook contexts; every one of them hands over the
-  // same object, so the first call remembers it for the process events that fire later.
-  let paseo: PluginHandlerContext["paseo"] | null = null;
-  const bind = (context: PluginHandlerContext) => (paseo = context.paseo);
-
   const runs = createRunRegistry({
     publish: async (agentId, row) => {
-      if (!paseo) throw new Error("Paseo isn't connected yet.");
-      await paseo.agents.ref(agentId).timeline.append({ type: "plugin", id: cardIdOf(row), kind: RUN_KIND, version: RUN_VERSION, data: row });
+      // A process outlives the call that started it, and that call's own API stops working when it returns.
+      await server.paseo.agents.ref(agentId).timeline.append({ type: "plugin", id: cardIdOf(row), kind: RUN_KIND, version: RUN_VERSION, data: row });
     },
     now: Date.now,
     env: process.env,
@@ -67,26 +62,24 @@ export function registerRun(server: PluginServerContext, profile?: ProfileReader
   // A run that ended on its own goes to the agent as Send sends it: steered into a running turn, refused while a
   // permission waits (the card keeps its Send button), and never twice.
   const autoSend = async (agentId: string, runId: string, phase: string) => {
-    if (!paseo || (phase !== "ok" && phase !== "failed")) return;
+    if (phase !== "ok" && phase !== "failed") return;
     if (runs.snapshot(runId, 0)?.sentAt != null || !(await autoSendOn(profile))) return;
-    const connected = paseo;
-    await sendToAgent({ runs, logs, agent: agentOf(connected), send: sendVia(connected), sendCounts }, { agentId, runId }).catch((error: unknown) =>
+    await sendToAgent({ runs, logs, agent: agentOf(server.paseo), send: sendVia(server.paseo), sendCounts }, { agentId, runId }).catch((error: unknown) =>
       console.error(`[morphise] Could not send the output of run ${runId} to its agent: ${errorMessage(error)}`),
     );
   };
   void logs.prune().catch(() => undefined);
 
   server.handle(start, async ({ agentId, command, shell, rerunOf }, context) => {
-    bind(context);
     const cwd = await agentFolder(context.paseo, agentId);
     return runs.start({ agentId, cwd, command, shell, rerunOf });
   });
-  server.handle(stop, ({ runId, force }, context) => (bind(context), runs.stop(runId, force), { ok: true as const }));
+  server.handle(stop, ({ runId, force }) => (runs.stop(runId, force), { ok: true as const }));
   server.handle(input, ({ runId, keys }) => (runs.input(runId, keys), { ok: true as const }));
-  server.handle(tail, ({ runId, lines, since, waitMs }, context) => (bind(context), runs.tail(runId, lines, since, waitMs)));
+  server.handle(tail, ({ runId, lines, since, waitMs }) => runs.tail(runId, lines, since, waitMs));
   server.handle(fullOutput, ({ runId }) => runs.fullText(runId));
   server.handle(send, (params, context) =>
-    (bind(context), sendToAgent({ runs, logs, agent: agentOf(context.paseo), send: sendVia(context.paseo), sendCounts }, params)),
+    sendToAgent({ runs, logs, agent: agentOf(context.paseo), send: sendVia(context.paseo), sendCounts }, params),
   );
   // An archived chat is done with: its running commands stop and its saved logs go with it (its folder
   // may be a worktree that archiving deletes). Archiving a workspace archives its chats.

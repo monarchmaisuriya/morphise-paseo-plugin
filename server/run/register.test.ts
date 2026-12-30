@@ -8,6 +8,7 @@ import { profileSettings } from "../../shared/document";
 import { start, stop as stopRun } from "../../shared/run/rpc";
 import { createLogStore, defaultLogRoot } from "./logs";
 import { agentFolder, registerRun } from "./register";
+import { asCall } from "../test-scoped-paseo";
 
 const posix = process.platform === "win32" ? it.skip : it;
 const home = process.env.HOME;
@@ -44,10 +45,11 @@ function fakePaseo(folders: Record<string, string | null>) {
   return { paseo, appended };
 }
 
-function fakeServer() {
+function fakeServer(paseo?: object) {
   const handlers = new Map<string, Handler>();
   const hooks = new Map<string, Handler>();
   const server = {
+    paseo,
     handle: (contract: { name: string }, handler: Handler) => handlers.set(contract.name, handler),
     addHook: (name: string, handler: Handler) => (hooks.set(name, handler), () => hooks.delete(name)),
   } as unknown as PluginServerContext;
@@ -75,10 +77,10 @@ describe("the folder a run starts in", () => {
   posix("start runs the command in the agent's folder and shows that folder on the card", async () => {
     const cwd = mkdtempSync(join(tmpdir(), "morphise-run-agent-"));
     const { paseo, appended } = fakePaseo({ "agent-1": cwd });
-    const { server, handlers } = fakeServer();
+    const { server, handlers } = fakeServer(paseo);
     const stop = registerRun(server);
     try {
-      const { runId } = (await handlers.get(start.name)!(start.input.parse({ agentId: "agent-1", command: "pwd -P", cwd: "/" }), { paseo })) as { runId: string };
+      const { runId } = (await asCall(paseo, (context) => handlers.get(start.name)!(start.input.parse({ agentId: "agent-1", command: "pwd -P", cwd: "/" }), context))) as { runId: string };
       const deadline = Date.now() + 10_000;
       while (!appended.some((row) => row.runId === runId && row.phase.kind !== "running")) {
         if (Date.now() > deadline) throw new Error("timed out waiting for the run to end");
@@ -95,10 +97,10 @@ describe("the folder a run starts in", () => {
 
   it("start refuses an unknown agent and runs nothing", async () => {
     const { paseo, appended } = fakePaseo({});
-    const { server, handlers } = fakeServer();
+    const { server, handlers } = fakeServer(paseo);
     const stop = registerRun(server);
     try {
-      await expect(handlers.get(start.name)!(start.input.parse({ agentId: "ghost", command: "touch ran.marker" }), { paseo })).rejects.toThrow(/doesn't know this chat/);
+      await expect(asCall(paseo, (context) => handlers.get(start.name)!(start.input.parse({ agentId: "ghost", command: "touch ran.marker" }), context))).rejects.toThrow(/doesn't know this chat/);
       expect(appended).toEqual([]);
     } finally {
       await stop();
@@ -152,13 +154,13 @@ describe("sending a finished run to its agent automatically", () => {
   async function finish(command: string, runAutoSend: boolean | undefined, stopIt = false) {
     const cwd = mkdtempSync(join(tmpdir(), "morphise-run-auto-"));
     const { paseo, appended, sent } = sendingPaseo(cwd);
-    const { server, handlers } = fakeServer();
+    const { server, handlers } = fakeServer(paseo);
     const stop = registerRun(server, profileWith(runAutoSend) as never);
     try {
-      const { runId } = (await handlers.get(start.name)!(start.input.parse({ agentId: "agent-1", command }), { paseo })) as { runId: string };
+      const { runId } = (await asCall(paseo, (context) => handlers.get(start.name)!(start.input.parse({ agentId: "agent-1", command }), context))) as { runId: string };
       if (stopIt) {
         await new Promise((resolve) => setTimeout(resolve, 200));
-        await handlers.get(stopRun.name)!({ runId, force: false }, { paseo });
+        await asCall(paseo, (context) => handlers.get(stopRun.name)!({ runId, force: false }, context));
       }
       const deadline = Date.now() + 10_000;
       while (!appended.some((row) => row.runId === runId && row.phase.kind !== "running")) {
@@ -201,11 +203,11 @@ describe("warning before a workspace is archived", () => {
     const { paseo } = fakePaseo({ "agent-1": cwd, "agent-2": cwd });
     const workspaceOf: Record<string, string> = { "agent-1": "ws-1", "agent-2": "ws-2" };
     const lookup = { agents: { ref: (id: string) => ({ ...paseo.agents.ref(id), refresh: async () => ({ agent: { id, cwd, workspaceId: workspaceOf[id] ?? null } }) }) } };
-    const { server, handlers, hooks } = fakeServer();
+    const { server, handlers, hooks } = fakeServer(paseo);
     const stop = registerRun(server);
     try {
-      await handlers.get(start.name)!(start.input.parse({ agentId: "agent-1", command: "sleep 30" }), { paseo });
-      await handlers.get(start.name)!(start.input.parse({ agentId: "agent-2", command: "sleep 31" }), { paseo });
+      await asCall(paseo, (context) => handlers.get(start.name)!(start.input.parse({ agentId: "agent-1", command: "sleep 30" }), context));
+      await asCall(paseo, (context) => handlers.get(start.name)!(start.input.parse({ agentId: "agent-2", command: "sleep 31" }), context));
       const check = hooks.get("workspace.archive.before")!;
       await expect(check({ workspace: { id: "ws-1", projectId: null, cwd, name: null, archivedAt: null } }, { paseo: lookup })).resolves.toEqual({
         warnings: [{ code: "morphise.run.running", message: "The command `sleep 30` is still running in a chat here and will be stopped." }],

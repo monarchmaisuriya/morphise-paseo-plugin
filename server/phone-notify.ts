@@ -2,10 +2,10 @@ import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { PluginHookContext, PluginServerContext } from "@getpaseo/plugin/server";
-import { EXPO_PUSH_URL, type PhoneNotifyOptions, phoneNotifyTest, pushBody, pushesFor, type PushReason, pushTokens } from "../shared/phone-notify";
+import { EXPO_PUSH_URL, hiddenPush, type PhoneNotifyOptions, phoneNotifyTest, type Push, pushBody, pushesFor, type PushPhone, pushPhones, type PushReason, READ_PERMISSION } from "../shared/phone-notify";
+import { createPendingPermissions } from "./pending-permissions";
 
 type Paseo = PluginHookContext["paseo"];
-interface Push { title: string; body: string; data: Record<string, string> }
 
 const home = () => process.env.PASEO_HOME || join(homedir(), ".paseo");
 
@@ -14,20 +14,26 @@ async function serverId(): Promise<string | undefined> {
   return readFile(join(home(), "server-id"), "utf8").then((text) => text.trim() || undefined, () => undefined);
 }
 
-async function tokensFor(reason: PushReason | "test"): Promise<string[]> {
+async function phonesFor(paseo: Paseo, reason: PushReason | "test"): Promise<PushPhone[]> {
   const text = await readFile(join(home(), "push-tokens.json"), "utf8").catch(() => null);
-  return text === null ? [] : pushTokens(JSON.parse(text), reason, Date.now());
+  if (text === null) return [];
+  const { accounts } = await paseo.access.accounts.list();
+  const readers = new Set(accounts.filter((account) => account.permissions?.includes(READ_PERMISSION)).map((account) => account.id));
+  return pushPhones(JSON.parse(text), reason, Date.now(), readers);
 }
 
 /** Posts one message per phone to Expo, which delivers it to the Paseo app. Returns how many phones it went to. */
-export async function sendPush(reason: PushReason | "test", push: Push, send: typeof fetch = fetch): Promise<number> {
-  const tokens = await tokensFor(reason);
-  if (tokens.length === 0) return 0;
+export async function sendPush(paseo: Paseo, reason: PushReason | "test", push: Push, send: typeof fetch = fetch): Promise<number> {
+  const phones = await phonesFor(paseo, reason);
+  if (phones.length === 0) return 0;
   const id = await serverId();
-  const messages = tokens.map((to) => ({ to, title: push.title, body: push.body, sound: "default", priority: "high", data: { ...(id ? { serverId: id } : {}), ...push.data } }));
+  const messages = phones.map(({ token, hidePreviews }) => {
+    const { title, body, data } = hidePreviews && reason !== "test" ? hiddenPush(reason, push) : push;
+    return { to: token, title, body, sound: "default", priority: "high", data: { ...(id ? { serverId: id } : {}), ...data } };
+  });
   const response = await send(EXPO_PUSH_URL, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(messages) });
   if (!response.ok) throw new Error(`Expo push answered ${response.status}`);
-  return tokens.length;
+  return phones.length;
 }
 
 async function lastReply(paseo: Paseo, agentId: string, turnId: string | null): Promise<string> {
@@ -48,32 +54,39 @@ function route(agent: { id: string; workspaceId: string | null }, reason: PushRe
  */
 export function registerPhoneNotify(server: PluginServerContext, gated: PluginServerContext, options: () => Promise<PhoneNotifyOptions>): () => void {
   const waiting = new Set<string>();
+  const pending = createPendingPermissions(() => server.paseo);
   const report = (error: unknown) => console.error("[morphise] Phone notification failed", error);
   const removers = [
     gated.addHook("agent.turn.after", async ({ agent, turnId, outcome }, { paseo }) => {
       if (!pushesFor(agent, await options(), outcome.kind)) return;
       const title = agent.title || "Agent";
-      if (outcome.kind === "failed") return void sendPush("error", { title, body: pushBody(outcome.error.message) || "The turn failed.", data: route(agent, "error") }).catch(report);
-      if (outcome.kind === "canceled") return void sendPush("finished", { title, body: "Stopped.", data: route(agent, "finished") }).catch(report);
+      if (outcome.kind === "failed") return void sendPush(paseo, "error", { title, body: pushBody(outcome.error.message) || "The turn failed.", data: route(agent, "error") }).catch(report);
+      if (outcome.kind === "canceled") return void sendPush(paseo, "finished", { title, body: "Stopped.", data: route(agent, "finished") }).catch(report);
       const reply = await lastReply(paseo, agent.id, turnId).catch(() => "");
-      await sendPush("finished", { title, body: pushBody(reply) || "Finished.", data: route(agent, "finished") }).catch(report);
+      await sendPush(paseo, "finished", { title, body: pushBody(reply) || "Finished.", data: route(agent, "finished") }).catch(report);
     }),
+    // Returns at once: Paseo holds the request back until this answers.
     gated.addHook("agent.permission.before", async ({ agent, request }) => {
-      if (waiting.has(agent.id) || !pushesFor(agent, await options())) return;
-      waiting.add(agent.id);
-      const body = pushBody([request.title ?? request.name, request.description].filter(Boolean).join(": ")) || "Needs your permission.";
-      await sendPush("permission", { title: agent.title || "Agent", body, data: route(agent, "permission") }).catch(report);
+      pending.watch(agent.id, request.id, async () => {
+        if (waiting.has(agent.id)) return;
+        // Marked before anything is awaited, so an answer that arrives meanwhile is seen below.
+        waiting.add(agent.id);
+        if (!pushesFor(agent, await options())) return void waiting.delete(agent.id);
+        if (!waiting.has(agent.id)) return;
+        const body = pushBody([request.title ?? request.name, request.description].filter(Boolean).join(": ")) || "Needs your permission.";
+        await sendPush(server.paseo, "permission", { title: agent.title || "Agent", body, data: route(agent, "permission") }).catch(report);
+      });
     }),
     // Not gated: a request answered after the switch went off still frees the agent.
-    server.addHook("agent.permission.after", async ({ agent }) => void waiting.delete(agent.id)),
+    server.addHook("agent.permission.after", async ({ agent, requestId }) => { pending.settled(agent.id, requestId); waiting.delete(agent.id); }),
     server.addHook("agent.archive.after", async ({ agent }) => void waiting.delete(agent.id)),
   ];
   server.handle(phoneNotifyTest, async () => {
     try {
-      return { phones: await sendPush("test", { title: "Morphise", body: "Phone notifications from Morphise are working.", data: {} }) };
+      return { phones: await sendPush(server.paseo, "test", { title: "Morphise", body: "Phone notifications from Morphise are working.", data: {} }) };
     } catch (error) {
       return { phones: 0, error: error instanceof Error ? error.message : String(error) };
     }
   });
-  return () => removers.forEach((remove) => remove());
+  return () => { removers.forEach((remove) => remove()); pending.stop(); };
 }

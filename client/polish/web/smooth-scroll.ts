@@ -1,5 +1,6 @@
 // Adapted from joonheeu/smooth-scroll (Apache-2.0, see NOTICE.md).
 // Morphise scopes the hold to one pane and restores the original scroll method on unload.
+import { composerField, fieldText } from "./composer-field";
 import { CHAT_SCROLL, nearestUnique } from "./chat-agent";
 
 function follow(chat: HTMLElement) {
@@ -88,10 +89,10 @@ export function startSmoothScroll() {
   function onEnter(event: KeyboardEvent) {
     if (event.key !== "Enter" || event.repeat || event.isComposing || event.keyCode === 229 ||
         event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
-    const input = event.target;
-    if (!(input instanceof HTMLTextAreaElement) || !input.closest('[data-testid="message-input-root"]')) return;
-    const chat = nearestUnique(input, CHAT_SCROLL);
-    if (chat instanceof HTMLElement) chats.get(chat)?.enter(!!input.value.trim());
+    const field = composerField(event.target);
+    if (!field) return;
+    const chat = nearestUnique(event.target as Element, CHAT_SCROLL);
+    if (chat instanceof HTMLElement) chats.get(chat)?.enter(!!fieldText(field).trim());
   }
   function onJump(event: Event) {
     if (!(event.target instanceof Element)) return;

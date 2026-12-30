@@ -17,12 +17,12 @@ it.skipIf(!process.env.PLAYWRIGHT_MODULE)("follows streaming per chat and mutes 
     await p.addScriptTag({content:require('node:fs').readFileSync(0,'utf8')});
     const result=await p.evaluate(async()=>{
       const main=document.querySelector("main");
-      main.innerHTML=('<section><div data-testid="agent-chat-scroll" style="height:200px;overflow:auto"><div style="height:900px"></div></div><div data-testid="message-input-root"><textarea>message</textarea></div><button data-testid="scroll-to-bottom-button"></button></section>').repeat(2);
+      main.innerHTML=('<section><div data-testid="agent-chat-scroll" style="height:200px;overflow:auto"><div style="height:900px"></div></div><div data-testid="message-input-root"><div><div data-prompt-editor contenteditable="true"><p>message</p></div></div></div><button data-testid="scroll-to-bottom-button"></button></section>').repeat(2);
       const [first,second]=document.querySelectorAll('[data-testid=agent-chat-scroll]');
       const original=first.scrollTo;
       const stop=startSmoothScroll();
       const frame=()=>new Promise(r=>requestAnimationFrame(r));
-      const enter=(i,opts={})=>document.querySelectorAll('textarea')[i].dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,...opts}));
+      const enter=(i,opts={})=>document.querySelectorAll('[data-prompt-editor]')[i].dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,...opts}));
       const bottom=el=>el.scrollTo({top:el.scrollHeight,behavior:'auto'});
       first.scrollTop=600;bottom(first);await frame();
       const glides=first.scrollTop>600&&first.scrollTop<700;
@@ -32,7 +32,7 @@ it.skipIf(!process.env.PLAYWRIGHT_MODULE)("follows streaming per chat and mutes 
       const held=first.scrollTop===80;
       document.querySelectorAll('button')[1].click();bottom(first);
       const independent=first.scrollTop===80;
-      document.querySelector('textarea').value='';enter(0);
+      document.querySelector('[data-prompt-editor]').innerHTML='<p><br class="ProseMirror-trailingBreak"></p>';enter(0);
       const released=first.scrollTop===700;
       second.scrollTop=50;enter(1,{shiftKey:true});bottom(second);
       const modified=second.scrollTop===700;

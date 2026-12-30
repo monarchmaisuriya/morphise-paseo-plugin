@@ -33,7 +33,7 @@ export interface SwarmDeps { dir(): string; now(): number; log(message: string):
 
 export function createSwarms(deps: SwarmDeps) {
   let paseo: SwarmPaseo | null = null;
-  let goalStarter: ((approved: Swarm, paseo: SwarmPaseo) => Promise<void>) | null = null;
+  let goalStarter: ((approved: Swarm) => Promise<void>) | null = null;
   const locks = new Map<string, Promise<unknown>>();
   const api = () => { if (!paseo) throw new Error("Paseo is not connected yet"); return paseo; };
   const file = (id: string) => { if (!SAFE_ID.test(id)) throw new Error("Not an agent id"); return join(deps.dir(), `${id}.json`); };
@@ -79,7 +79,7 @@ export function createSwarms(deps: SwarmDeps) {
   }
 
   return {
-    registerGoalStarter(start: (approved: Swarm, paseo: SwarmPaseo) => Promise<void>) {
+    registerGoalStarter(start: (approved: Swarm) => Promise<void>) {
       if (goalStarter) throw new Error("Swarm admission already registered.");
       goalStarter = start;
       return () => { if (goalStarter === start) goalStarter = null; };
@@ -88,10 +88,10 @@ export function createSwarms(deps: SwarmDeps) {
       const approved = await read(leadId);
       if (!approved || approved.status !== "proposed") throw new Error("No pending approved proposal. Check Swarm Work.");
       if (!goalStarter) throw new Error("Goal-driven swarm admission is unavailable. No agents were started.");
-      await goalStarter(approved, api());
+      await goalStarter(approved);
       return (await read(leadId))!;
     },
-    use(next: SwarmPaseo) { paseo ??= next; },
+    use(next: SwarmPaseo) { paseo = next; },
     read,
     async launchTeam(leadId: string, approved: Swarm | null, start: (task: string, consume?: (lead: LeadSettings) => Promise<void>) => Promise<void>) {
       if (!approved && locks.has(leadId)) throw new Error("A swarm action is in progress. Check Activities.");

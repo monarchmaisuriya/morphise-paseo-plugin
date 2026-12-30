@@ -22,7 +22,7 @@ Initial limits: five workers, 30 tasks, three attempts per task, 120 recorded wo
 
 Legacy swarm workers use `paseo_swarm_status` for status. Legacy coordinators keep `paseo_swarm` for management. New goal runs use distinct `paseo_goal_manage`, `paseo_goal_work` and `paseo_goal_status` contracts. Board tools remain unchanged. Each name has one stable contract, so OpenCode sessions can share a working directory. Workers still cannot add or remove workers, change the plan, or stop the swarm. When upgrading an active swarm from an older release, old worker bindings must close normally before new coordinator bindings start; a bridge reload alone does not retire them.
 
-Requires Paseo 0.22.3 or later. Provider artwork follows the selected host; Morphise keeps its own accent colours. Tab colours follow provider changes and reconnects, with directory observations released when the last agent tab closes. Existing selected-text queue behavior is unchanged.
+Requires Paseo 0.23.0 or later. Provider artwork follows the selected host; Morphise keeps its own accent colours. Tab colours follow provider changes and reconnects, with directory observations released when the last agent tab closes. Existing selected-text queue behavior is unchanged.
 
 Morphise uses English. The Swarm Team panel also supports Simplified Chinese. User content and provider output keep their original language.
 
@@ -166,7 +166,7 @@ Paseo's Files panel and its file tabs show the [Material Icon Theme](https://git
 
 ## Auto-fix pull requests
 
-Auto-fix is opt-in per agent. In a Git workspace, each chat has an **Auto-fix** pill under its message box; it shows the chat's Auto-fix status and opens an agent panel with status, the bound GitHub pull request, recent activity, an enable switch and Check now. `/autofix` enables the branch's PR, `/autofix <GitHub PR URL>` selects one, `/autofix now` checks, and `/autofix off` disables and revokes consent. The Command Center also has Toggle Auto-fix. Requires Paseo 0.22.3 or later on the daemon and app, plus an authenticated GitHub CLI on the daemon.
+Auto-fix is opt-in per agent. In a Git workspace, each chat has an **Auto-fix** pill under its message box; it shows the chat's Auto-fix status and opens an agent panel with status, the bound GitHub pull request, recent activity, an enable switch and Check now. `/autofix` enables the branch's PR, `/autofix <GitHub PR URL>` selects one, `/autofix now` checks, and `/autofix off` disables and revokes consent. The Command Center also has Toggle Auto-fix. Requires Paseo 0.23.0 or later on the daemon and app, plus an authenticated GitHub CLI on the daemon.
 
 The watcher reads settled CI failures, requested changes, unresolved review threads, optional PR conversation comments and merge conflicts. It batches actionable facts while the agent works and submits a follow-up after observing idle. If a new turn starts during delivery, host queue admission waits rather than interrupting or steering that turn. Each problem has a bounded attempt budget (three by default), then pauses. Merged/closed PRs stop polling. Settings control polling (15-3600 seconds, default 60), triggers, attempts (1-10), review-handling requests, notifications, bot filtering and extra prompt text. Automatic PR detection is off by default and cannot opt in a never-consented agent.
 
@@ -270,7 +270,7 @@ Botwise is optional. With Botwise installed, split and tile navigation ignore th
 - **Folder** (on by default): a file browser with compare and copy between folders.
 - **Agent UI cards** (on by default): agents can show interactive cards with `a2ui_render`. Cards already in a chat keep rendering when it is off.
 - **Notes pill** (on by default): a **Notes** pill above each chat's message box opens a large dialog with three notes, **Project**, **Workspace** and **Chat**, picked from a dropdown in the dialog's header. Each note is edited in place: the whole note shows rendered, and the line you are on shows its Markdown text. Enter continues a list, tasks have checkboxes that tick with one click, and the note saves every second while you type. The chat's note is the same one the Notes panel shows; the workspace's is stored on the workspace; project notes are one document on the host, keyed by project. The pill shows how many of the three have text ("Notes · 2"). The tabbed pill follows the attach pill of [Contextualise](https://github.com/monarchmaisuriya/contextualise) (the idea only).
-- **Phone notifications** (off by default): sends a push to the Paseo phone app when an agent finishes, fails or needs permission. It uses the phones already paired with Paseo and Expo's push service. Two options, both off: **Include subagents** and **Canceled turns**. A Test button sends one now.
+- **Phone notifications** (off by default): sends a push to the Paseo phone app when an agent finishes, fails or needs permission. It uses the phones already paired with Paseo and Expo's push service. It follows each phone's "Hide previews" choice, and skips a phone whose sign-in is limited (to some projects, for example); Paseo's own notifications still reach that phone. Two options, both off: **Include subagents** and **Canceled turns**. A Test button sends one now.
 
 **Islands** (Settings → General → Islands) is [Floating Islands](https://paseo.sh/plugins/jeroenfrenken/islands) by Jeroen Frenken, ported with changes. Both parts are off by default, saved on each device, and for desktop and browser windows only:
 
@@ -283,16 +283,16 @@ The Workbench Calendar was removed in v0.193.0.
 
 ## Install
 
-Requires Paseo 0.22.3 or later.
+Requires Paseo 0.23.0 or later.
 
 ```bash
-paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.191.0
+paseo plugin install github:monarchmaisuriya/morphise-paseo-plugin --ref v0.227.0
 ```
 
 To update from an earlier version, keeping your settings:
 
 ```bash
-paseo plugin update morphise --ref v0.191.0
+paseo plugin update morphise --ref v0.227.0
 ```
 
 ## Credits and licences

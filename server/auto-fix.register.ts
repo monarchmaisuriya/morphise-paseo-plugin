@@ -11,15 +11,16 @@ export function registerAutoFixServer(server: PluginServerContext) {
   const tools = createAgentTools(watcher);
   let stopped = false;
   const closeStreams = new Set<() => void>();
-  server.handle(statusRpc, async ({ agentId }, { paseo }) => { await watcher.use(paseo); return watcher.status(agentId); });
-  server.handle(findPrRpc, async ({ agentId }, { paseo }) => { await watcher.use(paseo); return watcher.findPr(agentId); });
-  server.handle(enableRpc, async ({ agentId, prUrl }, { paseo }) => { await watcher.use(paseo); return watcher.enable(agentId, prUrl); });
-  server.handle(disableRpc, async ({ agentId }, { paseo }) => { await watcher.use(paseo, { restore: false }); return watcher.disable(agentId); });
-  server.handle(checkNowRpc, async ({ agentId }, { paseo }) => { await watcher.use(paseo); return watcher.checkNow(agentId); });
-  server.handle(listRpc, async (_input, { paseo }) => { await watcher.use(paseo); return watcher.list(); });
+  // The watcher keeps its API for polling, so calls give it the plugin's own: theirs stops working when they return.
+  server.handle(statusRpc, async ({ agentId }) => { await watcher.use(server.paseo); return watcher.status(agentId); });
+  server.handle(findPrRpc, async ({ agentId }) => { await watcher.use(server.paseo); return watcher.findPr(agentId); });
+  server.handle(enableRpc, async ({ agentId, prUrl }) => { await watcher.use(server.paseo); return watcher.enable(agentId, prUrl); });
+  server.handle(disableRpc, async ({ agentId }) => { await watcher.use(server.paseo, { restore: false }); return watcher.disable(agentId); });
+  server.handle(checkNowRpc, async ({ agentId }) => { await watcher.use(server.paseo); return watcher.checkNow(agentId); });
+  server.handle(listRpc, async (_input) => { await watcher.use(server.paseo); return watcher.list(); });
   // A settled promise closes a host subscription. Keep it pending until abort; reject initialization errors.
-  server.handle(changesSubscription, async ({ agentId }, { push, signal, paseo }) => {
-    await watcher.use(paseo);
+  server.handle(changesSubscription, async ({ agentId }, { push, signal }) => {
+    await watcher.use(server.paseo);
     if (signal.aborted || stopped) return;
     await new Promise<void>((resolve, reject) => {
       const finish = () => { stop(); closeStreams.delete(finish); signal.removeEventListener("abort", finish); resolve(); };

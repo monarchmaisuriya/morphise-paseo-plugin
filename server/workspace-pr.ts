@@ -4,6 +4,7 @@ import { execCommand } from "@getpaseo/plugin/server";
 import { classifyGhError } from "./auto-fix/github";
 import { SessionReader } from "./stats/sessions";
 import { logEntries } from "./workspace-pr-log";
+import { readTurn } from "../shared/timeline-back";
 import { extractPrLinks, GH_PR_FIELDS, newestInRepo, readRecordedPr, recordFromGh, stillOpen, WORKSPACE_PR_KEY, type GhPrView, type RecordedPr } from "../shared/workspace-pr";
 
 // Keeps each workspace's newest pull request (see shared/workspace-pr.ts) on its metadata: at the end of each chat turn,
@@ -19,7 +20,7 @@ interface TimelineEntry { turnId?: string | null; timestamp?: string | null; ite
 export interface WorkspacePrPaseo {
   workspaces: { ref(id: string): { refresh(): Promise<{ workspaceDirectory?: string | null; archivingAt?: string | null; metadata?: Record<string, unknown> | null } | null>; setMetadata(patch: JsonPatch): Promise<void> } };
   agents: {
-    ref(id: string): { timeline: { refetch(options: { direction: "tail"; limit: number; wholeTurns?: boolean }): Promise<{ entries: readonly TimelineEntry[] }> } };
+    ref(id: string): { timeline: { refetch(options: { direction: "tail" | "before"; cursor?: { epoch: string; seq: number }; limit: number; wholeTurns?: boolean }): Promise<{ entries: readonly TimelineEntry[]; hasOlder?: boolean; startCursor?: { epoch: string; seq: number } | null }> } };
     list(options: { filter: { includeBackground: boolean; includeArchived: boolean }; page: { limit: number; cursor?: string } }): Promise<{ entries: readonly { agent: ListedAgent }[]; pageInfo: { hasMore: boolean; nextCursor?: string | null } }>;
   };
 }
@@ -185,8 +186,7 @@ export function createWorkspacePrRecorder(deps: WorkspacePrDeps = defaultDeps) {
       if (stopped || !agent.workspaceId || agent.background || turnId === null) return;
       const workspaceId = agent.workspaceId;
       try {
-        const { entries } = await api().agents.ref(agent.id).timeline.refetch({ direction: "tail", limit: 1000, wholeTurns: true });
-        const turn = entries.filter((entry) => entry.turnId === turnId);
+        const turn = await readTurn(api().agents.ref(agent.id).timeline, turnId);
         if (!await consider(workspaceId, turn, new Date(deps.now()).toISOString())) await refresh(workspaceId);
       } catch (error) { report(workspaceId, error); }
     },

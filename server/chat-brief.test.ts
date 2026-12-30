@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { BRIEF_HELPER, createBriefStore, type BriefAgent, type BriefPaseo } from "./chat-brief";
 import { TITLE_HELPER } from "./titles";
+import { pagedTimeline } from "../shared/test-paged-timeline";
 
 let dir = "";
 beforeEach(async () => { dir = await mkdtemp(join(tmpdir(), "brief-")); });
@@ -292,7 +293,7 @@ it("covers a long chat from its first message, reading the older ones once", asy
   const { brief } = await store.view("chat");
   expect(brief).toMatchObject({ whole: true, source: { text: "ask 0" }, goal: { text: "ask 0" } });
   expect(brief!.activity.map((turn) => turn.request)).toEqual(Array.from({ length: 120 }, (_, index) => `ask ${119 - index}`));
-  expect(chat.reads.filter((read) => read === "before")).toHaveLength(2);
+  expect(chat.reads.filter((read) => read === "before")).toHaveLength(5);
   // An older turn's reply stays on the daemon until it is opened.
   expect(brief!.activity[100]).toMatchObject({ reply: null, replyKept: true });
   expect(await store.reply("chat", brief!.activity[100]!.at!)).toBe("answer 19");
@@ -300,7 +301,7 @@ it("covers a long chat from its first message, reading the older ones once", asy
   await store.turnEnded(agentOf("chat"), "t120", "completed");
   await settleSoon();
   expect((await store.view("chat")).brief).toMatchObject({ whole: true, source: { text: "ask 0" }, activity: { length: 121 } });
-  expect(chat.reads.filter((read) => read === "before")).toHaveLength(2);
+  expect(chat.reads.filter((read) => read === "before")).toHaveLength(5);
 });
 
 it("reads a chat once when it is opened if its brief is missing or covers only its end, and keeps its state", async () => {
@@ -342,4 +343,22 @@ it("shows a running child before its first brief, excluding background and archi
   const { paseo } = fakePaseo({});
   paseo.agents.list = async () => ({ entries: [{ agent: { id: "kid", status: "running", title: "Check" } }, { agent: { id: "hidden", background: true } }, { agent: { id: "old", archivedAt: "now" } }] });
   expect((await storeWith(paseo).view("lead")).members).toEqual([{ agentId: "kid", title: "Check", state: "working", goal: null, needsYou: 0 }]);
+});
+
+it("keeps the request, reply and edits of a turn longer than one history page, also far back in the chat", async () => {
+  const long = (turn: string, minute: string) => [
+    { turnId: turn, timestamp: `2026-12-24T00:${minute}:00Z`, item: { type: "user_message", text: `ask ${turn}`, messageId: `u-${turn}` } },
+    ...Array.from({ length: 430 }, (_, index) => ({ turnId: turn, timestamp: `2026-12-24T00:${minute}:00Z`, item: { type: "tool_call", callId: `${turn}-${index}`, status: "completed", detail: { type: "read", filePath: `f${index}.ts` } } })),
+    { turnId: turn, timestamp: `2026-12-24T00:${minute}:30Z`, item: { type: "assistant_message", text: `answer ${turn}`, messageId: `a-${turn}` } },
+  ];
+  const timeline = pagedTimeline([...long("t1", "01"), ...long("t2", "02"), ...long("t3", "03")]);
+  const fake = fakePaseo({ chat: [] }, {}, "", undefined, { status: "idle" });
+  const { ref } = fake.paseo.agents;
+  fake.paseo.agents.ref = (id) => ({ ...ref(id), timeline });
+  const store = storeWith(fake.paseo);
+  await store.turnEnded(agentOf("chat"), "t3", "completed");
+  await settleSoon();
+  const { brief } = await store.view("chat");
+  expect(brief).toMatchObject({ whole: true, source: { text: "ask t1" } });
+  expect(brief!.activity.map(({ request, text }) => [request, text])).toEqual([["ask t3", "answer t3"], ["ask t2", "answer t2"], ["ask t1", "answer t1"]]);
 });

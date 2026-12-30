@@ -4,6 +4,7 @@ import { STEPS_UPDATE_TOOL, STEPS_PUBLICATION_KIND, readPublishedSteps, readStep
 import { readSteps } from "../shared/steps";
 import { activeProfile, type ProfileDocument } from "../shared/document";
 import { promptText } from "../shared/chat-brief";
+import { readBack, turnRead } from "../shared/timeline-back";
 import { hideSecrets } from "../shared/secret-text";
 import { GOAL_KEY } from "../shared/team/goal";
 import { TITLE_HELPER } from "./titles";
@@ -26,14 +27,16 @@ export function createStepsPublication(profile: ProfileReader) {
     const found = await handle.refresh();
     const turnId = found?.agent.activeTurn?.turnId;
     if (!found || found.agent.provider !== context.agent.provider || !turnId) throw new Error("No matching active provider turn. Do not publish stale steps.");
-    const page = await handle.timeline.refetch({ direction: "tail", limit: 200, wholeTurns: true });
+    const isRequest = (entry: { turnId?: string | null; item: unknown }) => entry.turnId === turnId && promptText(entry.item) !== null;
+    // A long turn's request is further back than one page.
+    const page = await readBack(handle.timeline, (entries) => entries.some(isRequest) || turnRead(entries, turnId));
     if (page.gap || page.staleCursor) throw new Error("Steps history is incomplete. Read Steps again; no task list was changed.");
-    const entry = [...page.entries].reverse().find(entry => entry.turnId === turnId && promptText(entry.item) !== null);
+    const entry = [...page.entries].reverse().find(isRequest);
     if (!entry) throw new Error("Current request is not available. No steps were changed.");
     const item = entry.item as { messageId?: string; callId?: string };
     const requestId = item.messageId || item.callId;
     if (!requestId) throw new Error("Current request has no stable identity. No steps were changed.");
-    let history = page;
+    let history: Omit<typeof page, "agent"> = page;
     let latest = [...history.entries].reverse().find(row => readSteps(row.item) !== null);
     while (!latest && history.hasOlder) {
       const cursor = history.startCursor;

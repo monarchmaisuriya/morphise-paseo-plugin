@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import { DEFAULT_CLEANER_SETTINGS } from "../../shared/machine-cleaner/settings";
 import type { CleanItemResult, ScanResult } from "../../shared/machine-cleaner/cleanup";
 import { registerMachineCleanerServer } from "./register";
+import { asCall } from "../test-scoped-paseo";
 
 // The daemon side as Morphise registers it: a scan and a cleanup through its RPC handlers, in a throwaway Paseo home.
 const KEYS = ["PASEO_HOME", "HOME", "USERPROFILE", "XDG_DATA_HOME"] as const;
@@ -17,7 +18,7 @@ const paseo = {
   workspaces: { list: async () => ({ entries: [] }), ref: () => ({ archive: async () => ({ error: null }) }) },
   agents: { list: async () => ({ entries: [] }) },
 };
-const call = <T>(name: string, input: unknown) => handlers.get(name)!(input, { paseo }) as Promise<T>;
+const call = <T>(name: string, input: unknown) => asCall(paseo, (context) => handlers.get(name)!(input, context)) as Promise<T>;
 
 beforeEach(async () => {
   for (const key of KEYS) saved[key] = process.env[key];
@@ -31,6 +32,7 @@ beforeEach(async () => {
   process.env.XDG_DATA_HOME = join(base, "home", ".local", "share");
   handlers.clear();
   stop = registerMachineCleanerServer({
+    paseo,
     registerSettings: () => ({ read: async () => ({ status: "ready", values: { ...DEFAULT_CLEANER_SETTINGS, largeFileRoots: "", scanCaches: false } }), subscribe: () => () => {} }),
     handle: (contract: { name: string }, handler: (input: unknown, context: unknown) => Promise<unknown>) => { handlers.set(contract.name, handler); },
   } as unknown as PluginServerContext) as () => void;
@@ -88,6 +90,7 @@ it("a scheduled run removes an old log on its own, through the same checked clea
   await writeFile(join(keep, "work.txt"), "work\n");
   await utimes(keep, old, old);
   stop = registerMachineCleanerServer({
+    paseo,
     registerSettings: () => ({ read: async () => ({ status: "ready", values: { ...DEFAULT_CLEANER_SETTINGS, largeFileRoots: "", scanCaches: false, scheduleCadence: "daily", scheduleKinds: ["logs", "empty-worktrees"] } }), subscribe: () => () => {} }),
     handle: (contract: { name: string }, handler: (input: unknown, context: unknown) => Promise<unknown>) => { handlers.set(contract.name, handler); },
   } as unknown as PluginServerContext) as () => void;

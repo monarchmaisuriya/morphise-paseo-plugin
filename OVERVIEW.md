@@ -105,7 +105,7 @@ On desktop and browser web, color fields in Look (all theme roles and optional S
 
 ## Setup and limits
 
-Requires Paseo 0.22.3 or later, on both the daemon and the app.
+Requires Paseo 0.23.0 or later, on both the daemon and the app.
 
 - Agents uses Filter and Display panels like Tasks: Filter keeps all six filter categories and the conversation-search toggle; Display contains List/Board and the nine sort choices. Conversation search shows pending work, unavailable logs and failures instead of silently returning no results. The quick-add syntax example is in its placeholder; task-editor reminder and checklist saving is unchanged.
 - Session stats and "Search conversations" read the chats' log files on the daemon's computer: `~/.claude/projects` (or `CLAUDE_CONFIG_DIR`) and `~/.codex/sessions` (or `CODEX_HOME`). They never change those files, and they read a chat through Paseo's stored record only, so a finished agent is not started again. A log line that is not valid JSON makes the reading say so instead of showing smaller numbers.

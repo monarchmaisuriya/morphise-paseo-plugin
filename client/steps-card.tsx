@@ -84,7 +84,7 @@ function startFeed(paseo: Paseo, agentId: string): Feed {
   };
   const load = () => {
     const seenAtStart = liveSeen;
-    void handle.timeline.refetch({ direction: "tail", limit: TAIL }).then(
+    void handle.timeline.fetchAll({ maxEntries: TAIL }).then(
       (page) => {
         if (liveSeen !== seenAtStart) return;
         const plan = latestPlan(page.entries);
