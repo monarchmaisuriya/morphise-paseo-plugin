@@ -245,7 +245,7 @@ export function createActivitiesPanel(client: PluginClientContext, { artifacts =
           {error ? <Text accessibilityRole="alert" style={t.text.danger}>Activities status is unconfirmed: {error}. Refresh to check current work.</Text> : null}
         </View>
          <CardScroller t={t} order={finishedPlan && !arranging && !savedOrder.length ? ["close-out", ...order.filter(card => card !== "close-out")] : order} onOrder={saveOrder} saveError={orderError} arranging={arranging} onArranged={() => setArranging(false)} onScrolled={setScrolled}>
-           {headerOpen ? <HeaderDetails t={t} brief={brief} now={now} action={action} /> : null}
+           {headerOpen && brief?.state === "working" && action && action.detail !== action.label ? <Text selectable testID="activities-full-action" style={[t.text.meta, { lineHeight: t.text.body.lineHeight, paddingHorizontal: t.space.xs, paddingBottom: t.space.sm }]}>{action.detail}</Text> : null}
           {brief?.goal?.source === "model" && chatHeading(brief).from !== "goal" ? <RichText t={t} selectable style={{ color: t.c.foregroundMuted, paddingHorizontal: t.space.xs, paddingBottom: t.space.xs }} text={brief.goal.text} /> : null}
            {brief ? <BriefBlocks t={t} brief={brief} workspaceId={workspaceId} hostId={host.id} stepSupport={stepSupport} helper={view.helper} busy={busy} send={send} answer={answer} dismiss={dismiss} now={now} others={others} readReply={readReply} openAnswerChat={openAnswerChat ? (messageId) => void openAnswerChat(messageId).catch((cause: unknown) => toast.error(String(cause))) : undefined} copy={(text) => void copyText(text).then(() => toast.show("Copied"), (cause: unknown) => toast.error(String(cause)))} /> : <CardList t={t} cards={others} />}
         </CardScroller>
@@ -298,12 +298,26 @@ function Header({ t, brief, now, action, expanded, onToggle, onRebuild, onName, 
   const facts = brief ? briefPills(brief).filter((pill) => !CARD_PILLS.includes(pill.key)).map((pill) => pill.text) : [];
   const details = [since, ...facts].filter(Boolean).join(" · ");
   const title = heading?.text ?? "Untitled chat";
+  const fullTitle = hideSecrets(heading?.from === "message" ? brief?.source?.text || title : title);
+  const [titleClipped, setTitleClipped] = useState(false);
+  const titleRef = useRef<Text>(null);
+  const actionDetails = state === "working" && action && action.detail !== action.label;
+  const canExpand = fullTitle !== title || titleClipped || !!actionDetails;
+  const titleStyle = { flex: 1, minWidth: 0, color: t.c.foreground, fontSize: t.size("base"), lineHeight: t.text.body.lineHeight, fontWeight: "500" as const };
+  const measureTitle = () => {
+    if (Platform.OS !== "web" || expanded) return;
+    const node = titleRef.current as unknown as { scrollHeight: number; clientHeight: number } | null;
+    if (node) setTitleClipped(node.scrollHeight > node.clientHeight + 1);
+  };
+  useEffect(measureTitle, [title, expanded]);
+  const titleText = <Text ref={titleRef} accessibilityRole="header" numberOfLines={expanded || Platform.OS !== "web" ? undefined : 2} style={titleStyle} onLayout={measureTitle}>{expanded ? fullTitle : title}</Text>;
+  const titleRow = { flexDirection: "row" as const, alignItems: "center" as const, gap: t.space.sm, minHeight: t.compact ? 44 : 28 };
   return (
     <View style={{ gap: t.space.xs, paddingHorizontal: t.space.xs, paddingBottom: t.space.sm }} testID="activities-header">
-      <Pressable accessibilityRole="button" accessibilityLabel={`${expanded ? "Hide activity details" : "Show full title and activity"}: ${title}`} accessibilityState={{ expanded }} onPress={onToggle} style={{ flexDirection: "row", alignItems: "center", gap: t.space.sm, minHeight: t.compact ? 44 : 28 }}>
-        <Text accessibilityRole="header" numberOfLines={2} style={{ flex: 1, minWidth: 0, color: t.c.foreground, fontSize: t.size("base"), lineHeight: t.text.body.lineHeight, fontWeight: "500" }}>{title}</Text>
+      {canExpand || expanded ? <Pressable accessibilityRole="button" accessibilityLabel={`${expanded ? "Hide activity details" : "Show full title and activity"}: ${title}`} accessibilityState={{ expanded }} onPress={onToggle} style={titleRow}>
+        {titleText}
         <Icon name={expanded ? "ChevronUp" : "ChevronDown"} size={12} color={t.c.foregroundMuted} />
-      </Pressable>
+      </Pressable> : <View style={titleRow}>{titleText}</View>}
       <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.sm, flexWrap: "wrap" }}>
         <View style={{ flex: 1, minWidth: 100, flexDirection: "row", alignItems: "center", gap: t.space.xs }}>
           <StateMark t={t} state={state} size={12} />
@@ -316,22 +330,10 @@ function Header({ t, brief, now, action, expanded, onToggle, onRebuild, onName, 
         <IconButton t={t} size="sm" icon="RefreshCw" label={busy ? "Rebuilding" : "Rebuild from the chat"} disabled={busy} onPress={onRebuild} />
         </View>
       </View>
-      {state === "working" && action ? <Text testID="activities-current-action" numberOfLines={1} style={t.text.meta}>{action.label}</Text> : null}
+      {state === "working" && action && !(expanded && actionDetails) ? <Text testID="activities-current-action" numberOfLines={1} style={t.text.meta}>{action.label}</Text> : null}
       {!brief ? <Text style={t.text.meta}>No messages yet. This fills in after the first turn.</Text> : null}
     </View>
   );
-}
-
-function HeaderDetails({ t, brief, now, action }: { t: Tokens; brief: Brief | null; now: Date; action: CurrentActivity | null }) {
-  const heading = brief ? chatHeading(brief) : null;
-  const fullTitle = hideSecrets(heading?.from === "message" ? brief?.source?.text || heading.text : heading?.text ?? "Untitled chat");
-  const state = brief?.state ?? "idle";
-  const facts = brief ? briefPills(brief).filter(pill => !CARD_PILLS.includes(pill.key)).map(pill => pill.text) : [];
-  return <View style={{ gap: t.space.sm, paddingHorizontal: t.space.xs, paddingBottom: t.space.sm }}>
-    <Text selectable style={t.text.body}>{fullTitle}</Text>
-    <Text selectable style={t.text.meta}>{[STATE_LABEL[state], brief?.stateSince ? ago(brief.stateSince, now) : null, ...facts].filter(Boolean).join(" · ")}</Text>
-    {state === "working" && action ? <Text selectable testID="activities-full-action" style={[t.text.meta, { lineHeight: t.text.body.lineHeight }]}>{action.detail}</Text> : null}
-  </View>;
 }
 
 const exitText = (exitCode: number | null) => (exitCode === null ? "failed" : `exit ${exitCode}`);

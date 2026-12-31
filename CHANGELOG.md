@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.227.10 - 2027-01-01
+
+- Expand Activities header details without repeating the title, status, or current action summary.
+
 ## 0.227.9 - 2026-12-31
 
 - Spread Git groups evenly across the sidebar row. Truncate long branch names to keep the other groups visible.

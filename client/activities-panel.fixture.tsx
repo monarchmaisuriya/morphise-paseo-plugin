@@ -24,6 +24,7 @@ const unknown = { status: null };
 
 export const situations: Record<string, { brief: Brief | null; members?: BriefView["members"]; swarm?: Swarm; workspace?: Record<string, unknown> }> = {
   longHeader: { brief: { ...base, state: "working", title: "Finish the release: fix native tests, verify, commit, rebuild and sign, install with rollback, and publish after verification" } },
+  shortHeader: { brief: { ...base, state: "done", title: "Morphise" } },
   partialsteps: { brief: { ...base, whole: false, steps: [], stepsSource: null } },
   oldsteps: { brief: { ...base, state: "working", latestRequestId: "new-request", stepsSource: { at, turnId: "old", requestAt: "2026-12-24T09:00:00Z", request: "Earlier project port", requestId: "old-request" }, steps: [{ text: "Earlier project port", status: "in_progress" }, { text: "Dropped branch", status: "cancelled" }], activity: [turn({ turnId: "new", request: "Fix current steps" })] } },
   unknownsteps: { brief: { ...base, stepsSource: { at: null, turnId: null, requestAt: null, request: "" }, steps: [{ text: "Saved task", status: "pending" }] } },

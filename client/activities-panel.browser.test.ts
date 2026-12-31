@@ -19,6 +19,8 @@ for(const [width,compact] of [[390,true],[300,false],[1280,false]]){
   const disclosure=p.getByRole('button',{name:/^Show full title and activity:/});
   await disclosure.focus();await p.keyboard.press('Enter');
   assert.equal(await p.getByTestId('activities-full-action').innerText(),fullCommand,'full command retained beyond compact summary');
+  assert.equal(await p.getByTestId('activities-current-action').count(),0,'the full command replaces its summary');
+  assert.equal(await p.getByText('Finish the release: fix native tests, verify, commit, rebuild and sign, install with rollback, and publish after verification',{exact:true}).count(),1,'expanding does not repeat the title');
   await p.getByRole('button',{name:/^Hide activity details:/}).click();
   await disclosure.click();
   await p.evaluate(()=>window.fixture.emit({event:{type:'timeline',item:{type:'user_message',text:'again'}}}));
@@ -32,6 +34,9 @@ for(const [width,compact] of [[390,true],[300,false],[1280,false]]){
   await noOverflow('expanded long command '+width);
   await p.getByRole('button',{name:/^Hide activity details:/}).click();
   await noOverflow('clean header '+width);
+  await render('shortHeader',compact);
+  await p.getByRole('heading',{name:'Morphise',exact:true}).waitFor();
+  assert.equal(await disclosure.count(),0,'a short title without more activity has nothing to expand');
   await render('oldsteps',compact);
   await p.getByText('No current steps',{exact:true}).waitFor();
   const recorded=p.getByRole('button',{name:'View previous steps',exact:true});
