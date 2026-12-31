@@ -105,7 +105,7 @@ import { FOCUS_TAB_SETUP, FOCUS_TABS, focusSelections, focusStatuses, toggleFocu
 import { FocusOption, SidebarFocusDropdown } from "./sidebar-focus";
 import { usePrefs } from "./polish/prefs";
 import { useSidebarMessage } from "./use-sidebar-message";
-import { RuntimeDetails, RuntimeStrip, runtimeWindow, useSidebarRuntime, type SidebarRuntime } from "./sidebar-runtime";
+import { RuntimeDetails, RuntimeStrip, useSidebarRuntime, type SidebarRuntime } from "./sidebar-runtime";
 import { WorkspaceUsage } from "./workspace-usage";
 import { DetailFact } from "./detail-fact";
 import { FOLDED_CARD_GAP, QuickChatSidebarSection } from "./quick-chat-sidebar";
@@ -227,7 +227,6 @@ const toggleSelected = (workspaceKey: string) => {
 
 const CHAT_CARD_INSET = 4;
 const COLUMN = { gap: 8, chat: TILE_SIZE } as const;
-const SOURCE_COLUMN = { width: TILE_SIZE, alignItems: "center", flexShrink: 0, gap: 3 } as const;
 function viewStyles(theme: Theme, config: ViewConfig, look: ReturnType<typeof sidebarLook>) {
   const c = theme.colors;
   const { height, childHeight, textSize, groupGap, rowPad, branchLines, branchRadius } = look;
@@ -971,23 +970,16 @@ const CHECKS_TEXT = { success: "checks passed", pending: "checks running", failu
 const CHECKS_ICON = { success: "CircleCheck", pending: "LoaderCircle", failure: "CircleX" } as const;
 // One gap between every item on a row's branch line.
 const GIT_GAP = 6;
-// The first icon of a row's details line, centred under the source tile and the provider icons above it. With a pull request,
-// everything after it keeps the line's one gap, so a number, checks and a branch read evenly spaced.
-const LEAD_ICON = 11;
-const LEAD_SLOT = { marginLeft: (TILE_SIZE - LEAD_ICON) / 2, flexShrink: 0 } as const;
-// With only the branch icon, the icon fills the tile column and the branch name starts under the title and message.
-const LEAD_COLUMN = { width: TILE_SIZE, alignItems: "center", flexShrink: 0, marginRight: 8 - GIT_GAP } as const;
 const GIT_LINE = 16;
 
 // The pull request at the front of a row's branch line: its state icon in the state's colour and its number, then its CI as an
 // icon (a green check when passed, a red cross when failed, a yellow loader while running; none without checks).
-// `lead`: the badge starts a row's details line, so its state icon sits in the tile-wide slot under the provider icons.
-function PullRequestBadge({ pr, checks, shared, lead = false }: { pr: PullRequestInfo; checks: boolean; shared: Shared; lead?: boolean }) {
+function PullRequestBadge({ pr, checks, shared }: { pr: PullRequestInfo; checks: boolean; shared: Shared }) {
   const c = shared.props.theme.colors;
   const ci = checks && pr.checks !== "none" ? pr.checks : null;
   return (
     <View testID="pull-request-badge" accessibilityLabel={`Pull request${pr.number ? ` ${pr.number}` : ""}, ${pr.state}${checks ? `, ${CHECKS_TEXT[pr.checks]}` : ""}`} style={{ flexDirection: "row", alignItems: "center", gap: GIT_GAP, flexShrink: 0 }}>
-      <View testID="pull-request-state" style={lead ? LEAD_SLOT : undefined}><Icon name={PR_ICON[pr.state]} size={11} color={pullRequestColor(c, pr)} /></View>
+      <View testID="pull-request-state"><Icon name={PR_ICON[pr.state]} size={11} color={pullRequestColor(c, pr)} /></View>
       {pr.number ? <Text style={[shared.styles.meta, shared.workspaceText ? { color: shared.workspaceText } : null]}>{pr.number}</Text> : null}
       {ci ? <MutedMark><View testID="pull-request-checks"><Icon name={CHECKS_ICON[ci]} size={11} color={checksColor(c, ci) ?? c.foregroundMuted} /></View></MutedMark> : null}
     </View>
@@ -1296,7 +1288,7 @@ function WorkspaceRow({ reference, visiting = false, completedActivity, shared }
   // The line leads with the pull request when there is one, else a branch icon. Uncommitted changes show as an amber pen just
   // before the branch name; the name keeps its own colour.
   const dirtyMark = info?.dirty ? <View testID="uncommitted-changes" accessibilityLabel="Uncommitted changes" style={{ flexShrink: 0 }}><Icon name="FilePen" size={11} color={c.statusWarning} /></View> : null;
-   if (pr || branchShown || shows.branch && info && (info.ahead || info.behind)) details.push(<View key="git" testID={`workspace-git-${reference.key}`} style={{ flexDirection: "row", alignItems: "center", gap: GIT_GAP, minWidth: 0, maxWidth: "100%" }}>{pr ? <PullRequestBadge pr={pr} checks={shows.checks} shared={rowShared} lead /> : branchShown ? <View testID="branch-icon" accessibilityLabel="Branch" style={LEAD_COLUMN}><Icon name="GitBranch" size={11} color={(rowShared.styles.meta as { color?: string }).color ?? c.foregroundMuted} /></View> : null}{branchShown ? dirtyMark : null}{branchShown ? <Meta text={workspace.branch ?? ""} shared={rowShared} /> : null}{shows.branch && info && (info.ahead || info.behind) ? <AheadBehind ahead={info.ahead ?? 0} behind={info.behind ?? 0} shared={rowShared} /> : null}</View>);
+  if (pr || branchShown || shows.branch && info && (info.ahead || info.behind)) details.push(<View key="git" testID={`workspace-git-${reference.key}`} style={{ flexDirection: "row", alignItems: "center", gap: GIT_GAP, minWidth: 0, maxWidth: "100%" }}>{pr ? <PullRequestBadge pr={pr} checks={shows.checks} shared={rowShared} /> : branchShown ? <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 0 }}><View testID="branch-icon" accessibilityLabel="Branch"><Icon name="GitBranch" size={11} color={(rowShared.styles.meta as { color?: string }).color ?? c.foregroundMuted} /></View>{dirtyMark}</View> : null}{pr && branchShown ? dirtyMark : null}{branchShown ? <Meta text={workspace.branch ?? ""} shared={rowShared} /> : null}{shows.branch && info && (info.ahead || info.behind) ? <AheadBehind ahead={info.ahead ?? 0} behind={info.behind ?? 0} shared={rowShared} /> : null}</View>);
   // The project tag's icon and text take the project's chosen colour, or its automatic one.
   const projectColor = shared.groups.doc.decorations.projects[workspace.projectKey]?.color ?? tileColor(workspace.project);
   if (shows.project && !underOwnProject(config, workspace.pinned)) details.push(<Meta key="project" icon="Folder" color={projectColor} text={workspace.project} shared={rowShared} />);
@@ -1332,21 +1324,15 @@ function WorkspaceRow({ reference, visiting = false, completedActivity, shared }
   ) : (
     <MutedMark status><SourceTile source={source} status={hideStatusMark ? null : { indicator, reason: applies ? "User-marked workspace state" : reason, enteredAt: applies || visiting ? null : workspace.since, now: +shared.now }} colors={c} /></MutedMark>
   );
-  const runtimeTotal = shared.runtime.status === "ready" && shared.runtime.hostId === reference.hostId ? shared.runtime.workspaces.get(reference.id)?.total : 0;
-  const runtime = <RuntimeStrip value={shared.runtime} hostId={reference.hostId} workspaceId={reference.id} t={workspaceText ? { ...t, text: { ...t.text, meta: { ...t.text.meta, color: workspaceText } } } : t} />;
-  // The source tile, then on a two-line row the workspace's providers below it: one small icon per provider its chats use,
-  // overlapping, most recent first.
-  const mark0 = <View style={SOURCE_COLUMN}>{stateMark}{twoLine && providers.length && !selecting ? <MutedMark><ProviderStack providers={providers} hostId={reference.hostId} colors={c} testID={`workspace-providers-${reference.key}`} /></MutedMark> : null}</View>;
+  const providerMark = providers.length && !selecting ? <MutedMark><ProviderStack providers={providers} hostId={reference.hostId} colors={c} testID={`workspace-providers-${reference.key}`} /></MutedMark> : null;
   // The open workspace lists its chats, and each chat row carries its own mark; the workspace row marks drafts only while it is
   // not the open one, so a draft is never marked twice.
   const draftMark = isOpen || visiting ? null : <WorkspaceDraftMark agents={agents} workspaceKey={reference.key} color={c.foregroundMuted} />;
-  // A two-line row: the tile column beside the title and message, then the details line across the whole row below them.
+  // The source tile shares the title line. The preview and Git details start at the same left edge.
   const main = twoLine ? (
     <View style={{ flex: 1, minWidth: 0 }}>
-      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8, minWidth: 0 }}>
-      {mark0}
-      <View style={styles.lines}>
         <View style={[styles.line, { gap: 8 }]}>
+          {stateMark}
           <View testID={`workspace-title-content-${reference.key}`} style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 6 }}>
           {titleText}
           {checkoutMark}
@@ -1357,15 +1343,12 @@ function WorkspaceRow({ reference, visiting = false, completedActivity, shared }
           <ReminderMark reminder={reminder} now={now} shared={shared} />
           {elapsed ? <Text testID={`workspace-age-${reference.key}`} style={[styles.time, { marginLeft: 0, flexShrink: 0 }]}>{elapsed}</Text> : null}
         </View>
-        {lead || runtimeTotal ? <View style={[styles.subLine, { gap: 8 }]}><View testID={`workspace-preview-content-${reference.key}`} style={{ flex: 1, minWidth: 0 }}>{lead}</View><View style={{ flexShrink: 0 }}>{runtime}</View></View> : null}
-      </View>
-      </View>
-      {/* The details line runs under the provider icons too, from the row's left edge: the space beside them stays free. */}
-      {details.length ? <View testID={`workspace-metadata-${reference.key}`} style={{ minWidth: 0, marginTop: 2, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 4 }}>{details.map((detail, index) => <View key={index} style={{ maxWidth: "100%", minWidth: 0, flexShrink: 1, minHeight: GIT_LINE, justifyContent: "center" }}>{detail}</View>)}</View> : null}
+        {lead || providerMark ? <View style={[styles.subLine, { marginTop: 3 }]}><View testID={`workspace-preview-content-${reference.key}`} style={{ flex: 1, minWidth: 0 }}>{lead}</View>{providerMark}</View> : null}
+      {details.length ? <View testID={`workspace-metadata-${reference.key}`} style={{ minWidth: 0, marginTop: 3, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 4 }}>{details.map((detail, index) => <View key={index} style={{ maxWidth: "100%", minWidth: 0, flexShrink: 1, minHeight: GIT_LINE, justifyContent: "center" }}>{detail}</View>)}</View> : null}
     </View>
   ) : (
     <>
-      {mark0}
+      {stateMark}
       {titleText}
       {checkoutMark}
         {indicator === "attention" && !hideStatusMark ? <Text accessibilityLabel="New unread result" style={[styles.newBadge, { fontWeight: "600" }]}>New</Text> : null}
@@ -1384,7 +1367,7 @@ function WorkspaceRow({ reference, visiting = false, completedActivity, shared }
     shows.labels && workspace.labels.length ? `labels ${workspace.labels.join(", ")}` : null,
     shows.services && info?.services.length ? `services ${info.services.map((service) => `${service.name} ${service.running ? "running" : "stopped"}`).join(", ")}` : null,
     line?.text,
-    runtimeTotal ? runtimeWindow(runtimeTotal) : null,
+    providerMark ? `providers ${providers.join(", ")}` : null,
     pr ? `pull request${pr.number ? ` ${pr.number}` : ""} ${pr.state}${shows.checks && pr.checks !== "none" ? `, ${CHECKS_TEXT[pr.checks]}` : ""}` : null,
     reminder ? `reminder ${formatDue(reminder, now)}` : null,
   ]
