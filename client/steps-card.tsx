@@ -13,7 +13,7 @@ import { type TaskStore, tasksOf } from "./task-store";
 import { Icon, IconButton, type Tokens, useTokens } from "./ui/kit";
 import { usePulse } from "./ui/pulse";
 import { statusColor } from "./ui/hues";
-import { alpha, Expand, Row, useIndent, useSpacing, useStyles } from "./polish/rows/row";
+import { alpha, Expand, Row, STEP_ROW, useIndent, useSpacing, useStepSpacing, useStyles } from "./polish/rows/row";
 import { fontSize, radius } from "../shared/design/tokens";
 
 type Paseo = ReturnType<typeof usePaseo>;
@@ -174,14 +174,14 @@ function InlinePlan({ steps, mode, theme, compact, startFolded }: { steps: reado
   const { done, total } = stepCounts(steps);
   const current = steps.find((step) => step.status === "in_progress") ?? null;
   const headline = planHeadline(steps);
-  const spacing = useSpacing();
+  const spacing = useStepSpacing();
   return (
-    <View style={spacing}>
+    <View {...STEP_ROW} style={spacing}>
       <Row
         theme={theme}
         compact={compact}
         kind="steps"
-        icon={mode === "done" ? "CircleCheck" : "ListChecks"}
+        icon={mode === "done" ? "CircleCheck" : current ? "CirclePlay" : "ListTodo"}
         iconColor={mode === "done" ? c.statusSuccess : undefined}
         verb={headline.verb}
         target={headline.target ?? undefined}

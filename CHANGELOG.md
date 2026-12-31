@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.227.4 - 2026-12-31
+
+- Match nested sidebar chats to their workspace row's title and source icon sizes. Put the status spinner on the tile's lower-right corner and keep the provider icon beneath it.
+- Show the Tasks progress summary as plain text under its title so long counts wrap cleanly.
+- Give inline task updates the same spacing as command rows. Use icons that reflect the work or task state.
+- Default to the Rows sidebar rail, table copying, 2 px terminal padding, and ordering projects by last use.
+
 ## 0.227.3 - 2026-12-31
 
 - Keep the Close out actions together below the item name, with any warning beneath them.

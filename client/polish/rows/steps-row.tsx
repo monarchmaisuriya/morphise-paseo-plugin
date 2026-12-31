@@ -85,8 +85,8 @@ export function MergedSteps(props: PluginTimelineItemProps<unknown> & { steps: S
   const live = steps.findLast((s) => s.phase === "streaming" || (s.item.type === "tool_call" && s.item.status === "running")) ?? (growing ? steps.at(-1) : undefined);
   const change = live?.item.type === "todo" ? changesOfTodo(stepKey(live.item)!).at(-1) : undefined;
   const words = change && changeWords(change, t);
-  const now: Pick<ToolData, "verb" | "target" | "mono" | "shell"> | undefined =
-    live?.item.type === "tool_call" ? toolData(live.item, lang) : words ? { verb: words[0], target: words[1], mono: false } : undefined;
+  const now: Pick<ToolData, "verb" | "target" | "mono" | "shell" | "icon"> | undefined =
+    live?.item.type === "tool_call" ? toolData(live.item, lang) : words ? { verb: words[0], target: words[1], mono: false, icon: "ListTodo" } : undefined;
   const fresh =
     live && (live.item.type !== "todo" || now)
       ? { verb: now?.verb ?? (live.phase === "streaming" ? t("chat.thinking") : t("chat.thought")), target: now?.target, mono: now?.mono, shell: now?.shell }
@@ -96,13 +96,18 @@ export function MergedSteps(props: PluginTimelineItemProps<unknown> & { steps: S
   if (steps.length < 2) return steps[0] ? step(steps[0], false) : null;
   const c = theme.colors;
   const failed = steps.filter((s) => s.item.type === "tool_call" && s.item.status === "failed").length;
+  const icon = now?.icon ?? (
+    live?.item.type === "reasoning" || steps.every(({ item }) => item.type === "reasoning") ? "Brain"
+    : live?.item.type === "todo" || steps.every(({ item }) => item.type === "todo") ? "ListTodo"
+    : steps.every(({ item }) => item.type === "tool_call" && item.detail.type === "shell") ? "SquareTerminal"
+    : "ListTree");
   return (
     <View {...STEP_ROW} style={spacing}>
       <Row
         theme={theme}
         compact={layout.compact}
         kind="steps"
-        icon="ListTree"
+        icon={icon}
         iconColor={failed ? c.statusDanger : undefined}
         verb={label.verb}
         target={label.target}
