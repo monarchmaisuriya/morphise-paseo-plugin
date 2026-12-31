@@ -7,7 +7,21 @@ import { expect, it } from "vitest";
 const checks = String.raw`
 const cardColor=(title)=>p.getByText(title,{exact:true}).evaluate((node)=>{for(let at=node;at;at=at.parentElement){const color=getComputedStyle(at).backgroundColor;if(color!=='rgba(0, 0, 0, 0)')return color;}});
 const render=async(name,compact,scheme='dark',artifacts='none')=>{await p.evaluate(([n,c,s,a])=>{document.body.style.background=s==='light'?'#ffffff':'#141414';document.body.style.color=s==='light'?'#18181b':'#eeeeee';window.render(n,c,s,a);},[name,compact,scheme,artifacts]);};
-const noOverflow=async(label)=>assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'No sideways overflow: '+label);
+const noOverflow=async(label)=>{
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'No sideways overflow: '+label);
+  const crowded=await p.getByTestId('activities-card-header').evaluateAll(headers=>headers.flatMap(header=>{
+    const frame=header.getBoundingClientRect();
+    const pieces=[...header.querySelectorAll('[dir="auto"], [role="button"], [role="radio"]')].filter(node=>!node.querySelector('[dir="auto"], [role="button"], [role="radio"]')&&node.getBoundingClientRect().width>0);
+    return pieces.some((node,index)=>{
+      const a=node.getBoundingClientRect();
+      return a.left<frame.left-1||a.right>frame.right+1||pieces.slice(index+1).some(peer=>{
+        const b=peer.getBoundingClientRect();
+        return Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
+      });
+    })?[header.innerText]:[];
+  }));
+  assert.deepEqual(crowded,[],'Card header items stay within their bounds and do not overlap: '+label);
+};
 for(const [width,compact] of [[390,true],[300,false],[1280,false]]){
   await p.setViewportSize({width,height:1100});
   await render('longHeader',compact);
@@ -34,6 +48,15 @@ for(const [width,compact] of [[390,true],[300,false],[1280,false]]){
   await noOverflow('expanded long command '+width);
   await p.getByRole('button',{name:/^Hide activity details:/}).click();
   await noOverflow('clean header '+width);
+  await render('crowdedHeaders',compact);
+  const prsHeader=p.getByRole('button',{name:/^Hide Pull requests, 17 of 17 merged/});
+  await prsHeader.waitFor();
+  assert.equal(await prsHeader.evaluate(header=>{
+    const [title,summary]=header.querySelectorAll('div[dir="auto"]');
+    const a=title.getBoundingClientRect(),b=summary.parentElement.getBoundingClientRect();
+    return (b.top>=a.bottom-1||b.left>=a.right+2)&&summary.scrollWidth<=summary.clientWidth+1;
+  }),true,'PR title and full summary fit without overlap at '+width+' px');
+  await noOverflow('crowded headers '+width);
   await render('shortHeader',compact);
   await p.getByRole('heading',{name:'Morphise',exact:true}).waitFor();
   assert.equal(await disclosure.count(),0,'a short title without more activity has nothing to expand');

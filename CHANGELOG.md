@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.227.11 - 2027-01-01
+
+- Prevent Activities card titles, badges, and actions from overlapping. Long summaries wrap when the header is narrow.
+
 ## 0.227.10 - 2027-01-01
 
 - Expand Activities header details without repeating the title, status, or current action summary.

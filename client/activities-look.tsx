@@ -28,7 +28,7 @@ export function useCardHue(t: Tokens, hue: CardHue): string {
 
 export function Pill({ t, text, wrap }: { t: Tokens; text: string; wrap?: boolean }) {
   return (
-    <View style={{ flexShrink: 1, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: withAlpha(t.c.foreground, 0.08) ?? "transparent" }}>
+    <View style={{ flexShrink: 1, maxWidth: "100%", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: withAlpha(t.c.foreground, 0.08) ?? "transparent" }}>
       <Text numberOfLines={wrap ? undefined : 1} style={[t.text.meta, { fontVariant: ["tabular-nums"] }]}>{text}</Text>
     </View>
   );
