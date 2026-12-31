@@ -525,6 +525,7 @@ function BriefBlocks({ t, brief, workspaceId, hostId, stepSupport, helper, busy,
   const stepsFailed = ofStep.filter((entry) => isCurrent(entry.failed)).length;
   const stepsDone = brief.steps.filter((step) => step.status === "completed").length;
   const stepsCancelled = brief.steps.filter(step => step.status === "cancelled").length;
+  const stepExceptions = [stepsCancelled ? `${stepsCancelled} cancelled` : null, stepsFailed ? `${stepsFailed} failed` : null].filter(Boolean).join(" · ");
   const prs = shownPrs(brief.prs, isFinished, allPrs);
   const prFacts = briefPills(brief).filter((pill) => PR_PILLS.includes(pill.key));
   const merged = prFacts.find((pill) => pill.key === "merged");
@@ -539,12 +540,13 @@ function BriefBlocks({ t, brief, workspaceId, hostId, stepSupport, helper, busy,
         <Questions t={t} questions={brief.questions} busy={busy} answer={answer} dismiss={dismiss} />
       </Section>,
       steps: brief.steps.length && !currentSteps ? <PreviousSteps key={stepsIdentity} t={t} brief={brief} support={stepSupport} /> : brief.steps.length ? (
-        <Group key={`${brief.stepsSource?.requestAt ?? "unknown"}:${currentSteps}`} t={t} icon="ListChecks" title="Tasks" summary={`${stepsDone} of ${brief.steps.length} done${stepsCancelled ? ` · ${stepsCancelled} cancelled` : ""}${stepsFailed ? ` · ${stepsFailed} failed` : ""}`} wrapSummary="plain" defaultOpen={currentSteps && (stepsDone + stepsCancelled < brief.steps.length || stepsFailed > 0)} action={<TaskListInfo t={t} open={detailsOpen} onPress={() => setDetailsFor(detailsOpen ? null : stepsIdentity)} />} detail={detailsOpen ? <TaskListDetails t={t} brief={brief} /> : null}>
+        <Group key={`${brief.stepsSource?.requestAt ?? "unknown"}:${currentSteps}`} t={t} icon="ListChecks" title="Tasks" summary={`${stepsDone} of ${brief.steps.length} done`} defaultOpen={currentSteps && (stepsDone + stepsCancelled < brief.steps.length || stepsFailed > 0)} action={<TaskListInfo t={t} open={detailsOpen} onPress={() => setDetailsFor(detailsOpen ? null : stepsIdentity)} />} detail={detailsOpen ? <TaskListDetails t={t} brief={brief} /> : null}>
           <StepsSupportNote t={t} support={stepSupport} />
           {!brief.whole ? <Text style={t.text.meta}>Only part of this chat's history has been read. Task context may be incomplete.</Text> : null}
           <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: brief.steps.length, now: stepsDone }} style={{ height: 4, marginBottom: t.space.sm, borderRadius: 2, backgroundColor: surface.mark(t), overflow: "hidden" }}>
             <Fill share={stepsDone / brief.steps.length} height={4} color={stepsColor} />
           </View>
+          {stepExceptions ? <Text style={[t.text.meta, { marginBottom: t.space.xs }]}>{stepExceptions}</Text> : null}
           {shownSteps(brief.steps, stepsOpen, ofStep.map((entry) => entry.index)).map(({ step, index }) => (
             <View key={`${index}:${step.text}`}>
             <Row t={t}>

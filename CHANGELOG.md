@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.227.5 - 2026-12-31
+
+- Align the Tasks progress badge with the other Activities card headers. Show cancelled and failed counts inside the expanded card.
+
 ## 0.227.4 - 2026-12-31
 
 - Match nested sidebar chats to their workspace row's title and source icon sizes. Put the status spinner on the tile's lower-right corner and keep the provider icon beneath it.
