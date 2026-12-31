@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.227.3 - 2026-12-31
+
+- Keep the Close out actions together below the item name, with any warning beneath them.
+
 ## 0.227.2 - 2026-12-31
 
 - Show the Quick Chats sidebar row on a fresh setup when enabled. Expand it to see “No chats” until the first Quick Chat exists.
