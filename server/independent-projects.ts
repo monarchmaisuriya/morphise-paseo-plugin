@@ -533,7 +533,20 @@ export function createIndependentProjects({ root, registerProject }: { root: () 
     return !!id && PROJECT_ID.test(id) && folder === "anchor";
   }
 
-  return { list, create, addMember, removeMember, anchorId, insideAnchor, createWorktree, removeWorktree, restoreWorktree, tasks, ids, migrateAll };
+  async function workspaceRepositories(projectRoot: string, directory: string) {
+    const id = await anchorId(projectRoot);
+    const task = id ? await taskAt(id, directory) : null;
+    if (!task) return null;
+    const workspacePath = await realpath(directory);
+    const directories = await Promise.all(task.members.map(async ({ name }) => {
+      if (checkMemberName(name)) return null;
+      const member = join(workspacePath, name);
+      return await realpath(member).catch(() => null) === member && existsSync(join(member, ".git")) ? member : null;
+    }));
+    return { branch: task.branch, directories: directories.filter((member): member is string => member !== null) };
+  }
+
+  return { list, create, addMember, removeMember, anchorId, insideAnchor, createWorktree, removeWorktree, restoreWorktree, tasks, ids, migrateAll, workspaceRepositories };
 }
 
 export type IndependentProjects = ReturnType<typeof createIndependentProjects>;

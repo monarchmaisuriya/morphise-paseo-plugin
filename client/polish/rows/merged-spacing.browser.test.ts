@@ -12,7 +12,7 @@ import {MergedSteps} from './client/polish/rows/steps-row';
 import {createChatStepsRow} from './client/steps-card';
 import {currentPrefs,setPrefs} from './client/polish/prefs';
 import {currentRowSetup,setRowSetup} from './client/polish/rows/look';
-import {NATIVE_CSS} from './client/polish/web/restyle-css';
+import {NATIVE_CSS,WORK_ROW_SPACING_CSS} from './client/polish/web/restyle-css';
 const colors={surface0:'#141414',surface1:'#242424',surface2:'#333333',foreground:'#eeeeee',foregroundMuted:'#bbbbbb',border:'#666666',accent:'#88bbff',statusSuccess:'#77cc99',statusDanger:'#ff8888'};
 const steps=Array.from({length:6},(_,i)=>({item:{type:'tool_call',callId:String(i),name:i===5?'mcp__paseo__browser_click':'Bash',status:'completed',error:null,detail:{type:'shell',command:'echo ok',output:'ok'}},phase:'complete'}));
 import {createDeliverableRows} from './client/polish/rows/deliverable-rows';
@@ -25,17 +25,17 @@ const app=createRoot(document.getElementById('root'));
 window.demo=(density='normal',style='compact',styled=false,lastGroup=false)=>{
 setPrefs({...currentPrefs(),density});setRowSetup({look:{...currentRowSetup().look,style},actions:null});
 document.documentElement.dataset.cpRtDensity=density;
-const run=(id,entries,gap=0)=><div id={id} style={{marginBottom:gap,display:'flex',flexDirection:'column'}}>
+const run=(id,entries,gap=0)=><div id={id} data-history-row-id={id} data-plugin-row="true"><div style={{marginBottom:gap,display:'flex',flexDirection:'column'}}>
   <div style={{display:'contents'}}><MergedSteps item={{data:{}}} layout={{compact:false}} theme={{colors}} steps={entries} ms={21000} growing={false} timestamp={new Date(2026,11,26,9,9)}/></div>
-</div>;
+</div></div>;
 const reply=(id,text)=><div key={id+lastGroup} style={{marginBottom:id==='a'?(lastGroup?16:4):16}}>{lastGroup
   ? <div style={{display:'contents'}}><Answer agentId="provider:preview" item={{data:{text}}} layout={{compact:false}} theme={{colors}}/></div>
   : <div data-testid="assistant-message" style={{paddingBlock:12}}><div id={id}>{text}</div></div>}</div>;
 const single=steps.slice(0,1);
-app.render(<><style>{styled?NATIVE_CSS:''}</style>
+app.render(<><style>{WORK_ROW_SPACING_CSS}{styled?NATIVE_CSS:''}</style><div data-testid="agent-chat-scroll" style={{display:'flex',flexDirection:'column'}}>
   {reply('a','Before')}
-  {run('first',steps)}
-  <div id="progress" style={{display:'flex',flexDirection:'column'}}><Progress agentId="demo" host={{id:'local'}} item={{data:{steps:[{text:'Check spacing',status:'in_progress'}]}}} timestamp={new Date(2026,11,26,9,9)} layout={{compact:false}} theme={{colors}} /></div>
+  {run('first',steps,16)}
+  <div id="progress" data-history-row-id="progress" data-plugin-row="true"><div style={{display:'flex',flexDirection:'column',marginBottom:16}}><Progress agentId="demo" host={{id:'local'}} item={{data:{steps:[{text:'Check spacing',status:'in_progress'}]}}} timestamp={new Date(2026,11,26,9,9)} layout={{compact:false}} theme={{colors}} /></div></div>
   {run('second',steps)}
   {run('third',steps)}
   {run('single',single)}
@@ -46,7 +46,7 @@ app.render(<><style>{styled?NATIVE_CSS:''}</style>
   <div id="footer" data-cp-part="footer-gap" style={{marginTop:16}}>Working</div>
   <Page agentId="demo" host={{id:'local'}} item={{data:{title:'Preview page',html:'<p>Sample content</p>'}}} layout={{compact:false}} theme={{colors}} />
   {run('after-page',single)}
-</>)
+</div></>)
 requestAnimationFrame(()=>tagParts([document.getElementById('root')]));
 };
 

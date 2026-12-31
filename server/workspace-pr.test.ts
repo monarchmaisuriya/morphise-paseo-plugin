@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { REFRESH_MS, createWorkspacePrRecorder, type WorkspacePrDeps, type WorkspacePrPaseo } from "./workspace-pr";
-import { WORKSPACE_PR_KEY } from "../shared/workspace-pr";
+import { INDEPENDENT_BRANCH_KEY, WORKSPACE_PR_KEY } from "../shared/workspace-pr";
 
 const REPO = "DTSL/forms-backend-v2";
 const url = (number: number, repo = REPO) => `https://github.com/${repo}/pull/${number}`;
 const reply = (text: string, turnId = "t1", timestamp = "2026-12-14T13:30:00.000Z") => ({ turnId, timestamp, item: { type: "assistant_message", text } });
 const view = (number: number, state = "MERGED") => JSON.stringify({ number, url: url(number), title: `PR ${number}`, state, isDraft: false, reviewDecision: "APPROVED", mergeable: "UNKNOWN", statusCheckRollup: [] });
 
-function setup(options: { entries?: unknown[]; agents?: { id: string; workspaceId: string; status: string; background?: boolean }[]; logs?: Record<string, unknown[]>; state?: string; workspace?: Record<string, unknown> | null } = {}) {
+function setup(options: { entries?: unknown[]; agents?: { id: string; workspaceId: string; status: string; background?: boolean }[]; logs?: Record<string, unknown[]>; state?: string; workspace?: Record<string, unknown> | null; repositories?: WorkspacePrDeps["independentRepositories"]; branch?: WorkspacePrDeps["branch"] } = {}) {
   let metadata: Record<string, unknown> = {};
   const writes: unknown[] = [];
   const timers: { run(): void; ms: number }[] = [];
@@ -25,11 +25,40 @@ function setup(options: { entries?: unknown[]; agents?: { id: string; workspaceI
   };
   const deps: WorkspacePrDeps = { gh, directoryExists: () => true, now: () => Date.parse("2026-12-14T13:40:00Z"), setTimer: (run, ms) => { const timer = { run: () => { timers.splice(timers.indexOf(timer), 1); run(); }, ms }; timers.push(timer); return timer; }, clearTimer: (timer) => { timers.splice(timers.indexOf(timer as never), 1); }, log: vi.fn(), readLog: vi.fn(async (listed) => (options.logs?.[listed.id] ?? []) as never) };
   const recorder = createWorkspacePrRecorder(deps);
-  return { recorder, paseo, gh, refetch, writes, timers, deps, stored: () => metadata[WORKSPACE_PR_KEY] as { number: number; state: string } | undefined };
+  deps.independentRepositories = options.repositories;
+  deps.branch = options.branch;
+  return { recorder, paseo, gh, refetch, writes, timers, deps, branch: () => metadata[INDEPENDENT_BRANCH_KEY], stored: () => metadata[WORKSPACE_PR_KEY] as { number: number; state: string } | undefined };
 }
 const agent = { id: "a1", workspaceId: "w1", background: false };
 
 describe("workspace pull request recorder", () => {
+  it("matches independent-project links against the member checkout rather than the anchor", async () => {
+    const { recorder, paseo, stored, gh, branch } = setup({
+      workspace: { projectRootPath: "/anchor" },
+      repositories: async () => ({ branch: "feature/sidebar", directories: ["/repo/api", "/repo/web"] }),
+      entries: [reply(url(7)), reply(url(8, "unrelated/repo"))],
+    });
+    gh.mockImplementation(async (cwd, args) => args[0] === "repo" ? (cwd === "/repo/api" ? REPO : "owner/web") : view(7));
+    await recorder.use(paseo);
+    await recorder.turnEnded(agent, "t1");
+    expect(branch()).toBe("feature/sidebar");
+    expect(stored()?.number).toBe(7);
+    expect(gh).toHaveBeenCalledWith("/repo/api", ["pr", "view", url(7), "--json", expect.any(String)]);
+    expect(gh.mock.calls.every(([cwd]) => cwd !== "/repo")).toBe(true);
+  });
+
+  it("finds an existing member branch PR on startup even when no chat linked it", async () => {
+    const { recorder, paseo, gh, stored } = setup({
+      workspace: { projectRootPath: "/anchor" },
+      agents: [{ id: "a1", workspaceId: "w1", status: "idle" }],
+      repositories: async () => ({ branch: "feature/sidebar", directories: ["/repo/api"] }),
+      branch: async () => "feature/actual",
+    });
+    gh.mockResolvedValue(view(9));
+    await recorder.use(paseo);
+    expect(stored()?.number).toBe(9);
+    expect(gh).toHaveBeenCalledWith("/repo/api", ["pr", "view", "feature/actual", "--json", expect.any(String)]);
+  });
   it("records the newest pull request a turn linked in the checkout's repository", async () => {
     const { recorder, paseo, stored, gh } = setup({ entries: [reply(`opened ${url(1017)} after ${url(993)}`), reply(url(2747, "DTSL/tf-org-sync"))] });
     await recorder.use(paseo);

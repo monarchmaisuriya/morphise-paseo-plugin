@@ -6,6 +6,7 @@ import { commandsIn } from "./test-run";
 // metadata under this key. Paseo knows only the checked-out branch's pull request; chats often open theirs
 // from other worktrees, so the row, hover card, status bar and Checks panel follow this record first.
 export const WORKSPACE_PR_KEY = "morphise.pr";
+export const INDEPENDENT_BRANCH_KEY = "morphise.independentBranch";
 
 const CheckRunSchema = z.object({
   name: z.string(),

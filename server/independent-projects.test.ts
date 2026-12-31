@@ -99,6 +99,7 @@ describe("independent projects", () => {
     const { projects, anchor, root, id, sources } = await project(2);
     const path = join(root, "wt-fix");
     expect(await projects.createWorktree(branchOff(anchor, path, "fix-promo"))).toEqual({ type: "created", path });
+    expect(await projects.workspaceRepositories(anchor, path)).toEqual({ branch: "fix-promo", directories: [join(await realpath(path), "repo0"), join(await realpath(path), "repo1")] });
     expect((await runGit(path, ["rev-parse", "--abbrev-ref", "HEAD"])).trim()).toBe("fix-promo");
     for (const [index, name] of ["repo0", "repo1"].entries()) {
       const member = join(path, name);

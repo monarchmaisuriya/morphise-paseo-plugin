@@ -400,7 +400,7 @@ function useRemindToggle() {
 // `stem`: the x of the line its children hang on (`branch.chat.x` or `branch.sub.x`), when it has children listed; the
 // line then starts under this row's dot (`parentStem`).
 // `checked`: set in selection mode, where the row is a checkbox instead of a button.
-export function RowShell({ selected, checked, grandchild, twoLine, actionRows = 1, label, onPress, onLongPress, main, trailing, keepTrailing = false, actions, showActions, disabled, rowRef, onHover, stem, dim = false, shared }: { selected: boolean; checked?: boolean; twoLine?: boolean; actionRows?: number; label: string; onPress(): void; onLongPress?(): void; main: ReactNode; trailing?: ReactNode; keepTrailing?: boolean; actions?: ReactNode; showActions?: boolean; disabled?: boolean; rowRef?: RefObject<View | null>; onHover?(on: boolean): void; grandchild?: boolean; stem?: number; dim?: boolean; shared: Shared }) {
+export function RowShell({ selected, checked, grandchild, twoLine, compactLine, overlayActions, label, onPress, onLongPress, main, trailing, keepTrailing = false, actions, showActions, disabled, rowRef, onHover, stem, dim = false, shared }: { selected: boolean; checked?: boolean; twoLine?: boolean; compactLine?: boolean; overlayActions?: boolean; label: string; onPress(): void; onLongPress?(): void; main: ReactNode | ((actionsShown: boolean) => ReactNode); trailing?: ReactNode; keepTrailing?: boolean; actions?: ReactNode; showActions?: boolean; disabled?: boolean; rowRef?: RefObject<View | null>; onHover?(on: boolean): void; grandchild?: boolean; stem?: number; dim?: boolean; shared: Shared }) {
   const { styles } = shared;
   const key = useId();
   const hovered = useHovered(shared.hover, key);
@@ -413,21 +413,19 @@ export function RowShell({ selected, checked, grandchild, twoLine, actionRows = 
   // Keyboard focus inside the row shows its buttons as hover does, so Tab reaches Pin, Archive and the Actions menu.
   const focused = useFocusWithin(root);
   const actionsShown = !!actions && (hovered || focused || showActions || TOUCH);
-  // Hover shows the buttons, so the row reserves their height and does not jump. Touch screens show them always, so there is
-  // nothing to reserve: the row takes its content's height.
-  const stableHeight = actionRows > 1 && !TOUCH ? actionRows * 24 + 4 : undefined;
+  const compactHeight = compactLine && !TOUCH && !shared.props.layout.compact ? { minHeight: TILE_SIZE + 12 } : null;
   // Right-click opens the same menu as a long press. React Native Web forwards `onContextMenu`
   // but its Pressable never maps a mouse right-click to `onLongPress`, and React Native's types
   // do not list the prop, so it is passed untyped and on the web only.
   const contextMenu = onLongPress && Platform.OS === "web" ? { onContextMenu: (event: { preventDefault(): void }) => (event.preventDefault(), onLongPress()) } : {};
   return (
     // A plain View, not a Pressable: on web a Pressable becomes a Tab stop even when told not to.
-    <View ref={root} onPointerMove={() => shared.hover.mark(key)} style={[styles.row, grandchild ? styles.grandchild : null, stableHeight ? { minHeight: stableHeight } : null, selected ? styles.selected : hovered ? styles.hovered : null]}>
-      <Pressable accessibilityRole={disabled ? "text" : checked !== undefined ? "checkbox" : "button"} accessibilityState={checked !== undefined ? { checked } : { selected }} accessibilityLabel={label} disabled={disabled} onPress={onPress} onLongPress={onLongPress} style={[styles.rowMain, twoLine ? styles.twoLine : null, stableHeight ? { minHeight: stableHeight } : null]} {...contextMenu}><MutedContent.Provider value={dim && !hovered && !focused ? styles.muting : null}>
-        {main}
+    <View ref={root} onPointerMove={() => shared.hover.mark(key)} style={[styles.row, compactHeight, grandchild ? styles.grandchild : null, selected ? styles.selected : hovered ? styles.hovered : null]}>
+      <Pressable accessibilityRole={disabled ? "text" : checked !== undefined ? "checkbox" : "button"} accessibilityState={checked !== undefined ? { checked } : { selected }} accessibilityLabel={label} disabled={disabled} onPress={onPress} onLongPress={onLongPress} style={[styles.rowMain, compactHeight, twoLine ? styles.twoLine : null]} {...contextMenu}><MutedContent.Provider value={dim && !hovered && !focused ? styles.muting : null}>
+        {typeof main === "function" ? main(actionsShown) : main}
         {actionsShown && !keepTrailing ? null : trailing}
       </MutedContent.Provider></Pressable>
-      {actionsShown ? <View style={[styles.actions, twoLine ? { alignSelf: "flex-start", paddingTop: 4 } : null]}>{actions}</View> : null}
+      {actionsShown ? <View style={[styles.actions, overlayActions ? { position: "absolute", right: styles.row.paddingRight, top: styles.twoLine.paddingVertical - (shared.t.compact ? 4 : 0) } : twoLine ? { alignSelf: "flex-start", paddingTop: 4 } : null]}>{actions}</View> : null}
       {stem !== undefined && styles.branch.shown ? <View pointerEvents="none" style={[styles.branchDown, parentStem({ x: stem, inset: styles.row.marginHorizontal, dotFromTop: twoLine ? styles.twoLine.paddingVertical + STATUS_LINE / 2 : null })]} /> : null}
     </View>
   );
@@ -505,7 +503,8 @@ function HoverFacts({ workspace, info, chats, subAgents, running, now, shared }:
   const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
   const lines: [string, string][] = [];
   lines.push(["Project", workspace.project]);
-  if (workspace.branch) lines.push(["Branch", [workspace.branch, ready?.dirty ? "uncommitted changes" : "", sync, diff].filter(Boolean).join(" · ")]);
+  const branch = ready?.branch ?? workspace.branch;
+  if (branch) lines.push(["Branch", [branch, ready?.dirty ? "uncommitted changes" : "", sync, diff].filter(Boolean).join(" · ")]);
   if (pr) lines.push(["Pull request", `${pr.number ? `#${pr.number} ` : ""}${pr.state}${pr.checks !== "none" ? ` · ${CHECKS_TEXT[pr.checks]}` : ""}`]);
   if (chats) lines.push(["Chats", [plural(chats, "chat"), subAgents ? plural(subAgents, "sub-agent") : "", running ? `${running} running` : ""].filter(Boolean).join(" · ")]);
   if (ready?.services.length) lines.push(["Services", ready.services.map((service) => `${service.name}${service.port ? `:${service.port}` : ""}`).join(", ")]);
@@ -587,6 +586,7 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
     <View>
       <RowShell
         grandchild={sub}
+        compactLine
         stem={!sub && listedSubs.size > 0 && !remind.open ? styles.branch.sub.x : undefined}
         selected={selected}
         dim={styles.muteInactive && !onActivePath}
@@ -1026,7 +1026,7 @@ function WorkspaceCard({ title, workspace, info, host, shared }: { title: string
       ) : null}
       {host ? <DetailFact t={shared.t} label="Host" value={host} /> : null}
       <DetailFact t={shared.t} label="Folder" value={workspace.directory} />
-      {workspace.branch ? <DetailFact t={shared.t} label="Branch" value={`${workspace.branch}${info?.dirty ? " · uncommitted changes" : ""}${ahead}`} /> : null}
+      {info?.branch ?? workspace.branch ? <DetailFact t={shared.t} label="Branch" value={`${info?.branch ?? workspace.branch}${info?.dirty ? " · uncommitted changes" : ""}${ahead}`} /> : null}
       {pr ? <DetailFact t={shared.t} label="Review" value={`${pr.number ? `#${pr.number} ` : ""}${pr.title || "Pull request"} · ${pr.state}${pr.checks !== "none" ? ` · ${CHECKS_TEXT[pr.checks]}` : ""}`} /> : null}
       {info?.services.map((service) => (
         <View key={service.name} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
@@ -1275,6 +1275,7 @@ function WorkspaceRow({ reference, visiting = false, completedActivity, shared }
   const ownReminder = ownTask?.reminder ?? null;
   const host = shared.hosts.find((item) => item.serverId === reference.hostId)?.label ?? null;
   const pr = shows.pullRequest ? info?.pullRequest ?? null : null;
+  const branch = info?.branch ?? workspace.branch;
   const changes = workspace.diff && workspace.diff.additions + workspace.diff.deletions > 0 ? workspace.diff : null;
   const twoLine = true;
   const meaning = semanticLine(indicator, reason);
@@ -1284,11 +1285,16 @@ function WorkspaceRow({ reference, visiting = false, completedActivity, shared }
   // Second-line details, in Paseo's Display order. A row inside its project group never repeats
   // the project's name; the host shows only when there is more than one.
   const details: ReactNode[] = [];
-  const branchShown = shows.branch && workspace.branch;
+  const branchShown = shows.branch && branch;
   // The line leads with the pull request when there is one, else a branch icon. Uncommitted changes show as an amber pen just
   // before the branch name; the name keeps its own colour.
   const dirtyMark = info?.dirty ? <View testID="uncommitted-changes" accessibilityLabel="Uncommitted changes" style={{ flexShrink: 0 }}><Icon name="FilePen" size={11} color={c.statusWarning} /></View> : null;
-  if (pr || branchShown || shows.branch && info && (info.ahead || info.behind)) details.push(<View key="git" testID={`workspace-git-${reference.key}`} style={{ flexDirection: "row", alignItems: "center", gap: GIT_GAP, minWidth: 0, maxWidth: "100%" }}>{pr ? <PullRequestBadge pr={pr} checks={shows.checks} shared={rowShared} /> : branchShown ? <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 0 }}><View testID="branch-icon" accessibilityLabel="Branch"><Icon name="GitBranch" size={11} color={(rowShared.styles.meta as { color?: string }).color ?? c.foregroundMuted} /></View>{dirtyMark}</View> : null}{pr && branchShown ? dirtyMark : null}{branchShown ? <Meta text={workspace.branch ?? ""} shared={rowShared} /> : null}{shows.branch && info && (info.ahead || info.behind) ? <AheadBehind ahead={info.ahead ?? 0} behind={info.behind ?? 0} shared={rowShared} /> : null}</View>);
+  if (pr || branchShown || shows.branch && info && (info.ahead || info.behind)) details.push(<View key="git" testID={`workspace-git-${reference.key}`} style={{ flexDirection: "row", alignItems: "center", gap: GIT_GAP, minWidth: 0, maxWidth: "100%" }}>
+    {branchShown ? <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 0 }}><View testID="branch-icon" accessibilityLabel="Branch"><Icon name="GitBranch" size={11} color={workspaceText ?? c.foregroundMuted} /></View>{dirtyMark}</View> : null}
+    {branchShown ? <Meta text={branchShown} shared={rowShared} /> : null}
+    {pr ? <PullRequestBadge pr={pr} checks={shows.checks} shared={rowShared} /> : null}
+    {shows.branch && info && (info.ahead || info.behind) ? <AheadBehind ahead={info.ahead ?? 0} behind={info.behind ?? 0} shared={rowShared} /> : null}
+  </View>);
   // The project tag's icon and text take the project's chosen colour, or its automatic one.
   const projectColor = shared.groups.doc.decorations.projects[workspace.projectKey]?.color ?? tileColor(workspace.project);
   if (shows.project && !underOwnProject(config, workspace.pinned)) details.push(<Meta key="project" icon="Folder" color={projectColor} text={workspace.project} shared={rowShared} />);
@@ -1329,7 +1335,7 @@ function WorkspaceRow({ reference, visiting = false, completedActivity, shared }
   // not the open one, so a draft is never marked twice.
   const draftMark = isOpen || visiting ? null : <WorkspaceDraftMark agents={agents} workspaceKey={reference.key} color={c.foregroundMuted} />;
   // The source tile shares the title line. The preview and Git details start at the same left edge.
-  const main = twoLine ? (
+  const main = (actionsVisible: boolean) => twoLine ? (
     <View style={{ flex: 1, minWidth: 0 }}>
         <View style={[styles.line, { gap: 8 }]}>
           {stateMark}
@@ -1341,7 +1347,7 @@ function WorkspaceRow({ reference, visiting = false, completedActivity, shared }
           {pinIcon}
           </View>
           <ReminderMark reminder={reminder} now={now} shared={shared} />
-          {elapsed ? <Text testID={`workspace-age-${reference.key}`} style={[styles.time, { marginLeft: 0, flexShrink: 0 }]}>{elapsed}</Text> : null}
+          {elapsed || !selecting ? <View testID={`workspace-age-slot-${reference.key}`} style={{ minWidth: selecting ? 0 : t.compact ? 32 : 24, alignItems: "flex-end" }}>{elapsed ? <Text testID={`workspace-age-${reference.key}`} style={[styles.time, { marginLeft: 0, opacity: actionsVisible ? 0 : 1 }]}>{elapsed}</Text> : null}</View> : null}
         </View>
         {lead || providerMark ? <View style={[styles.subLine, { marginTop: 3 }]}><View testID={`workspace-preview-content-${reference.key}`} style={{ flex: 1, minWidth: 0 }}>{lead}</View>{providerMark}</View> : null}
       {details.length ? <View testID={`workspace-metadata-${reference.key}`} style={{ minWidth: 0, marginTop: 3, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 4 }}>{details.map((detail, index) => <View key={index} style={{ maxWidth: "100%", minWidth: 0, flexShrink: 1, minHeight: GIT_LINE, justifyContent: "center" }}>{detail}</View>)}</View> : null}
@@ -1361,7 +1367,7 @@ function WorkspaceRow({ reference, visiting = false, completedActivity, shared }
   // A row's label replaces the names of everything inside it, so it also says what the row shows beyond its status.
   const spoken = [
     workspace.mainCheckout ? MAIN_CHECKOUT_LABEL : null,
-    shows.branch && workspace.branch ? `branch ${workspace.branch}` : null,
+    branchShown ? `branch ${branchShown}` : null,
     shows.branch && info?.ahead ? `${info.ahead} commits to push` : null,
     shows.branch && info?.behind ? `${info.behind} commits to pull` : null,
     shows.labels && workspace.labels.length ? `labels ${workspace.labels.join(", ")}` : null,
@@ -1381,7 +1387,7 @@ function WorkspaceRow({ reference, visiting = false, completedActivity, shared }
         <RowShell
           rowRef={rowRef}
           twoLine={twoLine}
-          actionRows={twoLine ? 2 : 1}
+          overlayActions
           selected={selecting ? picked : selected}
           checked={selecting ? picked : undefined}
           label={selecting ? `Select ${workspace.title}` : `Open workspace ${workspace.title}, ${STATUS_TITLES[indicator]}${spoken ? `, ${spoken}` : ""}`}
@@ -1449,7 +1455,7 @@ function WorkspaceRow({ reference, visiting = false, completedActivity, shared }
             <MenuItem t={t} icon="Info" label="Workspace details" onPress={() => { closeMenu(); setDetailsOpen(true); }} />
             <View style={{ borderTopWidth: 1, borderTopColor: c.border, marginVertical: 4 }} />
             <MenuItem t={t} icon="Copy" label="Copy path" onPress={() => copy(workspace.directory, "path")} />
-            {workspace.branch ? <MenuItem t={t} icon="GitBranch" label="Copy branch name" onPress={() => copy(workspace.branch ?? "", "branch name")} /> : null}
+            {branch ? <MenuItem t={t} icon="GitBranch" label="Copy branch name" onPress={() => copy(branch, "branch name")} /> : null}
             <View style={{ borderTopWidth: 1, borderTopColor: c.border, marginVertical: 4 }} />
             <MenuItem t={t} icon="Pencil" label="Rename workspace" onPress={startRename} />
             <MenuItem t={t} icon="Palette" label="Set colour" hint={workspaceDecor.color ? "Set" : undefined} onPress={() => setMenu("colour")} />
