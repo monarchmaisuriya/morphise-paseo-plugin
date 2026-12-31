@@ -908,7 +908,7 @@ function Meta({ icon, text, color, shared }: { icon?: string; text: string; colo
   return (
     <View ref={tooltip} accessibilityLabel={text} style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 1, minWidth: 0 }}>
       {icon ? <Icon name={icon} size={11} color={color ?? muted} /> : null}
-      <Text style={[shared.styles.meta, shared.workspaceText ? { color: shared.workspaceText } : color ? { color } : null]} numberOfLines={1}>
+      <Text style={[shared.styles.meta, { minWidth: 0 }, shared.workspaceText ? { color: shared.workspaceText } : color ? { color } : null]} numberOfLines={1} ellipsizeMode="tail">
         {text}
       </Text>
     </View>
@@ -1292,14 +1292,15 @@ function WorkspaceRow({ reference, visiting = false, completedActivity, shared }
   const branchShown = shows.branch && branch;
   // Pull request and checks, then branch and local changes, then sync counts.
   const dirtyMark = info?.dirty ? <View testID="uncommitted-changes" accessibilityLabel="Uncommitted changes" style={{ flexShrink: 0 }}><Icon name="FilePen" size={11} color={c.statusWarning} /></View> : null;
-  if (pr || branchShown || shows.branch && info && (info.ahead || info.behind)) details.push(<View key="git" testID={`workspace-git-${reference.key}`} style={{ flexDirection: "row", alignItems: "center", gap: GIT_GAP, minWidth: 0, maxWidth: "100%" }}>
+  const sync = shows.branch && info && (info.ahead || info.behind) ? <AheadBehind ahead={info.ahead ?? 0} behind={info.behind ?? 0} shared={rowShared} /> : null;
+  const gitLine = pr || branchShown || sync ? <View testID={`workspace-git-${reference.key}`} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, minWidth: 0, minHeight: GIT_LINE, marginTop: 3 }}>
     {pr ? <PullRequestBadge pr={pr} checks={shows.checks} shared={rowShared} /> : null}
     {branchShown ? <View testID="workspace-git-branch" style={[GIT_GROUP, { flexShrink: 1, minWidth: 0 }]}>
       <View style={[GIT_PAIR, { flexShrink: 0 }]}><View testID="branch-icon" accessibilityLabel="Branch"><Icon name="GitBranch" size={11} color={workspaceText ?? c.foregroundMuted} /></View>{dirtyMark}</View>
       <Meta text={branchShown} shared={rowShared} />
     </View> : null}
-    {shows.branch && info && (info.ahead || info.behind) ? <AheadBehind ahead={info.ahead ?? 0} behind={info.behind ?? 0} shared={rowShared} /> : null}
-  </View>);
+    {sync}
+  </View> : null;
   // The project tag's icon and text take the project's chosen colour, or its automatic one.
   const projectColor = shared.groups.doc.decorations.projects[workspace.projectKey]?.color ?? tileColor(workspace.project);
   if (shows.project && !underOwnProject(config, workspace.pinned)) details.push(<Meta key="project" icon="Folder" color={projectColor} text={workspace.project} shared={rowShared} />);
@@ -1307,7 +1308,7 @@ function WorkspaceRow({ reference, visiting = false, completedActivity, shared }
   if (shows.diff && changes) details.push(<DiffText key="diff" diff={changes} shared={rowShared} />);
   if (shows.services && info?.services.length) details.push(<ServicesMeta key="services" services={info.services} shared={rowShared} />);
   if (shows.labels && workspace.labels.length) details.push(<LabelsMeta key="labels" labels={workspace.labels} shared={rowShared} />);
-  const fallback = twoLine && !line && details.length === 0 ? (workspace.branch ? workspace.branch : !underOwnProject(config, workspace.pinned) ? workspace.project : null) : null;
+  const fallback = twoLine && !line && !gitLine && details.length === 0 ? (workspace.branch ? workspace.branch : !underOwnProject(config, workspace.pinned) ? workspace.project : null) : null;
   const lineText = line ? (
     <Text key="message" style={[styles.meta, !workspaceText && line.tone !== "muted" ? { color: line.tone === "danger" ? c.statusDanger : c.statusWarning } : null]} numberOfLines={1}>
       {line.text}
@@ -1355,7 +1356,10 @@ function WorkspaceRow({ reference, visiting = false, completedActivity, shared }
           {elapsed || !selecting ? <View testID={`workspace-age-slot-${reference.key}`} style={{ minWidth: selecting ? 0 : t.compact ? 32 : 24, alignItems: "flex-end" }}>{elapsed ? <Text testID={`workspace-age-${reference.key}`} style={[styles.time, { marginLeft: 0, opacity: actionsVisible ? 0 : 1 }]}>{elapsed}</Text> : null}</View> : null}
         </View>
         {lead || providerMark ? <View style={[styles.subLine, { marginTop: 3 }]}><View testID={`workspace-preview-content-${reference.key}`} style={{ flex: 1, minWidth: 0 }}>{lead}</View>{providerMark}</View> : null}
-      {details.length ? <View testID={`workspace-metadata-${reference.key}`} style={{ minWidth: 0, marginTop: 3, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 4 }}>{details.map((detail, index) => <View key={index} style={{ maxWidth: "100%", minWidth: 0, flexShrink: 1, minHeight: GIT_LINE, justifyContent: "center" }}>{detail}</View>)}</View> : null}
+      {gitLine || details.length ? <View testID={`workspace-metadata-${reference.key}`} style={{ minWidth: 0 }}>
+        {gitLine}
+        {details.length ? <View style={{ marginTop: 3, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 4 }}>{details.map((detail, index) => <View key={index} style={{ maxWidth: "100%", minWidth: 0, flexShrink: 1, minHeight: GIT_LINE, justifyContent: "center" }}>{detail}</View>)}</View> : null}
+      </View> : null}
     </View>
   ) : (
     <>
