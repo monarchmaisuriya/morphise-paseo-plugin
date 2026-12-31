@@ -13,7 +13,7 @@ import { type TaskStore, tasksOf } from "./task-store";
 import { Icon, IconButton, type Tokens, useTokens } from "./ui/kit";
 import { usePulse } from "./ui/pulse";
 import { statusColor } from "./ui/hues";
-import { alpha, Expand, Row, STEP_ROW, useIndent, useSpacing, useStepSpacing, useStyles } from "./polish/rows/row";
+import { alpha, Expand, Row, STEP_ROW, useIndent, useStepSpacing, useStyles } from "./polish/rows/row";
 import { fontSize, radius } from "../shared/design/tokens";
 
 type Paseo = ReturnType<typeof usePaseo>;
@@ -385,11 +385,10 @@ export function createChatFooter(deps: ChatFooterDeps) {
     const now = useReminderClock(reminders, false);
     const status = useAgent(agentId, (agent) => agent.status);
     const task = turnInProgress(status) ? null : footerTask(taskList, agentId, now);
-    const rowSpacing = useSpacing();
     if (!task) return null;
     // Lined up with the review cards above it (shared/chat-footer.ts footerInset).
     return (
-      <View style={footerInset(rowSpacing?.marginBottom)}>
+      <View style={footerInset}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Open the follow-up task ${task.title}`}

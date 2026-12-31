@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.227.6 - 2026-12-31
+
+- Put nested chats’ provider icons on the title line, just before the timestamp.
+- Start workspace previews under the source icon, move provider icons below the timestamp, and group the Git icons together.
+- Keep consistent gaps between timeline steps, give rendered pages breathing room, and remove the extra inset above follow-up tasks.
+
 ## 0.227.5 - 2026-12-31
 
 - Align the Tasks progress badge with the other Activities card headers. Show cancelled and failed counts inside the expanded card.

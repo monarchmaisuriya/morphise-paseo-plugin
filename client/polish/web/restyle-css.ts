@@ -591,13 +591,6 @@ ${BUBBLE} > button > [dir] { font-size: 12px !important; font-weight: 500 !impor
    12 under each paragraph), which left 28 between paragraphs and pushed rows and prompts apart. */
 /* As padding: in an opened turn (Paseo 0.14) the item is the turn's rail, and a margin would break its line. */
 [data-cp-part="msg-item"] { margin-bottom: 0 !important; padding-bottom: var(--cp-d-item) !important; }
-/* Match the styled reply gap on both sides. At the end of a turn only the footer margin
-   remains, so add any shortfall to both sides to avoid overlapping the timer. */
-[data-cp-step-row] {
-  --cp-step-extra: max(0px, 16px - var(--cp-d-item) - var(--cp-d-footer));
-  margin-top: var(--cp-step-extra) !important;
-  margin-bottom: calc(var(--cp-d-item) - 16px + var(--cp-step-extra)) !important;
-}
 :is([data-testid="assistant-message"], [data-cp-answer]) { padding-top: var(--cp-d-pad) !important; padding-bottom: var(--cp-d-pad) !important; }
 /* A paragraph alone in its block; consecutive paragraphs (a quote, the plan card) keep Paseo's gap between them. */
 :is([data-testid="assistant-message"], [data-cp-answer]) ${md("p")}:last-child { margin-bottom: 0 !important; }

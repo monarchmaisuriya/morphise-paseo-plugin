@@ -25,11 +25,5 @@ export function turnInProgress(status: string | null | undefined): boolean {
   return status === undefined || status === null || status === "running" || status === "initializing";
 }
 
-// Paseo draws each chat row 8 px in from the chat column and leaves 16 px between items (getGapBetweenStreamItems), but
-// gives a chat footer neither: it is a bare canvas at the column's full width, and the last row above it has no gap
-// below. Morphise's rows also pull the next item up by their own negative bottom margin (polish/rows/row.tsx), so the
-// footer adds that back too, and sits as far below the last row as a review card sits below the row before it.
-export const PASEO_ITEM_GAP = 16;
-export function footerInset(lastRowMarginBottom: number | null | undefined): { marginTop: number; paddingHorizontal: number } {
-  return { marginTop: PASEO_ITEM_GAP - Math.min(0, lastRowMarginBottom ?? 0), paddingHorizontal: 8 };
-}
+// The chat footer has no preceding gap or horizontal inset from Paseo. Space it like a standalone card.
+export const footerInset = { marginTop: 16, paddingHorizontal: 8 } as const;

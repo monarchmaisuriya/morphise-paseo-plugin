@@ -43,7 +43,8 @@ const fileName = (title: string, extension: string) => `${title.replace(/[^\p{L}
 export function createHtmlItem(actions: PageActions) {
   return function ChatHtmlItem(props: PluginTimelineItemProps<HtmlData>) {
     const workspaceId = useAgent(props.agentId, (agent) => agent.workspaceId ?? null) ?? null;
-    return <HtmlItem {...props} actions={{ ...actions, workspaceId, hostId: props.host?.id }} />;
+    // Paseo spaces this replacement like its source tool call. A rendered page needs room of its own.
+    return <View testID="morphise-chat-page" style={{ paddingVertical: 8 }}><HtmlItem {...props} actions={{ ...actions, workspaceId, hostId: props.host?.id }} /></View>;
   };
 }
 

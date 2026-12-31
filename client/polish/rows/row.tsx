@@ -46,8 +46,8 @@ const QUIET = { dim: 0.3, faded: 0.45, soft: 0.65, full: 1 };
 const TEXT_STEP = { small: -2, medium: 0, large: 2 };
 const CODE_STEP = { small: -1, medium: 0, large: 2 };
 
-// Split Paseo's 16pt item gap adjustment evenly, whether a run has one step or many.
-const STEP_MARGIN = { compact: -8, normal: -6, spacious: -2 };
+// Paseo 0.23 places adjacent tool, thought, and task rows flush, including plugin replacements.
+const STEP_MARGIN = { compact: 1, normal: 2, spacious: 4 };
 export const STEP_ROW = { dataSet: { cpStepRow: "" } } as object;
 export function useStepSpacing(nested = false) {
   const { density } = usePrefs();
