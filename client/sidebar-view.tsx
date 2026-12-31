@@ -921,9 +921,9 @@ function AheadBehind({ ahead, behind, shared }: { ahead: number; behind: number;
   const c = shared.props.theme.colors;
   const push = shared.workspaceText ?? statusColor(c, "running"), pull = shared.workspaceText ?? c.statusWarning;
   return (
-    <View accessibilityLabel={`${ahead} commits to push, ${behind} to pull`} style={{ flexDirection: "row", alignItems: "center", gap: GIT_GAP, flexShrink: 0 }}>
-      {ahead ? <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}><Icon name="ArrowUp" size={11} color={push} /><Text style={[shared.styles.meta, { color: push, fontVariant: ["tabular-nums"] }]}>{ahead}</Text></View> : null}
-      {behind ? <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}><Icon name="ArrowDown" size={11} color={pull} /><Text style={[shared.styles.meta, { color: pull, fontVariant: ["tabular-nums"] }]}>{behind}</Text></View> : null}
+    <View accessibilityLabel={`${ahead} commits to push, ${behind} to pull`} style={[GIT_GROUP, { flexShrink: 0 }]}>
+      {ahead ? <View style={GIT_PAIR}><Icon name="ArrowUp" size={11} color={push} /><Text style={[shared.styles.meta, { color: push, fontVariant: ["tabular-nums"] }]}>{ahead}</Text></View> : null}
+      {behind ? <View style={GIT_PAIR}><Icon name="ArrowDown" size={11} color={pull} /><Text style={[shared.styles.meta, { color: pull, fontVariant: ["tabular-nums"] }]}>{behind}</Text></View> : null}
     </View>
   );
 }
@@ -968,8 +968,10 @@ function checksColor(colors: Theme["colors"], checks: PullRequestInfo["checks"])
 const CHECKS_TEXT = { success: "checks passed", pending: "checks running", failure: "checks failed", none: "no checks" } as const;
 
 const CHECKS_ICON = { success: "CircleCheck", pending: "LoaderCircle", failure: "CircleX" } as const;
-// One gap between every item on a row's branch line.
-const GIT_GAP = 6;
+// Keep icons with their labels, then leave a larger gap between kinds of Git information.
+const GIT_PAIR = { flexDirection: "row", alignItems: "center", gap: 2 } as const;
+const GIT_GROUP = { ...GIT_PAIR, gap: 4 } as const;
+const GIT_GAP = 8;
 const GIT_LINE = 16;
 
 // The pull request at the front of a row's branch line: its state icon in the state's colour and its number, then its CI as an
@@ -978,9 +980,11 @@ function PullRequestBadge({ pr, checks, shared }: { pr: PullRequestInfo; checks:
   const c = shared.props.theme.colors;
   const ci = checks && pr.checks !== "none" ? pr.checks : null;
   return (
-    <View testID="pull-request-badge" accessibilityLabel={`Pull request${pr.number ? ` ${pr.number}` : ""}, ${pr.state}${checks ? `, ${CHECKS_TEXT[pr.checks]}` : ""}`} style={{ flexDirection: "row", alignItems: "center", gap: GIT_GAP, flexShrink: 0 }}>
-      <View testID="pull-request-state"><Icon name={PR_ICON[pr.state]} size={11} color={pullRequestColor(c, pr)} /></View>
-      {pr.number ? <Text style={[shared.styles.meta, shared.workspaceText ? { color: shared.workspaceText } : null]}>{pr.number}</Text> : null}
+    <View testID="pull-request-badge" accessibilityLabel={`Pull request${pr.number ? ` ${pr.number}` : ""}, ${pr.state}${checks ? `, ${CHECKS_TEXT[pr.checks]}` : ""}`} style={[GIT_GROUP, { flexShrink: 0 }]}>
+      <View style={GIT_PAIR}>
+        <View testID="pull-request-state"><Icon name={PR_ICON[pr.state]} size={11} color={pullRequestColor(c, pr)} /></View>
+        {pr.number ? <Text style={[shared.styles.meta, shared.workspaceText ? { color: shared.workspaceText } : null]}>{pr.number}</Text> : null}
+      </View>
       {ci ? <MutedMark><View testID="pull-request-checks"><Icon name={CHECKS_ICON[ci]} size={11} color={checksColor(c, ci) ?? c.foregroundMuted} /></View></MutedMark> : null}
     </View>
   );
@@ -1286,13 +1290,14 @@ function WorkspaceRow({ reference, visiting = false, completedActivity, shared }
   // the project's name; the host shows only when there is more than one.
   const details: ReactNode[] = [];
   const branchShown = shows.branch && branch;
-  // The line leads with the pull request when there is one, else a branch icon. Uncommitted changes show as an amber pen just
-  // before the branch name; the name keeps its own colour.
+  // Pull request and checks, then branch and local changes, then sync counts.
   const dirtyMark = info?.dirty ? <View testID="uncommitted-changes" accessibilityLabel="Uncommitted changes" style={{ flexShrink: 0 }}><Icon name="FilePen" size={11} color={c.statusWarning} /></View> : null;
   if (pr || branchShown || shows.branch && info && (info.ahead || info.behind)) details.push(<View key="git" testID={`workspace-git-${reference.key}`} style={{ flexDirection: "row", alignItems: "center", gap: GIT_GAP, minWidth: 0, maxWidth: "100%" }}>
-    {branchShown ? <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 0 }}><View testID="branch-icon" accessibilityLabel="Branch"><Icon name="GitBranch" size={11} color={workspaceText ?? c.foregroundMuted} /></View>{dirtyMark}</View> : null}
-    {branchShown ? <Meta text={branchShown} shared={rowShared} /> : null}
     {pr ? <PullRequestBadge pr={pr} checks={shows.checks} shared={rowShared} /> : null}
+    {branchShown ? <View testID="workspace-git-branch" style={[GIT_GROUP, { flexShrink: 1, minWidth: 0 }]}>
+      <View style={[GIT_PAIR, { flexShrink: 0 }]}><View testID="branch-icon" accessibilityLabel="Branch"><Icon name="GitBranch" size={11} color={workspaceText ?? c.foregroundMuted} /></View>{dirtyMark}</View>
+      <Meta text={branchShown} shared={rowShared} />
+    </View> : null}
     {shows.branch && info && (info.ahead || info.behind) ? <AheadBehind ahead={info.ahead ?? 0} behind={info.behind ?? 0} shared={rowShared} /> : null}
   </View>);
   // The project tag's icon and text take the project's chosen colour, or its automatic one.

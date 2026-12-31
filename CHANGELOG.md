@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.227.8 - 2026-12-31
+
+- Group sidebar Git details in a consistent order: PR and checks, branch and local changes, then push and pull counts.
+
 ## 0.227.7 - 2026-12-31
 
 - Tighten single-line nested rows and keep parent providers aligned when actions appear.
