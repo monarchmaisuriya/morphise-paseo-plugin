@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.227.2 - 2026-12-31
+
+- Show the Quick Chats sidebar row on a fresh setup when enabled. Expand it to see “No chats” until the first Quick Chat exists.
+
 ## 0.227.1 - 2026-12-30
 
 - Apply the Quick Chats sidebar visibility toggle immediately from Quick Chat preferences, without a separate Save step.
