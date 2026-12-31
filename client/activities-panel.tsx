@@ -229,7 +229,7 @@ export function createActivitiesPanel(client: PluginClientContext, { artifacts =
       const others: Partial<Record<ActivityCard, ReactNode>> = {
         swarm: managed || history || proposed || swarmError ? <>
           {proposed || swarmError ? work : null}
-          {managed ? <Group t={t} icon="Network" title={title} summary={alerts} gap={t.space.xs} wrapSummary>{details}</Group>
+          {managed ? <Group t={t} icon="Network" title={title} summary={alerts} gap={t.space.xs}>{details}</Group>
             : history ? <ProviderActivity t={t} history={history} /> : null}
         </> : null,
         stats: stats ? <StatsCard t={t} client={client} agentId={agentId} workspaceId={workspaceId} /> : null,
@@ -623,7 +623,7 @@ function ProviderActivity({ t, history, inline = false }: { t: Tokens; history: 
     ))}
     {rows.length > 5 ? <TextButton t={t} icon={all ? "ChevronUp" : "ChevronDown"} label={all ? "Show fewer calls" : `Show all ${rows.length} calls`} onPress={() => setAll(!all)} /> : null}
   </>;
-  if (!inline) return <Group t={t} icon="History" title={title} summary={summary} defaultOpen={!completed} gap={t.space.xs} wrapSummary>{body}</Group>;
+  if (!inline) return <Group t={t} icon="History" title={title} summary={summary} defaultOpen={!completed} gap={t.space.xs}>{body}</Group>;
   return <View style={{ borderTopWidth: 1, borderTopColor: t.c.border, marginTop: t.space.xs, paddingTop: t.space.xs, gap: t.space.xs }}>
     <Row t={t} expanded={open} label={`${open ? "Hide" : "Show"} ${title}, ${summary}`} onPress={() => setChoice(!open)}>
       <Icon name="History" size={ICON} color={t.c.foregroundMuted} />
