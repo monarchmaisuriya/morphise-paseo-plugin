@@ -5,7 +5,8 @@ import { classifyGhError } from "./auto-fix/github";
 import { SessionReader } from "./stats/sessions";
 import { logEntries } from "./workspace-pr-log";
 import { readTurn } from "../shared/timeline-back";
-import { extractPrLinks, GH_PR_FIELDS, newestInRepo, readRecordedPr, recordFromGh, stillOpen, WORKSPACE_PR_KEY, type GhPrView, type RecordedPr } from "../shared/workspace-pr";
+import { extractPrLinks, GH_PR_FIELDS, INDEPENDENT_BRANCH_KEY, newestInRepo, readRecordedPr, recordFromGh, stillOpen, WORKSPACE_PR_KEY, type GhPrView, type RecordedPr } from "../shared/workspace-pr";
+import { createIndependentProjects, independentProjectsRoot, runGit } from "./independent-projects";
 
 // Keeps each workspace's newest pull request (see shared/workspace-pr.ts) on its metadata: at the end of each chat turn,
 // every 5 minutes while that pull request is open, and once on start from each chat's own provider log. The start scan
@@ -18,7 +19,7 @@ type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string
 type JsonPatch = Record<string, JsonValue>;
 interface TimelineEntry { turnId?: string | null; timestamp?: string | null; item: unknown }
 export interface WorkspacePrPaseo {
-  workspaces: { ref(id: string): { refresh(): Promise<{ workspaceDirectory?: string | null; archivingAt?: string | null; metadata?: Record<string, unknown> | null } | null>; setMetadata(patch: JsonPatch): Promise<void> } };
+  workspaces: { ref(id: string): { refresh(): Promise<{ workspaceDirectory?: string | null; projectRootPath?: string | null; archivingAt?: string | null; metadata?: Record<string, unknown> | null } | null>; setMetadata(patch: JsonPatch): Promise<void> } };
   agents: {
     ref(id: string): { timeline: { refetch(options: { direction: "tail" | "before"; cursor?: { epoch: string; seq: number }; limit: number; wholeTurns?: boolean }): Promise<{ entries: readonly TimelineEntry[]; hasOlder?: boolean; startCursor?: { epoch: string; seq: number } | null }> } };
     list(options: { filter: { includeBackground: boolean; includeArchived: boolean }; page: { limit: number; cursor?: string } }): Promise<{ entries: readonly { agent: ListedAgent }[]; pageInfo: { hasMore: boolean; nextCursor?: string | null } }>;
@@ -38,6 +39,8 @@ export interface WorkspacePrDeps {
   log(message: string): void;
   /** The chat's provider log as timeline-shaped entries, newest last; empty when Morphise cannot read it. */
   readLog(agent: ListedAgent): Promise<readonly TimelineEntry[]>;
+  independentRepositories?(projectRoot: string, directory: string): Promise<{ branch: string; directories: string[] } | null>;
+  branch?(directory: string): Promise<string>;
 }
 
 export const defaultDeps: WorkspacePrDeps = {
@@ -46,6 +49,8 @@ export const defaultDeps: WorkspacePrDeps = {
     catch (error) { throw classifyGhError(error); }
   },
   directoryExists: existsSync,
+  independentRepositories: createIndependentProjects({ root: independentProjectsRoot, registerProject: async () => null }).workspaceRepositories,
+  branch: async (directory) => (await runGit(directory, ["branch", "--show-current"], 5000)).trim(),
   now: Date.now,
   setTimer: (run, ms) => setTimeout(run, ms),
   clearTimer: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
@@ -66,7 +71,6 @@ export function createWorkspacePrRecorder(deps: WorkspacePrDeps = defaultDeps) {
   let scanned: Promise<void> | null = null;
   const locks = new Map<string, Promise<unknown>>();
   const timers = new Map<string, unknown>();
-  const repos = new Map<string, Promise<string>>();
   const logged = new Set<string>();
 
   const api = () => { if (!paseo) throw new Error("Paseo is not connected yet"); return paseo; };
@@ -85,23 +89,26 @@ export function createWorkspacePrRecorder(deps: WorkspacePrDeps = defaultDeps) {
     deps.log(`${id}: ${message}`);
   }
   function repoOf(directory: string): Promise<string> {
-    const known = repos.get(directory);
-    if (known) return known;
-    const read = deps.gh(directory, ["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]).then((out) => {
+    return deps.gh(directory, ["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]).then((out) => {
       const name = out.trim();
       if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(name)) throw new Error(`gh named no repository for ${directory}`);
       return name;
     });
-    repos.set(directory, read);
-    read.catch(() => repos.delete(directory));
-    return read;
   }
   // The workspace's folder while it is still open and on disk; null once archived, removed or deleted.
   async function liveDirectory(id: string) {
     const workspace = await api().workspaces.ref(id).refresh();
     const directory = workspace?.workspaceDirectory ?? null;
     if (!workspace || workspace.archivingAt || !directory || !deps.directoryExists(directory)) return null;
-    return { directory, stored: readRecordedPr(workspace.metadata?.[WORKSPACE_PR_KEY]) };
+    const independent = workspace.projectRootPath ? await deps.independentRepositories?.(workspace.projectRootPath, directory) : null;
+    const readBranch = deps.branch;
+    const branches = independent && readBranch ? await Promise.all(independent.directories.map(async (directory) => ({ directory, branch: await readBranch(directory).catch(() => "") }))) : [];
+    if (independent && !stopped) {
+      const active = new Set(branches.map(({ branch }) => branch).filter(Boolean));
+      const branch = active.size === 1 ? [...active][0]! : independent.branch;
+      if (workspace.metadata?.[INDEPENDENT_BRANCH_KEY] !== branch) await api().workspaces.ref(id).setMetadata({ [INDEPENDENT_BRANCH_KEY]: branch });
+    }
+    return { directory, independent, branches, stored: readRecordedPr(workspace.metadata?.[WORKSPACE_PR_KEY]) };
   }
   async function fetchRecord(directory: string, url: string, seenAt: string): Promise<RecordedPr> {
     const view = JSON.parse(await deps.gh(directory, ["pr", "view", url, "--json", GH_PR_FIELDS])) as GhPrView;
@@ -123,15 +130,32 @@ export function createWorkspacePrRecorder(deps: WorkspacePrDeps = defaultDeps) {
     return exclusive(workspaceId, async () => {
       if (stopped) return false;
       const links = extractPrLinks(entries);
-      if (!links.length) return false;
       const live = await liveDirectory(workspaceId);
       if (!live) { stopTimer(workspaceId); return false; }
-      const link = newestInRepo(links, await repoOf(live.directory));
+      if (!links.length && (!live.independent || live.stored)) return false;
+      const directories = live.independent?.directories ?? [live.directory];
+      const matches = links.length ? await Promise.all(directories.map(async (directory) => {
+        const repository = await repoOf(directory).catch((error: unknown) => { report(workspaceId, error); return null; });
+        const link = repository ? newestInRepo(links, repository) : null;
+        return link ? { directory, link } : null;
+      })) : [];
+      const match = matches.reduce<(typeof matches)[number]>((latest, next) => next && (!latest || links.indexOf(next.link) > links.indexOf(latest.link)) ? next : latest, null);
+      const link = match?.link;
+      if (!link && live.independent && !live.stored) {
+        const seenAt = fallbackAt || new Date(deps.now()).toISOString();
+        const records = await Promise.allSettled(live.branches.map(async ({ directory, branch }) => {
+          if (!branch || branch.startsWith("-")) return null;
+          return fetchRecord(directory, branch, seenAt);
+        }));
+        const found = records.flatMap((result) => result.status === "fulfilled" && result.value ? [result.value] : []);
+        const record = found.find(stillOpen) ?? found[0];
+        if (record) { await store(workspaceId, record); return true; }
+      }
       if (!link) return false;
       const seenAt = link.at ?? fallbackAt;
       if (!seenAt) return false;
       if (live.stored && Date.parse(live.stored.seenAt) > Date.parse(seenAt)) return false;
-      await store(workspaceId, await fetchRecord(live.directory, link.url, seenAt));
+      await store(workspaceId, await fetchRecord(match.directory, link.url, seenAt));
       return true;
     }).catch((error: unknown) => { report(workspaceId, error); return false; });
   }

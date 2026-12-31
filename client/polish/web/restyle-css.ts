@@ -690,3 +690,6 @@ ${DOC_MD} hr { border-top-color: var(--cp-rule) !important; }
 ${CHAT_CHROME_CSS}
 ${REPLY_WIDTH_CSS}
 ${OPTION_CSS}`;
+const HOST_PLUGIN_ROW = '[data-history-row-id][data-plugin-row="true"]';
+// Some replacements retain a content gap from their source. Preserve it at page and reply boundaries.
+export const WORK_ROW_SPACING_CSS = `[data-testid="agent-chat-scroll"] ${HOST_PLUGIN_ROW}:has(> div [data-cp-step-row]):has(+ ${HOST_PLUGIN_ROW} > div [data-cp-step-row]) > div { margin-bottom: 0 !important; }`;

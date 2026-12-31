@@ -1,5 +1,5 @@
 import { MARK_KEY, readMark, type WorkspaceMark } from "../shared/row-meta";
-import { readRecordedPr, WORKSPACE_PR_KEY } from "../shared/workspace-pr";
+import { INDEPENDENT_BRANCH_KEY, readRecordedPr, WORKSPACE_PR_KEY } from "../shared/workspace-pr";
 
 // Workspace names and projects for surfaces Paseo draws outside the plugin host, such as modals and
 // popovers, where Paseo's workspace hooks cannot run. Kept from the same owned workspace list
@@ -147,6 +147,9 @@ function readWorkspace(value: unknown): WorkspaceInfo | null {
   if (!workspace || !id) return null;
   const git = record(workspace.gitRuntime);
   const diff = record(workspace.diffStat);
+  const metadata = record(workspace.metadata);
+  const pullRequest = workspacePullRequest(metadata?.[WORKSPACE_PR_KEY], readPullRequest(record(workspace.githubRuntime)?.pullRequest));
+  const independentBranch = text(metadata?.[INDEPENDENT_BRANCH_KEY]);
   return {
     id,
     name: text(workspace.title) ?? text(workspace.name) ?? id,
@@ -162,14 +165,14 @@ function readWorkspace(value: unknown): WorkspaceInfo | null {
     lastUsed: text(workspace.lastUserMessageAt) ?? text(workspace.activityAt),
     lastActive: newest(text(workspace.lastUserMessageAt), text(workspace.activityAt)),
     directory: text(workspace.workspaceDirectory),
-    branch: text(git?.currentBranch),
+    branch: independentBranch ? pullRequest?.headRef ?? independentBranch : text(git?.currentBranch),
     dirty: typeof git?.isDirty === "boolean" ? git.isDirty : null,
     ahead: whole(git?.aheadOfOrigin),
     behind: whole(git?.behindOfOrigin),
     paseoWorktree: typeof git?.isPaseoOwnedWorktree === "boolean" ? git.isPaseoOwnedWorktree : null,
     diff: diff ? { additions: count(diff.additions), deletions: count(diff.deletions) } : null,
     labels: Array.isArray(workspace.labels) ? workspace.labels.filter((label): label is string => typeof label === "string") : [],
-    pullRequest: workspacePullRequest(record(workspace.metadata)?.[WORKSPACE_PR_KEY], readPullRequest(record(workspace.githubRuntime)?.pullRequest)),
+    pullRequest,
     services: readServices(workspace.scripts),
     mark: readMark(record(workspace.metadata)?.[MARK_KEY]),
   };

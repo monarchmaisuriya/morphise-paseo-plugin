@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.227.7 - 2026-12-31
+
+- Tighten single-line nested rows and keep parent providers aligned when actions appear.
+- Use a fixed order for sidebar Git details and resolve independent-project branches and pull requests from member repositories.
+- Remove excessive gaps between adjacent timeline work rows while keeping the separation around rendered pages.
+
 ## 0.227.6 - 2026-12-31
 
 - Put nested chats’ provider icons on the title line, just before the timestamp.

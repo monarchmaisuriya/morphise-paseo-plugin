@@ -22,7 +22,7 @@ import { installConversationControls } from "./web/conversation-controls";
 import { applyStyleSheet } from "../web";
 import { installQuestionAdvance } from "./web/question-advance";
 import { installQuestionLayout } from "./web/question-layout";
-import { QUICK, SINGLE_CHOICE } from "./web/restyle-css";
+import { QUICK, SINGLE_CHOICE, WORK_ROW_SPACING_CSS } from "./web/restyle-css";
 import { setLanguage, setRichText } from "./web/rich-text";
 import { paintSidebar } from "./web/sidebar";
 import { watchTables } from "./web/tables";
@@ -114,6 +114,7 @@ export const registerWeb: PolishPart = ({ client }) => {
   const stopTweaks = installTweaks();
   const stopConversationControls = installConversationControls();
   const unstyleTimelineRanges = applyStyleSheet('[data-testid="activities-timeline-range"]:focus:not(:focus-visible){outline:none} [data-testid="activities-timeline-range"]:focus-visible{outline:1px solid var(--colors-accent,currentColor);outline-offset:-2px}');
+  const unstyleWorkRows = applyStyleSheet(WORK_ROW_SPACING_CSS);
 
   // The explicit sidebar colour follows the selected Morphise theme independently of message restyling.
   const unpaintSidebar = paintSidebar(
@@ -243,6 +244,7 @@ export const registerWeb: PolishPart = ({ client }) => {
     stopTweaks();
     stopConversationControls();
     unstyleTimelineRanges();
+    unstyleWorkRows();
     unsubscribePrefs();
     unsubscribeProviders();
     unsetCompact();
