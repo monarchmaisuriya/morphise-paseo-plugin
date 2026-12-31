@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { View } from "react-native";
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { CHAT_SOURCE_ICONS, CHAT_SOURCE_LABELS, chatFirstMessage, chatSource, sourceFromText, type ChatSource } from "../shared/chat-source";
@@ -54,24 +54,17 @@ const DOT_OVERLAP = 2;
  * corner (the same dot, colours and pulse as everywhere else). The source icon is monochrome, in the theme's main text colour; only the dot
  * carries colour. The sidebar's mute setting fades a whole inactive row.
  */
-export function SourceTile({ source, status, colors, size = TILE_SIZE, providerMark }: { providerMark?: ReactNode; source: ChatSource; status?: { indicator: Indicator; reason?: string | null; enteredAt?: string | null; now?: number } | null; colors: Tokens["c"]; size?: number }) {
+export function SourceTile({ source, status, colors, size = TILE_SIZE }: { source: ChatSource; status?: { indicator: Indicator; reason?: string | null; enteredAt?: string | null; now?: number } | null; colors: Tokens["c"]; size?: number }) {
   const dot = status ? statusDot(status.indicator) : null;
   const explanation = `${CHAT_SOURCE_LABELS[source]}${status ? `. ${dot ? `${STATUS_DOT_LABELS[dot.dot]}. ` : ""}${statusTooltip(status.indicator, status.reason, status.enteredAt, status.now ?? Date.now())}` : ""}`;
   const tooltip = useTooltip(explanation, colors);
   const dotSize = size < TILE_SIZE ? 7 : TILE_BADGE_SIZE, ring = TILE_BADGE_RING;
   const glyph = Math.round(size * 0.58), inset = (size - glyph) / 2;
-  const spinner = dot ? <StatusSpinner dot={dot.dot} spin={dot.spin} colors={colors} size={dotSize} stroke={1.5} halo={providerMark ? undefined : { width: ring, color: colors.surface2 }} testID={`morphise-status-dot-${dot.dot}`} /> : null;
-  const icon = <Icon name={CHAT_SOURCE_ICONS[source]} size={providerMark ? 12.5 : glyph} color={colors.foreground} />;
-  if (providerMark) {
-    return <View ref={tooltip} testID={`morphise-source-tile-${source}`} accessibilityLabel={explanation} style={{ width: size, height: size, flexShrink: 0, alignItems: "center", gap: 1 }}>
-      <View style={{ height: glyph, justifyContent: "center" }}>{icon}</View>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>{providerMark}{spinner}</View>
-    </View>;
-  }
+  const spinner = dot ? <StatusSpinner dot={dot.dot} spin={dot.spin} colors={colors} size={dotSize} stroke={1.5} halo={{ width: ring, color: colors.surface2 }} testID={`morphise-status-dot-${dot.dot}`} /> : null;
   // Workspace dots overlap the corner with a halo in the tile colour.
   const dotOffset = Math.max(0, inset - (dotSize - DOT_OVERLAP) - ring);
   return <View ref={tooltip} testID={`morphise-source-tile-${source}`} accessibilityLabel={explanation} style={{ width: size, height: size, borderRadius: 6, backgroundColor: colors.surface2, alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-    {icon}
+    <Icon name={CHAT_SOURCE_ICONS[source]} size={glyph} color={colors.foreground} />
     {spinner ? <View style={{ position: "absolute", right: dotOffset, bottom: dotOffset }}>{spinner}</View> : null}
   </View>;
 }

@@ -107,7 +107,8 @@ export type PolishSettings = z.output<typeof polishSchema>;
 
 // Each switch's default; a saved value equal to it is removed (older Morphise versions reject keys
 // they do not know, so an unchanged profile carries none).
-export const POLISH_DEFAULTS: Partial<Record<keyof PolishSettings, unknown>> = { restyle: false, smoothScroll: false, browserAudio: "never", quickReplies: true, selection: true, imageStacks: false, html: true, linkIcons: true, hoverPreviews: false, tableCopy: false, runButtons: true, theme: "morphise", railDesign: "bordered", railIcons: "outlined", artifacts: true, folder: true, a2ui: true, notes: true, phoneNotify: false, phoneNotifySubagents: false, phoneNotifyCanceled: false };
+const APPEARANCE_DEFAULTS = { railDesign: "rows", tableCopy: true, terminalPadding: "2" } as const;
+export const POLISH_DEFAULTS: Partial<Record<keyof PolishSettings, unknown>> = { restyle: false, smoothScroll: false, browserAudio: "never", quickReplies: true, selection: true, imageStacks: false, html: true, linkIcons: true, hoverPreviews: false, runButtons: true, theme: "morphise", railIcons: "outlined", artifacts: true, folder: true, a2ui: true, notes: true, phoneNotify: false, phoneNotifySubagents: false, phoneNotifyCanceled: false, ...APPEARANCE_DEFAULTS };
 
 // What the restyle's sub-options and the other fixed choices resolve to; read by code that compares a choice with its
 // unchanged value.
@@ -211,20 +212,19 @@ export interface Prefs {
 // Every option but the feature switches is fixed at one value; the switches come from the saved `chat.polish`.
 export function polishPrefs(chat: ChatSettings | undefined): Prefs {
   const polish = chat?.polish ?? {};
+  const terminalPadding = polish.terminalPadding ?? APPEARANCE_DEFAULTS.terminalPadding;
   return {
     ...(polish.stickyQuestions ? { stickyQuestions: true } : {}),
     ...(polish.protectSentMessages ? { protectSentMessages: true } : {}),
     ...(polish.archiveAndNew ? { archiveAndNew: true } : {}),
     ...(polish.workspaceQuestions ? { workspaceQuestions: true } : {}),
-    ...(polish.composerContrast || polish.roundedSurfaces || polish.quietBorders || polish.terminalPadding || polish.terminalLineHeight || polish.terminalFont || polish.terminalWeight || polish.pasteImageNames ? {
-      tweaks: { composerContrast: polish.composerContrast, composerLightFill: polish.composerLightFill, composerDarkFill: polish.composerDarkFill, roundedSurfaces: polish.roundedSurfaces, quietBorders: polish.quietBorders, terminalPadding: polish.terminalPadding, terminalLineHeight: polish.terminalLineHeight, terminalFont: polish.terminalFont, terminalWeight: polish.terminalWeight, pasteImageNames: polish.pasteImageNames },
-    } : {}),
+    tweaks: { composerContrast: polish.composerContrast, composerLightFill: polish.composerLightFill, composerDarkFill: polish.composerDarkFill, roundedSurfaces: polish.roundedSurfaces, quietBorders: polish.quietBorders, terminalPadding, terminalLineHeight: polish.terminalLineHeight, terminalFont: polish.terminalFont, terminalWeight: polish.terminalWeight, pasteImageNames: polish.pasteImageNames },
     sidebarStatus: undefined,
     sidebarIndicatorLayout: { size: 12 },
     sidebarNavigation: true,
     sidebarRail: true,
     sidebarRailWidth: 44,
-    sidebarRailFill: polish.railDesign ?? "bordered",
+    sidebarRailFill: polish.railDesign ?? APPEARANCE_DEFAULTS.railDesign,
     sidebarRailStyle: "line",
     sidebarRailIcons: polish.railIcons ?? "outlined",
     sidebarRailIconSize: 16,
@@ -295,7 +295,7 @@ export function polishPrefs(chat: ChatSettings | undefined): Prefs {
     previewWrap: true,
     previewLineNumbers: true,
     previewStripes: false,
-    tableCopy: polish.tableCopy === true,
+    tableCopy: polish.tableCopy ?? APPEARANCE_DEFAULTS.tableCopy,
     runButtons: polish.runButtons !== false,
     runOutput: "block",
     runLines: 15,

@@ -10,7 +10,7 @@ import type { AgentTimelineItem } from "../agent-types";
 import { useT } from "../i18n";
 import { useRowSetup } from "./look";
 import { todoData, type todoSchema } from "./model";
-import { FadeIn, INDENT, PMONO, Row, useDisclosure, useIndent, usePulse, useSpacing, useStyles, useTween } from "./row";
+import { FadeIn, INDENT, PMONO, Row, STEP_ROW, useDisclosure, useIndent, usePulse, useStepSpacing, useStyles, useTween } from "./row";
 import { changesOfTodo, stepKey, type TaskChange } from "./steps";
 import { radius } from "../../../shared/design/tokens";
 
@@ -92,9 +92,9 @@ export function TodoItem({ item, theme, layout }: PluginTimelineItemProps<z.outp
   const progress = useTween(items.length ? done / items.length : 0, 300);
   const rotation = useTween(open ? 1 : 0, 100);
   // The same vertical rhythm, gap and phone chevron as every other row (Row in ./row.tsx), so the Tasks row sits evenly among them.
-  const spacing = useSpacing();
+  const spacing = useStepSpacing();
   return (
-    <View style={spacing}>
+    <View {...STEP_ROW} style={spacing}>
       <Pressable
         onPress={toggle}
         onHoverIn={() => setHovered(true)}

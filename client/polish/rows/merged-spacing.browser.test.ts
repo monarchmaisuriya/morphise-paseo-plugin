@@ -9,6 +9,7 @@ it.skipIf(!process.env.MORPHISE_UI_RUNTIME || !process.env.PLAYWRIGHT_MODULE)("b
   const entry = `import React from 'react';
 import {createRoot} from 'react-dom/client';
 import {MergedSteps} from './client/polish/rows/steps-row';
+import {createChatStepsRow} from './client/steps-card';
 import {currentPrefs,setPrefs} from './client/polish/prefs';
 import {currentRowSetup,setRowSetup} from './client/polish/rows/look';
 import {NATIVE_CSS} from './client/polish/web/restyle-css';
@@ -17,6 +18,7 @@ const steps=Array.from({length:6},(_,i)=>({item:{type:'tool_call',callId:String(
 import {createDeliverableRows} from './client/polish/rows/deliverable-rows';
 import {tagParts} from './client/polish/web/parts';
 const {Answer}=createDeliverableRows({});
+const Progress=createChatStepsRow({agents:{ref:()=>({timeline:{fetchAll:async()=>({entries:[]}),subscribe:()=>()=>{}}})}},()=>({position:'activities'}));
 const app=createRoot(document.getElementById('root'));
 window.demo=(density='normal',style='compact',styled=false,lastGroup=false)=>{
 setPrefs({...currentPrefs(),density});setRowSetup({look:{...currentRowSetup().look,style},actions:null});
@@ -31,6 +33,7 @@ const single=steps.slice(0,1);
 app.render(<><style>{styled?NATIVE_CSS:''}</style>
   {reply('a','Before')}
   {run('first',steps)}
+  <div id="progress" style={{marginBottom:16,display:'flex',flexDirection:'column'}}><Progress agentId="demo" host={{id:'local'}} item={{data:{steps:[{text:'Check spacing',status:'in_progress'}]}}} timestamp={new Date(2026,11,26,9,9)} layout={{compact:false}} theme={{colors}} /></div>
   {run('second',steps)}
   {run('single',single)}
   {run('next',[{item:{type:'reasoning',text:'Checking the result'},phase:'complete'}])}
@@ -48,7 +51,7 @@ requestAnimationFrame(()=>tagParts([document.getElementById('root')]));
     b.onResolve({ filter: /^react-native$/ }, () => ({ path: require.resolve("react-native-web", { paths: [runtime] }) }));
     b.onResolve({ filter: /^@getpaseo\/plugin\/client\/ui$/ }, () => ({ path: "ui", namespace: "fixture" }));
     b.onResolve({ filter: /^@getpaseo\/plugin\/client(\/react-native)?$/ }, () => ({ path: "host", namespace: "fixture" }));
-    b.onLoad({ filter: /^host$/, namespace: "fixture" }, () => ({ contents: "export {ScrollView} from 'react-native';export const useRevealedText=t=>t;export const usePaseo=()=>null;export const useAgent=()=>null;export const openExternalUrl=()=>{};export const useRpc=()=>()=>{}", resolveDir: root }));
+    b.onLoad({ filter: /^host$/, namespace: "fixture" }, () => ({ contents: "export {ScrollView} from 'react-native';export const useRevealedText=t=>t;export const usePaseo=()=>null;export const useAgent=()=>null;export const openExternalUrl=()=>{};export const useRpc=()=>()=>{};export const getPaseoClient=()=>{throw Error('fixture uses fallback')}", resolveDir: root }));
     b.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({ contents: `import React from'react';export{TextInput,ScrollView}from'react-native';export const Markdown=({children})=><div id={children==='Before'?'a':'b'}>{children}</div>;export const HtmlFrame=()=>null;export const Icon=()=>null;export const copyText=async()=>{};export const useToast=()=>({show(){},error(){}});`, loader: "tsx", resolveDir: root }));
   } }] });
   const runner = `const {chromium}=require(process.env.PLAYWRIGHT_MODULE),assert=require('node:assert/strict'),fs=require('node:fs');
@@ -66,14 +69,14 @@ requestAnimationFrame(()=>tagParts([document.getElementById('root')]));
         assert.match(await row.innerText(),/Ran 5 commands/);
         for(const expanded of [false,true]){
           if(expanded) await row.click();
-          assert.equal(await p.locator('[data-cp-row]').count(),expanded ? 11 : 5,'the six commands only appear when expanded');
-          assert.equal(await p.locator('[data-cp-step-row]').count(),5,'nested steps stay flush');
+          assert.equal(await p.locator('[data-cp-row]').count(),expanded ? 12 : 6,'the six commands only appear when expanded');
           const gaps=await p.evaluate(()=>{
             const box=id=>document.querySelector('#'+id+' [data-cp-row]').parentElement.getBoundingClientRect();
             const rect=id=>document.getElementById(id).getBoundingClientRect();
-            return [box('second').top-box('first').bottom,box('single').top-box('second').bottom,box('next').top-box('single').bottom,box('last').top-rect('agents').bottom,rect('footer').top-box('last').bottom];
+            return [box('progress').top-box('first').bottom,box('second').top-box('progress').bottom,box('single').top-box('second').bottom,box('next').top-box('single').bottom,box('last').top-rect('agents').bottom,rect('footer').top-box('last').bottom];
           });
-          assert.ok(Math.min(...gaps)>=0 && Math.max(...gaps.slice(0,3))-Math.min(...gaps.slice(0,3))<=1,JSON.stringify({styled,style,density,expanded,lastGroup,gaps}));
+          assert.ok(Math.min(...gaps)>=0 && Math.max(...gaps.slice(0,4))-Math.min(...gaps.slice(0,4))<=1,JSON.stringify({styled,style,density,expanded,lastGroup,gaps}));
+          assert.equal(await p.locator('[data-cp-step-row]').count(),6,'nested steps stay flush');
           const [top,bottom,height]=await row.evaluate(el=>{
             const group=el.parentElement.getBoundingClientRect();
             return [group.top-document.getElementById('a').getBoundingClientRect().bottom,document.getElementById('b').getBoundingClientRect().top-document.querySelector('#next [data-cp-row]').parentElement.getBoundingClientRect().bottom,el.getBoundingClientRect().height];

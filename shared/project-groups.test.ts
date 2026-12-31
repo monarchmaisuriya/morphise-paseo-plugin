@@ -240,7 +240,7 @@ describe("custom colours", () => {
 
 describe("group order settings", () => {
   it("leaves projects in their saved order unless asked, and keeps groups by last use", () => {
-    expect(groupOrderSettings.schema.parse({})).toEqual({ lastUsedFirst: true, projectsLastUsedFirst: false });
+    expect(groupOrderSettings.schema.parse({})).toEqual({ lastUsedFirst: true, projectsLastUsedFirst: true });
   });
 
   it("reads under an older Morphise, which knows only lastUsedFirst and drops the newer field", () => {

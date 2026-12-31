@@ -64,9 +64,9 @@ export const projectGroupsSettings = defineSettings({ id: "project-groups", scop
 
 // How "Your groups" are ordered (Settings, Sidebar): the group used most recently first (the default), or the order
 // the user set by dragging and Move up / Move down. Its own document, so older Morphise versions ignore it.
-// `projectsLastUsedFirst`: inside each group, the most recently used project first (off unless asked for). Older
+// `projectsLastUsedFirst`: inside each group, the most recently used project first. Older
 // Morphise versions drop the field when they read the document, so they keep the saved order.
-export const groupOrderSettings = defineSettings({ id: "project-group-order", scope: "host", version: 1, schema: z.object({ lastUsedFirst: z.boolean().default(true), projectsLastUsedFirst: z.boolean().default(false) }) });
+export const groupOrderSettings = defineSettings({ id: "project-group-order", scope: "host", version: 1, schema: z.object({ lastUsedFirst: z.boolean().default(true), projectsLastUsedFirst: z.boolean().default(true) }) });
 
 function indexOfGroup(doc: ProjectGroups, groupId: string): number {
   const index = doc.groups.findIndex((group) => group.id === groupId);

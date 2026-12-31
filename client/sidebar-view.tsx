@@ -227,6 +227,7 @@ const toggleSelected = (workspaceKey: string) => {
 
 const CHAT_CARD_INSET = 4;
 const COLUMN = { gap: 8, chat: TILE_SIZE } as const;
+const SOURCE_COLUMN = { width: TILE_SIZE, alignItems: "center", flexShrink: 0, gap: 3 } as const;
 function viewStyles(theme: Theme, config: ViewConfig, look: ReturnType<typeof sidebarLook>) {
   const c = theme.colors;
   const { height, childHeight, textSize, groupGap, rowPad, branchLines, branchRadius } = look;
@@ -587,6 +588,7 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
     <View>
       <RowShell
         grandchild={sub}
+        twoLine={!sub}
         stem={!sub && listedSubs.size > 0 && !remind.open ? styles.branch.sub.x : undefined}
         selected={selected}
         dim={styles.muteInactive && !onActivePath}
@@ -597,16 +599,13 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
         main={
           <>
             {sub ? <SubAgentIcon provider={chat.provider} hostId={reference.hostId} indicator={indicator} shared={shared} reason={attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title} /> : (
-              <MutedMark status>
-                <SourceTile source={source} status={{ indicator, reason: attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title, now: +now }} colors={props.theme.colors} providerMark={
-                  <View pointerEvents="none" testID={`morphise-chat-provider-${chat.provider}`} accessibilityLabel={`Provider: ${chat.provider}`}>
-                    <MutedMark alreadyFaded><ProviderIcon provider={chat.provider} hostId={reference.hostId} size={TILE_BADGE_SIZE} color={providerIconColor(chat.provider, props.theme.colors.foreground)} /></MutedMark>
-                  </View>
-                } />
-              </MutedMark>
+              <View style={SOURCE_COLUMN}>
+                <MutedMark status><SourceTile source={source} status={{ indicator, reason: attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title, now: +now }} colors={props.theme.colors} /></MutedMark>
+                <MutedMark><ProviderStack providers={[chat.provider]} hostId={reference.hostId} colors={props.theme.colors} testID={`morphise-chat-provider-${chat.provider}`} /></MutedMark>
+              </View>
             )}
-            <View style={[styles.line, { flex: 1, minWidth: 0, minHeight: TILE_SIZE, bottom: 1 }]}>
-              <Text style={[styles.childLabel, selected || onActivePath ? { color: props.theme.colors.foreground } : null, indicator === "attention" ? { fontWeight: "600", color: props.theme.colors.foreground } : null]} numberOfLines={1}>
+            <View style={[styles.line, { flex: 1, minWidth: 0 }, sub ? { minHeight: TILE_SIZE, bottom: 1 } : null]}>
+              <Text style={[styles.childLabel, !sub ? { fontSize: styles.label.fontSize } : null, selected || onActivePath ? { color: props.theme.colors.foreground } : null, indicator === "attention" ? { fontWeight: "600", color: props.theme.colors.foreground } : null]} numberOfLines={1}>
                 {chat.name}
               </Text>
               <DraftMark agent={reference} color={props.theme.colors.foregroundMuted} />
@@ -620,7 +619,7 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
           </>
         }
         trailing={elapsed || chatReminder ? (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 0, minHeight: TILE_SIZE }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 0, minHeight: sub ? TILE_SIZE : STATUS_LINE }}>
             <ReminderMark reminder={chatReminder} now={now} shared={shared} />
             {elapsed ? <Text style={[styles.time, styles.timeColumn, selected || onActivePath ? { color: props.theme.colors.foreground } : null]}>{elapsed}</Text> : null}
           </View>
@@ -1339,7 +1338,7 @@ function WorkspaceRow({ reference, visiting = false, completedActivity, shared }
   const runtime = <RuntimeStrip value={shared.runtime} hostId={reference.hostId} workspaceId={reference.id} t={workspaceText ? { ...t, text: { ...t.text, meta: { ...t.text.meta, color: workspaceText } } } : t} />;
   // The source tile, then on a two-line row the workspace's providers below it: one small icon per provider its chats use,
   // overlapping, most recent first.
-  const mark0 = <View style={{ alignItems: "center", width: TILE_SIZE, gap: 3 }}>{stateMark}{twoLine && providers.length && !selecting ? <MutedMark><ProviderStack providers={providers} hostId={reference.hostId} colors={c} testID={`workspace-providers-${reference.key}`} /></MutedMark> : null}</View>;
+  const mark0 = <View style={SOURCE_COLUMN}>{stateMark}{twoLine && providers.length && !selecting ? <MutedMark><ProviderStack providers={providers} hostId={reference.hostId} colors={c} testID={`workspace-providers-${reference.key}`} /></MutedMark> : null}</View>;
   // The open workspace lists its chats, and each chat row carries its own mark; the workspace row marks drafts only while it is
   // not the open one, so a draft is never marked twice.
   const draftMark = isOpen || visiting ? null : <WorkspaceDraftMark agents={agents} workspaceKey={reference.key} color={c.foregroundMuted} />;
