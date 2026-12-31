@@ -588,7 +588,6 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
     <View>
       <RowShell
         grandchild={sub}
-        twoLine={!sub}
         stem={!sub && listedSubs.size > 0 && !remind.open ? styles.branch.sub.x : undefined}
         selected={selected}
         dim={styles.muteInactive && !onActivePath}
@@ -599,10 +598,7 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
         main={
           <>
             {sub ? <SubAgentIcon provider={chat.provider} hostId={reference.hostId} indicator={indicator} shared={shared} reason={attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title} /> : (
-              <View style={SOURCE_COLUMN}>
-                <MutedMark status><SourceTile source={source} status={{ indicator, reason: attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title, now: +now }} colors={props.theme.colors} /></MutedMark>
-                <MutedMark><ProviderStack providers={[chat.provider]} hostId={reference.hostId} colors={props.theme.colors} testID={`morphise-chat-provider-${chat.provider}`} /></MutedMark>
-              </View>
+              <MutedMark status><SourceTile source={source} status={{ indicator, reason: attention.get(reference.id)?.error || attention.get(reference.id)?.permission?.title, now: +now }} colors={props.theme.colors} /></MutedMark>
             )}
             <View style={[styles.line, { flex: 1, minWidth: 0 }, sub ? { minHeight: TILE_SIZE, bottom: 1 } : null]}>
               <Text style={[styles.childLabel, !sub ? { fontSize: styles.label.fontSize } : null, selected || onActivePath ? { color: props.theme.colors.foreground } : null, indicator === "attention" ? { fontWeight: "600", color: props.theme.colors.foreground } : null]} numberOfLines={1}>
@@ -618,9 +614,11 @@ function AgentRow({ reference, sub, subs = [], shared }: { reference: AgentRef; 
             </View>
           </>
         }
-        trailing={elapsed || chatReminder ? (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 0, minHeight: sub ? TILE_SIZE : STATUS_LINE }}>
+        keepTrailing={!sub}
+        trailing={!sub || elapsed || chatReminder ? (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 0, minHeight: TILE_SIZE }}>
             <ReminderMark reminder={chatReminder} now={now} shared={shared} />
+            {!sub ? <MutedMark><ProviderStack providers={[chat.provider]} hostId={reference.hostId} colors={props.theme.colors} testID={`morphise-chat-provider-${chat.provider}`} /></MutedMark> : null}
             {elapsed ? <Text style={[styles.time, styles.timeColumn, selected || onActivePath ? { color: props.theme.colors.foreground } : null]}>{elapsed}</Text> : null}
           </View>
         ) : null}

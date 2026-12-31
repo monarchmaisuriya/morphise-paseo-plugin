@@ -34,10 +34,7 @@ describe("while a turn runs", () => {
 });
 
 describe("lining up with the chat", () => {
-  it("adds Paseo's 8 px side inset and 16 px gap, plus what the last Morphise row takes back", () => {
-    expect(footerInset(-8)).toEqual({ marginTop: 24, paddingHorizontal: 8 });
-    expect(footerInset(-14)).toEqual({ marginTop: 30, paddingHorizontal: 8 });
-    expect(footerInset(null)).toEqual({ marginTop: 16, paddingHorizontal: 8 });
-    expect(footerInset(4)).toEqual({ marginTop: 16, paddingHorizontal: 8 });
+  it("provides the follow-up card's own spacing", () => {
+    expect(footerInset).toEqual({ marginTop: 16, paddingHorizontal: 8 });
   });
 });
