@@ -32,12 +32,12 @@ function ConfirmButton({ t, icon, label, confirmLabel, name, disabled, onConfirm
 /** What one row is, what is said about it, and what it offers. */
 function CloseOutRow({ t, icon, name, notes, onKeep, disabled, children }: { t: Tokens; icon: string; name: string; notes?: string; onKeep(): void; disabled: boolean; children: ReactNode }) {
   return (
-    <View style={{ gap: 2 }}>
+    <View style={{ gap: t.space.xs }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.sm }}>
+        <Icon name={icon} size={14} color={t.c.foregroundMuted} />
+        <Text selectable style={[t.text.body, { flex: 1, minWidth: 0 }]}>{name}</Text>
+      </View>
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: t.space.xs }}>
-        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 140, minWidth: 0, flexDirection: "row", alignItems: "center", gap: t.space.sm }}>
-          <Icon name={icon} size={14} color={t.c.foregroundMuted} />
-          <Text selectable style={[t.text.body, { flex: 1, minWidth: 0 }]}>{name}</Text>
-        </View>
         <CardButton t={t} variant="ghost" icon="Check" label="Keep" accessibilityLabel={`Keep ${name}`} disabled={disabled} onPress={onKeep} />
         {children}
       </View>
