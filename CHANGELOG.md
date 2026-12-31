@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.227.9 - 2026-12-31
+
+- Spread Git groups evenly across the sidebar row. Truncate long branch names to keep the other groups visible.
+- Give pairs of provider icons a slight overlap.
+
 ## 0.227.8 - 2026-12-31
 
 - Group sidebar Git details in a consistent order: PR and checks, branch and local changes, then push and pull counts.
